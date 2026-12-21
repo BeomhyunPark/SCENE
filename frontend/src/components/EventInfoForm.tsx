@@ -27,6 +27,7 @@ import {
 import { EventOverviewFields } from "./EventOverviewFields";
 import { Select } from "./Select";
 import { eventTimeZone, timeZoneLabel, timeZoneOptions } from "./eventTimeZone";
+import { showsCheckInChoice } from "./fieldState";
 import {
   COHORT_WORDS,
   GROUP_WORDS,
@@ -49,6 +50,12 @@ function days(start: string, end: string): number {
 function addDays(iso: string, count: number): string {
   return new Date(Date.parse(iso) + count * DAY_MS).toISOString().slice(0, 10);
 }
+
+/** 날마다 도착·귀가 (#1305): the two ways 현장 운영 records, as the Select shows them. */
+const CHECK_IN_OPTIONS = [
+  { value: "once", label: "행사 동안 한 번" },
+  { value: "daily", label: "날마다" },
+] as const;
 
 function periodLabel(start: string, end: string): string {
   return start === end ? dayLabel(start) : `${dayLabel(start)} ~ ${dayLabel(end)}`;
@@ -81,6 +88,9 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   const [place, setPlace] = useState(event.place ?? "");
   const savedZone = eventTimeZone(event);
   const [zone, setZone] = useState(savedZone);
+  const savedDaily = Boolean(event.checkInDaily);
+  const [daily, setDaily] = useState(savedDaily);
+  const checkInChoice = showsCheckInChoice(event);
   // 또래·집회·조 (#1302): how this event says them, on every screen.
   const savedWords = eventWords(event.words).keys;
   const [words, setWords] = useState<EventWordKeys>(savedWords);
@@ -156,6 +166,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   const nameChanged = name.trim() !== event.name;
   const placeChanged = place.trim() !== (event.place ?? "");
   const zoneChanged = zone !== savedZone;
+  const dailyChanged = daily !== savedDaily;
   const changedWords = (Object.keys(words) as (keyof EventWordKeys)[]).filter((key) => words[key] !== savedWords[key]);
   const wordsChanged = changedWords.length > 0;
   // Offsets as they will be on the first day, so summer time abroad reads right.
@@ -168,6 +179,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
       setName(saved.name);
       setPlace(saved.place ?? "");
       setZone(eventTimeZone(saved));
+      setDaily(Boolean(saved.checkInDaily));
       setWords(eventWords(saved.words).keys);
       setMessage({ text: savedText("저장했어요.", saved), error: false });
       // The form setup, its questions, and the schedule follow a new period on the server.
@@ -261,6 +273,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
     }
     if (placeChanged) input.place = place.trim() || null;
     if (zoneChanged) input.timeZone = zone;
+    if (dailyChanged) input.checkInDaily = daily;
     if (wordsChanged) input.words = Object.fromEntries(changedWords.map((key) => [key, words[key]]));
     setMessage(null);
     setResetCount(null);
@@ -303,6 +316,12 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             <dt>시간대</dt>
             <dd>{timeZoneLabel(savedZone, zoneAt)}</dd>
           </div>
+          {checkInChoice ? (
+            <div>
+              <dt>도착·귀가</dt>
+              <dd>{CHECK_IN_OPTIONS[savedDaily ? 1 : 0].label}</dd>
+            </div>
+          ) : null}
           <div>
             <dt>나이 표기</dt>
             <dd>{cohortWordLabel(savedWords.cohort)}</dd>
@@ -451,6 +470,27 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             />
           </span>
         </div>
+        {checkInChoice ? (
+          <div className="event-create__field">
+            <label className="event-create__label" id="event-info-check-in-label" htmlFor="event-info-check-in">
+              도착·귀가
+            </label>
+            <span className="event-create__control">
+              <Select
+                id="event-info-check-in"
+                aria-labelledby="event-info-check-in-label"
+                className="event-create__select"
+                value={daily ? "daily" : "once"}
+                options={CHECK_IN_OPTIONS}
+                disabled={!mayUpdate}
+                onChange={(value) => {
+                  setMessage(null);
+                  setDaily(value === "daily");
+                }}
+              />
+            </span>
+          </div>
+        ) : null}
         <WordSelect
           id="event-info-cohort"
           label="나이 표기"
@@ -510,8 +550,8 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             loading={save.isPending || saveOverview.isPending}
             disabled={
               shiftOnly
-                ? !nameChanged && !placeChanged && !zoneChanged && !wordsChanged && !overviewChanged
-                : !nameChanged && !periodChanged && !placeChanged && !zoneChanged && !wordsChanged && !overviewChanged
+                ? !nameChanged && !placeChanged && !zoneChanged && !dailyChanged && !wordsChanged && !overviewChanged
+                : !nameChanged && !periodChanged && !placeChanged && !zoneChanged && !dailyChanged && !wordsChanged && !overviewChanged
             }
           >
             저장

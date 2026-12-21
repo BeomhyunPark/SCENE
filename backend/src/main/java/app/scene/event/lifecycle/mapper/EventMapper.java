@@ -10,6 +10,7 @@ import app.scene.event.lifecycle.param.EventStatusUpdate;
 import app.scene.event.lifecycle.param.EventWordsUpdate;
 import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface EventMapper {
@@ -31,4 +32,9 @@ public interface EventMapper {
   int save(EventInsert insert);
 
   int updateDetails(EventDetailsUpdate update);
+
+  int updateCheckInDaily(
+      @Param("spaceId") UUID spaceId,
+      @Param("eventId") UUID eventId,
+      @Param("checkInDaily") boolean checkInDaily);
 }

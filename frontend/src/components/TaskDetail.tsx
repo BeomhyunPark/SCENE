@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { isApiError } from "../api/errors";
@@ -44,6 +44,8 @@ import { blockedCopy, taskFieldCopy, taskStatusLabel } from "./taskCopy";
 import { AllDayCheck, TaskSchedule } from "./TaskSchedule";
 import { TaskStarButton, TaskStarMark } from "./TaskStar";
 import { scheduleProblem, withAllDay, scheduleText } from "./taskMonth";
+import "./OperationDrawer.css";
+import "./TaskCreateDrawer.css";
 import "./TaskDetail.css";
 import { RetryButton } from "./RetryButton";
 import { Select } from "./Select";
@@ -60,7 +62,12 @@ export function TaskDetail() {
   );
 }
 
-function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: string; taskId: string }) {
+/** 달력에서 업무를 누르면 옆 서랍으로 연다: 상세 화면과 같은 내용을 520px 서랍에 담는다. */
+export function TaskDrawer({ event, taskId, onClose }: { event: EventDetail; taskId: string; onClose: () => void }) {
+  return <Detail event={event} taskId={taskId} onClose={onClose} />;
+}
+
+function Detail({ event, spaceName, taskId, onClose }: { event: EventDetail; spaceName?: string; taskId: string; onClose?: () => void }) {
   const t = useSay();
   const navigate = useNavigate();
   // 달력에서 열었으면 보던 보기·달로 돌아간다 (#694).
@@ -331,8 +338,25 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
     }
   }
 
-  if (task.isPending) return <OperatorStatus title="준비 업무" busy message="불러오는 중이에요." spaceName={spaceName} />;
+  if (task.isPending) {
+    return onClose ? (
+      <TaskDrawerFrame onClose={onClose}>
+        <p className="task-detail__drawer-note">불러오는 중이에요.</p>
+      </TaskDrawerFrame>
+    ) : (
+      <OperatorStatus title="준비 업무" busy message="불러오는 중이에요." spaceName={spaceName} />
+    );
+  }
   if (alert === "업무를 찾을 수 없어요." || isApiError(task.error, "RESOURCE_NOT_FOUND")) {
+    if (onClose) {
+      return (
+        <TaskDrawerFrame onClose={onClose}>
+          <p className="task-detail__drawer-note" role="alert">
+            업무를 찾을 수 없어요.
+          </p>
+        </TaskDrawerFrame>
+      );
+    }
     return (
       <OperatorShell
         title="준비 업무"
@@ -347,6 +371,14 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
     );
   }
   if (task.isError || !task.data) {
+    if (onClose) {
+      return (
+        <TaskDrawerFrame onClose={onClose}>
+          <p className="task-detail__drawer-note">불러오지 못했어요.</p>
+          <RetryButton onClick={() => reloadQuery(task)}>다시 시도</RetryButton>
+        </TaskDrawerFrame>
+      );
+    }
     return (
       <OperatorStatus
         title="준비 업무"
@@ -372,18 +404,25 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
   // 항목 추가·이름·삭제는 체크와 같은 사람·같은 때다 (#999): 완료·취소된 업무와 보관한 행사는 막힌다.
   const canEditItems = body.actions.canCheck && !readOnly;
 
-  return (
-    <OperatorShell
-      title="준비 업무"
-      spaceName={spaceName}
-      eventName={event.name}
-      eventHref={`/events/${eventId}`}
-      framed
-      leading={
-        <BackLink to={`/events/${eventId}/tasks${backSearch}`} label="업무 목록" />
-      }
-    >
-      <div className="task-detail">
+  const frame = (children: ReactNode) =>
+    onClose ? (
+      <TaskDrawerFrame onClose={onClose}>{children}</TaskDrawerFrame>
+    ) : (
+      <OperatorShell
+        title="준비 업무"
+        spaceName={spaceName}
+        eventName={event.name}
+        eventHref={`/events/${eventId}`}
+        framed
+        leading={<BackLink to={`/events/${eventId}/tasks${backSearch}`} label="업무 목록" />}
+      >
+        {children}
+      </OperatorShell>
+    );
+
+  return frame(
+    <>
+      <div className={onClose ? "task-detail task-detail--drawer" : "task-detail"}>
         <div className="task-detail__main">
           <div className="task-detail__title-row">
           {/* 중요 표시 (#1138): 만들기 창·목록과 같은 별 버튼. 고칠 수 없으면 단 업무에만 별을 보인다. */}
@@ -805,7 +844,8 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
                   if (mode === "delete") {
                     void run(async () => {
                       await deleteTask(eventId, taskId);
-                      navigate(`/events/${eventId}/tasks${backSearch}`);
+                      if (onClose) onClose();
+                      else navigate(`/events/${eventId}/tasks${backSearch}`);
                     });
                     return;
                   }
@@ -820,7 +860,68 @@ function Detail({ event, spaceName, taskId }: { event: EventDetail; spaceName?: 
           {confirm === "delete" ? "삭제한 업무는 목록에서 빠져요." : "취소한 업무는 다시 진행으로 돌릴 수 없어요."}
         </ConfirmDialog>
       ) : null}
-    </OperatorShell>
+    </>,
+  );
+}
+
+/** 서랍 바깥 틀: 덮개를 누르거나 Esc를 누르면 닫히고, 포커스는 서랍 안에서 돈다. */
+function TaskDrawerFrame({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const titleId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  useLayoutEffect(() => {
+    closeRef.current = onClose;
+  });
+  useEffect(() => {
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    panel.current?.focus();
+    function onKey(event: KeyboardEvent) {
+      if (!panel.current) return;
+      // 확인 창이 떠 있으면 Esc는 그 창이 먼저 받는다.
+      if (event.key === "Escape" && !document.querySelector('[role="alertdialog"], dialog[open]')) {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = [...panel.current.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea")].filter(
+        (element) => !element.hasAttribute("disabled") && element.tabIndex !== -1,
+      );
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      const outside = active === panel.current || !panel.current.contains(active);
+      if (event.shiftKey && (outside || active === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (outside || active === last)) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (before?.isConnected) before.focus();
+    };
+  }, []);
+  return (
+    <div className="operation-drawer" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <div ref={panel} className="operation-drawer__panel task-detail-drawer" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+        <header className="task-create__head">
+          <h2 id={titleId} className="task-create__title">
+            준비 업무
+          </h2>
+          <button type="button" className="task-create__close scene-press scene-press--quiet" aria-label="닫기" onClick={onClose}>
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+              <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+          </button>
+        </header>
+        <div className="task-detail-drawer__body">{children}</div>
+      </div>
+    </div>
   );
 }
 

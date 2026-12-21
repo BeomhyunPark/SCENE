@@ -244,6 +244,7 @@ curl -sS \
 | `place` | 생략하거나 `null`, 또는 문자열. 앞뒤 공백을 자른 뒤 빈 값은 `null`이다. 200자를 넘으면 필드는 `place`다 |
 | `eventType` | 생략하거나 `null`, 또는 아래 8개 코드. 대소문자가 다르거나, 빈 문자열, 한국어 라벨, 숫자는 필드는 `eventType`이다 |
 | `timeZone` | 생략하면 `Asia/Seoul`. 보낼 때는 IANA 지역 id 문자열(`Asia/Phnom_Penh`, `America/Los_Angeles`)이다. 서버가 아는 id를 대소문자까지 그대로 써야 한다. `null`, 빈 문자열, 고정 오프셋(`+09:00`, `UTC+9`), 약어(`KST`), 모르는 id는 필드 `timeZone`이다(DEC-131, #1227) |
+| `checkInDaily` | 선택 boolean, 생략하면 `false`. [날마다 도착·귀가](#날마다-도착귀가)다(DEC-144, #1305). 화면은 성경학교를 만들 때만 `true`를 보내고, 서버는 유형을 보지 않고 받은 값을 저장한다(DEC-003). boolean이 아니면 필드 `checkInDaily` |
 | `words` | 생략하면 또래·집회·조. 보낼 때는 `{ "cohort", "meeting", "group" }` 객체이고 셋 다 있어야 한다. `cohort`는 `COHORT`(또래)·`AGE`(나이)·`GRADE`(학년)·`AFFILIATION`(소속), `meeting`은 `GATHERING`(집회)·`WORSHIP`(예배)·`SESSION`(세션)·`MEETING`(모임), `group`은 `GROUP`(조·조장)·`CLASS`(반·교사)·`TEAM`(팀·팀장)이다. 객체가 아니거나 키가 빠지거나 모르는 값이면 필드 `words`다(DEC-142, #1302) |
 | 그 밖의 키 | `400`이고 필드는 그 키다. `lifecycleStatus`도 그렇다 |
 
@@ -276,11 +277,12 @@ curl -sS \
   "spaceName": "Local space",
   "features": ["groups", "rooms", "meals", "rides", "checkin", "tasks", "wrapup"],
   "timeZone": "Asia/Seoul",
+  "checkInDaily": false,
   "words": { "cohort": "COHORT", "meeting": "GATHERING", "group": "GROUP" }
 }
 ```
 
-없는 기간·장소·유형은 `null`이다. `spaceId`·`spaceName`은 그 행사를 운영하는 조직이다(#387). 조직 멤버가 아닌 협력자도 어느 조직 행사인지 알 수 있게 둔다. 멤버·다른 행사·연락처는 없다(DEC-060). 감사 로그와 권한 override는 만들지 않는다.
+없는 기간·장소·유형은 `null`이다. `checkInDaily`(#1305)는 [날마다 도착·귀가](#날마다-도착귀가)이고 늘 값이 있다(V77 전 행사는 `false`). `spaceId`·`spaceName`은 그 행사를 운영하는 조직이다(#387). 조직 멤버가 아닌 협력자도 어느 조직 행사인지 알 수 있게 둔다. 멤버·다른 행사·연락처는 없다(DEC-060). 감사 로그와 권한 override는 만들지 않는다.
 
 `features`는 그 행사에서 켠 기능의 키다([행사 기능](#행사-기능), DEC-120). 순서는 늘 `groups`, `rooms`, `meals`, `rides`, `checkin`, `tasks`, `wrapup`이고 꺼진 것은 빠진다. 새 행사는 준비 업무만 켠 채(`["tasks"]`) 뼈대 메뉴와 함께 만들어진다(DEC-127, #1186. 전에는 `[]`, #1007). 행사 유형으로 켜지는 것은 없고, 유형별 추천은 화면(기능 더하기)만 보여 준다(DEC-003). 복제한 행사는 원래 행사의 기능을 가져온다. 상세·수정·날짜 옮기기·복제 응답이 모두 이 필드를 갖는다.
 
@@ -366,6 +368,7 @@ curl -sS \
 | `startDate`, `endDate` | 선택. 보낼 때는 둘 다 `YYYY-MM-DD`로 같이 보낸다. 하나만 있거나 `null`이거나 형식이 틀리면 `400`이고 필드는 그 키다(시작일이 없으면 `startDate`, 종료일이 없으면 `endDate`). 종료일이 시작일보다 앞이면 `endDate`. 기간은 지우지 않는다 |
 | `place` | 선택. 만들기와 같다. `null`이나 빈 글은 장소를 지운다 |
 | `timeZone` | 선택. 규칙은 만들기와 같다. `null`로 지울 수 없다(필드 `timeZone`) |
+| `checkInDaily` | 선택 boolean(#1305). 언제든 바꿀 수 있고 기록은 지우지 않는다. boolean이 아니면 필드 `checkInDaily` |
 | `words` | 선택. 규칙은 만들기와 같다. `cohort`를 바꾸면 신청서의 나이 질문 라벨·설명·형식이 따라 바뀐다. 제출된 신청이 있으면 `cohort`는 바꿀 수 없고 `409 FIELD_LOCKED`(필드 `words.cohort`)다. `meeting`을 바꾸면 신청서 설정이 만든 질문을 다시 만든다. `group`을 바꾸면 기본 이름("N조")인 조를 새 낱말("N반")로 바꾸고, 직접 지은 이름은 그대로 둔다 |
 | `confirmCheckInReset` | 선택 boolean. 아래 "진행 중 행사의 시작일을 미룰 때"의 확인이다. boolean이 아니면 `400`. 이것만 보내면 필드 `name`이다 |
 | 그 밖의 키 | `400`이고 필드는 그 키다. `eventType`, `lifecycleStatus`도 그렇다. 빈 본문 `{}`는 필드 `name`이다 |
@@ -1501,6 +1504,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
   - 신청이 들어온 신청서(`locked`)에서도 목록에 이름을 더하고 빼고 문구를 고칠 수 있다. 뺀 보기는 숨긴다. `CELL` 조건은 이전 보기 id를 그대로 두고 새 id만 더한다. 자유 입력 ↔ 목록 전환(목록을 처음 채우거나 다 비우기)과 중그룹 스위치를 켜고 끄는 것(셀 조건이 생기거나 없어짐)은 `409 FIELD_LOCKED`다. 목록은 접수 전에 정한다.
   - 중그룹·셀이 둘 다 꺼졌거나 둘 다 목록이 없으면 새가족을 알 수 없다(편성판 `newcomer`는 모두 `null`).
 - 만들어지는 질문 중 장소를 말하는 문구는 행사 유형을 따른다(DEC-128). `RETREAT`와 유형 없는 행사는 "수련회장", `CAMP`는 "캠프장"이고, 나머지 유형은 장소를 빼고 묻는다: `ARRIVAL_SLOT` "언제부터 참석하나요?", `DEPARTURE_SLOT` "언제까지 참석하나요?", `ARRIVAL_AT` "언제부터 참석할 예정인가요?", `DEPARTURE_AT` "언제까지 참석할 예정인가요?", `opt_no_lodging` "숙박하지 않아요", `PARTIAL_NOTE` 설명 "중간에 나갔다가 다시 오거나 숙박하지 않는다면 적어 주세요.", `TRANSPORT_IN` "갈 때 어떻게 가세요?", `TRANSPORT_OUT` "올 때 어떻게 오세요?", `SHUTTLE_IN`·`SHUTTLE_OUT` 설명 "교회에서 출발하는 차량입니다. …"·"교회로 돌아오는 차량입니다. …". 질문 키·보기 id·조건·유형은 유형과 상관없이 같다. 아래 따옴표 문구는 수련회 기준이다. 문구 표는 `PresetWording.java`(서버)와 `presetWording.ts`(화면 예시·목업) 두 곳에 같게 있다.
+- `roles`(참가자·교사 구분, DEC-143)는 **없어도 된다**: 저장된 값을 쓰고, 없으면 `false`다. 응답의 `setup.roles`에는 늘 있다. `true`면 `ROLE`("구분", `SINGLE_CHOICE`·`BUTTONS`·필수, 보기 `opt_participant` "참가자"·`opt_staff` "교사·스태프")이 자동 질문 맨 앞(이름·전화·또래 뒤)에 생긴다. 끄면 직접 만든 질문 중 `ROLE`을 가리키는 조건을 지운다(그 질문은 모두에게 다시 보인다). 신청이 들어온 신청서에서 그런 질문이 있는데 끄면 `409 FIELD_LOCKED`다.
 - `attendance.noLodging`(통근자 숙박 제외, DEC-074 Follow-up 2026-11-17)은 **없어도 된다**: 저장된 값을 쓰고, 없으면 `false`다. 응답의 `setup.attendance.noLodging`에는 늘 있다. `true`이고 행사가 이틀 이상이며 `RANGE`이거나 참석 방식 질문이 없으면 `NO_LODGING`(`MULTI_CHOICE`, 보기 `opt_no_lodging` "수련회장에서 숙박하지 않아요" 하나, 선택, `minSelect` 0)이 `LODGING` 자리(도착·출발 뒤, `MEALS` 앞)에 생긴다. 참석 방식 질문이 있으면 `ATTENDANCE ∈ {opt_full, opt_partial}`일 때만 보인다. 답은 `{ "optionIds": ["opt_no_lodging"] }`이다. 신청이 들어온 뒤에도 켜고 끌 수 있다.
 - `attendance.mode`는 부분 참석자가 참석 칸을 알리는 방식이다(DEC-074). `RANGE`(도착~출발만 받기)와 `SLOTS`(칸마다 고르기) 중 하나이고 다른 값은 `400`이고 필드는 `attendance`다. **없어도 된다**: 저장된 설정이 있으면 그 방식을 그대로 쓰고(DEC-074 전에 저장돼 키가 없는 설정은 `SLOTS`), 설정이 처음이면 `RANGE`다. 응답의 `setup.attendance.mode`에는 늘 있다.
   - `RANGE`: 부분 참석이 켜져 있고 일정표에 칸이 있으면 `ARRIVAL_SLOT`("수련회장에 언제 도착하나요?")·`DEPARTURE_SLOT`("수련회장에서 언제 출발하나요?")이 생긴다. 둘 다 `SINGLE_CHOICE`·`LIST`·필수이고 `ATTENDANCE = opt_partial`일 때만 보인다. 보기는 일정표의 칸을 칸 순서(일차, 아침 → 점심 → 저녁 → 집회)로 펼친 것이고, 보기 id는 칸 id(`opt_d<일차>_<칸>`, `MEALS` 보기 id와 같다), 문구는 `1월 22일 (금) 저녁부터` / `1월 22일 (금) 저녁까지` 꼴이다. 도착 칸부터 출발 칸까지(둘 다 포함) 모든 칸에 참석한 것으로 센다. `ARRIVAL_AT`·`DEPARTURE_AT`(날짜·시각)과 `LODGING`은 만들지 않는다. 숙박은 구간에서 계산한다. `MEALS`는 집회만 참석이 켜져 있고 집회 칸이 있을 때만 생기고, 제목 "참석할 집회를 선택해주세요", `ATTENDANCE = opt_worship`일 때만 보이며, 식사 보기는 숨긴(`hidden: true`) 채 집회 보기만 보인다. `PARTIAL_NOTE` 설명은 "중간에 나갔다가 다시 오거나 수련회장에서 자지 않는다면 적어 주세요."다.
@@ -3136,6 +3140,16 @@ CSRF가 필요하다.
 | 시작일 없음 | `reason: NO_START_DATE` |
 | 종료일 지남 | `reason: AFTER_END_DATE`, `endDate: "2027-01-24"` |
 
+#### 날마다 도착·귀가
+
+[#1305](https://github.com/BeomhyunPark/SCENE/issues/1305), DEC-144. 행사의 `checkInDaily`가 `true`면 도착 체크인과 떠남을 **행사일마다** 한 번씩 받는다(며칠짜리 낮 성경학교: 아침에 오고 오후에 집에 간다). `false`(기본, 수련회·유형 없는 행사)면 지금처럼 행사 전체에 한 번이다.
+
+- 오늘은 행사 시간대의 오늘 0시부터다. 그보다 앞서 기록된 도착·떠남은 **지난 날 기록**이라 오늘 수에 들지 않는다. 표는 그대로다: 사람마다 현재 행(`checkins`·`departures`) 하나를 날마다 다시 쓰고, 날마다의 기록은 이력(`checkin_logs`·`departure_logs`)에 남는다. 기록의 날은 `checkedInAt`·`departedAt`의 행사 시간대 날짜다.
+- 지난 날 도착이 있는 사람의 체크인은 `ALREADY_CHECKED_IN`이 아니라 새 `CHECKED_IN`이고 같은 `checkInId`를 쓴다. 떠남도 같다(같은 `departureId`, `pickedUpBy`는 그날 값).
+- 지난 날 기록의 취소는 `409 INVALID_STATE_TRANSITION`, `reason: OTHER_DAY`다(도착·떠남 모두). 오늘 도착이 없으면 떠남은 `NOT_CHECKED_IN`이다.
+- 오늘 것만 보는 곳: [현황](#get-apiv1operatoreventseventidcheck-inssummary)의 수와 `departure`, [명단](#get-apiv1operatoreventseventidcheck-in-roster)의 `checkIn`·`departure`·거르기, 식수 현황과 도착 상태, 참가 현황 표의 도착, 조장·조원 화면의 도착·귀가, 참가자 QR 화면(가족 포함)의 `checkedIn`·`departedAt`. 오늘 도착하고 아직 떠남이 없는 사람은 모두 `DUE`(귀가 예정)다.
+- 한 번이라도 도착했는지를 보는 곳(조·방 공개 DEC-110, 회고 재료, 신청 취소 때 함께 취소)은 그대로다.
+
 판정은 `event/checkin/CheckInDay` 한 곳이다. [현황](#get-apiv1operatoreventseventidcheck-inssummary)의 `dateBlock`이 같은 값이라 화면은 날짜를 따로 계산하지 않는다. 참가자 QR(`GET /api/v1/participant/check-in`)은 바뀌지 않는다. `DRAFT`·`ACTIVE`면 행사일 전에도 `AVAILABLE`이다(#549, 미리 받아 두기).
 
 [DEC-111](../../docs/product/PRODUCT_DECISIONS.md) §6 뒤로 **시작일 쪽(`BEFORE_START_DATE`·`NO_START_DATE`)은 안전장치**다. `ACTIVE`는 [행사 운영 시작](#post-apiv1operatoreventseventidactivate)이 첫날부터만 되므로 보통은 걸리지 않고, #917 마이그레이션에서 체크인 기록 때문에 `ACTIVE`로 남은 행사에만 걸린다. **종료일 쪽(`AFTER_END_DATE`)은 규칙이다.** 자동 종료가 없어 `ACTIVE`가 종료일 뒤에도 남을 수 있고, 그때 체크인을 막는 곳은 여기뿐이다.
@@ -3226,6 +3240,8 @@ CSRF가 필요하다.
 
 `total`은 `SUBMITTED` 신청이 있는 참가자 수다. `checkedIn`은 그중 `CHECKED_IN`인 수다. 취소는 미완료다.
 
+`day`(#1305)는 [날마다 도착·귀가](#날마다-도착귀가) 행사에서 오늘(행사 시간대, `"2027-07-21"`)이고 모든 수가 그날 것이다. 행사 전체에 한 번인 행사는 `null`이다.
+
 `startDate`는 행사 시작일(없으면 `null`)이다. `dateBlock`(#901)은 `ACTIVE` 행사가 날짜 때문에 지금 체크인을 받지 않는 이유 `BEFORE_START_DATE`·`NO_START_DATE`·`AFTER_END_DATE`이고, 받으면 `null`이다. 체크인·취소가 돌려줄 `409`의 `reason`과 같은 값이다. `ACTIVE`가 아니면 늘 `null`이고 그때는 `eventStatus`를 본다. 화면은 `BEFORE_START_DATE`면 `startDate`로 "○월 ○일부터 체크인할 수 있어요"를, `AFTER_END_DATE`면 "행사 기간이 끝나 체크인할 수 없어요"를 보인다.
 
 **도착 예정 (E4 [#456](https://github.com/BeomhyunPark/SCENE/issues/456), DEC-089 Follow-up, 더하기만).** 응답에 `arrival`이 더해진다. 현장 운영 화면(2026-11-26부터, DEC-089 Follow-up 현장 운영)은 `coming`으로 "도착 예정" 수를, 명단 항목의 `arrival.status`(`COMING`이면 도착 예정, 그 밖의 미체크인은 미도착)와 `slot`(도착 예정 줄의 "2일차 저녁")을 쓰고, 도착 예정 거르기에 `arrival=COMING` 쿼리를 쓴다. `nextMeal`·`overdue`·`passed`·`unknown`은 화면이 쓰지 않는다.
@@ -3269,6 +3285,7 @@ CSRF가 필요하다.
 - `cohort`는 `SUBMITTED` 신청의 SYSTEM `COHORT` 답 `value.text`다. 없거나 꺼져 있으면 `null`이다.
 - `phoneLast4`는 `CHECKIN_WRITE`가 있을 때만 값이 있고, 없으면 `null`이다. `CONTACT_VIEW`는 남기지 않는다. 전체 전화는 이 응답에 없다.
 - `checkIn`은 한 번도 체크인하지 않았으면 `null`이다.
+- `allergy`(더하기만)는 그 사람의 알레르기 답이다(한 줄, 100자까지). 식수 현황 `allergy`와 같은 규칙으로 찾고, 답이 없거나 "없음" 같은 답이면 `null`이다. 건강 정보라서 `phoneLast4`처럼 `CHECKIN_WRITE`가 있을 때만 값이 있다.
 - `arrival`(E4, 더하기만)은 `{ "status": "OVERDUE", "slot": { "slotId": "opt_d1_dinner", "day": 1, "dayLabel": "1월 22일 (금)", "label": "저녁" } }`이다. 신청서에 칸이 없으면 `null`이다. `slot`은 그 상태의 도착 예정 칸이고, 모르거나 참석 칸이 없으면 `null`이다.
 - `arrival` 쿼리가 있으면 그 상태인 사람만 주고, `page`·`totalItems`는 거른 뒤의 수다. `q`·`checkedIn`과 함께 쓸 수 있다.
 
@@ -3640,7 +3657,8 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
       "publishedGroupId": "…",
       "publishedLeader": false,
       "publishedDeputy": false,
-      "slotIds": ["opt_d1_dinner", "opt_d1_worship", "opt_d2_breakfast"]
+      "slotIds": ["opt_d1_dinner", "opt_d1_worship", "opt_d2_breakfast"],
+      "staff": false
     }
   ],
   "withdrawn": [
@@ -3671,7 +3689,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 - `cohort`는 `SUBMITTED` 신청의 `COHORT` 답 `value.text`(앞뒤 공백 자름)다. `middleGroup`·`cell`은 `MIDDLE_GROUP`·`CELL` 답이 자유 입력이면 `value.text`(앞뒤 공백 자름), 목록 보기면 고른 보기의 지금 문구다(새가족이면 `"새가족 (등반X)"` 또는 운영자가 고친 문구). `gender`는 `GENDER` 답의 보기 id와 지금 보기 문구다. 답이 없거나 질문이 없거나 꺼져 있으면 `null`이다.
 - `newcomer`는 새가족 보기(`opt_newcomer`)를 가진 보이는 질문(중그룹이 가지면 중그룹, 아니면 셀)의 답으로 정한다: 그 보기를 골랐으면 `true`, 다른 보기면 `false`, 답이 없거나 그런 질문이 없으면 `null`이고 화면은 "응답 없음"으로 묶는다. 예전 `NEWCOMER` 예/아니오 답은 읽지 않는다. 돌봄 관련 정보라 편성판에만 값으로 있다. 참가자의 내 조 명단과 운영자 공개본 조회에는 없다. 조장은 [조원 상세](#get-apiv1participantgroupmembersparticipantid)의 중그룹·셀 답으로 새가족 보기를 본다(DEC-083 §5). `newcomer` 값은 참가자 응답에 없다.
 - `attendance`는 `ATTENDANCE` 답의 `opt_full`·`opt_partial`·`opt_worship`을 `FULL`·`PARTIAL`·`WORSHIP_ONLY`로 바꾼 값이다. 질문이 없거나 꺼져 있으면 `FULL`이다(DEC-070 §3). 질문이 켜진 뒤 들어온 신청이 아니라서 답이 없을 때도 `FULL`이다. `null`이 아니다.
-- `groupId`가 `null`이면 미배정이다. `position`([#343](https://github.com/BeomhyunPark/SCENE/issues/343))은 조 안 순서로, 작은 값이 앞이고 같으면 참가자 id 순이다. 값이 0부터 이어진다는 보장은 없다(빠진 번호가 있을 수 있다). 미배정이면 `null`이다. 화면은 조원을 이 순서로 그린다. `publishedGroupId`·`publishedLeader`는 가장 최근 공개본의 값이고, 공개한 적이 없거나 그 공개본에 없으면 `null`·`false`다. `deputy`·`publishedDeputy`는 부조장 표시다([DEC-112](../../docs/product/PRODUCT_DECISIONS.md), 더하기만). 조마다 최대 1명이고 조장과 같은 사람일 수 없다. 부조장도 조를 옮기거나 미배정이 되면 풀린다. DEC-112 전 공개본에는 부조장 값이 없어 `false`로 읽는다.
+- `groupId`가 `null`이면 미배정이다. `position`([#343](https://github.com/BeomhyunPark/SCENE/issues/343))은 조 안 순서로, 작은 값이 앞이고 같으면 참가자 id 순이다. 값이 0부터 이어진다는 보장은 없다(빠진 번호가 있을 수 있다). 미배정이면 `null`이다. 화면은 조원을 이 순서로 그린다. `publishedGroupId`·`publishedLeader`는 가장 최근 공개본의 값이고, 공개한 적이 없거나 그 공개본에 없으면 `null`·`false`다. `deputy`·`publishedDeputy`는 부조장 표시다([DEC-112](../../docs/product/PRODUCT_DECISIONS.md), 더하기만). 조마다 최대 1명이고 조장과 같은 사람일 수 없다. 부조장도 조를 옮기거나 미배정이 되면 풀린다. DEC-112 전 공개본에는 부조장 값이 없어 `false`로 읽는다. `staff`(DEC-143, 더하기만)는 보이는 `ROLE` 답이 `opt_staff`(교사·스태프)이면 `true`다. 구분을 묻지 않는 신청서는 모두 `false`다. 자동 편성은 `staff`인 미배정 참가자를 넣지 않는다.
 - `withdrawn`은 `SUBMITTED` 신청이 없는(취소된) 사람 가운데 이전 조가 있는 사람이다. 이전 조는 남은 배정 행(DEC-084 전에 SQL로 철회된 기록)이거나, 취소가 배정을 지우며 남긴 `group_assignment_logs`의 마지막 `WITHDRAWN` 기록이다. `groupId`는 참고값이고 조가 지워졌을 수 있다. 조별 인원·미배정 수에 넣지 않는다.
 - `publication`: 공개한 적이 없으면 `lastPublished…`가 `null`이다. `lastPublishedBoardVersion`은 그 공개 때의 `boardVersion`이다. `changedParticipantCount`는 활성 참가자 중 작업본과 최근 공개본의 조, 조장 표시 또는 부조장 표시가 다른 사람 수다(처음 공개 전에는 배정된 사람 수). `groupChanges`는 작업본과 최근 공개본 사이에 추가·삭제됐거나 이름 또는 `sortOrder` 값이 다른 조, 또는 양쪽에 다 있는 조원끼리의 순서가 다른 조의 수다(처음 공개 전에는 조 수). 순서만 바꿔도 미공개 변경이다(#343). 비교는 내용으로 한다. 옮겼다가 되돌려 내용이 같으면 `boardVersion`이 올라도 변경이 없다. 되돌린 사람은 조의 맨 뒤로 가므로, 원래 맨 뒤가 아니었다면 순서 변경으로 센다. `hasUnpublishedChanges`는 둘 중 하나라도 0이 아니면 `true`다. 화면은 이 값으로 "미공개 변경 있음"을 보여 준다(DEC-040).
 - `slots`·`slotIds`([#315](https://github.com/BeomhyunPark/SCENE/issues/315))는 각 사람이 언제 있는지를 막대로 보여 주기 위한 **참석 칸**이다. 칸은 신청서 설정의 일차별 식사·집회 표(DEC-070, 자동 질문 `MEALS`)이고, [신청 집계](#get-apiv1operatoreventseventidapplicationssummary)의 `meals.days[].slots[]`와 같은 칸·같은 순서·같은 규칙이다(서버는 같은 코드 `MealSlots`로 읽는다).
@@ -3916,7 +3934,8 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
           "lodgingNights": [1]
         },
         "room": { "name": "301호", "locationNote": "본관 3층" },
-        "applicationRevisedAt": "2026-12-28T10:00:00Z"
+        "applicationRevisedAt": "2026-12-28T10:00:00Z",
+        "me": false
       }
     ]
   }
@@ -3932,18 +3951,18 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
 | `NOT_ELIGIBLE` | `SUBMITTED` 신청이 없다 | `null` | `null` | `null` |
 
 - 신청을 먼저 본다. 신청이 없으면 공개 여부와 상관없이 `NOT_ELIGIBLE`이다. 신청을 취소하면 세션도 끝나므로(DEC-084 §4) 실제로는 `401`이 먼저 온다.
-- 그다음 도착 체크인을 본다(DEC-110). 지금 체크인 상태가 `CHECKED_IN`(QR·수동 같음)이 아니면, 가장 최근 공개본의 조장만 아래대로 받고 나머지는 공개 여부와 상관없이 `BEFORE_CHECK_IN`이다. 운영자가 체크인을 취소하면 다시 `BEFORE_CHECK_IN`이다. 체크인 전 조장의 `leaderView.members[].room`은 모두 `null`이다(숙소는 조장도 체크인 뒤).
+- 그다음 도착 체크인을 본다(DEC-110). 지금 체크인 상태가 `CHECKED_IN`(QR·수동 같음)이 아니면, 가장 최근 공개본의 조장과 부조장(DEC-143)만 아래대로 받고 나머지는 공개 여부와 상관없이 `BEFORE_CHECK_IN`이다. 운영자가 체크인을 취소하면 다시 `BEFORE_CHECK_IN`이다. 체크인 전 조장의 `leaderView.members[].room`은 모두 `null`이다(숙소는 조장도 체크인 뒤).
 - `publishedAt`은 가장 최근 공개 시각이다(`NOT_PUBLISHED`·`NOT_ELIGIBLE`·`BEFORE_CHECK_IN`은 `null`). 화면은 "마지막 갱신"으로 보여 준다(DEC-043).
 - `group.leaders`는 이름만이고 0–1개다(조장 1명, #343). 철회한 조장은 빠진다. `group.deputies`(DEC-112)는 부조장으로 같은 모양이다.
 - `leader`는 공개본에서 내가 그 조의 조장인지다.
-- `rosterVisible`은 이 응답을 받는 사람이 조원 명단을 보는지다. 조장이면 늘 `true`, 일반 조원은 행사 스위치 [`groupRosterVisibleToMembers`](#get-apiv1operatoreventseventidparticipant-settings) 값이다. `ASSIGNED`가 아니면 `false`다.
+- `rosterVisible`은 이 응답을 받는 사람이 조원 명단을 보는지다. 조장·부조장이면 늘 `true`, 일반 조원은 행사 스위치 [`groupRosterVisibleToMembers`](#get-apiv1operatoreventseventidparticipant-settings) 값이다. `ASSIGNED`가 아니면 `false`다.
 - `members`는 `rosterVisible`이 `true`일 때 그 조의 활성 조원(나 포함)을 공개본의 운영자 순서로 담고, 아니면 `null`이다. 항목은 **`name`·`cohort`·`gender`·`leader`·`deputy`·`me`만** 있다. 참가자 id·전화·답·도착·칸·방은 없다.
   - `cohort`는 `COHORT` 답(앞뒤 공백 자름)이고, 또래 질문이 꺼졌거나 답이 없으면 `null`이다.
   - `gender`는 `GENDER` 답의 지금 보기 문구다. 성별 질문이 없거나 꺼진 행사, 답이 없는 사람, 고른 보기가 숨겨진 경우(DEC-073 §6)는 `null`이다. 화면은 빈칸으로 둔다.
-- `leaderView`는 `leader`가 `true`일 때만 있고 그 밖에는 `null`이다.
+- `leaderView`는 공개본에서 그 조의 조장이나 부조장(DEC-143)일 때만 있고 그 밖에는 `null`이다.
   - `activeCount`·`checkedInCount`: 조의 활성 조원 수(조장 포함)와 그중 지금 `CHECKED_IN`인 수.
   - `slots`: 편성판 `slots`와 같은 칸 정의(`MealSlots`). 신청서 설정이 없으면 `null`이고 그때 `attendance.slotIds`도 `null`이다.
-  - `members[]`: 공개본의 운영자 순서. `deputy`는 부조장 표시다(DEC-112). 부조장은 표시뿐이라 `leaderView`·조원 상세를 받지 않는다. `checkIn`은 [체크인](#get-apiv1participantcheck-in)의 `checkedIn`·`checkedInAt`과 같은 뜻이다(취소된 체크인은 `false`·`null`).
+  - `members[]`: 공개본의 운영자 순서. `deputy`는 부조장 표시다(DEC-112). 부조장도 `leaderView`·조원 상세를 받는다(DEC-143). `me`는 이 응답을 읽는 사람(조장 또는 부조장)이다. `checkIn`은 [체크인](#get-apiv1participantcheck-in)의 `checkedIn`·`checkedInAt`과 같은 뜻이다(취소된 체크인은 `false`·`null`).
   - `attendance.type`은 편성판 `attendance`와 같다(`FULL`·`PARTIAL`·`WORSHIP_ONLY`, 질문이 없으면 `FULL`). `arrivalSlotId`·`departureSlotId`는 `RANGE`(DEC-074)의 `PARTIAL`일 때만 답의 칸 id이고(답이 없으면 그쪽만 `null`) 그 밖에는 `null`이다. `slotIds`는 편성판 `slotIds`와 같은 규칙이다(`null`은 모름).
   - `attendance.lodgingNights`는 그 사람이 자는 밤 번호(1부터, 밤 `n`은 `n`일째 저녁)다. 신청 집계의 숙박 행과 같은 함수(`MealSlots.lodgingNights`, DEC-085 §6)로 계산한다: 전체 참석은 모든 밤, 집회만은 없음, `NO_LODGING`을 고른 사람은 없음, `RANGE`의 부분 참석은 도착·출발 칸 사이의 밤, 그 밖의 부분 참석은 `LODGING` 답(답이 없으면 없음). 신청서에 기간이 없거나, 부분 참석인데 `LODGING` 질문이 꺼졌거나 도착·출발 답이 모자라면 `null`(모름)이다. 숙박하지 않으면 `[]`다.
   - `room`은 **가장 최근 숙소 공개본**에서 그 조원의 방 `{ "name", "locationNote" }`이다(DEC-085 §10, #457). 숙소 공개 전이거나 공개본에 방이 없으면 `null`이다. `roomRosterScope`와 상관없이 보이고, 작업본·방 id·같은 방 사람·정원은 없다. 숙소 공개는 `updates.group`이 아니라 `updates.rooms`를 올리므로 조장 화면은 `updates.rooms`가 바뀌어도 이 응답을 다시 읽는다.
@@ -5361,6 +5380,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
   "nextSlotId": "opt_d1_dinner",
   "submitted": 62,
   "checkedIn": 41,
+  "allergy": 3,
   "unknown": { "count": 2, "arrived": 1 },
   "days": [
     {
@@ -5383,6 +5403,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 - **시각:** `startTime`은 일정표 작업본에서 그 `slotId`를 가진 항목의 시작 시각이고(`timeFromSchedule: true`), 없으면 기본 시각(아침 `08:00`, 점심 `12:00`, 저녁 `18:00`, 집회 `19:30`)이다. 시각의 출처는 일정표 하나다(DEC-090 §3): 설정을 저장하면 칸마다 항목이 저절로 생기므로([식사·집회 칸](#식사집회-칸)) 보통 `timeFromSchedule: true`이고, 운영자가 일정표에서 저녁을 `18:30`으로 고치면 여기도 `18:30`이다. `false`(기본 시각)는 운영자가 그 칸의 항목을 지웠거나 연결을 끊었을 때다. 응답 모양은 같다. 행사 시간대(`timeZone`, 기본 Asia/Seoul, DEC-131) 기준이다. 칸은 시작 1시간 뒤에 `passed: true`가 된다. 지나지 않은 첫 칸(집회 포함)이 지금 칸이고, `nextSlotId`는 지금 칸이거나 그 뒤인 첫 식사 칸이다. 모두 지났으면 `null`이다. `asOf`는 서버가 계산한 시각이다.
 - **칸의 숫자:** 그 칸에 참석하는 사람(`planned`)을 나눈다. 도착했으면 `arrived`. 안 왔고 그 칸의 도착 예정 칸(그 칸을 포함하는 연속 참석 칸 묶음의 첫 칸, `ArrivalSlots.dueSlot`)이 지금 칸이거나 그 뒤면 `coming`, 이미 지났으면 `missing`. `reflected` = `arrived` + `coming`(도착 반영 식수), `planned` = `arrived` + `coming` + `missing`이다.
 - **떠남 (#964, DEC-117 §7, 2026-12-10 사용자 결정).** 도착한 사람에게 [떠남](#떠남) 기록이 있으면, **떠남 기록 시각 이후에 시작하는 칸**(시작 시각 ≥ 떠남 시각, 시작 시각은 위와 같이 일정표 작업본 또는 기본 시각)에서 그 사람을 `arrived`에서 뺀다. `planned`는 그대로(신청 기준)라서 그 칸은 `planned` = `arrived` + `coming` + `missing` + (떠난 사람)이다. 떠난 사람 수는 따로 주지 않는다(화면에 새 숫자 없음). 떠남을 취소하면 다시 `arrived`에 든다. 체크인 명단의 도착 상태(`arrival`)는 바뀌지 않는다(떠난 사람은 `ARRIVED`).
+- **`allergy`**(더하기만): 알레르기 답이 있는 신청 수다. 라벨에 `알레르기`가 든, 켜 둔 글 질문(짧은 글·긴 글)의 답을 보고, 비었거나 "없음"·"해당 없음"·"X"·"-" 같은 답은 세지 않는다. 신청서에 그런 질문이 없으면 `0`이고, 설정이 없거나 식사 칸이 없어도 센다. 사람은 알려 주지 않고 수만 준다. 누구인지는 체크인 명단 `allergy`에 있다.
 - **`unknown`:** 참석 칸을 모르는 신청(답 없음·꺼진 질문·거꾸로 된 범위). 어느 칸에도 세지 않는다(신청 집계 `meals.unanswered`와 같은 수). `arrived`는 그중 도착한 수다.
 - 주방에 보낼 글을 복사하는 기능(DEC-089 §9)은 만들었다가 사용자 결정으로 뺐다(2026-11-25). 응답은 바뀌지 않았다.
 - 화면(2026-11-25부터)은 식사마다 `planned`(예정)·`arrived`(도착)와 `passed`(지난 식사에만 "식사 완료"), 그리고 `nextSlotId`·`label`·`startTime`만 쓴다. `coming`·`missing`·`reflected`·`timeFromSchedule`·`unknown`·`submitted`·`checkedIn`은 응답에 남아 있고 E4(`missing`과 "왔어야 함"이 같은 수)와 시험이 쓴다.

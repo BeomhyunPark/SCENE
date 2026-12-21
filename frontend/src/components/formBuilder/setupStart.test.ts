@@ -78,6 +78,15 @@ describe("event kinds (#1297)", () => {
     expect(setup.schedule[0]).toEqual({ breakfast: true, lunch: true, dinner: true, worship: false });
   });
 
+  it("asks 구분 on children's events only, so 교사 apply without the 보호자 questions (#1303)", () => {
+    for (const eventType of ["BIBLE_SCHOOL", "CAMP"] as const) {
+      expect(initialSetup(null, 3, { eventType, features: on() }).roles).toBe(true);
+    }
+    for (const eventType of ["RETREAT", "VISION_TRIP", "OUTREACH", "WORKSHOP", "OTHER", null] as const) {
+      expect(initialSetup(null, 3, { eventType, features: on() })).not.toHaveProperty("roles");
+    }
+  });
+
   it("leaves a saved setup alone", () => {
     const saved = { ...RETREAT_START, generatedFor: { startDate: "2027-07-23", endDate: "2027-07-25" } };
     expect(initialSetup(saved as never, 3, { eventType: "BIBLE_SCHOOL", features: on() })).toMatchObject(RETREAT_START);

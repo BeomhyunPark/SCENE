@@ -62,9 +62,25 @@ public class OperatorEventCommandService {
   private static final int NAME_MAX = 200;
   private static final int PLACE_MAX = 200;
   private static final Set<String> CREATE_KEYS =
-      Set.of("name", "startDate", "endDate", "place", "eventType", "timeZone", "words");
+      Set.of(
+          "name",
+          "startDate",
+          "endDate",
+          "place",
+          "eventType",
+          "timeZone",
+          "checkInDaily",
+          "words");
   private static final Set<String> PATCH_KEYS =
-      Set.of("name", "startDate", "endDate", "place", "timeZone", "words", "confirmCheckInReset");
+      Set.of(
+          "name",
+          "startDate",
+          "endDate",
+          "place",
+          "timeZone",
+          "checkInDaily",
+          "words",
+          "confirmCheckInReset");
   private static final Set<String> WORD_KEYS = Set.of("cohort", "meeting", "group");
 
   private final OperatorAccess access;
@@ -144,6 +160,9 @@ public class OperatorEventCommandService {
     }
     if (eventUsers.saveOwner(spaceId, eventId, actorId) != 1) {
       throw new IllegalStateException("event owner was not stored");
+    }
+    if (parsed.checkInDaily()) {
+      events.updateCheckInDaily(spaceId, eventId, true);
     }
     // DEC-127 (#1186, changes DEC-120 §8): a new event starts with its skeleton menus and 준비 업무
     // on, whatever its type: preparing is where every event begins. Every other feature stays off
@@ -270,6 +289,9 @@ public class OperatorEventCommandService {
     }
     if (events.updateDetails(spaceId, eventId, name, start, end, place, timeZone) != 1) {
       throw new IllegalStateException("event details were not stored");
+    }
+    if (parsed.checkInDaily() != null && parsed.checkInDaily() != current.checkInDaily()) {
+      events.updateCheckInDaily(spaceId, eventId, parsed.checkInDaily());
     }
     if (!words.equals(wordsBefore)) {
       if (events.updateWords(spaceId, eventId, words) != 1) {
@@ -399,6 +421,7 @@ public class OperatorEventCommandService {
         profile.spaceName(),
         EventFeatureRepository.keys(features.find(profile.spaceId(), profile.eventId())),
         profile.zone().getId(),
+        profile.checkInDaily(),
         profile.words());
   }
 
@@ -434,6 +457,7 @@ public class OperatorEventCommandService {
         endDate,
         parseEventType(body.get("eventType")),
         body.has("timeZone") ? parseTimeZone(body.get("timeZone")) : EventZone.DEFAULT_ID,
+        Boolean.TRUE.equals(parseCheckInDaily(body.get("checkInDaily"))),
         body.has("words")
             ? parseWords(body.get("words")).over(EventWords.DEFAULT)
             : EventWords.DEFAULT);
@@ -549,7 +573,22 @@ public class OperatorEventCommandService {
       LocalDate endDate,
       EventType eventType,
       String timeZone,
+      boolean checkInDaily,
       EventWords words) {}
+
+  /**
+   * 날마다 도착·귀가 (#1305): a boolean, or absent (null). The screen sends true for a 성경학교; the server
+   * stores what it is sent and never reads the type for it (DEC-003).
+   */
+  private static Boolean parseCheckInDaily(JsonNode node) {
+    if (node == null) {
+      return null;
+    }
+    if (!node.isBoolean()) {
+      throw field("checkInDaily");
+    }
+    return node.booleanValue();
+  }
 
   /**
    * Patch body: at least one of {@code name}, {@code place}, {@code timeZone} (an IANA region id,
@@ -577,6 +616,7 @@ public class OperatorEventCommandService {
         && !body.has("endDate")
         && !body.has("place")
         && !body.has("timeZone")
+        && !body.has("checkInDaily")
         && !body.has("words")) {
       throw field("name");
     }
@@ -596,9 +636,18 @@ public class OperatorEventCommandService {
     boolean hasPlace = body.has("place");
     String place = hasPlace ? parsePlace(body.get("place")) : null;
     String timeZone = body.has("timeZone") ? parseTimeZone(body.get("timeZone")) : null;
+    Boolean checkInDaily = parseCheckInDaily(body.get("checkInDaily"));
     WordsPatch words = body.has("words") ? parseWords(body.get("words")) : null;
     return new ParsedPatch(
-        name, startDate, endDate, hasPlace, place, timeZone, words, confirmCheckInReset);
+        name,
+        startDate,
+        endDate,
+        hasPlace,
+        place,
+        timeZone,
+        checkInDaily,
+        words,
+        confirmCheckInReset);
   }
 
   private record ParsedPatch(
@@ -608,6 +657,7 @@ public class OperatorEventCommandService {
       boolean hasPlace,
       String place,
       String timeZone,
+      Boolean checkInDaily,
       WordsPatch words,
       boolean confirmCheckInReset) {}
 

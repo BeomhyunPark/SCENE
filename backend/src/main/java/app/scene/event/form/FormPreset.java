@@ -30,6 +30,7 @@ public final class FormPreset {
   /** Every preset key in the order the questions are asked. */
   public static final List<String> ORDER =
       List.of(
+          "ROLE",
           "GENDER",
           "MIDDLE_GROUP",
           "CELL",
@@ -76,6 +77,15 @@ public final class FormPreset {
    * it.
    */
   public static final String NEWCOMER = "opt_newcomer";
+
+  /**
+   * The two options of {@code ROLE} (#1303): someone the event is for, or a 교사·스태프 who runs it.
+   * Hand-made questions for the first (보호자, 학년) point at {@link #ROLE_PARTICIPANT}. The ids stay
+   * when the operator rewords them.
+   */
+  public static final String ROLE_PARTICIPANT = "opt_participant";
+
+  public static final String ROLE_STAFF = "opt_staff";
 
   static final String NEWCOMER_LABEL = "새가족 (등반X)";
 
@@ -152,6 +162,14 @@ public final class FormPreset {
     int days = FormSetup.days(start, end);
     boolean attendance = setup.asksAttendance();
 
+    if (setup.roles()) {
+      ArrayNode options = NODES.arrayNode();
+      options.add(option(ROLE_PARTICIPANT, "참가자", null, false, null));
+      options.add(option(ROLE_STAFF, "교사·스태프", null, false, null));
+      out.add(
+          new Question(
+              "ROLE", "구분", null, AnswerType.SINGLE_CHOICE, true, single(options, true), null));
+    }
     if (setup.gender()) {
       ArrayNode options = NODES.arrayNode();
       options.add(option("opt_female", "여성", null, false, null));

@@ -1074,8 +1074,10 @@ describe("신청 기간 (DEC-095, #574)", () => {
     expect(within(menu).getAllByRole("separator")).toHaveLength(1);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "보호자" }));
     const list = await questionList();
-    expect(await list.findByText("비상 연락처")).toBeInTheDocument();
+    // The guardian's phone is the form's own 전화, asked once (#1298).
+    expect(await list.findByText("보호자 전화")).toBeInTheDocument();
     expect(list.getByText("보호자 이름")).toBeInTheDocument();
+    expect(list.queryByText("비상 연락처")).not.toBeInTheDocument();
     expect(list.getByText("보호자 관계")).toBeInTheDocument();
     // They are ordinary questions: the operator can delete them from the editor.
     fireEvent.click(list.getByRole("button", { name: "보호자 이름 수정" }));
@@ -1085,15 +1087,52 @@ describe("신청 기간 (DEC-095, #574)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "질문 묶음 추가" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "질문 묶음 추가" }));
     expect(screen.getByRole("menuitem", { name: "보호자" })).toBeDisabled();
-    // 해외 shares 비상 연락처 with 보호자: only the passport questions are added.
     fireEvent.click(screen.getByRole("menuitem", { name: "해외" }));
     expect(await list.findByText("여권 만료일")).toBeInTheDocument();
     const detail = await getForm(school.eventId, created.formId);
     const labels = detail.fields.map((field) => field.label);
     expect(labels.filter((label) => label === "비상 연락처")).toHaveLength(1);
-    expect(labels.slice(3)).toEqual(["보호자 이름", "보호자 관계", "비상 연락처", "여권 영문 이름", "여권 만료일"]);
+    expect(labels[1]).toBe("보호자 전화");
+    expect(labels.slice(3)).toEqual(["보호자 이름", "보호자 관계", "보호자로서 아이의 개인정보 수집·이용에 동의해요", "여권 영문 이름", "여권 만료일", "비상 연락처"]);
     const phone = detail.fields.find((field) => field.label === "비상 연락처")!;
     expect(phone).toMatchObject({ kind: "CUSTOM", answerType: "SHORT_TEXT", required: true, config: { format: "PHONE" } });
+  });
+
+  it("asks 구분 on a 성경학교 and keeps the 보호자 questions for 참가자 only (#1303)", async () => {
+    await login({ userId: localUsers[0].userId });
+    const school = await createEvent(localSpace.spaceId, {
+      name: "유치부 성경학교",
+      startDate: "2027-07-20",
+      endDate: "2027-07-22",
+      eventType: "BIBLE_SCHOOL",
+    });
+    const created = await createForm(school.eventId);
+    renderSetup(school.eventId);
+    // A bundle added before the setup: 구분 narrows it once the questions are made.
+    fireEvent.click(await screen.findByRole("button", { name: "질문 묶음 추가" }, { timeout: 4000 }));
+    fireEvent.click(within(screen.getByRole("menu", { name: "질문 묶음 추가" })).getByRole("menuitem", { name: "보호자" }));
+    expect(await (await questionList()).findByText("보호자 이름")).toBeInTheDocument();
+    expect(await screen.findByRole("checkbox", { name: "참가자·교사 구분" })).toBeChecked();
+    // The bundle also rewords 전화 as 보호자 전화 (#1298): wait until that is saved too.
+    await waitFor(() => expect(screen.getByRole("button", { name: "질문 만들기" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "질문 만들기" }));
+    await waitFor(async () => {
+      const fields = (await getForm(school.eventId, created.formId)).fields;
+      const role = fields.find((field) => field.presetKey === "ROLE")!;
+      expect(fields.find((field) => field.label === "보호자 이름")?.showWhen).toEqual({ fieldId: role.fieldId, optionIds: ["opt_participant"] });
+    });
+    const fields = (await getForm(school.eventId, created.formId)).fields;
+    // The guardian's phone is the form's own 전화 (#1298): asked of everyone, never narrowed.
+    expect(fields.find((field) => field.label === "보호자 전화")?.showWhen).toBeNull();
+    // 아이 정보 added after: 나이·학년 and 사진 동의 for 참가자, 알레르기 and its 건강 정보 동의 for everyone.
+    await waitFor(() => expect(screen.getByRole("button", { name: "질문 묶음 추가" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "질문 묶음 추가" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "아이 정보" }));
+    expect(await (await questionList()).findByText("나이·학년")).toBeInTheDocument();
+    const after = (await getForm(school.eventId, created.formId)).fields;
+    expect(after.find((field) => field.label === "나이·학년")?.showWhen).not.toBeNull();
+    expect(after.find((field) => field.label === "알레르기·복용약")?.showWhen).toBeNull();
+    expect(after.find((field) => field.label === "건강 정보 수집·이용에 동의해요")?.showWhen).toBeNull();
   });
 
   it("lists every bundle without a divider when none fits the event type", async () => {

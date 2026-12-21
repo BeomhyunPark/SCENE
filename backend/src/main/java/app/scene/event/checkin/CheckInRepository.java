@@ -37,7 +37,13 @@ public class CheckInRepository {
    * set.
    */
   public List<UUID> checkedInIds(UUID spaceId, UUID eventId, UUID participantId) {
-    return checkIns.findCheckedInIds(CheckInParam.of(spaceId, eventId).participant(participantId));
+    return checkedInIds(spaceId, eventId, participantId, null);
+  }
+
+  /** The same, checked in today only for a daily event (#1305, {@link CheckInDay#since}). */
+  public List<UUID> checkedInIds(UUID spaceId, UUID eventId, UUID participantId, Instant since) {
+    return checkIns.findCheckedInIds(
+        CheckInParam.of(spaceId, eventId).participant(participantId).since(since));
   }
 
   public Optional<CheckIn> find(UUID spaceId, UUID eventId, UUID checkInId) {
@@ -66,11 +72,24 @@ public class CheckInRepository {
             .actor(actorId, at));
   }
 
-  /** Returns false when the row is not CANCELLED. */
+  /**
+   * Returns false when the row is not CANCELLED, or for a daily event (#1305) not from an earlier
+   * day ({@code since}).
+   */
   public boolean markCheckedIn(
-      UUID spaceId, UUID eventId, UUID checkInId, String method, UUID actorId, Instant at) {
+      UUID spaceId,
+      UUID eventId,
+      UUID checkInId,
+      String method,
+      UUID actorId,
+      Instant at,
+      Instant since) {
     return checkIns.updateCheckedIn(
-            CheckInParam.of(spaceId, eventId).checkIn(checkInId).method(method).actor(actorId, at))
+            CheckInParam.of(spaceId, eventId)
+                .checkIn(checkInId)
+                .method(method)
+                .actor(actorId, at)
+                .since(since))
         == 1;
   }
 
@@ -104,26 +123,40 @@ public class CheckInRepository {
             .actor(actorId, at));
   }
 
-  public CheckInCounts counts(UUID spaceId, UUID eventId) {
-    return checkIns.counts(CheckInParam.of(spaceId, eventId));
+  /** {@code since} (#1305) counts today's arrivals only, for a daily event; null for any. */
+  public CheckInCounts counts(UUID spaceId, UUID eventId, Instant since) {
+    return checkIns.counts(CheckInParam.of(spaceId, eventId).since(since));
   }
 
-  public long countRoster(UUID spaceId, UUID eventId, String q, boolean phone, Boolean checkedIn) {
-    return checkIns.countRoster(CheckInParam.of(spaceId, eventId).search(q, phone, checkedIn));
+  public long countRoster(
+      UUID spaceId, UUID eventId, String q, boolean phone, Boolean checkedIn, Instant since) {
+    return checkIns.countRoster(
+        CheckInParam.of(spaceId, eventId).search(q, phone, checkedIn).since(since));
   }
 
+  /** For a daily event (#1305) a row of an earlier day reads as none. */
   public List<RosterRow> roster(
-      UUID spaceId, UUID eventId, String q, boolean phone, Boolean checkedIn, PageRequest request) {
+      UUID spaceId,
+      UUID eventId,
+      String q,
+      boolean phone,
+      Boolean checkedIn,
+      Instant since,
+      PageRequest request) {
     return checkIns.findRoster(
-        CheckInParam.of(spaceId, eventId).search(q, phone, checkedIn).page(page(request)));
+        CheckInParam.of(spaceId, eventId)
+            .search(q, phone, checkedIn)
+            .since(since)
+            .page(page(request)));
   }
 
   /** Every matching roster row in roster order, for a filter the database cannot apply. */
   public List<RosterRow> rosterAll(
-      UUID spaceId, UUID eventId, String q, boolean phone, Boolean checkedIn) {
+      UUID spaceId, UUID eventId, String q, boolean phone, Boolean checkedIn, Instant since) {
     return checkIns.findRoster(
         CheckInParam.of(spaceId, eventId)
             .search(q, phone, checkedIn)
+            .since(since)
             .page(PageParam.of(0, Integer.MAX_VALUE, ROSTER_ORDER)));
   }
 

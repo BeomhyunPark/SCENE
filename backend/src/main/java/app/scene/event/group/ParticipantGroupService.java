@@ -4,6 +4,7 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.event.application.MemberApplicationReader;
 import app.scene.event.application.MemberApplicationReader.MemberApplication;
+import app.scene.event.checkin.CheckInToday;
 import app.scene.event.checkin.Departure;
 import app.scene.event.checkin.DepartureRepository;
 import app.scene.event.checkin.PlacementReveal;
@@ -67,6 +68,7 @@ public class ParticipantGroupService {
   private final PublishedRooms rooms;
   private final PlacementReveal reveal;
   private final DepartureRepository departures;
+  private final CheckInToday today;
   private final JsonMapper json;
 
   public ParticipantGroupService(
@@ -78,6 +80,7 @@ public class ParticipantGroupService {
       PublishedRooms rooms,
       PlacementReveal reveal,
       DepartureRepository departures,
+      CheckInToday today,
       JsonMapper json) {
     this.groups = groups;
     this.board = board;
@@ -87,6 +90,7 @@ public class ParticipantGroupService {
     this.rooms = rooms;
     this.reveal = reveal;
     this.departures = departures;
+    this.today = today;
     this.json = json;
   }
 
@@ -101,7 +105,7 @@ public class ParticipantGroupService {
     Optional<Publication> latest = groups.latestPublication(spaceId, eventId);
     Placement mine = latest.map(p -> p.snapshot().placements().get(selfId)).orElse(null);
     boolean checkedIn = reveal.checkedIn(spaceId, eventId, selfId);
-    if (!PlacementReveal.seesGroup(checkedIn, mine != null && mine.leader())) {
+    if (!PlacementReveal.seesGroup(checkedIn, mine != null && leads(mine))) {
       return ParticipantGroup.empty(ParticipantGroup.BEFORE_CHECK_IN, null);
     }
     if (latest.isEmpty()) {
@@ -123,7 +127,7 @@ public class ParticipantGroupService {
         deputies.add(new LeaderName(member.row().name()));
       }
     }
-    boolean rosterVisible = mine.leader() || settings.groupRosterVisibleToMembers(spaceId, eventId);
+    boolean rosterVisible = leads(mine) || settings.groupRosterVisibleToMembers(spaceId, eventId);
     List<Mate> mates = null;
     if (rosterVisible) {
       mates = new ArrayList<>();
@@ -139,8 +143,8 @@ public class ParticipantGroupService {
       }
     }
     LeaderView leaderView =
-        mine.leader()
-            ? leaderView(spaceId, eventId, members, PlacementReveal.seesRoom(checkedIn))
+        leads(mine)
+            ? leaderView(spaceId, eventId, selfId, members, PlacementReveal.seesRoom(checkedIn))
             : null;
     return new ParticipantGroup(
         ParticipantGroup.ASSIGNED,
@@ -172,7 +176,7 @@ public class ParticipantGroupService {
     Placement mine = placements.get(self.participantId());
     Placement theirs = placements.get(targetId);
     if (mine == null
-        || !mine.leader()
+        || !leads(mine)
         || theirs == null
         || !theirs.group().groupId().equals(mine.group().groupId())) {
       throw notFound();
@@ -243,6 +247,14 @@ public class ParticipantGroupService {
 
   private record Member(MemberRow row, boolean leader, boolean deputy) {}
 
+  /**
+   * The 조장 and, since #1303, the 부조장: a 반 often has two 교사, and both look after the same members.
+   * Both get the leader screen and member detail, and see their group before check-in.
+   */
+  static boolean leads(Placement placement) {
+    return placement.leader() || placement.deputy();
+  }
+
   /** Active members of the placement's group in the publication's (operator's) order. */
   private List<Member> activeMembers(UUID spaceId, UUID eventId, Placement placement) {
     List<UUID> ids = new ArrayList<>();
@@ -265,13 +277,14 @@ public class ParticipantGroupService {
 
   /** {@code roomsVisible} false (the leader has not checked in) leaves every member's room null. */
   private LeaderView leaderView(
-      UUID spaceId, UUID eventId, List<Member> members, boolean roomsVisible) {
+      UUID spaceId, UUID eventId, UUID selfId, List<Member> members, boolean roomsVisible) {
     JsonNode setup = board.setup(spaceId, eventId);
     List<MealSlots.Day> days = board.slotDays(spaceId, eventId, setup);
     List<LeaderMember> out = new ArrayList<>();
     PublishedRooms.Placements placements = roomsVisible ? rooms.placements(spaceId, eventId) : null;
     long checkedIn = 0;
-    Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId);
+    Map<UUID, Departure> departed =
+        departures.byParticipant(spaceId, eventId, today.since(spaceId, eventId));
     for (Member member : members) {
       MemberRow row = member.row();
       if (row.checkedIn()) {
@@ -288,7 +301,8 @@ public class ParticipantGroupService {
               checkIn(row, departed.get(row.participantId())),
               attendance(row, setup, days),
               placements == null ? null : room(placements.of(row.participantId())),
-              revisedAt(row)));
+              revisedAt(row),
+              row.participantId().equals(selfId)));
     }
     return new LeaderView(members.size(), checkedIn, GroupService.slots(days), out);
   }

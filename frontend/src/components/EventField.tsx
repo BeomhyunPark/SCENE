@@ -402,6 +402,8 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         <header className="event-field__head">
           <div className="event-field__titles">
             {context ? <p className="event-field__context">{context}</p> : null}
+            {/* 날마다 도착·귀가 (#1305): every count below is this day's. */}
+            {summary.data?.day ? <p className="event-field__day">{monthDay(summary.data.day)}</p> : null}
           </div>
           {/* 전날 인쇄본 (J11 #960): the one entry to the print sheets. */}
           <ButtonLink variant="secondary" size={32} to={`${eventHref}/print`}>
@@ -1078,6 +1080,8 @@ function failureCopy(error: unknown, name: string): string {
     }
     if (error.extensions.reason === "NOT_CHECKED_IN") return `${name} 님은 아직 도착 체크인 전이에요.`;
     if (error.extensions.reason === "DEPARTED") return `${name} 님의 귀가를 먼저 취소해 주세요.`;
+    // 날마다 (#1305): the screen stayed open past midnight on an earlier day's record.
+    if (error.extensions.reason === "OTHER_DAY") return "지난 날 기록은 취소할 수 없어요.";
     const reason = error.extensions.reason;
     if (reason === "BEFORE_START_DATE" || reason === "NO_START_DATE" || reason === "AFTER_END_DATE") {
       return dateBlockCopy(reason, error.extensions.startDate);

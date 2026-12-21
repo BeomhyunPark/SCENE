@@ -137,6 +137,9 @@ export const eventHandlers = [
     if ("timeZone" in body && !isTimeZoneId(body.timeZone)) {
       return problem(400, "VALIDATION_FAILED", { errors: [{ field: "timeZone" }] });
     }
+    if ("checkInDaily" in body && typeof body.checkInDaily !== "boolean") {
+      return problem(400, "VALIDATION_FAILED", { errors: [{ field: "checkInDaily" }] });
+    }
     const words = "words" in body ? wordsError(body.words) : null;
     if (words) return problem(400, "VALIDATION_FAILED", { errors: [{ field: words }] });
     const event = {
@@ -150,6 +153,7 @@ export const eventHandlers = [
       place: stringOrNull(body.place),
       eventType: isEventType(body.eventType) ? body.eventType : null,
       timeZone: isTimeZoneId(body.timeZone) ? body.timeZone : "Asia/Seoul",
+      checkInDaily: body.checkInDaily === true,
       // #1302: the words the screen proposed; left out, 또래·집회·조.
       words: parseWordKeys(body.words),
     };
@@ -286,7 +290,7 @@ export const eventHandlers = [
     if (!perms.effective.includes("EVENT_UPDATE")) return problem(403, "FORBIDDEN");
     const fieldError = (field: string) => problem(400, "VALIDATION_FAILED", { errors: [{ field }] });
     if (!isRecord(body) || Object.keys(body).length === 0) return fieldError("name");
-    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "place", "timeZone", "words", "confirmCheckInReset"].includes(key));
+    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "place", "timeZone", "checkInDaily", "words", "confirmCheckInReset"].includes(key));
     if (unknown) return fieldError(unknown);
     if ("confirmCheckInReset" in body && body.confirmCheckInReset !== null && typeof body.confirmCheckInReset !== "boolean") {
       return fieldError("confirmCheckInReset");
@@ -304,6 +308,7 @@ export const eventHandlers = [
       return fieldError("place");
     }
     if ("timeZone" in body && !isTimeZoneId(body.timeZone)) return fieldError("timeZone");
+    if ("checkInDaily" in body && typeof body.checkInDaily !== "boolean") return fieldError("checkInDaily");
     const timeZone = isTimeZoneId(body.timeZone) ? body.timeZone : eventZoneOf(event.eventId);
     const badWords = "words" in body ? wordsError(body.words) : null;
     if (badWords) return fieldError(badWords);
@@ -333,6 +338,7 @@ export const eventHandlers = [
     event.startDate = startDate;
     event.endDate = endDate;
     event.timeZone = timeZone;
+    if (typeof body.checkInDaily === "boolean") event.checkInDaily = body.checkInDaily;
     event.words = words;
     if (words.cohort !== wordsBefore.cohort) followCohortWord(event.eventId);
     if (words.group !== wordsBefore.group) followGroupWord(event.eventId, wordsBefore.group, words.group);
@@ -411,6 +417,7 @@ function toDetail(event: StoredEvent) {
     spaceName: spaceNameOf(event.spaceId),
     features: featuresOf(event.eventId),
     timeZone: eventZoneOf(event.eventId),
+    checkInDaily: Boolean(event.checkInDaily),
     words: parseWordKeys(event.words),
   };
 }

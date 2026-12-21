@@ -1,4 +1,4 @@
-import { ANY, EMPTY_FILTERS, filterOptions, type AssignmentFilter, type GroupFilters } from "./groupBoardView";
+import { ANY, EMPTY_FILTERS, filterOptions, type AskedFilters, type AssignmentFilter, type GroupFilters } from "./groupBoardView";
 import { AnswerSelect, FilterSelect } from "./BoardParts";
 import { Button } from "./Button";
 import { useSay } from "./eventWordsContext";
@@ -7,7 +7,9 @@ export function Filters({
   filters,
   options,
   onChange,
+  asked = { middleGroup: true, cell: true, newcomer: true },
 }: {
+  asked?: AskedFilters;
   filters: GroupFilters;
   options: ReturnType<typeof filterOptions>;
   onChange: (filters: GroupFilters) => void;
@@ -51,14 +53,20 @@ export function Filters({
         options={options.attendance}
         onChange={(attendance) => set({ attendance })}
       />
-      <AnswerSelect
-        label="중그룹"
-        value={filters.middleGroup}
-        options={options.middleGroup}
-        onChange={(middleGroup) => set({ middleGroup })}
-      />
-      <AnswerSelect label="셀" value={filters.cell} options={options.cell} onChange={(cell) => set({ cell })} />
-      <AnswerSelect label="새가족" value={filters.newcomer} options={options.newcomer} onChange={(newcomer) => set({ newcomer })} />
+      {asked.middleGroup ? (
+        <AnswerSelect
+          label="중그룹"
+          value={filters.middleGroup}
+          options={options.middleGroup}
+          onChange={(middleGroup) => set({ middleGroup })}
+        />
+      ) : null}
+      {asked.cell ? (
+        <AnswerSelect label="셀" value={filters.cell} options={options.cell} onChange={(cell) => set({ cell })} />
+      ) : null}
+      {asked.newcomer ? (
+        <AnswerSelect label="새가족" value={filters.newcomer} options={options.newcomer} onChange={(newcomer) => set({ newcomer })} />
+      ) : null}
       {active ? (
         <Button type="button" variant="tertiary" size={40} onClick={() => onChange(EMPTY_FILTERS)}>
           초기화

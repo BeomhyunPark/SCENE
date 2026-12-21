@@ -5,6 +5,7 @@ import app.scene.common.error.SceneException;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
 import app.scene.event.participant.ParticipantSelf;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,16 +28,19 @@ public class ParticipantCheckInService {
   private final CheckInRepository checkIns;
   private final CheckInCodes codes;
   private final DepartureRepository departures;
+  private final Clock clock;
 
   public ParticipantCheckInService(
       EventRepository events,
       CheckInRepository checkIns,
       CheckInCodes codes,
-      DepartureRepository departures) {
+      DepartureRepository departures,
+      Clock clock) {
     this.events = events;
     this.checkIns = checkIns;
     this.codes = codes;
     this.departures = departures;
+    this.clock = clock;
   }
 
   @Transactional(readOnly = true)
@@ -49,10 +53,12 @@ public class ParticipantCheckInService {
         checkIns
             .findTarget(spaceId, eventId, participantId)
             .orElseThrow(ParticipantCheckInService::missing);
+    // 날마다 (#1305): a daily event shows today's arrival and departure only.
+    Instant since = CheckInDay.since(event, clock.instant());
     Optional<CheckIn> row = checkIns.findByParticipant(spaceId, eventId, participantId);
-    boolean checkedIn = row.map(CheckIn::checkedIn).orElse(false);
+    boolean checkedIn = row.map(checkIn -> checkIn.checkedInSince(since)).orElse(false);
     Instant checkedInAt = checkedIn ? row.get().checkedInAt() : null;
-    Instant departedAt = departedAt(departures, spaceId, eventId, participantId);
+    Instant departedAt = departedAt(departures, spaceId, eventId, participantId, since);
 
     String status = status(event.lifecycleStatus(), target.submitted());
     if (!ParticipantCheckIn.AVAILABLE.equals(status)) {
@@ -63,12 +69,19 @@ public class ParticipantCheckInService {
     return new ParticipantCheckIn(status, code, checkedIn, checkedInAt, departedAt);
   }
 
-  /** The 귀가 time while the participant's departure row is {@code DEPARTED}, otherwise null. */
+  /**
+   * The 귀가 time while the participant's departure row is {@code DEPARTED}, otherwise null; today's
+   * only for a daily event ({@code since}, #1305).
+   */
   static Instant departedAt(
-      DepartureRepository departures, UUID spaceId, UUID eventId, UUID participantId) {
+      DepartureRepository departures,
+      UUID spaceId,
+      UUID eventId,
+      UUID participantId,
+      Instant since) {
     return departures
         .findByParticipant(spaceId, eventId, participantId)
-        .filter(Departure::departed)
+        .filter(departure -> departure.departedSince(since))
         .map(Departure::departedAt)
         .orElse(null);
   }

@@ -1169,7 +1169,8 @@ public class GroupService {
                 new MealSlots.Answers(
                     tree(row.mealsAnswer()),
                     tree(row.arrivalAnswer()),
-                    tree(row.departureAnswer()))));
+                    tree(row.departureAnswer()))),
+        FormPreset.ROLE_STAFF.equals(row.roleOptionId()));
   }
 
   /**

@@ -44,6 +44,12 @@
   font: var(--scene-label-m);
 }
 
+/* One line above the meals: how many to ask the kitchen about. The names are on 현장 운영. */
+.meals__allergy {
+  color: var(--color-warning-fg);
+  font: var(--scene-label-m);
+}
+
 .meals__next {
   display: flex;
   flex-direction: column;

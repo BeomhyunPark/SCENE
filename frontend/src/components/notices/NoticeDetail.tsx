@@ -153,7 +153,7 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
       ? (pinnedList.data?.items ?? []).filter((item) => alert.pinned!.includes(item.noticeId))
       : [];
     // Managing the notice (고치기, and 고정·보관·지우기 in the ⋯ menu) sits next to the title; the one thing to
-    // do next with it (공유 문구 복사 once published, 발행 for a draft, 보관 해제 when archived) is the button below.
+    // do next with it (문구 복사 once published, 발행 for a draft, 보관 해제 when archived) is the button below.
     const menu: RowMenuItem[] = [];
     if (access.canWrite && current.status === "PUBLISHED") {
       menu.push({ label: current.pinned ? "고정 풀기" : "고정", onSelect: () => void run(current.pinned ? "unpin" : "pin", current) });
@@ -214,8 +214,7 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
             {/* D5: text for the group chat. Reading the notice is enough; it writes nothing. */}
             {shareable ? (
               <CopyButton
-                label="공유 문구 복사"
-                emphasis="primary"
+                label="문구 복사"
                 copy={noticeShareText(current, shareAddress ?? "")}
                 disabled={pending !== null || !shareAddress}
               />

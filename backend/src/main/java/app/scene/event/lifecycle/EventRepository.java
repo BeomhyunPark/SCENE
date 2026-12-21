@@ -169,6 +169,12 @@ public class EventRepository {
         EventDetailsUpdate.of(spaceId, eventId, name, startDate, endDate, place, timeZone));
   }
 
+  /** 날마다 도착·귀가 (#1305). */
+  @Transactional
+  public int updateCheckInDaily(UUID spaceId, UUID eventId, boolean checkInDaily) {
+    return events.updateCheckInDaily(spaceId, eventId, checkInDaily);
+  }
+
   public List<LifecycleTransitionRow> findTransitions(
       UUID spaceId, UUID eventId, PageRequest request, String orderByClause) {
     long offset = request.offset();

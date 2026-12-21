@@ -1,6 +1,6 @@
 import { localEvent, localUsers } from "./fixtures/seed";
 import { requireEventRead } from "./formStore";
-import { arrivalStandings } from "./mealCounts";
+import { allergyAnswers, arrivalStandings } from "./mealCounts";
 import { eventById } from "./operatorStore";
 import { checkInCandidates, kakaoFamily, kakaoOf, submittedApplicationIdOf } from "./participantStore";
 import { permissionsFor } from "./taskStore";
@@ -280,7 +280,15 @@ export function readSummary(eventId: string, actorId: string) {
       ).length,
       due: 0,
     },
+    // 날마다 (#1305): today in the event zone; the mock keeps one record per person.
+    day: event.checkInDaily ? seoulDay() : null,
   };
+}
+
+function seoulDay(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(
+    new Date(),
+  );
 }
 
 export function readRoster(eventId: string, actorId: string, url: URL) {
@@ -300,6 +308,7 @@ export function readRoster(eventId: string, actorId: string, url: URL) {
   const rawArrival = url.searchParams.get("arrival");
   if (rawArrival !== null && !ARRIVAL_STATUSES.includes(rawArrival)) return field("arrival");
   const standings = arrivalStandings(eventId);
+  const allergies = canWrite ? allergyAnswers(eventId) : new Map<string, string>();
   const page = Number(url.searchParams.get("page") ?? "0");
   const size = Number(url.searchParams.get("size") ?? "50");
   if (!Number.isInteger(page) || page < 0) return field("page");
@@ -342,6 +351,7 @@ export function readRoster(eventId: string, actorId: string, url: URL) {
         : null,
       arrival: standings.byParticipant.get(item.participantId) ?? null,
       departure: rosterDeparture(eventId, item.participantId),
+      allergy: allergies.get(item.participantId) ?? null,
     };
   });
   return {

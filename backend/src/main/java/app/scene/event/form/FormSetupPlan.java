@@ -15,6 +15,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -29,11 +30,14 @@ public final class FormSetupPlan {
   private final List<FieldDefinition> fields;
   private final Set<UUID> added;
   private final Set<UUID> removed;
+  private final Set<UUID> released;
 
-  private FormSetupPlan(List<FieldDefinition> fields, Set<UUID> added, Set<UUID> removed) {
+  private FormSetupPlan(
+      List<FieldDefinition> fields, Set<UUID> added, Set<UUID> removed, Set<UUID> released) {
     this.fields = fields;
     this.added = added;
     this.removed = removed;
+    this.released = released;
   }
 
   /** Every kept field in its new order, positions renumbered from 0. */
@@ -49,6 +53,14 @@ public final class FormSetupPlan {
   /** Stored field ids to delete. */
   public Set<UUID> removed() {
     return removed;
+  }
+
+  /**
+   * Hand-made questions whose condition on 구분 was dropped because 구분 was turned off (#1303): they
+   * are asked of everyone again, as before 구분 was on.
+   */
+  public Set<UUID> released() {
+    return released;
   }
 
   public static FormSetupPlan of(
@@ -72,6 +84,24 @@ public final class FormSetupPlan {
         fresh.add(created(question, ids.apply(question.key())));
       } else {
         next.put(existing.fieldId(), merged(existing, question, locked));
+      }
+    }
+
+    // #1303: 구분 turned off. A question asked only of 참가자 is asked of everyone again; with
+    // applications in, a stored condition cannot change.
+    Set<UUID> released = new HashSet<>();
+    FieldDefinition role = byKey.get(ROLE);
+    if (role != null && !wanted.contains(ROLE)) {
+      for (FieldDefinition field : current) {
+        JsonNode condition = field.showWhen();
+        if (field.isPreset() || !pointsAt(condition, role.fieldId())) {
+          continue;
+        }
+        if (locked) {
+          throw new SceneException(ErrorCode.FIELD_LOCKED);
+        }
+        next.put(field.fieldId(), field.withShowWhen(without(condition, role.fieldId())));
+        released.add(field.fieldId());
       }
     }
 
@@ -118,7 +148,38 @@ public final class FormSetupPlan {
         throw new SceneException(ErrorCode.CONFLICT);
       }
     }
-    return new FormSetupPlan(numbered, added, removable);
+    return new FormSetupPlan(numbered, added, removable, released);
+  }
+
+  private static final String ROLE = "ROLE";
+
+  private static boolean pointsAt(JsonNode condition, UUID target) {
+    for (JsonNode clause : FieldRules.clauses(condition)) {
+      if (target.toString().equals(clause.get("fieldId").asString())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** {@code condition} without its clauses on {@code target}: null when none is left. */
+  private static JsonNode without(JsonNode condition, UUID target) {
+    List<JsonNode> rest = new ArrayList<>();
+    for (JsonNode clause : FieldRules.clauses(condition)) {
+      if (!target.toString().equals(clause.get("fieldId").asString())) {
+        rest.add(clause);
+      }
+    }
+    if (rest.isEmpty()) {
+      return null;
+    }
+    if (rest.size() == 1) {
+      return rest.get(0);
+    }
+    ObjectNode out = JsonNodeFactory.instance.objectNode();
+    ArrayNode list = out.putArray("anyOf");
+    rest.forEach(list::add);
+    return out;
   }
 
   /** True when the operator left every generated text and the required switch as generated. */

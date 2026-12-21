@@ -22,6 +22,7 @@ function person(id: string, groupId: string | null, position: number | null, lea
     publishedLeader: false,
     publishedDeputy: false,
     slotIds: null,
+    staff: false,
   };
 }
 

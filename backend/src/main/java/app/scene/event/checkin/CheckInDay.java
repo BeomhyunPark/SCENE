@@ -1,6 +1,7 @@
 package app.scene.event.checkin;
 
 import app.scene.event.form.RegistrationWindow;
+import app.scene.event.lifecycle.EventRow;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -24,6 +25,29 @@ public final class CheckInDay {
   public static final String AFTER_END_DATE = "AFTER_END_DATE";
 
   private CheckInDay() {}
+
+  /**
+   * 날마다 도착·귀가 (#1305): for a daily event, the start of today in the event zone. An arrival or a
+   * departure recorded before it belongs to an earlier day, so it does not count today and the same
+   * current row takes today's record. Null for a whole-event one (수련회, an event without a type):
+   * every record counts as it always has.
+   */
+  public static Instant since(boolean daily, ZoneId zone, Instant now) {
+    if (!daily) {
+      return null;
+    }
+    return LocalDate.ofInstant(now, zone).atStartOfDay(zone).toInstant();
+  }
+
+  /** {@link #since(boolean, ZoneId, Instant)} of a stored event. */
+  public static Instant since(EventRow event, Instant now) {
+    return since(event.checkInDaily(), event.zone(), now);
+  }
+
+  /** Today's day in the event zone for a daily event, null for a whole-event one (#1305). */
+  public static LocalDate day(EventRow event, Instant now) {
+    return event.checkInDaily() ? LocalDate.ofInstant(now, event.zone()) : null;
+  }
 
   /**
    * Why an event refuses check-ins for its dates, or null. Only an ACTIVE event is judged here; the

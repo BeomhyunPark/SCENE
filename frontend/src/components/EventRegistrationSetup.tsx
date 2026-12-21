@@ -43,7 +43,15 @@ import { QuestionEditor } from "./formBuilder/QuestionEditor";
 import { SetupCard } from "./formBuilder/SetupCard";
 import { WordingEditor } from "./formBuilder/WordingEditor";
 import { enabledFeatures } from "../api/eventFeatures";
-import { bundlesFor, missingQuestions, type QuestionBundle } from "./formBuilder/questionBundles";
+import {
+  baseRewording,
+  bundleDone,
+  bundleInputs,
+  bundlesFor,
+  childQuestionsToNarrow,
+  participantsOnly,
+  type QuestionBundle,
+} from "./formBuilder/questionBundles";
 import { groupFields, type QuestionGroupKey } from "./formBuilder/questionGroups";
 import {
   TYPE_LABELS,
@@ -262,13 +270,15 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   /** A question bundle (DEC-129): its questions the form lacks, added one by one as custom questions. */
   async function addBundle(bundle: QuestionBundle) {
     if (!form.data) return;
-    const missing = missingQuestions(bundle, allFields);
-    if (missing.length === 0) return;
+    const missing = bundleInputs(bundle, allFields);
+    const base = baseRewording(bundle, allFields);
+    if (missing.length === 0 && !base) return;
     setBanner("");
     setFieldError("");
     setPending(true);
     try {
       for (const input of missing) remember(await addField(eventId, form.data.formId, input));
+      if (base) remember(await updateField(eventId, form.data.formId, base.fieldId, { label: base.label }));
     } catch (caught) {
       await afterFailure(caught);
     } finally {
@@ -282,7 +292,17 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     setSetupError("");
     setPending(true);
     try {
-      remember(await putSetup(eventId, form.data.formId, setup));
+      let detail = await putSetup(eventId, form.data.formId, setup);
+      remember(detail);
+      // 구분 just turned on (#1303): the 보호자·아이 questions already here are for 참가자 only. A form
+      // with applications keeps its conditions, so those stay asked of everyone.
+      const when = participantsOnly(detail.fields);
+      if (when && !detail.locked) {
+        for (const field of childQuestionsToNarrow(detail.fields)) {
+          detail = await updateField(eventId, detail.formId, field.fieldId, { showWhen: when });
+          remember(detail);
+        }
+      }
       // The made questions show in the list and the preview at once (#1253).
       setPanel(null);
     } catch (caught) {
@@ -694,7 +714,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                     trigger={{ className: "scene-button scene-button--secondary scene-button--size-32", content: "질문 묶음 추가" }}
                     items={[...bundles.fitting, ...bundles.others].map((bundle, index) => ({
                       label: bundle.name,
-                      disabled: missingQuestions(bundle, allFields).length === 0,
+                      disabled: bundleDone(bundle, allFields),
                       separated: bundles.fitting.length > 0 && index === bundles.fitting.length,
                       onSelect: () => void addBundle(bundle),
                     }))}

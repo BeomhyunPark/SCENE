@@ -464,7 +464,8 @@ class CheckInHttpIT {
             "room",
             "lodging",
             "arrival",
-            "departure");
+            "departure",
+            "allergy");
     JsonNode byDigits =
         json.readTree(ok(get(rosterPath(w.eventId)).param("q", " 5432 ").cookie(login(staffId))));
     assertThat(byDigits.get("items").size()).isEqualTo(1);
@@ -576,7 +577,10 @@ class CheckInHttpIT {
             "checkedIn",
             "notCheckedIn",
             "arrival",
-            "departure");
+            "departure",
+            "day");
+    // A whole-event event (#1305): no day.
+    assertThat(summary.get("day").isNull()).isTrue();
     assertThat(summary.get("eventStatus").asString()).isEqualTo("ACTIVE");
     assertThat(summary.get("total").asLong()).isEqualTo(3);
     assertThat(summary.get("checkedIn").asLong()).isEqualTo(1);

@@ -133,6 +133,11 @@ export type FormSetup = {
      */
     partialByTime: boolean;
   };
+  /**
+   * 구분 (#1303): asks first whether the applicant is a 참가자 or a 교사·스태프. A setup saved before
+   * it reads as false; leaving it out keeps the stored value.
+   */
+  roles?: boolean;
   /** The event period the questions were generated for. Set by the server. */
   generatedFor?: { startDate: string; endDate: string };
 };
@@ -312,6 +317,8 @@ export function putSetup(eventId: string, formId: string, setup: FormSetup): Pro
     attendance: setup.attendance,
     schedule: setup.schedule,
     transport: setup.transport,
+    // Sent only when the setup has it (#1303): leaving it out keeps the stored value.
+    ...(setup.roles === undefined ? {} : { roles: setup.roles }),
   };
   return apiRequest(`/api/v1/operator/events/${eventId}/forms/${formId}/setup`, {
     method: "PUT",

@@ -5,6 +5,7 @@ import {
   NO_ANSWER,
   cohortAverage,
   cohortSummary,
+  askedFilters,
   filterOptions,
   matchesFilters,
   isDefaultGroupName,
@@ -35,6 +36,7 @@ function person(patch: Partial<BoardParticipant>): BoardParticipant {
     publishedLeader: false,
     publishedDeputy: false,
     slotIds: null,
+    staff: false,
     ...patch,
   };
 }
@@ -148,5 +150,20 @@ describe("attendance slots (#318)", () => {
     const everyone = slotHeadcount(slots, [...groupA, ...groupB, ...unassigned]);
     const parts = [groupA, groupB, unassigned].map((members) => slotHeadcount(slots, members).counts);
     expect(everyone.counts).toEqual(slots.map((_, index) => parts.reduce((sum, counts) => sum + counts[index], 0)));
+  });
+});
+
+describe("askedFilters", () => {
+  const all = { middleGroup: true, cell: true, newcomer: true };
+  it("keeps every 소속 filter for 수련회, a missing type and a missing setup", () => {
+    const none = { middleGroup: false, cell: false };
+    expect(askedFilters("RETREAT", none)).toEqual(all);
+    expect(askedFilters(null, none)).toEqual(all);
+    expect(askedFilters("BIBLE_SCHOOL", null)).toEqual(all);
+  });
+
+  it("shows only what another kind's form asks, with 새가족 following either answer", () => {
+    expect(askedFilters("BIBLE_SCHOOL", { middleGroup: false, cell: false })).toEqual({ middleGroup: false, cell: false, newcomer: false });
+    expect(askedFilters("CAMP", { middleGroup: false, cell: true })).toEqual({ middleGroup: false, cell: true, newcomer: true });
   });
 });

@@ -69,7 +69,7 @@ public class ParticipantHomeService {
         new ParticipantHome.HomeParticipant(
             self.name(), row.submitted() ? ParticipantHome.SUBMITTED : ParticipantHome.NONE),
         row.completionNotice(),
-        ParticipantFeatures.of(row.eventType(), versions, row.featureSet(), row.feeSet()),
+        ParticipantFeatures.of(versions, row.featureSet(), row.feeSet()),
         updates(self, versions),
         home.findFamily(self.spaceId(), self.eventId(), self.participantId()),
         applyFormId(row));

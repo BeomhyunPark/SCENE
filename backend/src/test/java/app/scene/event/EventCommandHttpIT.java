@@ -754,7 +754,8 @@ class EventCommandHttpIT {
       "timeZone",
       "words",
       "myTeamId",
-      "myUnassigned"
+      "myUnassigned",
+      "checkInDaily"
     };
   }
 

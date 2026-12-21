@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
+import { getForm, listForms } from "../api/forms";
 import {
   getGroupBoard,
   resetGroups,
@@ -33,6 +34,8 @@ import { eventContext } from "./eventFormat";
 import { SlotLegend } from "./GroupAttendance";
 import {
   EMPTY_FILTERS,
+  askedFilters,
+  type AskedFilters,
   filterOptions,
   groupName,
   hasAnswerFilter,
@@ -111,6 +114,20 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
     retry: (count, error) => !(isApiError(error) && error.status < 500) && count < 2,
   });
   const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
+  // 수련회·종류 없는 행사는 묻지 않고, 다른 종류만 신청서 설정을 읽는다.
+  const typed = Boolean(event.eventType) && event.eventType !== "RETREAT";
+  const forms = useQuery({
+    queryKey: queryKeys.forms(eventId, 0),
+    queryFn: () => listForms(eventId, { page: 0, size: 20 }),
+    enabled: typed,
+  });
+  const formId = forms.data?.items[0]?.formId ?? "";
+  const form = useQuery({
+    queryKey: queryKeys.form(eventId, formId),
+    queryFn: () => getForm(eventId, formId),
+    enabled: typed && Boolean(formId),
+  });
+  const asked = askedFilters(event.eventType, form.data?.setup);
   const permissions = useQuery({
     queryKey: queryKeys.permissions(eventId, me.data?.userId ?? ""),
     queryFn: () => getMyPermissions(eventId, me.data!.userId),
@@ -137,6 +154,7 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
           <SeparationWarningsProvider eventId={eventId} board={board.data}>
             <Board
               eventId={eventId}
+              asked={asked}
               context={context}
               board={board.data}
               fetching={board.isFetching}
@@ -172,6 +190,7 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
 
 function Board({
   eventId,
+  asked,
   context,
   board,
   fetching,
@@ -181,6 +200,7 @@ function Board({
   permissionsPending,
 }: {
   eventId: string;
+  asked: AskedFilters;
   context: string;
   board: GroupBoard;
   fetching: boolean;
@@ -619,7 +639,7 @@ function Board({
               eventId={eventId}
             />
           ) : null}
-          <Filters filters={filters} options={options} onChange={setFilters} />
+          <Filters filters={filters} options={options} asked={asked} onChange={setFilters} />
           {pool.length === 0 ? (
             <p className="event-groups__muted">{poolEmpty(filters, people.length, w)}</p>
           ) : (

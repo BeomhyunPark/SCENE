@@ -12,6 +12,11 @@ export function asksLodging({ eventType, features }: SetupScope): boolean {
   return eventKind(eventType).form.lodging === "ALWAYS" || features.has("rooms");
 }
 
+/** The kind asks 구분 (#1303), or this form already has it on. */
+export function asksRoles({ eventType }: SetupScope, setup: FormSetup): boolean {
+  return eventKind(eventType).form.roles || setup.roles === true;
+}
+
 /** The kind asks how people travel: always, only while 차량 is on, or never. */
 export function asksTransport({ eventType, features }: SetupScope): boolean {
   const transport = eventKind(eventType).form.transport;
@@ -68,5 +73,7 @@ export function initialSetup(saved: FormSetup | null, days: number, scope: Setup
       support: false,
       partialByTime: own,
     },
+    // Left out unless the kind asks it, so a 수련회 setup is what it always was.
+    ...(start.roles ? { roles: true } : {}),
   };
 }

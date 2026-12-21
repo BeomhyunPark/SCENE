@@ -191,6 +191,49 @@ describe("participant apply", () => {
     expect(applyAsked).toBe(0);
   });
 
+  it("keeps the guardian's answers for the next child, not the child's own (#1298)", async () => {
+    const posted: unknown[] = [];
+    const text = (fieldId: string, label: string, position: number) => ({
+      fieldId,
+      kind: "CUSTOM",
+      systemKey: null,
+      label,
+      position,
+      answerType: "SHORT_TEXT",
+      required: false,
+      description: null,
+      config: { maxLength: 100, format: "NONE", placeholder: null },
+      showWhen: null,
+      hidden: false,
+    });
+    server.use(
+      http.get("/api/v1/public/events/:eventId/forms/:formId", () =>
+        HttpResponse.json({
+          formId: FORM,
+          fields: [...formResponse().fields, text("g1", "보호자 이름", 2), text("c1", "알레르기·복용약", 3)],
+        }),
+      ),
+      http.post("/api/v1/public/events/:eventId/forms/:formId/applications", async ({ request }) => {
+        posted.push(await request.json());
+        return HttpResponse.json(
+          { applicationId: `app-${posted.length}`, participantId: `person-${posted.length}`, revision: 1, revised: false, completionNotice: null },
+          { status: 201 },
+        );
+      }),
+      http.post("/api/v1/participant/people/apply", () => HttpResponse.json({ formId: FORM, kakao: true })),
+    );
+    await openApp(`/apply/${EVENT}/${FORM}?kakao=1`);
+    await fillNameAndPhone();
+    fireEvent.change(screen.getByLabelText(/^보호자 이름/), { target: { value: "김엄마" } });
+    fireEvent.change(screen.getByLabelText(/^알레르기/), { target: { value: "땅콩" } });
+    fireEvent.click(screen.getByRole("button", { name: "신청하기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "한 명 더 신청하기" }));
+    expect(await screen.findByLabelText(/^전화/)).toHaveValue("010-1234-5678");
+    expect(screen.getByLabelText(/^보호자 이름/)).toHaveValue("김엄마");
+    expect(screen.getByLabelText(/^알레르기/)).toHaveValue("");
+    expect(screen.getByLabelText(/^이름/)).toHaveValue("");
+  });
+
   it("asks for a fresh Kakao check from the session before one more Kakao person (DEC-130)", async () => {
     const posted: unknown[] = [];
     let applyAsked = 0;

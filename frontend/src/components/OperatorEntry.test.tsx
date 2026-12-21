@@ -237,11 +237,13 @@ describe("operator entry", () => {
     fireEvent.click(screen.getByRole("button", { name: "추천 없이 만들기" }));
     expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
     const created = operatorRequests.find((request) => request.method === "POST");
+    // 날마다 도착·귀가 (#1305): a 성경학교 starts daily; a 수련회 sends no such key (above).
     expect(created?.body).toEqual({
       name: "이름만",
       startDate: "2026-10-24",
       endDate: "2026-10-24",
       eventType: "BIBLE_SCHOOL",
+      checkInDaily: true,
       words: { cohort: "AGE", meeting: "WORSHIP", group: "CLASS" },
     });
 

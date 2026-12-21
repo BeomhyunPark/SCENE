@@ -11,7 +11,9 @@ import java.util.UUID;
  * board has no slots. {@code position} orders members within the group (smaller first, not
  * necessarily consecutive) and is null when unassigned. {@code applicationId} is the latest
  * SUBMITTED application, so every screen opens the same 신청 상세 (I6 #348). {@code deputy} is the 부조장
- * mark (DEC-112), one per group at most and never the leader.
+ * mark (DEC-112), one per group at most and never the leader. {@code staff} is true when the
+ * participant answered 교사·스태프 to 구분 (#1303): they may lead, and auto assign leaves them where they
+ * are.
  */
 public record BoardParticipant(
     UUID participantId,
@@ -30,7 +32,8 @@ public record BoardParticipant(
     UUID publishedGroupId,
     boolean publishedLeader,
     boolean publishedDeputy,
-    List<String> slotIds) {
+    List<String> slotIds,
+    boolean staff) {
 
   /** The GENDER answer: the option id and the option's current label. */
   public record Gender(String optionId, String label) {}

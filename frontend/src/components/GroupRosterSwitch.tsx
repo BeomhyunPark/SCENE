@@ -61,7 +61,7 @@ export function GroupRosterSwitch({ eventId, canWrite, status }: { eventId: stri
     state = (
       <p>
         {sentenceLines(
-          t`${on ? t`조원은 같은 조 사람의 이름·또래·성별을 봐요.` : t`조원은 조 이름과 조장 이름만 봐요.`} 조장은 늘 자기 조원 명단과 도착 여부를 봐요. 연락처는 조장에게만 보여요.`,
+          t`${on ? t`조원은 같은 조원의 이름/또래/성별만 볼 수 있어요.` : t`조원은 조 이름과 조장 이름만 볼 수 있어요.`} 조장은 자기 조원 명단과 도착 여부를 볼 수 있어요. 연락처 및 기타 개인정보는 조장에게만 보여요.`,
         )}
         {updated ? (
           <span className="event-groups__muted">

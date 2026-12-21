@@ -258,20 +258,23 @@ class ParticipantHomeHttpIT {
             "serverTime");
     assertNoPrivateValues(body, a, "라마바", "010-3000-0005");
 
-    // Other types: schedule and notices only, until something is published in an area.
+    // #1304: the event type no longer decides. Groups and rooms follow the stored feature alone.
     World other = f.world("WORKSHOP");
     Person b = other.participant("사아자", "010-3000-0006");
-    JsonNode off = f.read(HOME, b.session()).get("features");
-    assertThat(off.get("schedule").asBoolean()).isTrue();
-    assertThat(off.get("notices").asBoolean()).isTrue();
+    JsonNode on = f.read(HOME, b.session()).get("features");
+    assertThat(on.get("schedule").asBoolean()).isTrue();
+    assertThat(on.get("notices").asBoolean()).isTrue();
+    assertThat(on.get("groups").asBoolean()).isTrue();
+    assertThat(on.get("rooms").asBoolean()).isTrue();
+    assertThat(on.get("mealOrder").asBoolean()).isFalse();
+    // A retreat with its features off hides them, as any other type does.
+    World plain = f.world("RETREAT", false);
+    Person c = plain.participant("차카타", "010-3000-0009");
+    JsonNode off = f.read(HOME, c.session()).get("features");
     assertThat(off.get("groups").asBoolean()).isFalse();
     assertThat(off.get("rooms").asBoolean()).isFalse();
-    assertThat(off.get("mealOrder").asBoolean()).isFalse();
     other.assign(b.id(), null, other.createGroup("1조"));
     other.publish();
-    assertThat(f.read(HOME, b.session()).get("features").get("groups").asBoolean()).isTrue();
-    tx.executeWithoutResult(s -> feedVersions.bump(other.spaceId, other.eventId, FeedArea.ROOMS));
-    assertThat(f.read(HOME, b.session()).get("features").get("rooms").asBoolean()).isTrue();
     // Rule 2 still holds for meal order, though nothing bumps it in January.
     tx.executeWithoutResult(
         s -> feedVersions.bump(other.spaceId, other.eventId, FeedArea.MEAL_ORDER));

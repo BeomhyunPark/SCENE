@@ -254,7 +254,11 @@ class ParticipantCheckInHttpIT {
     for (String blank : new String[] {null, "", "   "}) {
       ParticipantCheckInService unsigned =
           new ParticipantCheckInService(
-              events, checkIns, new CheckInCodes(new CheckInProperties(blank)), departures);
+              events,
+              checkIns,
+              new CheckInCodes(new CheckInProperties(blank)),
+              departures,
+              java.time.Clock.systemUTC());
       assertThatThrownBy(() -> unsigned.current(self))
           .isInstanceOfSatisfying(
               SceneException.class,
