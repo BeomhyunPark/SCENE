@@ -27,6 +27,7 @@ import {
 import { EventOverviewFields } from "./EventOverviewFields";
 import { Select } from "./Select";
 import { eventTimeZone, timeZoneLabel, timeZoneOptions } from "./eventTimeZone";
+import { showsCheckInChoice } from "./fieldState";
 import "./EventCreate.css";
 import "./EventInfoForm.css";
 
@@ -39,6 +40,12 @@ function days(start: string, end: string): number {
 function addDays(iso: string, count: number): string {
   return new Date(Date.parse(iso) + count * DAY_MS).toISOString().slice(0, 10);
 }
+
+/** 날마다 도착·귀가 (#1305): the two ways 현장 운영 records, as the Select shows them. */
+const CHECK_IN_OPTIONS = [
+  { value: "once", label: "행사 동안 한 번" },
+  { value: "daily", label: "날마다" },
+] as const;
 
 function periodLabel(start: string, end: string): string {
   return start === end ? dayLabel(start) : `${dayLabel(start)} ~ ${dayLabel(end)}`;
@@ -71,6 +78,9 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   const [place, setPlace] = useState(event.place ?? "");
   const savedZone = eventTimeZone(event);
   const [zone, setZone] = useState(savedZone);
+  const savedDaily = Boolean(event.checkInDaily);
+  const [daily, setDaily] = useState(savedDaily);
+  const checkInChoice = showsCheckInChoice(event);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [confirming, setConfirming] = useState(false);
   // DEC-111 §7: the PATCH refused with CONFIRMATION_REQUIRED (check-ins of an ACTIVE event whose start moves later).
@@ -143,6 +153,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   const nameChanged = name.trim() !== event.name;
   const placeChanged = place.trim() !== (event.place ?? "");
   const zoneChanged = zone !== savedZone;
+  const dailyChanged = daily !== savedDaily;
   // Offsets as they will be on the first day, so summer time abroad reads right.
   const zoneAt = event.startDate ? Date.parse(`${event.startDate}T12:00:00Z`) : openedAt;
   const save = useMutation({
@@ -153,6 +164,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
       setName(saved.name);
       setPlace(saved.place ?? "");
       setZone(eventTimeZone(saved));
+      setDaily(Boolean(saved.checkInDaily));
       setMessage({ text: savedText("저장했어요.", saved), error: false });
       // The form setup, its questions, and the schedule follow a new period on the server.
       await queryClient.invalidateQueries({ predicate: (query) => query.queryKey.includes(event.eventId) });
@@ -240,6 +252,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
     }
     if (placeChanged) input.place = place.trim() || null;
     if (zoneChanged) input.timeZone = zone;
+    if (dailyChanged) input.checkInDaily = daily;
     setMessage(null);
     setResetCount(null);
     if (overviewChanged) saveOverview.mutate();
@@ -281,6 +294,12 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             <dt>시간대</dt>
             <dd>{timeZoneLabel(savedZone, zoneAt)}</dd>
           </div>
+          {checkInChoice ? (
+            <div>
+              <dt>도착·귀가</dt>
+              <dd>{CHECK_IN_OPTIONS[savedDaily ? 1 : 0].label}</dd>
+            </div>
+          ) : null}
           <div>
             <dt>목적</dt>
             <dd>{overview.data?.purpose || "-"}</dd>
@@ -417,6 +436,27 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             />
           </span>
         </div>
+        {checkInChoice ? (
+          <div className="event-create__field">
+            <label className="event-create__label" id="event-info-check-in-label" htmlFor="event-info-check-in">
+              도착·귀가
+            </label>
+            <span className="event-create__control">
+              <Select
+                id="event-info-check-in"
+                aria-labelledby="event-info-check-in-label"
+                className="event-create__select"
+                value={daily ? "daily" : "once"}
+                options={CHECK_IN_OPTIONS}
+                disabled={!mayUpdate}
+                onChange={(value) => {
+                  setMessage(null);
+                  setDaily(value === "daily");
+                }}
+              />
+            </span>
+          </div>
+        ) : null}
         <EventOverviewFields
           idPrefix="event-info-overview"
           value={draft}
@@ -442,8 +482,8 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             loading={save.isPending || saveOverview.isPending}
             disabled={
               shiftOnly
-                ? !nameChanged && !placeChanged && !zoneChanged && !overviewChanged
-                : !nameChanged && !periodChanged && !placeChanged && !zoneChanged && !overviewChanged
+                ? !nameChanged && !placeChanged && !zoneChanged && !dailyChanged && !overviewChanged
+                : !nameChanged && !periodChanged && !placeChanged && !zoneChanged && !dailyChanged && !overviewChanged
             }
           >
             저장

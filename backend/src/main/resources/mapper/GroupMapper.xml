@@ -265,6 +265,7 @@
       </include>) nol ON true
     LEFT JOIN checkins c
       ON c.space_id = p.space_id AND c.event_id = p.event_id AND c.participant_id = p.id
+      <if test="since != null">AND c.checked_in_at &gt;= #{since}</if>
     WHERE p.space_id = #{spaceId} AND p.event_id = #{eventId}
       AND p.id IN
       <foreach collection="participantIds" item="id" open="(" separator="," close=")">

@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App } from "../App";
 import { createEvent } from "../api/events";
+import { turnOnFeature } from "../api/eventFeatures";
 import { createForm } from "../api/forms";
 import { login } from "../api/session";
 import { localSpace, localUsers } from "../mocks/fixtures/seed";
@@ -123,5 +124,52 @@ describe("행사 정보: 행사명 (#1279)", () => {
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     expect(await screen.findByRole("status")).toHaveTextContent("저장했어요.");
     expect(eventById(event.eventId)?.name).toBe("2027 겨울 수련회");
+  });
+});
+
+describe("행사 정보: 날마다 도착·귀가 (#1305)", () => {
+  it("shows a 성경학교 its 도착·귀가 choice and saves 행사 동안 한 번 with the same 저장", async () => {
+    await login({ userId: localUsers[0].userId });
+    const event = await createEvent(localSpace.spaceId, {
+      name: "여름 성경학교",
+      eventType: "BIBLE_SCHOOL",
+      startDate: "2027-07-20",
+      endDate: "2027-07-22",
+      checkInDaily: true,
+    });
+    await turnOnFeature(event.eventId, "checkin");
+    render(
+      <MemoryRouter initialEntries={[`/events/${event.eventId}/settings`]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    const choice = await screen.findByRole("combobox", { name: "도착·귀가" }, { timeout: 4000 });
+    expect(choice).toHaveTextContent("날마다");
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+    chooseOption(choice, "once");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("저장했어요.");
+    expect(eventById(event.eventId)?.checkInDaily).toBe(false);
+  });
+
+  it("keeps a 수련회 as it is: no 도착·귀가 choice", async () => {
+    await login({ userId: localUsers[0].userId });
+    const event = await createEvent(localSpace.spaceId, {
+      name: "겨울 수련회",
+      eventType: "RETREAT",
+      startDate: "2027-02-25",
+      endDate: "2027-02-27",
+    });
+    await turnOnFeature(event.eventId, "checkin");
+    render(
+      <MemoryRouter initialEntries={[`/events/${event.eventId}/settings`]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole("combobox", { name: "시간대" }, { timeout: 4000 });
+    expect(screen.queryByRole("combobox", { name: "도착·귀가" })).toBeNull();
+    expect(eventById(event.eventId)?.checkInDaily).toBe(false);
   });
 });

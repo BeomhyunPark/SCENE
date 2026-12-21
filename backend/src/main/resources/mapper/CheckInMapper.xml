@@ -49,12 +49,14 @@
     <if test="participantId != null">AND c.participant_id = #{participantId}</if>
   </select>
 
-  <!-- Participants whose current check-in is CHECKED_IN (DEC-110: who sees their group and room). -->
+  <!-- Participants whose current check-in is CHECKED_IN (DEC-110: who sees their group and room).
+       since (#1305) keeps today's arrivals only, for a daily event. -->
   <select id="findCheckedInIds" resultType="java.util.UUID">
     SELECT c.participant_id
     FROM checkins c
     WHERE c.space_id = #{spaceId} AND c.event_id = #{eventId} AND c.status = 'CHECKED_IN'
     <if test="participantId != null">AND c.participant_id = #{participantId}</if>
+    <if test="since != null">AND c.checked_in_at &gt;= #{since}</if>
   </select>
 
   <select id="findKeyedLog" resultType="app.scene.event.checkin.KeyedLog">
@@ -71,13 +73,15 @@
       #{at}, #{actorUserId})
   </insert>
 
+  <!-- A daily event (#1305) also takes a row checked in on an earlier day (before since). -->
   <update id="updateCheckedIn">
     UPDATE checkins
     SET status = 'CHECKED_IN', method = #{method}, checked_in_at = #{at},
         checked_in_by = #{actorUserId}, cancelled_at = NULL, cancelled_by = NULL,
         cancel_reason = NULL
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{checkInId}
-      AND status = 'CANCELLED'
+      AND (status = 'CANCELLED'
+      <if test="since != null">OR checked_in_at &lt; #{since}</if>)
   </update>
 
   <update id="updateCancelled">
@@ -102,6 +106,7 @@
     FROM participants p
     LEFT JOIN checkins c
       ON c.space_id = p.space_id AND c.event_id = p.event_id AND c.participant_id = p.id
+      <if test="since != null">AND c.checked_in_at &gt;= #{since}</if>
     WHERE p.space_id = #{spaceId} AND p.event_id = #{eventId}
       AND EXISTS (
         SELECT 1 FROM applications a
@@ -109,12 +114,14 @@
           AND a.status = 'SUBMITTED')
   </select>
 
-  <!-- q is trimmed and matched with strpos, so % and _ are plain characters. -->
+  <!-- q is trimmed and matched with strpos, so % and _ are plain characters. For a daily event
+       (#1305) a row from an earlier day reads as no row: not arrived today. -->
   <sql id="rosterFrom">
     FROM participants p
     JOIN LATERAL (<include refid="submittedApplication"/>) app ON true
     LEFT JOIN checkins c
       ON c.space_id = p.space_id AND c.event_id = p.event_id AND c.participant_id = p.id
+      <if test="since != null">AND c.checked_in_at &gt;= #{since}</if>
   </sql>
 
   <sql id="rosterWhere">

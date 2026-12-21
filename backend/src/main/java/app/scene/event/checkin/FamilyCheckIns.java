@@ -7,6 +7,7 @@ import app.scene.event.lifecycle.EventRow;
 import app.scene.event.participant.ParticipantFamily;
 import app.scene.event.participant.ParticipantIdentity;
 import app.scene.event.participant.ParticipantSelf;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,18 +33,21 @@ public class FamilyCheckIns {
   private final CheckInCodes codes;
   private final ParticipantFamily family;
   private final DepartureRepository departures;
+  private final Clock clock;
 
   public FamilyCheckIns(
       EventRepository events,
       CheckInRepository checkIns,
       CheckInCodes codes,
       ParticipantFamily family,
-      DepartureRepository departures) {
+      DepartureRepository departures,
+      Clock clock) {
     this.events = events;
     this.checkIns = checkIns;
     this.codes = codes;
     this.family = family;
     this.departures = departures;
+    this.clock = clock;
   }
 
   /**
@@ -62,13 +66,14 @@ public class FamilyCheckIns {
     if (anchor.kakaoUserId() == null) {
       throw missing();
     }
+    Instant since = CheckInDay.since(event, clock.instant());
     List<ParticipantFamilyCheckIn.Member> members = new ArrayList<>();
     for (ParticipantIdentity person : family.submitted(spaceId, eventId, anchor.kakaoUserId())) {
       Optional<CheckIn> row = checkIns.findByParticipant(spaceId, eventId, person.id());
-      boolean checkedIn = row.map(CheckIn::checkedIn).orElse(false);
+      boolean checkedIn = row.map(checkIn -> checkIn.checkedInSince(since)).orElse(false);
       Instant at = checkedIn ? row.get().checkedInAt() : null;
       Instant departedAt =
-          ParticipantCheckInService.departedAt(departures, spaceId, eventId, person.id());
+          ParticipantCheckInService.departedAt(departures, spaceId, eventId, person.id(), since);
       members.add(new ParticipantFamilyCheckIn.Member(person.id(), checkedIn, at, departedAt));
     }
     String status =
