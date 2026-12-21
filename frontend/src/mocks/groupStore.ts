@@ -43,6 +43,8 @@ type Person = {
    * do on a server (#1088 follow-up). Seeded people read theirs from the participant store.
    */
   applicationId?: string | null;
+  /** 구분 = 교사·스태프 (#1303). */
+  staff?: boolean;
 };
 
 type Slot = { slotId: string; day: number; date: string; dayLabel: string; meal: string; label: string; sortOrder: number };
@@ -148,6 +150,12 @@ export function setChosenSlots(eventId: string, participantId: string, slotIds: 
 export function setPersonName(eventId: string, participantId: string, name: string): void {
   const person = peopleOf(eventId).find((item) => item.participantId === participantId);
   if (person) person.name = name;
+}
+
+/** Mock-click seam: mark one person 교사·스태프 (#1303), as their 구분 answer would on a server. */
+export function setStaff(eventId: string, participantId: string, staff: boolean): void {
+  const person = peopleOf(eventId).find((item) => item.participantId === participantId);
+  if (person) person.staff = staff;
 }
 
 /** Test seam: a group made by another operator before this screen loaded or after. */
@@ -317,6 +325,7 @@ export function boardView(eventId: string) {
         publishedLeader: place?.leader ?? false,
         publishedDeputy: place?.deputy ?? false,
         slotIds: slotIdsOf(board, person),
+        staff: person.staff ?? false,
       };
     }),
     withdrawn: people
@@ -487,6 +496,7 @@ type LeaderMember = {
   };
   room: { name: string; locationNote: string | null } | null;
   applicationRevisedAt: string | null;
+  me: boolean;
 };
 
 export type ParticipantGroupBody = {
@@ -518,10 +528,15 @@ export function readParticipantGroup(eventId: string, participantId: string): Pa
     return person ? [{ person, leader: member.leader, deputy: Boolean(member.deputy) }] : [];
   });
   const leader = people.some(({ person, leader: isLeader }) => person.participantId === participantId && isLeader);
-  const rosterVisible = leader || groupRosterVisible(eventId);
+  // #1303: the 부조장 looks after the same members and gets the same screen.
+  const leads = people.some(({ person, leader: isLeader, deputy }) => person.participantId === participantId && (isLeader || deputy));
+  const rosterVisible = leads || groupRosterVisible(eventId);
   const board = boardOf(eventId);
-  const leaderMembers = leader
-    ? people.map(({ person, leader: isLeader, deputy }) => leaderMember(eventId, board, person, isLeader, deputy))
+  const leaderMembers = leads
+    ? people.map(({ person, leader: isLeader, deputy }) => ({
+        ...leaderMember(eventId, board, person, isLeader, deputy),
+        me: person.participantId === participantId,
+      }))
     : [];
   return {
     status: "ASSIGNED",
@@ -543,7 +558,7 @@ export function readParticipantGroup(eventId: string, participantId: string): Pa
           me: person.participantId === participantId,
         }))
       : null,
-    leaderView: leader
+    leaderView: leads
       ? {
           activeCount: leaderMembers.length,
           checkedInCount: leaderMembers.filter((member) => member.checkIn.checkedIn).length,
@@ -563,7 +578,7 @@ export function readGroupMember(eventId: string, viewerId: string, participantId
   const view = readParticipantGroup(eventId, viewerId);
   const member = view.leaderView?.members.find((item) => item.participantId === participantId);
   const person = activePeople(eventId).find((item) => item.participantId === participantId);
-  if (!view.leader || !member || !person) return null;
+  if (!view.leaderView || !member || !person) return null;
   const answers = [
     ["COHORT", "또래", person.cohort],
     ["GENDER", "성별", person.gender?.label ?? null],
@@ -587,7 +602,7 @@ export function readGroupMember(eventId: string, viewerId: string, participantId
 
 const ATTENDANCE_TEXT: Record<Attendance, string> = { FULL: "전체 참석", PARTIAL: "부분 참석", WORSHIP_ONLY: "집회만 참석" };
 
-function leaderMember(eventId: string, board: Board, person: Person, leader: boolean, deputy: boolean): LeaderMember {
+function leaderMember(eventId: string, board: Board, person: Person, leader: boolean, deputy: boolean): Omit<LeaderMember, "me"> {
   const checkedInAt = checkedInAtOf(eventId, person.participantId);
   const slotIds = slotIdsOf(board, person);
   return {

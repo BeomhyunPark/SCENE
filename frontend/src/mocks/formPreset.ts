@@ -7,6 +7,7 @@ import type { PresetWording } from "../components/formBuilder/presetWording";
  * integration tests are the source of truth.
  */
 export const PRESET_ORDER = [
+  "ROLE",
   "GENDER",
   "MIDDLE_GROUP",
   "CELL",
@@ -171,6 +172,9 @@ export function generatePreset(
     showWhen: ShowWhen | null,
   ) => out.push({ key, label, description, answerType, required, config, showWhen });
 
+  if (setup.roles) {
+    add("ROLE", "구분", null, "SINGLE_CHOICE", true, single([option("opt_participant", "참가자"), option("opt_staff", "교사·스태프")], true), null);
+  }
   if (setup.gender) {
     add("GENDER", "성별", null, "SINGLE_CHOICE", true, single([option("opt_female", "여성"), option("opt_male", "남성")], true), null);
   }

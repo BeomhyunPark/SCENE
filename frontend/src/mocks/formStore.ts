@@ -473,6 +473,8 @@ function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetai
   // conditions follow it, so a form with applications refuses changes that move them.
   const byTime = setup.transport.partialByTime ?? found.setup?.transport.partialByTime ?? false;
   setup.transport = { ...setup.transport, partialByTime: byTime };
+  // #1303: roles keeps the stored value when missing, false on a first save.
+  setup.roles = setup.roles ?? found.setup?.roles ?? false;
   if (locked && found.setup) {
     const before = found.setup;
     const wasByTime = before.transport.partialByTime ?? false;
@@ -487,10 +489,22 @@ function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetai
   };
   const ideal = generatePreset(setup, event.startDate, event.endDate, idOf, presetWording(event.eventType));
   const wanted = new Map(ideal.map((question) => [question.key, question]));
+  // #1303: 구분 turned off asks everyone the questions that were for 참가자; locked, it stays on.
+  const roleId = ids.get("ROLE");
+  const onRole = (field: StoredField) =>
+    roleId !== undefined && field.showWhen !== null && conditionClauses(field.showWhen).some((clause) => clause.fieldId === roleId);
+  if (!wanted.has("ROLE") && found.fields.some((field) => !field.presetKey && onRole(field)) && locked) {
+    return { status: 409, code: "FIELD_LOCKED" };
+  }
   const kept: StoredField[] = [];
   for (const field of [...found.fields].sort((left, right) => left.position - right.position)) {
     if (!field.presetKey) {
-      kept.push(field);
+      if (!wanted.has("ROLE") && onRole(field)) {
+        const rest = conditionClauses(field.showWhen!).filter((clause) => clause.fieldId !== roleId);
+        kept.push({ ...field, showWhen: rest.length === 0 ? null : rest.length === 1 ? rest[0] : { anyOf: rest } });
+      } else {
+        kept.push(field);
+      }
       continue;
     }
     const question = wanted.get(field.presetKey);
@@ -632,6 +646,8 @@ function readSetup(body: unknown, days: number): FormSetup | FormFailure {
   // partialByTime was added later (#324): optional, resolved by the caller.
   const byTime = (transport as Record<string, unknown>).partialByTime;
   if (byTime !== undefined && typeof byTime !== "boolean") return invalid("transport");
+  // 구분 was added later (#1303): optional, resolved by the caller.
+  if (body.roles !== undefined && typeof body.roles !== "boolean") return invalid("roles");
   if (
     !Array.isArray(schedule) ||
     schedule.length !== days ||
@@ -648,6 +664,7 @@ function readSetup(body: unknown, days: number): FormSetup | FormFailure {
     attendance,
     schedule,
     transport,
+    roles: body.roles,
   }) as FormSetup;
 }
 
