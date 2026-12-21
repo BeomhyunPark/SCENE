@@ -27,6 +27,16 @@ import {
 import { EventOverviewFields } from "./EventOverviewFields";
 import { Select } from "./Select";
 import { eventTimeZone, timeZoneLabel, timeZoneOptions } from "./eventTimeZone";
+import {
+  COHORT_WORDS,
+  GROUP_WORDS,
+  MEETING_WORDS,
+  cohortWordLabel,
+  eventWords,
+  groupWordLabel,
+  meetingWordLabel,
+  type EventWordKeys,
+} from "../api/eventWords";
 import "./EventCreate.css";
 import "./EventInfoForm.css";
 
@@ -71,6 +81,9 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   const [place, setPlace] = useState(event.place ?? "");
   const savedZone = eventTimeZone(event);
   const [zone, setZone] = useState(savedZone);
+  // 또래·집회·조 (#1302): how this event says them, on every screen.
+  const savedWords = eventWords(event.words).keys;
+  const [words, setWords] = useState<EventWordKeys>(savedWords);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [confirming, setConfirming] = useState(false);
   // DEC-111 §7: the PATCH refused with CONFIRMATION_REQUIRED (check-ins of an ACTIVE event whose start moves later).
@@ -143,6 +156,8 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   const nameChanged = name.trim() !== event.name;
   const placeChanged = place.trim() !== (event.place ?? "");
   const zoneChanged = zone !== savedZone;
+  const changedWords = (Object.keys(words) as (keyof EventWordKeys)[]).filter((key) => words[key] !== savedWords[key]);
+  const wordsChanged = changedWords.length > 0;
   // Offsets as they will be on the first day, so summer time abroad reads right.
   const zoneAt = event.startDate ? Date.parse(`${event.startDate}T12:00:00Z`) : openedAt;
   const save = useMutation({
@@ -153,6 +168,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
       setName(saved.name);
       setPlace(saved.place ?? "");
       setZone(eventTimeZone(saved));
+      setWords(eventWords(saved.words).keys);
       setMessage({ text: savedText("저장했어요.", saved), error: false });
       // The form setup, its questions, and the schedule follow a new period on the server.
       await queryClient.invalidateQueries({ predicate: (query) => query.queryKey.includes(event.eventId) });
@@ -163,7 +179,12 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
         return;
       }
       setResetCount(null);
-      if (isApiError(error, "EVENT_PERIOD_LOCKED")) {
+      if (isApiError(error, "FIELD_LOCKED")) {
+        setMessage({ text: "신청이 들어와서 나이 표기를 바꿀 수 없어요.", error: true });
+        setWords((current) => ({ ...current, cohort: savedWords.cohort }));
+        void queryClient.invalidateQueries({ queryKey: queryKeys.forms(event.eventId, 0) });
+        if (formId) void queryClient.invalidateQueries({ queryKey: queryKeys.form(event.eventId, formId) });
+      } else if (isApiError(error, "EVENT_PERIOD_LOCKED")) {
         setMessage({ text: "신청이 들어와서 기간을 바꿀 수 없어요.", error: true });
         // The form became locked since it was read: show the date shift instead.
         void queryClient.invalidateQueries({ queryKey: queryKeys.forms(event.eventId, 0) });
@@ -240,6 +261,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
     }
     if (placeChanged) input.place = place.trim() || null;
     if (zoneChanged) input.timeZone = zone;
+    if (wordsChanged) input.words = Object.fromEntries(changedWords.map((key) => [key, words[key]]));
     setMessage(null);
     setResetCount(null);
     if (overviewChanged) saveOverview.mutate();
@@ -280,6 +302,18 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
           <div>
             <dt>시간대</dt>
             <dd>{timeZoneLabel(savedZone, zoneAt)}</dd>
+          </div>
+          <div>
+            <dt>나이 표기</dt>
+            <dd>{cohortWordLabel(savedWords.cohort)}</dd>
+          </div>
+          <div>
+            <dt>모임 칸</dt>
+            <dd>{meetingWordLabel(savedWords.meeting)}</dd>
+          </div>
+          <div>
+            <dt>묶음 이름</dt>
+            <dd>{groupWordLabel(savedWords.group)}</dd>
           </div>
           <div>
             <dt>목적</dt>
@@ -417,6 +451,40 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             />
           </span>
         </div>
+        <WordSelect
+          id="event-info-cohort"
+          label="나이 표기"
+          value={words.cohort}
+          options={COHORT_WORDS.map((key) => ({ value: key, label: cohortWordLabel(key) }))}
+          // The 또래 question asks what this says, so it stays once an application is in (#1302).
+          disabled={!mayUpdate || Boolean(form.data?.locked)}
+          onChange={(cohort) => {
+            setMessage(null);
+            setWords((current) => ({ ...current, cohort: cohort as EventWordKeys["cohort"] }));
+          }}
+        />
+        <WordSelect
+          id="event-info-meeting"
+          label="모임 칸"
+          value={words.meeting}
+          options={MEETING_WORDS.map((key) => ({ value: key, label: meetingWordLabel(key) }))}
+          disabled={!mayUpdate}
+          onChange={(meeting) => {
+            setMessage(null);
+            setWords((current) => ({ ...current, meeting: meeting as EventWordKeys["meeting"] }));
+          }}
+        />
+        <WordSelect
+          id="event-info-group"
+          label="묶음 이름"
+          value={words.group}
+          options={GROUP_WORDS.map((key) => ({ value: key, label: groupWordLabel(key) }))}
+          disabled={!mayUpdate}
+          onChange={(group) => {
+            setMessage(null);
+            setWords((current) => ({ ...current, group: group as EventWordKeys["group"] }));
+          }}
+        />
         <EventOverviewFields
           idPrefix="event-info-overview"
           value={draft}
@@ -442,8 +510,8 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             loading={save.isPending || saveOverview.isPending}
             disabled={
               shiftOnly
-                ? !nameChanged && !placeChanged && !zoneChanged && !overviewChanged
-                : !nameChanged && !periodChanged && !placeChanged && !zoneChanged && !overviewChanged
+                ? !nameChanged && !placeChanged && !zoneChanged && !wordsChanged && !overviewChanged
+                : !nameChanged && !periodChanged && !placeChanged && !zoneChanged && !wordsChanged && !overviewChanged
             }
           >
             저장
@@ -490,6 +558,41 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
         </ConfirmDialog>
       ) : null}
     </form>
+  );
+}
+
+function WordSelect({
+  id,
+  label,
+  value,
+  options,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="event-create__field">
+      <label className="event-create__label" id={`${id}-label`} htmlFor={id}>
+        {label}
+      </label>
+      <span className="event-create__control">
+        <Select
+          id={id}
+          aria-labelledby={`${id}-label`}
+          className="event-create__select"
+          value={value}
+          options={options}
+          disabled={disabled}
+          onChange={onChange}
+        />
+      </span>
+    </div>
   );
 }
 

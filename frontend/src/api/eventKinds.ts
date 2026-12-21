@@ -1,10 +1,12 @@
 import type { EventFeature } from "./eventFeatures";
 import type { EventType } from "./events";
+import { DEFAULT_WORD_KEYS, type EventWordKeys } from "./eventWords";
 
 /**
  * What the kind of event picked at creation suggests and starts with (#1296, #1297). Every table that
  * reads the event type takes its answer from here: 기능 추천, the form setup's first values, the
- * generated questions' wording, 질문 묶음, 팀 이름 제안, 데려간 사람, and the 숙소 task.
+ * generated questions' wording, 질문 묶음, 팀 이름 제안, 데려간 사람, the 숙소 task, and the words
+ * the event starts with (#1302).
  *
  * A kind only proposes (DEC-003). Once the operator saves a form setup, turns a feature on or names a
  * team, the event's stored value wins and nothing here is read for it again. The server never
@@ -55,6 +57,11 @@ export type EventKind = {
    * 숙소 task. `DAY`: people go home each day, so neither.
    */
   stay: "LODGING" | "PLACE" | "DAY";
+  /**
+   * The words a new event of this kind starts with (#1302): stored on the event at create, changed in
+   * 행사 정보 after that. 수련회 and an event without a kind keep 또래·집회·조.
+   */
+  words: EventWordKeys;
 };
 
 const COMMON_TEAMS = ["찬양팀", "방송팀", "진행팀", "식사팀", "차량팀", "기도팀"];
@@ -71,6 +78,7 @@ const KINDS: Record<EventType, EventKind> = {
     teams: COMMON_TEAMS,
     pickup: false,
     stay: "LODGING",
+    words: DEFAULT_WORD_KEYS,
   },
   CAMP: {
     features: ["groups", "rooms", "meals", "checkin", "fees"],
@@ -80,6 +88,7 @@ const KINDS: Record<EventType, EventKind> = {
     teams: ["진행팀", "찬양팀", "방송팀", "식사팀", "안전팀", "차량팀"],
     pickup: true,
     stay: "LODGING",
+    words: { cohort: "GRADE", meeting: "MEETING", group: "GROUP" },
   },
   BIBLE_SCHOOL: {
     features: ["groups", "meals", "checkin"],
@@ -89,6 +98,7 @@ const KINDS: Record<EventType, EventKind> = {
     teams: ["교사팀", "찬양팀", "간식팀", "안전팀", "진행팀", "차량팀"],
     pickup: true,
     stay: "DAY",
+    words: { cohort: "AGE", meeting: "WORSHIP", group: "CLASS" },
   },
   VISION_TRIP: {
     features: ["groups", "rooms", "rides", "wrapup", "fees"],
@@ -98,6 +108,7 @@ const KINDS: Record<EventType, EventKind> = {
     teams: TRIP_TEAMS,
     pickup: false,
     stay: "LODGING",
+    words: { cohort: "COHORT", meeting: "MEETING", group: "TEAM" },
   },
   SHORT_TERM_MISSION: {
     features: ["groups", "rooms", "wrapup", "fees"],
@@ -107,6 +118,7 @@ const KINDS: Record<EventType, EventKind> = {
     teams: TRIP_TEAMS,
     pickup: false,
     stay: "LODGING",
+    words: { cohort: "COHORT", meeting: "MEETING", group: "TEAM" },
   },
   OUTREACH: {
     features: ["groups", "rides", "checkin"],
@@ -116,6 +128,7 @@ const KINDS: Record<EventType, EventKind> = {
     teams: ["전도팀", "찬양팀", "안내팀", "미디어팀", "기도팀", "간식팀"],
     pickup: false,
     stay: "PLACE",
+    words: { cohort: "COHORT", meeting: "MEETING", group: "TEAM" },
   },
   WORKSHOP: {
     features: ["checkin", "wrapup", "fees"],
@@ -125,6 +138,7 @@ const KINDS: Record<EventType, EventKind> = {
     teams: ["진행팀", "접수팀", "안내팀", "방송팀", "식사팀", "기도팀"],
     pickup: false,
     stay: "PLACE",
+    words: { cohort: "AFFILIATION", meeting: "SESSION", group: "GROUP" },
   },
   OTHER: {
     features: [],
@@ -134,6 +148,7 @@ const KINDS: Record<EventType, EventKind> = {
     teams: COMMON_TEAMS,
     pickup: false,
     stay: "PLACE",
+    words: DEFAULT_WORD_KEYS,
   },
 };
 
@@ -146,6 +161,7 @@ const LEGACY: EventKind = {
   teams: COMMON_TEAMS,
   pickup: false,
   stay: "PLACE",
+  words: DEFAULT_WORD_KEYS,
 };
 
 export function eventKind(type: EventType | null | undefined): EventKind {

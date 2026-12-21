@@ -105,7 +105,13 @@ export function problemFor(field: FormField, answer: RawAnswer | undefined): str
       const digits = text.replace(/\D/g, "");
       if (config.format === "PHONE" && digits.length < 4) return "전화번호는 숫자를 4자리 이상 적어 주세요.";
       if (config.format === "DIGITS" && digits.length !== text.length) return "숫자만 적어 주세요.";
-      if (field.systemKey === "COHORT" && !/^\d{2}$/.test(text)) return "출생연도 뒤 두 자리를 적어 주세요. 예: 94";
+      // 또래 is two digits, 나이 one or two; 학년·소속 are text (#1302). A 또래 question stored before
+      // minLength existed has none and reads 2.
+      if (field.systemKey === "COHORT" && (config.format ?? "DIGITS") === "DIGITS") {
+        const min = config.minLength ?? 2;
+        if (min === 2 && !/^\d{2}$/.test(text)) return "출생연도 뒤 두 자리를 적어 주세요. 예: 94";
+        if (digits.length < min) return "숫자로 적어 주세요.";
+      }
       return null;
     }
     case "SINGLE_CHOICE":

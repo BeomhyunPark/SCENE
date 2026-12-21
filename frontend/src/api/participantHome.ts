@@ -1,3 +1,4 @@
+import { parseWordKeys, type EventWordKeys } from "./eventWords";
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
@@ -57,6 +58,8 @@ export type ParticipantHome = {
     endDate: string | null;
     place: string | null;
     timeZone: string;
+    /** 또래·집회·조 words (#1302). */
+    words: EventWordKeys;
   };
   participant: { name: string; applicationStatus: "SUBMITTED" | "NONE" };
   /** The form's completion notice now, plain text, or null. */
@@ -106,6 +109,7 @@ export function parseHome(value: unknown): ParticipantHome {
       endDate: stringOrNull(event.endDate),
       place: stringOrNull(event.place),
       timeZone: typeof event.timeZone === "string" && event.timeZone ? event.timeZone : "Asia/Seoul",
+      words: parseWordKeys(event.words),
     },
     participant: {
       name: typeof participant.name === "string" ? participant.name : "",
