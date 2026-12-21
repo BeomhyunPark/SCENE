@@ -15,7 +15,7 @@
   background: linear-gradient(115deg, #7ad7ff 0%, #b79cff 25%, #ff9ad5 50%, #ffd88a 75%, #7ad7ff 100%) 0 0 / 300% 100%;
   -webkit-mask: var(--scene-sparkle-mask) center / contain no-repeat;
   mask: var(--scene-sparkle-mask) center / contain no-repeat;
-  animation: scene-holo 4s linear infinite;
+  animation: scene-holo 4s linear infinite paused;
   filter: drop-shadow(0 0 3px rgb(183 156 255 / 55%));
 }
 
@@ -66,7 +66,16 @@
     linear-gradient(var(--scene-holo-body), var(--scene-holo-body)) padding-box,
     var(--scene-holo-gradient) 0 0 / 300% 100% border-box;
   border-color: transparent;
-  animation: scene-holo-border 4s linear infinite;
+  animation: scene-holo-border 4s linear infinite paused;
+}
+
+/*
+ * 빛은 손을 올렸을 때와 AI가 일하는 동안만 흐른다. 늘 흐르면 서랍·창의 유리 효과를 프레임마다 다시 계산해
+ * 화면 전체가 버벅인다(#1316).
+ */
+.scene-ai-button:is(:hover, :focus-visible, [aria-busy="true"]):not(:disabled),
+.scene-ai-button:is(:hover, :focus-visible, [aria-busy="true"]):not(:disabled) .scene-sparkle {
+  animation-play-state: running;
 }
 
 .scene-ai-button.scene-button--secondary {

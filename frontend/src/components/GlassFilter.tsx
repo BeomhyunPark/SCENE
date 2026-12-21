@@ -31,13 +31,6 @@ export function GlassFilter() {
         <feBlend in="redGreen" in2="blue" mode="screen" result="split" />
         <feGaussianBlur in="split" stdDeviation="5" />
       </filter>
-      {/* 창·서랍처럼 큰 면: 같은 굴절에 색 나눔(분산)만 뺀다. 변위를 세 번 하면 조장 정하기처럼 긴 창이 버벅인다. */}
-      <filter id="scene-glass-large" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.006 0.011" numOctaves="2" seed="7" result="noise" />
-        <feGaussianBlur in="noise" stdDeviation="3" result="map" />
-        <feDisplacementMap in="SourceGraphic" in2="map" scale="40" xChannelSelector="R" yChannelSelector="G" result="shift" />
-        <feGaussianBlur in="shift" stdDeviation="5" />
-      </filter>
     </svg>
   );
 }
