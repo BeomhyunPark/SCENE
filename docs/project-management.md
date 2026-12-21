@@ -38,8 +38,8 @@ Assignees로 담당자를 표시한다. 검토가 필요한 결과는 Review로 
 
 CI와 같은 검사를 작업한 곳(노트북·클라우드 세션)에서 먼저 돌려, 푸시하고 CI를 기다리기 전에 실패를 잡는다. 병합 기준은 그대로 CI(`ci-ok`, `docs-check`)다.
 
-- `scripts/verify.sh`: `origin/main` 이후 바뀐 파일(커밋 안 된 것 포함)에 따라 frontend(설치·typecheck·lint·vitest 전체·build), backend(`./gradlew check`)를 고르고, docs 검사는 늘 돌린다.
-- `--all`은 전부, `--e2e`는 브라우저 흐름까지(Docker 필요), `--only frontend,docs`처럼 골라서도 돌린다.
+- `scripts/verify.sh`: `origin/main` 이후 바뀐 파일(커밋 안 된 것 포함)에 따라 frontend(설치·typecheck·lint·바뀐 곳과 이어진 vitest·build), backend(포맷 맞추기 `spotlessApply` 뒤 `./gradlew check`)를 고르고, docs 검사는 늘 돌린다. vitest 전체는 CI가 4조각으로 돌린다. 포맷을 맞춘 파일이 있으면 출력에 나오니 커밋에 넣는다.
+- `--all`은 전부(vitest 전체 포함), `--e2e`는 브라우저 흐름까지(Docker 필요), `--only frontend,docs`처럼 골라서도 돌린다.
 - Docker가 없으면 backend 테스트(Testcontainers)는 건너뛴다고 출력하고 포맷(Spotless)과 컴파일만 확인한다.
 - 끝에 나오는 "PR 본문에 붙일 요약" 블록을 PR 본문에 붙인다. 실패가 있으면 고친 뒤 다시 돌리고 요약도 바꾼다.
 

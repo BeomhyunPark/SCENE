@@ -3,9 +3,12 @@ FROM eclipse-temurin:25-jdk AS build
 WORKDIR /src
 COPY gradlew settings.gradle.kts build.gradle.kts ./
 COPY gradle gradle
-RUN chmod +x gradlew && ./gradlew --no-daemon --version
+# The Gradle home lives in a BuildKit cache, so a deploy downloads Gradle and the dependencies only
+# when they change instead of on every code change.
+RUN --mount=type=cache,target=/root/.gradle chmod +x gradlew && ./gradlew --no-daemon --version
 COPY src src
-RUN ./gradlew --no-daemon bootJar -x test && cp build/libs/scene-backend-*.jar /app.jar
+RUN --mount=type=cache,target=/root/.gradle \
+    ./gradlew --no-daemon bootJar -x test && cp build/libs/scene-backend-*.jar /app.jar
 
 FROM eclipse-temurin:25-jre
 RUN useradd --system --uid 10001 scene
