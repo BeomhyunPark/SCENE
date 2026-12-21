@@ -5,9 +5,11 @@ import { queryKeys } from "../api/queryKeys";
 import { nextGroupName } from "./groupBoardView";
 import type { GroupBoardWrite } from "./groupBoardWrite";
 import { withJosa } from "./josa";
+import { useSay } from "./eventWordsContext";
 
 /** 조 추가·이름 바꾸기·지우기·앞뒤로 옮기기와, 이름을 바꾸는 중이거나 지우려는 조. */
 export function useGroupEdits({ eventId, board, saving }: { eventId: string; board: GroupBoard; saving: GroupBoardWrite }) {
+  const t = useSay();
   const { queryClient, setNotice, write } = saving;
   // The group as it was when 이름 바꾸기 opened (#732). The board may be read again meanwhile, so saving
   // keeps this version and gets "먼저 바꿔서". A conflict moves it to the latest; the typed name stays.
@@ -15,7 +17,7 @@ export function useGroupEdits({ eventId, board, saving }: { eventId: string; boa
   const [deleting, setDeleting] = useState<Group | null>(null);
 
   function create() {
-    const name = nextGroupName(board.groups);
+    const name = nextGroupName(board.groups, t`조`);
     void write(
       async () => {
         const result = await createGroup(eventId, name);
@@ -24,16 +26,16 @@ export function useGroupEdits({ eventId, board, saving }: { eventId: string; boa
       (error) =>
         isApiError(error, "CONFLICT")
           ? board.groups.length >= 100
-            ? "조는 100개까지 만들 수 있어요."
-            : "조 목록이 바뀌었어요. 다시 눌러 주세요."
-          : "조를 만들지 못했어요.",
+            ? t`조는 100개까지 만들 수 있어요.`
+            : t`조 목록이 바뀌었어요. 다시 눌러 주세요.`
+          : t`조를 만들지 못했어요.`,
     );
   }
 
   function rename(group: Group, name: string) {
     const trimmed = name.trim();
     if (trimmed.length === 0 || [...trimmed].length > GROUP_NAME_MAX) {
-      setNotice({ tone: "error", text: `조 이름은 1–${GROUP_NAME_MAX}자로 써 주세요.` });
+      setNotice({ tone: "error", text: t`조 이름은 1–${GROUP_NAME_MAX}자로 써 주세요.` });
       return;
     }
     let stale = false;
@@ -49,9 +51,9 @@ export function useGroupEdits({ eventId, board, saving }: { eventId: string; boa
       },
       (error) =>
         isApiError(error, "CONFLICT")
-          ? "같은 이름의 조가 있어요. 다른 이름을 써 주세요."
+          ? t`같은 이름의 조가 있어요. 다른 이름을 써 주세요.`
           : isApiError(error, "CONCURRENT_MODIFICATION")
-            ? "다른 운영자가 이 조를 먼저 바꿔서 저장하지 않았어요. 최신 상태를 불러왔으니 다시 확인해 주세요."
+            ? t`다른 운영자가 이 조를 먼저 바꿔서 저장하지 않았어요. 최신 상태를 불러왔으니 다시 확인해 주세요.`
             : "이름을 바꾸지 못했어요.",
     ).then(() => {
       if (!stale) return;
@@ -72,10 +74,10 @@ export function useGroupEdits({ eventId, board, saving }: { eventId: string; boa
       (error) => {
         setDeleting(null);
         return isApiError(error, "CONCURRENT_MODIFICATION")
-          ? "다른 운영자가 이 조를 먼저 바꿔서 지우지 않았어요. 최신 상태를 확인하고 다시 지워 주세요."
+          ? t`다른 운영자가 이 조를 먼저 바꿔서 지우지 않았어요. 최신 상태를 확인하고 다시 지워 주세요.`
           : isApiError(error, "RESOURCE_NOT_FOUND")
-            ? "이미 지워진 조예요."
-            : "조를 지우지 못했어요.";
+            ? t`이미 지워진 조예요.`
+            : t`조를 지우지 못했어요.`;
       },
     );
   }
@@ -93,7 +95,7 @@ export function useGroupEdits({ eventId, board, saving }: { eventId: string; boa
       },
       (error) =>
         isApiError(error, "CONFLICT")
-          ? "다른 운영자가 조를 바꿔서 순서를 저장하지 않았어요. 최신 순서를 불러왔어요."
+          ? t`다른 운영자가 조를 바꿔서 순서를 저장하지 않았어요. 최신 순서를 불러왔어요.`
           : "순서를 바꾸지 못했어요.",
     );
   }

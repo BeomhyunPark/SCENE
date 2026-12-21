@@ -9,6 +9,7 @@ import { SeparationGroupChip } from "./GroupSeparationWarnings";
 import { ExpandIcon } from "./Icon";
 import { participantLabel } from "./participantLabel";
 import { RowMenu } from "./RowMenu";
+import { useSay } from "./eventWordsContext";
 
 /**
  * 조 카드 하나. 끌기 상태는 이 카드에 닿는 것만 받는다(#1169): 끌리는 사람, 이 카드 위에 놓일 자리, 조 순서 끌기의 자리.
@@ -82,11 +83,12 @@ export const GroupCard = memo(function GroupCard({
   onStartGroup: (event: ReactPointerEvent<HTMLElement>, group: Group, fromGrip: boolean) => void;
   onStep: (person: BoardParticipant, by: -1 | 1) => void;
 }) {
+  const t = useSay();
   const [draft, setDraft] = useState(group.name);
   const gender = genderSummary(members, genderOrder);
   const cohort = cohortItems(members);
   const cohortMean = cohortAverage(members);
-  const attendance = attendanceCounts(members);
+  const attendance = attendanceCounts(members, t);
   const headingId = `group-${group.groupId}`;
   const overHere = dropBefore !== undefined;
   const overEnd = dropBefore === null;
@@ -113,9 +115,9 @@ export const GroupCard = memo(function GroupCard({
         <div className="event-groups__card-title-row">
           {editable ? (
             <Grip
-              label={`${group.name} 조 끌어서 순서 바꾸기`}
+              label={t`${group.name} 조 끌어서 순서 바꾸기`}
               onStart={(event) => onStartGroup(event, group, true)}
-              hint="조 순서는 메뉴의 '앞으로'·'뒤로'로도 바꿀 수 있어요"
+              hint={t`조 순서는 메뉴의 '앞으로'·'뒤로'로도 바꿀 수 있어요`}
             />
           ) : null}
           <h3 id={headingId} className="event-groups__card-title">
@@ -133,7 +135,7 @@ export const GroupCard = memo(function GroupCard({
           </button>
           {editable && !renaming ? (
             <RowMenu
-              label={`${group.name} 조 메뉴`}
+              label={t`${group.name} 조 메뉴`}
               trigger={{ className: "event-groups__menu-button event-groups__menu-button--more", content: "•••", labelled: true, align: "end" }}
               items={[
                 {
@@ -164,7 +166,7 @@ export const GroupCard = memo(function GroupCard({
         ) : null}
         {cohort.length > 0 ? (
           <p className="event-groups__card-dist">
-            <span className="event-groups__card-dist-item">{cohortMean ? `평균 또래: ${cohortMean} /` : "또래:"}</span>{" "}
+            <span className="event-groups__card-dist-item">{cohortMean ? t`평균 또래: ${cohortMean} /` : t`또래:`}</span>{" "}
             {cohort.map((item, index) => (
               <span key={item}>
                 {index > 0 ? " · " : null}
@@ -205,12 +207,12 @@ export const GroupCard = memo(function GroupCard({
         ) : null}
       </header>
       {members.length === 0 ? (
-        <p className="event-groups__card-empty">아직 조원이 없어요.</p>
+        <p className="event-groups__card-empty">{t`아직 조원이 없어요.`}</p>
       ) : (
         <>
         <div className="event-groups__roster">
         <SlotHeader slots={slots} lead="이름" />
-        <ul className="event-groups__members" aria-label={`${group.name} 조원`}>
+        <ul className="event-groups__members" aria-label={t`${group.name} 조원`}>
           {members.map((person, index) => (
             <MemberRow
               key={person.participantId}
@@ -241,7 +243,7 @@ export const GroupCard = memo(function GroupCard({
         >
           {chosenCount > 0 && !peopleDrag ? (
             <Button type="button" variant="secondary" size={32} className="event-groups__send" disabled={busy} onClick={() => onSend(group)}>
-              고른 {chosenCount}명 이 조로 보내기
+              고른 {chosenCount}{t`명 이 조로 보내기`}
             </Button>
           ) : (
             <span aria-hidden="true">+ 여기로 끌어서 추가</span>
@@ -281,6 +283,7 @@ const MemberRow = memo(function MemberRow({
   onStartPerson: (event: ReactPointerEvent<HTMLElement>, person: BoardParticipant, fromGrip: boolean) => void;
   onStep: (person: BoardParticipant, by: -1 | 1) => void;
 }) {
+  const t = useSay();
   const label = participantLabel(person);
   return (
     <li
@@ -289,7 +292,7 @@ const MemberRow = memo(function MemberRow({
       data-group-id={groupId}
       data-participant-id={person.participantId}
       data-next-id={nextId}
-      title={`${ATTENDANCE_LABEL[person.attendance]}${person.gender ? ` · ${person.gender.label}` : ""}`}
+      title={`${t(ATTENDANCE_LABEL[person.attendance])}${person.gender ? ` · ${person.gender.label}` : ""}`}
       onPointerDown={(event) => onStartPerson(event, person, false)}
     >
       <span className="event-groups__member-lead">
@@ -299,7 +302,7 @@ const MemberRow = memo(function MemberRow({
         {editable ? (
           <Grip
             label={`${label} 순서 옮기기`}
-            hint="위아래 화살표로 조 안 순서를 바꿔요"
+            hint={t`위아래 화살표로 조 안 순서를 바꿔요`}
             onStart={(event) => onStartPerson(event, person, true)}
             onKeyDown={(key) => {
               if (key.key === "ArrowUp" || key.key === "ArrowDown") {

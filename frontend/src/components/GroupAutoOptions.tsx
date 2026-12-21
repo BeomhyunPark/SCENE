@@ -12,6 +12,7 @@ import { PairManager, type StoredPair } from "./PairManager";
 import { SegmentedControl } from "./SegmentedControl";
 import { Switch } from "./Switch";
 import "./GroupAutoOptions.css";
+import { useSay } from "./eventWordsContext";
 
 const LEADER_MAX = 5;
 const SPAN_MAX = 10;
@@ -40,6 +41,7 @@ export function GroupAutoOptionsDialog({
   onCancel: () => void;
   onRun: (options: AutoOptions) => void;
 }) {
+  const t = useSay();
   const [options, setOptions] = useState<AutoOptions>(board.autoOptions);
   const [open, setOpen] = useState<"together" | "apart" | null>(null);
   const id = useId();
@@ -108,25 +110,25 @@ export function GroupAutoOptionsDialog({
 
         <section className="group-auto-options__section" aria-labelledby={`${id}-leader`}>
           <h3 className="group-auto-options__title" id={`${id}-leader`}>
-            조장 기준 나이
+            {t`조장 기준 나이`}
           </h3>
           <SegmentedControl
-            label="조장 기준 나이"
+            label={t`조장 기준 나이`}
             className="group-auto-options__segments"
             value={options.leaderAge}
             options={[
               { value: "OFF", label: "끄기" },
-              { value: "YOUNGER", label: "조장보다 어리게" },
+              { value: "YOUNGER", label: t`조장보다 어리게` },
               { value: "UP_TO", label: "N살 위까지" },
             ]}
             onChange={setLeader}
           />
           {options.leaderAge === "UP_TO" ? (
             <Stepper
-              label="조장보다 많은 나이"
+              label={t`조장보다 많은 나이`}
               value={leaderYears}
               max={LEADER_MAX}
-              text={leaderYears === 0 ? "조장과 같은 해까지" : `조장보다 ${leaderYears}살 많은 것까지`}
+              text={leaderYears === 0 ? t`조장과 같은 해까지` : t`조장보다 ${leaderYears}살 많은 것까지`}
               onChange={(value) => setOptions({ ...options, leaderAgeYears: value })}
             />
           ) : null}
@@ -135,7 +137,7 @@ export function GroupAutoOptionsDialog({
         <section className="group-auto-options__section" aria-labelledby={`${id}-span`}>
           <div className="group-auto-options__head">
             <h3 className="group-auto-options__title" id={`${id}-span`}>
-              조원 나이 폭
+              {t`조원 나이 폭`}
             </h3>
             <Switch
               aria-labelledby={`${id}-span`}
@@ -145,23 +147,23 @@ export function GroupAutoOptionsDialog({
           </div>
           {span !== null ? (
             <Stepper
-              label="조원 나이 폭"
+              label={t`조원 나이 폭`}
               value={span}
               max={SPAN_MAX}
-              text={span === 0 ? "같은 또래만" : `${span}살 이내`}
+              text={span === 0 ? t`같은 또래만` : `${span}살 이내`}
               onChange={(value) => setOptions({ ...options, ageSpanYears: value })}
             />
           ) : null}
         </section>
 
         <PairSection
-          title="꼭 같은 조"
+          title={t`꼭 같은 조`}
           count={togethers.data?.length}
           open={open === "together"}
           onToggle={() => toggle("together")}
         >
           <PairManager
-            name="꼭 같은 조"
+            name={t`꼭 같은 조`}
             board={board}
             list={togethers}
             queryKey={queryKeys.groupTogethers(eventId)}
@@ -172,13 +174,13 @@ export function GroupAutoOptionsDialog({
 
         {holder ? (
           <PairSection
-            title="같은 조 피하기"
+            title={t`같은 조 피하기`}
             count={separations.data?.length}
             open={open === "apart"}
             onToggle={() => toggle("apart")}
           >
             <PairManager
-              name="같은 조 피하기"
+              name={t`같은 조 피하기`}
               board={board}
               list={separations}
               queryKey={queryKeys.groupSeparations(eventId)}
@@ -190,8 +192,8 @@ export function GroupAutoOptionsDialog({
 
         <p className="group-auto-options__summary">
           {ready
-            ? `미배정 ${unassigned.toLocaleString("ko-KR")}명을 조 ${board.groups.length.toLocaleString("ko-KR")}개에 나눠요.`
-            : "조마다 조장을 먼저 정해 주세요."}
+            ? t`미배정 ${unassigned.toLocaleString("ko-KR")}명을 조 ${board.groups.length.toLocaleString("ko-KR")}개에 나눠요.`
+            : t`조마다 조장을 먼저 정해 주세요.`}
         </p>
       </div>
     </ConfirmDialog>

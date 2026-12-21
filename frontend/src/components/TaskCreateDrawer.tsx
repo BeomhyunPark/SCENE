@@ -17,6 +17,7 @@ import { scheduleProblem, withAllDay } from "./taskMonth";
 import "./OperationDrawer.css";
 import "./TaskCreateDrawer.css";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
 
 /**
  * 새 업무 만들기 (#493, Figma P07-D02 264:26418): 오른쪽에서 열리는 520px 서랍, 휴대폰에선 화면 전체.
@@ -37,6 +38,7 @@ export function TaskCreateDrawer({
   onClose: () => void;
   onCreated: () => Promise<unknown> | void;
 }) {
+  const t = useSay();
   const teamFieldId = useId();
   const [teamId, setTeamId] = useState("");
   const titleId = useId();
@@ -206,7 +208,7 @@ export function TaskCreateDrawer({
             </div>
             {teams && teams.length > 0 ? (
               <div className="task-create__field">
-                <label htmlFor={teamFieldId}>팀</label>
+                <label htmlFor={teamFieldId}>{t`팀`}</label>
                 <Select
                   id={teamFieldId}
                   className="task-create__control"

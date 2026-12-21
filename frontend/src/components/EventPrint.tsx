@@ -17,6 +17,7 @@ import "./EventHome.css";
 import "./EventPrint.css";
 import "./printSheets.css";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
 
 export type PrintSheet = "groups" | "rooms" | "schedule";
 
@@ -32,6 +33,7 @@ export function EventPrint() {
 }
 
 function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
+  const t = useSay();
   const eventId = event.eventId;
   const eventHref = `/events/${eventId}`;
   const [sheet, setSheet] = useState<PrintSheet>("groups");
@@ -58,7 +60,7 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             value={sheet}
             onChange={setSheet}
             options={[
-              { value: "groups", label: "조별" },
+              { value: "groups", label: t`조별` },
               { value: "rooms", label: "방별" },
               { value: "schedule", label: "일정표" },
             ]}
@@ -80,7 +82,7 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         ) : null}
         {sheet === "groups" && printout.data ? (
           printout.data.groups.groups.length === 0 ? (
-            <p role="status">공개한 조가 없어요.</p>
+            <p role="status">{t`공개한 조가 없어요.`}</p>
           ) : (
             <GroupSheets groups={printout.data.groups.groups} contact={printout.data.groups.contactIncluded} />
           )
@@ -99,6 +101,7 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
 }
 
 function GroupSheets({ groups, contact }: { groups: PrintGroup[]; contact: boolean }) {
+  const t = useSay();
   return (
     <div className="print-sheets__list">
       {groups.map((group) => {
@@ -107,13 +110,13 @@ function GroupSheets({ groups, contact }: { groups: PrintGroup[]; contact: boole
           <section key={group.groupId} className="print-block" aria-label={group.name}>
             <h2>
               {group.name}
-              {leaders.length > 0 ? <span className="print-block__sub"> · 조장 {leaders.join(", ")}</span> : null}
+              {leaders.length > 0 ? <span className="print-block__sub"> {t`· 조장`} {leaders.join(", ")}</span> : null}
             </h2>
             <table>
               <thead>
                 <tr>
                   <th scope="col">이름</th>
-                  <th scope="col">또래</th>
+                  <th scope="col">{t`또래`}</th>
                   <th scope="col">성별</th>
                   <th scope="col">방</th>
                   {contact ? <th scope="col">전화</th> : null}
@@ -145,6 +148,7 @@ function GroupSheets({ groups, contact }: { groups: PrintGroup[]; contact: boole
 }
 
 function RoomSheets({ rooms }: { rooms: PrintRoom[] }) {
+  const t = useSay();
   return (
     <div className="print-sheets__list">
       {rooms.map((room) => (
@@ -157,7 +161,7 @@ function RoomSheets({ rooms }: { rooms: PrintRoom[] }) {
             <thead>
               <tr>
                 <th scope="col">이름</th>
-                <th scope="col">조</th>
+                <th scope="col">{t`조`}</th>
               </tr>
             </thead>
             <tbody>
@@ -176,6 +180,7 @@ function RoomSheets({ rooms }: { rooms: PrintRoom[] }) {
 }
 
 function ScheduleSheets({ schedule }: { schedule: PublishedSchedule }) {
+  const t = useSay();
   if (schedule.status === "NOT_PUBLISHED") return <p role="status">공개한 일정표가 없어요.</p>;
   return (
     <div className="print-sheets__list">
@@ -205,7 +210,7 @@ function ScheduleSheets({ schedule }: { schedule: PublishedSchedule }) {
                     </td>
                     <td>
                       {item.title}
-                      {item.audience === "LEADERS" ? <span className="print-block__sub"> · {AUDIENCE_LABEL.LEADERS}만</span> : null}
+                      {item.audience === "LEADERS" ? <span className="print-block__sub"> · {t(AUDIENCE_LABEL.LEADERS)}만</span> : null}
                     </td>
                     <td>{item.place ?? ""}</td>
                   </tr>

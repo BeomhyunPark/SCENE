@@ -245,6 +245,7 @@ curl -sS \
 | `eventType` | 생략하거나 `null`, 또는 아래 8개 코드. 대소문자가 다르거나, 빈 문자열, 한국어 라벨, 숫자는 필드는 `eventType`이다 |
 | `timeZone` | 생략하면 `Asia/Seoul`. 보낼 때는 IANA 지역 id 문자열(`Asia/Phnom_Penh`, `America/Los_Angeles`)이다. 서버가 아는 id를 대소문자까지 그대로 써야 한다. `null`, 빈 문자열, 고정 오프셋(`+09:00`, `UTC+9`), 약어(`KST`), 모르는 id는 필드 `timeZone`이다(DEC-131, #1227) |
 | `checkInDaily` | 선택 boolean, 생략하면 `false`. [날마다 도착·귀가](#날마다-도착귀가)다(DEC-144, #1305). 화면은 성경학교를 만들 때만 `true`를 보내고, 서버는 유형을 보지 않고 받은 값을 저장한다(DEC-003). boolean이 아니면 필드 `checkInDaily` |
+| `words` | 생략하면 또래·집회·조. 보낼 때는 `{ "cohort", "meeting", "group" }` 객체이고 셋 다 있어야 한다. `cohort`는 `COHORT`(또래)·`AGE`(나이)·`GRADE`(학년)·`AFFILIATION`(소속), `meeting`은 `GATHERING`(집회)·`WORSHIP`(예배)·`SESSION`(세션)·`MEETING`(모임), `group`은 `GROUP`(조·조장)·`CLASS`(반·교사)·`TEAM`(팀·팀장)이다. 객체가 아니거나 키가 빠지거나 모르는 값이면 필드 `words`다(DEC-142, #1302) |
 | 그 밖의 키 | `400`이고 필드는 그 키다. `lifecycleStatus`도 그렇다 |
 
 `eventType`은 선택이다. 없는 값은 `null`이다. 서버는 이 값으로 권한, 검증, 상태 전이를 바꾸지 않는다(DEC-003). 화면 라벨은 클라이언트가 매핑한다.
@@ -276,13 +277,16 @@ curl -sS \
   "spaceName": "Local space",
   "features": ["groups", "rooms", "meals", "rides", "checkin", "tasks", "wrapup"],
   "timeZone": "Asia/Seoul",
-  "checkInDaily": false
+  "checkInDaily": false,
+  "words": { "cohort": "COHORT", "meeting": "GATHERING", "group": "GROUP" }
 }
 ```
 
 없는 기간·장소·유형은 `null`이다. `checkInDaily`(#1305)는 [날마다 도착·귀가](#날마다-도착귀가)이고 늘 값이 있다(V77 전 행사는 `false`). `spaceId`·`spaceName`은 그 행사를 운영하는 조직이다(#387). 조직 멤버가 아닌 협력자도 어느 조직 행사인지 알 수 있게 둔다. 멤버·다른 행사·연락처는 없다(DEC-060). 감사 로그와 권한 override는 만들지 않는다.
 
 `features`는 그 행사에서 켠 기능의 키다([행사 기능](#행사-기능), DEC-120). 순서는 늘 `groups`, `rooms`, `meals`, `rides`, `checkin`, `tasks`, `wrapup`이고 꺼진 것은 빠진다. 새 행사는 준비 업무만 켠 채(`["tasks"]`) 뼈대 메뉴와 함께 만들어진다(DEC-127, #1186. 전에는 `[]`, #1007). 행사 유형으로 켜지는 것은 없고, 유형별 추천은 화면(기능 더하기)만 보여 준다(DEC-003). 복제한 행사는 원래 행사의 기능을 가져온다. 상세·수정·날짜 옮기기·복제 응답이 모두 이 필드를 갖는다.
+
+`words`는 행사가 쓰는 낱말이다(DEC-142, #1302). 늘 값이 있고, 정하지 않은 행사(V75 전의 모든 행사 포함)는 `COHORT`·`GATHERING`·`GROUP`이다. 서버는 행사 유형을 보지 않고 이 값만 읽는다. 새 신청서의 나이 질문(`COHORT` 필드의 라벨·설명·형식), 신청서 설정이 만드는 질문의 집회 칸 이름, 기본 조 이름("1조"·"1반"·"1팀"), 조 편성 공개 알림의 조·조장 낱말이 이 값을 따른다.
 
 `timeZone`은 행사의 시간대(IANA id)다([DEC-131](../../docs/product/PRODUCT_DECISIONS.md), #1227). 늘 값이 있고, 정하지 않은 행사(V66 전의 모든 행사 포함)는 `Asia/Seoul`이다. 행사 날짜(시작일·종료일)와 일정표·업무의 시각, 식사·집회 칸 시각은 이 시간대의 벽시계 값이다. 그래서 "오늘"(행사 운영 시작·다시 열기·체크인 날짜·떠날 예정·다음 할 일·마감 지난 업무·AI 업무 제안), 종료일 다음 날 0시(신청·수정 닫힘), 일정표의 `startsAt`·`endsAt`·`timeZone`, 신청 기간 `opensAt`·`closesAt`의 오프셋, 참가자 세션 끝(끝 날짜+8일 0시), 식수·도착의 지금 칸, 회고 초안 재료의 "2일차 21:10"이 모두 이 시간대로 계산된다. 무엇이 일어난 시각(제출 시각과 CSV 파일 이름, 공지·체크인 기록 시각, 초대 메일의 만료 시각)과 조직 단위 한도(AI 하루 호출 수·월 크레딧)는 시간대와 상관없이 한국 시각이다.
 
@@ -365,6 +369,7 @@ curl -sS \
 | `place` | 선택. 만들기와 같다. `null`이나 빈 글은 장소를 지운다 |
 | `timeZone` | 선택. 규칙은 만들기와 같다. `null`로 지울 수 없다(필드 `timeZone`) |
 | `checkInDaily` | 선택 boolean(#1305). 언제든 바꿀 수 있고 기록은 지우지 않는다. boolean이 아니면 필드 `checkInDaily` |
+| `words` | 선택. 규칙은 만들기와 같다. `cohort`를 바꾸면 신청서의 나이 질문 라벨·설명·형식이 따라 바뀐다. 제출된 신청이 있으면 `cohort`는 바꿀 수 없고 `409 FIELD_LOCKED`(필드 `words.cohort`)다. `meeting`을 바꾸면 신청서 설정이 만든 질문을 다시 만든다. `group`을 바꾸면 기본 이름("N조")인 조를 새 낱말("N반")로 바꾸고, 직접 지은 이름은 그대로 둔다 |
 | `confirmCheckInReset` | 선택 boolean. 아래 "진행 중 행사의 시작일을 미룰 때"의 확인이다. boolean이 아니면 `400`. 이것만 보내면 필드 `name`이다 |
 | 그 밖의 키 | `400`이고 필드는 그 키다. `eventType`, `lifecycleStatus`도 그렇다. 빈 본문 `{}`는 필드 `name`이다 |
 
@@ -439,6 +444,7 @@ curl -sS \
 | `startDate`, `endDate` | 필수 `YYYY-MM-DD`. 가져온 날짜가 이 기간으로 옮겨 가므로 비울 수 없다. 없거나 형식이 틀리면 `400`(필드 그 키), 종료일이 시작일보다 앞이면 `400`(필드 `endDate`). 원본에 신청서 설정이 있고 새 기간이 설정 카드 한도(DEC-070, 최대 일수)를 넘으면 `400`(필드 `endDate`) |
 | `place`, `eventType` | 선택. 행사 만들기와 같다. 원본 값을 저절로 쓰지 않는다(화면이 원본 값으로 채워 보낸다) |
 | (시간대) | 본문에 받지 않는다. 새 행사는 원본의 `timeZone`을 그대로 가진다(DEC-131) |
+| (낱말) | 본문에 받지 않는다. 새 행사는 원본의 `words`를 그대로 가진다(DEC-142) |
 | `groups`, `rooms` | 선택 불리언(없으면 `false`). `true`면 조 이름·순서, 방(이름·위치·정원·성별)을 가져온다. 배정은 가져오지 않는다 |
 | 그 밖의 키 | `400`이고 필드는 그 키다 |
 
@@ -2248,7 +2254,8 @@ CSRF가 필요하다.
     "startDate": "2027-01-22",
     "endDate": "2027-01-24",
     "place": "양평 ○○수양관",
-    "timeZone": "Asia/Seoul"
+    "timeZone": "Asia/Seoul",
+    "words": { "cohort": "COHORT", "meeting": "GATHERING", "group": "GROUP" }
   },
   "participant": { "name": "김", "applicationStatus": "SUBMITTED" },
   "completionNotice": "참가비 계좌: …\n문의: …",
@@ -2259,7 +2266,7 @@ CSRF가 필요하다.
 }
 ```
 
-- `event.status`는 `DRAFT`·`ACTIVE`·`ENDED`·`ARCHIVED`다. `startDate`·`endDate`·`place`는 없으면 `null`이다. `timeZone`은 행사 시간대(기본 `Asia/Seoul`, DEC-131)다.
+- `event.status`는 `DRAFT`·`ACTIVE`·`ENDED`·`ARCHIVED`다. `startDate`·`endDate`·`place`는 없으면 `null`이다. `timeZone`은 행사 시간대(기본 `Asia/Seoul`, DEC-131)다. `words`는 행사 낱말(DEC-142)이고 참가자 화면의 조·조장·또래·집회 말이 이를 따른다.
 - `participant.name`은 지금 이름이다. `applicationStatus`는 `SUBMITTED` 또는 `NONE`(지금 `SUBMITTED` 신청이 없음)이다. 실제로는 `SUBMITTED` 신청이 없으면 세션 조회가 먼저 `401`이므로(DEC-084 §4) `NONE`은 나오지 않는다.
 - `completionNotice`는 신청서(행사당 하나)의 **지금** 완료 안내 문자열이고 없으면 `null`이다. 모양은 [`PUT …/completion-notice`](#put-apiv1operatoreventseventidformsformidcompletion-notice)와 같고 글자 그대로 그린다.
 - `features`: 행사 유형이 `RETREAT`·`CAMP`면 `schedule`·`notices`·`groups`·`rooms`, 그 밖과 유형 없음은 `schedule`·`notices`만 켠다. `mealOrder`는 유형 기본값으로 켜지 않는다: 식사 순서는 1월 범위 밖이라(DEC-086 보류, 2026-11-20) **1월에는 쓰지 않는다. 키는 응답에 남는다**(늘 `false`). 그와 상관없이 그 영역의 갱신 값(아래 `participant_feed_versions`)이 0보다 크면(무엇이든 공개된 적이 있으면) 켠다. 다만 운영자가 [행사 기능](#행사-기능)에서 `groups`·`rooms`·`rides`를 끄면 그 영역은 위 규칙과 상관없이 꺼진다(DEC-120). #1003 전에 있던 행사는 모든 기능이 켜져 있어 응답이 전과 같다.

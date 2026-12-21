@@ -7,6 +7,7 @@ import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { participantLabel } from "./participantLabel";
 import "./GroupSeparations.css";
+import { useSay } from "./eventWordsContext";
 
 /**
  * 같은 조 피하기 warnings on the board (DEC-125 결정 대기 3): only for an operator with GROUP_SEPARATION_MANAGE.
@@ -52,17 +53,19 @@ export function SeparationWarningsProvider({ eventId, board, children }: { event
 
 /** On a group's head: how many pairs share this group. */
 export function SeparationGroupChip({ groupId }: { groupId: string }) {
+  const t = useSay();
   const count = useContext(WarningsContext).byGroup.get(groupId) ?? 0;
   if (count === 0) return null;
-  return <span className="separation-chip">같은 조 피하기 {count}쌍</span>;
+  return <span className="separation-chip">{t`같은 조 피하기`} {count}쌍</span>;
 }
 
 /** Next to a member: a warning that names the other one of the pair when pressed. */
 export function SeparationMark({ participantId }: { participantId: string }) {
+  const t = useSay();
   const others = useContext(WarningsContext).byPerson.get(participantId);
   const [open, setOpen] = useState(false);
   if (!others) return null;
-  const text = `같은 조 피하기: ${others.join(", ")}`;
+  const text = t`같은 조 피하기: ${others.join(", ")}`;
   return (
     <span className="separation-mark-wrap">
       <button

@@ -20,7 +20,7 @@ export const PARTICIPANT_TABS: readonly ParticipantTab[] = [
   { key: "home", label: "홈", segment: "", feature: null },
   { key: "schedule", label: "일정", segment: "schedule", feature: "schedule" },
   { key: "notices", label: "공지", segment: "notices", feature: "notices" },
-  { key: "group", label: "내 조", segment: "group", feature: "groups" },
+  { key: "group", label: `내 조`, segment: "group", feature: "groups" },
   { key: "me", label: "내 정보", segment: "me", feature: null },
 ];
 

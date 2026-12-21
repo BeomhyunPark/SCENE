@@ -40,6 +40,7 @@ import { NoticeText } from "./NoticeText";
 import "./Notices.css";
 import { RetryButton } from "../RetryButton";
 import { sentenceLines } from "../sentenceLines";
+import { useSay } from "../eventWordsContext";
 
 const READS_REFRESH_MS = 30_000;
 
@@ -55,6 +56,7 @@ export function NoticeDetail() {
 type Action = "publish" | "archive" | "unarchive" | "delete" | "pin" | "unpin";
 
 function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceName?: string; noticeId: string }) {
+  const t = useSay();
   const eventId = event.eventId;
   const navigate = useNavigate();
   const location = useLocation();
@@ -184,7 +186,7 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
           ) : null}
         </div>
         <NoticeText text={current.body} className="notice-text notice-detail__body" />
-        <p className="notice-form__hint">받는 사람 · {AUDIENCE_LABEL[current.audience]}</p>
+        <p className="notice-form__hint">받는 사람 · {t(AUDIENCE_LABEL[current.audience])}</p>
         {message ? (
           <p className="notice-detail__message" role="status">
             {sentenceLines(message)}

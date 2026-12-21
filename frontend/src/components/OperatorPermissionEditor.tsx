@@ -26,6 +26,7 @@ import {
 } from "./operatorPermissions";
 import "./OperatorPermissionEditor.css";
 import { RetryButton } from "./RetryButton";
+import { useSay } from "./eventWordsContext";
 
 /** One operator's permissions for the event OWNER (DEC-079). Shared by the row summary and the dialog. */
 function useOperatorPermissions(eventId: string, userId: string, enabled: boolean) {
@@ -90,6 +91,7 @@ export function OperatorPermissionDialog({
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
+  const t = useSay();
   const queryClient = useQueryClient();
   const permissions = useOperatorPermissions(eventId, target.userId, true);
   // 회비 keys only where the event uses 회비 (DEC-132); the event is already cached by the screen.
@@ -128,7 +130,7 @@ export function OperatorPermissionDialog({
   const changed = Boolean(loaded && current && !sameOverrides(current.overrides, loaded.overrides));
   const roleLabel = operatorRoleLabel(target.role);
   const roleSummary =
-    target.role === "MANAGER" || target.role === "STAFF" ? ROLE_SUMMARY[target.role] : null;
+    target.role === "MANAGER" || target.role === "STAFF" ? t(ROLE_SUMMARY[target.role]) : null;
 
   function close() {
     if (!save.isPending) onClose();
@@ -192,13 +194,13 @@ export function OperatorPermissionDialog({
                       }}
                     />
                     <label htmlFor={id} className="operator-permissions__label">
-                      {item.label}
+                      {t(item.label)}
                     </label>
                     {tag ? (
                       <span className={`operator-permissions__tag operator-permissions__tag--${source}`}>{tag}</span>
                     ) : null}
                     <span id={`${id}-hint`} className="operator-permissions__hint">
-                      {item.hint}
+                      {t(item.hint)}
                     </span>
                   </div>
                 );

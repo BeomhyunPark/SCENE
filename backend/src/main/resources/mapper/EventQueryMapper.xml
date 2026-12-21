@@ -83,7 +83,10 @@
            e.space_id,
            s.name AS space_name,
            e.time_zone,
-           e.check_in_daily
+           e.check_in_daily,
+           e.cohort_word,
+           e.meeting_word,
+           e.group_word
     FROM events e
     JOIN spaces s ON s.id = e.space_id
     WHERE e.id = #{eventId}

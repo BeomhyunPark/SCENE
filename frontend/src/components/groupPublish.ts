@@ -3,9 +3,11 @@ import { isApiError } from "../api/errors";
 import { problemCount, publishGroups, type GroupBoard } from "../api/groups";
 import type { GroupBoardWrite } from "./groupBoardWrite";
 import type { Publishing } from "./GroupPublishDialog";
+import { useSay } from "./eventWordsContext";
 
 /** 공개 (#302): 확인 창의 상태(publishing)와, 이 화면이 보여 주는 편성판 버전을 보내는 publish(). */
 export function useGroupPublish({ eventId, board, saving }: { eventId: string; board: GroupBoard; saving: GroupBoardWrite }) {
+  const t = useSay();
   const { write } = saving;
   const [publishing, setPublishing] = useState<Publishing | null>(null);
 
@@ -21,7 +23,7 @@ export function useGroupPublish({ eventId, board, saving }: { eventId: string; b
           const result = await publishGroups(eventId, expected, confirmUnassigned);
           setPublishing(null);
           if (result.result === "ALREADY_PUBLISHED") {
-            return { tone: "info", text: "참가자에게 보이는 조 편성과 같아서 새로 공개하지 않았어요." };
+            return { tone: "info", text: t`참가자에게 보이는 조 편성과 같아서 새로 공개하지 않았어요.` };
           }
           return `참가자에게 공개했어요. 조가 바뀐 사람 ${result.changedParticipantCount.toLocaleString("ko-KR")}명${
             result.unassignedCount > 0 ? ` · 미배정 ${result.unassignedCount.toLocaleString("ko-KR")}명` : ""

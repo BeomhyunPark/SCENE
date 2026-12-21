@@ -51,6 +51,7 @@ import { RetryButton } from "./RetryButton";
 import { Select } from "./Select";
 import { sentenceLines } from "./sentenceLines";
 import { listTeams } from "../api/teams";
+import { useSay } from "./eventWordsContext";
 
 export function TaskDetail() {
   const { eventId = "", taskId = "" } = useParams();
@@ -67,6 +68,7 @@ export function TaskDrawer({ event, taskId, onClose }: { event: EventDetail; tas
 }
 
 function Detail({ event, spaceName, taskId, onClose }: { event: EventDetail; spaceName?: string; taskId: string; onClose?: () => void }) {
+  const t = useSay();
   const navigate = useNavigate();
   // 달력에서 열었으면 보던 보기·달로 돌아간다 (#694).
   const backSearch = (useLocation().state as { back?: string } | null)?.back ?? "";
@@ -650,7 +652,7 @@ function Detail({ event, spaceName, taskId, onClose }: { event: EventDetail; spa
           {teamList.length > 0 ? (
             <div className="task-detail__prop">
               <label className="task-detail__label" htmlFor="task-detail-team">
-                팀
+                {t`팀`}
               </label>
               {canWrite ? (
                 <Select

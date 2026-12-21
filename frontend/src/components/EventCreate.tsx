@@ -1,4 +1,6 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { eventKind } from "../api/eventKinds";
+import { DEFAULT_WORD_KEYS, type EventWordKeys } from "../api/eventWords";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import calendar from "../assets/event-create/calendar.svg";
@@ -40,6 +42,7 @@ import {
 import { EventOverviewFields } from "./EventOverviewFields";
 import { startsDaily } from "./fieldState";
 import "./EventCreate.css";
+import { useSay } from "./eventWordsContext";
 
 const fieldMessage: Record<string, string> = {
   name: "행사명을 확인해 주세요.",
@@ -50,6 +53,7 @@ const fieldMessage: Record<string, string> = {
 };
 
 export function EventCreate() {
+  const t = useSay();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const spaces = useCurrentSpace();
@@ -195,6 +199,7 @@ export function EventCreate() {
             place: place.trim() || undefined,
             eventType: kind ? (kind as EventType) : undefined,
             checkInDaily: startsDaily(kind as EventType) || undefined,
+            words: kind ? kindWords(kind as EventType) : undefined,
           });
       queryClient.setQueryData(queryKeys.event(created.eventId), created);
       const filled = {
@@ -453,7 +458,7 @@ export function EventCreate() {
                             setCopyGroups(event.target.checked)
                           }
                         />
-                        조 이름
+                        {t`조 이름`}
                       </label>
                       <label className="event-create__check">
                         <input
@@ -641,6 +646,13 @@ export function EventCreate() {
 function planDate(date: string): string {
   const [, month, day] = date.split("-").map(Number);
   return `${month}월 ${day}일`;
+}
+
+/** The kind's first words (#1302), or nothing for 또래·집회·조 so a 수련회 sends what it always sent. */
+function kindWords(type: EventType): EventWordKeys | undefined {
+  const words = eventKind(type).words;
+  const same = (Object.keys(DEFAULT_WORD_KEYS) as (keyof EventWordKeys)[]).every((key) => words[key] === DEFAULT_WORD_KEYS[key]);
+  return same ? undefined : words;
 }
 
 export function DateField({

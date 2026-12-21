@@ -13,6 +13,7 @@ import { RetryButton } from "./RetryButton";
 import { useEventOwner } from "./useEventOwner";
 import "./EventFlow.css";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
 
 const REASON_MAX = 500;
 
@@ -36,6 +37,7 @@ function ReopenBody({
   spaceName?: string;
   fromSettings: boolean;
 }) {
+  const t = useSay();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const owner = useEventOwner(event.eventId);
@@ -127,7 +129,7 @@ function ReopenBody({
     <>
       <h2 className="event-flow__title">행사를 다시 열까요?</h2>
       <p className="event-flow__body">
-        {sentenceLines("다시 열면 체크인·조·일정을 다시 고칠 수 있어요. 행사 첫날 전이면 준비 중으로 돌아가요. 신청은 자동으로 다시 열지 않아요.")}
+        {sentenceLines(t`다시 열면 체크인·조·일정을 다시 고칠 수 있어요. 행사 첫날 전이면 준비 중으로 돌아가요. 신청은 자동으로 다시 열지 않아요.`)}
       </p>
       <label className="event-flow__body" htmlFor="reopen-reason">
         다시 여는 이유

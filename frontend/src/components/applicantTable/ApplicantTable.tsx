@@ -48,6 +48,7 @@ import { ButtonGroup } from "../ButtonGroup";
 import { sentenceLines } from "../sentenceLines";
 import { buildSheetData } from "./xlsxSheet";
 import "./ApplicantTable.css";
+import { useSay } from "../eventWordsContext";
 
 /** A text column offers value checkboxes when it has at most this many distinct answers (또래, 셀). */
 const VALUE_LIST_MAX = 40;
@@ -91,6 +92,7 @@ export function ApplicantTable({
   /** 취소된 신청 (DEC-084 §9), opened by the "취소 N" chip; hidden by default and in no count. */
   withdrawnPanel?: ReactNode;
 }) {
+  const t = useSay();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const view = useMemo(() => readView(params), [params]);
@@ -104,7 +106,7 @@ export function ApplicantTable({
 
   const [rulesFor, setRulesFor] = useState<string | null>(null);
   const [filterFor, setFilterFor] = useState<string | null>(null);
-  const base = useMemo(() => buildColumns(table), [table]);
+  const base = useMemo(() => buildColumns(table, t), [table, t]);
   const findRow = useCallback(
     (rowKey: string) => table.rows.find((row) => participantKey(row) === rowKey),
     [table.rows],

@@ -1,4 +1,5 @@
 import { apiRequest } from "./client";
+import type { EventWordKeys } from "./eventWords";
 import type { ItemPage } from "./types";
 
 export type LifecycleStatus = "DRAFT" | "ACTIVE" | "ENDED" | "ARCHIVED";
@@ -35,6 +36,8 @@ export type EventDetail = EventListItem & {
   features?: string[];
   /** IANA zone the event's dates and times are in (DEC-131); read it through `eventTimeZone()`. */
   timeZone?: string;
+  /** 또래·집회·조 words (#1302); read them through `eventWords()` in eventWords.ts. */
+  words?: Partial<EventWordKeys>;
   /** 팀 (#1273): the reader's team; absent or null for the 준비팀. */
   myTeamId?: string | null;
   /** 미배정 (#1273): the reader is a STAFF the OWNER has not placed yet. */
@@ -64,6 +67,8 @@ export type CreateEventInput = {
   eventType?: EventType;
   /** 날마다 도착·귀가 (#1305); sent only when true. */
   checkInDaily?: boolean;
+  /** The kind's first words (#1302); left out, the event reads 또래·집회·조. */
+  words?: EventWordKeys;
 };
 
 export function listEvents(
@@ -89,12 +94,13 @@ export function listOperatedEvents(
 }
 
 export function createEvent(spaceId: string, input: CreateEventInput): Promise<EventDetail> {
-  const body: Record<string, string | boolean> = { name: input.name };
+  const body: Record<string, string | boolean | EventWordKeys> = { name: input.name };
   if (input.startDate) body.startDate = input.startDate;
   if (input.endDate) body.endDate = input.endDate;
   if (input.place) body.place = input.place;
   if (input.eventType) body.eventType = input.eventType;
   if (input.checkInDaily) body.checkInDaily = true;
+  if (input.words) body.words = input.words;
   return apiRequest<EventDetail>(`/api/v1/operator/spaces/${spaceId}/events`, {
     method: "POST",
     body,
@@ -147,6 +153,8 @@ export type UpdateEventInput = {
   timeZone?: string;
   /** 날마다 도착·귀가 (#1305). */
   checkInDaily?: boolean;
+  /** #1302: the words to change; the 또래 word is `409 FIELD_LOCKED` once an application is in. */
+  words?: Partial<EventWordKeys>;
   /** DEC-111 §7: an ACTIVE event's start moved past today cancels its check-ins; this confirms it. */
   confirmCheckInReset?: boolean;
 };

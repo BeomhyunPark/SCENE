@@ -6,6 +6,7 @@ import { participantLabel } from "../participantLabel";
 import { arrivalState, FIELD_STATE_LABELS, type FieldState } from "../fieldState";
 import { rideColumn, summarizeRides } from "./rideColumn";
 import { roomColumn, summarizeRooms } from "./roomColumn";
+import { plain, type Say } from "../../api/eventWords";
 
 /**
  * 참가 현황 table model (#308). Pure functions over the server table: which columns there are, the
@@ -151,7 +152,7 @@ const STATE_LABEL = new Map(FIELD_STATE_LABELS);
  * 배정, 참석 범위); every other question follows in form order, hidden by default. 이름 lives in the
  * 참가자 column and is not repeated.
  */
-export function buildColumns(table: ApplicationTable): ColumnDef[] {
+export function buildColumns(table: ApplicationTable, t: Say = plain): ColumnDef[] {
   const bySystem = (key: string) => table.columns.find((column) => column.systemKey === key);
   const byPreset = (key: string) => table.columns.find((column) => column.presetKey === key);
   const name = bySystem("NAME");
@@ -209,12 +210,12 @@ export function buildColumns(table: ApplicationTable): ColumnDef[] {
       .map(([key, label]) => ({ key, label }));
     columns.push({
       id: "group",
-      label: "조 배정",
+      label: t`조 배정`,
       type: "group",
       defaultVisible: true,
       countable: true,
       options: [...options, { key: NONE, label: "미배정" }],
-      text: (row) => (row.group ? row.group.name + (row.group.leader ? " · 조장" : "") : "미배정"),
+      text: (row) => (row.group ? row.group.name + (row.group.leader ? t` · 조장` : "") : "미배정"),
       buckets: (row) => (row.group ? [row.group.groupId] : []),
       sortValue: (row) => row.group?.name ?? null,
     });
@@ -721,7 +722,7 @@ export function crossCount(rows: readonly TableRow[], a: ColumnDef, b: ColumnDef
  * The summary line under the table, over the filtered rows: people for 참가자, answered and
  * distinct counts for other columns, and sum, average, min and max for numbers.
  */
-export function summarize(rows: readonly TableRow[], column: ColumnDef): string {
+export function summarize(rows: readonly TableRow[], column: ColumnDef, t: Say = plain): string {
   if (column.type === "person") return `${rows.length}명`;
   if (column.type === "status") {
     return FIELD_STATE_LABELS.map(([key, label]) => [label, rows.filter((row) => rowState(row) === key).length] as const)
@@ -734,7 +735,7 @@ export function summarize(rows: readonly TableRow[], column: ColumnDef): string 
   if (column.type === "ride") return summarizeRides(rows);
   if (column.type === "group") {
     const groups = new Set(rows.flatMap((row) => (row.group ? [row.group.groupId] : [])));
-    return `배정 ${rows.filter((row) => row.group).length} · ${groups.size}개 조`;
+    return t`배정 ${rows.filter((row) => row.group).length} · ${groups.size}개 조`;
   }
   if (column.number) {
     const values = rows.map(column.number).filter((value): value is number => value !== null);

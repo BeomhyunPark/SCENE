@@ -55,6 +55,8 @@ export type FieldOption = {
 /** The server returns every key with defaults filled in. Keys depend on the answer type. */
 export type FieldConfig = {
   maxLength?: number;
+  /** The 또래 question with `format: DIGITS` (#1302): at least this many digits; absent reads 2. */
+  minLength?: number;
   format?: "NONE" | "PHONE" | "DIGITS";
   placeholder?: string | null;
   options?: FieldOption[];

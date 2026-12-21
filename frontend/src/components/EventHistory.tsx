@@ -15,6 +15,7 @@ import { OperatorShell } from "./OperatorShell";
 import { NO_ANSWER } from "./revisionDiff";
 import "./EventHistory.css";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
 
 /**
  * 기록 (I7 #280, DEC-094): who changed what and when in this event, newest first. Read only; a line
@@ -27,6 +28,7 @@ export function EventHistory() {
 }
 
 function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
+  const t = useSay();
   const eventId = event.eventId;
   const eventHref = `/events/${eventId}`;
   const location = useLocation();
@@ -61,7 +63,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
                   aria-pressed={category === value}
                   onClick={() => setSearch(value ? { category: value } : {}, { replace: true })}
                 >
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
@@ -96,11 +98,12 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
 }
 
 function HistoryRow({ entry, href, from }: { entry: HistoryEntry; href: string | null; from: ApplicantFrom }) {
+  const t = useSay();
   const content = (
     <span className="event-history__text">
       <span className="event-history__what">
         {entry.participant ? <strong className="event-history__name">{entry.participant.name ?? "이름 없음"} </strong> : null}
-        {historyAction(entry)}
+        {historyAction(entry, t)}
       </span>
       {entry.kind === "APPLICATION_REVISED"
         ? entry.changes.map((change, index) => {

@@ -27,6 +27,7 @@ import {
 import type { SheetEditor } from "./useRosterSheet";
 import "../AiButton.css";
 import "./SheetChatPanel.css";
+import { useSay } from "../eventWordsContext";
 
 export const ASK_MAX = 500;
 
@@ -79,6 +80,7 @@ export function SheetChatPanel({
   onOpenTab?: (tabId: string) => void;
   onClose: () => void;
 }) {
+  const t = useSay();
   const titleId = useId();
   const [text, setText] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -225,7 +227,7 @@ export function SheetChatPanel({
         </p>
         {turns.length === 0 ? (
           <p className="sheet-chat__hint">
-            예: 도착 예정 중 셔틀 타는 사람 수, 또래별 인원 표
+            {t`예: 도착 예정 중 셔틀 타는 사람 수, 또래별 인원 표`}
           </p>
         ) : null}
         <ol className="sheet-chat__turns" aria-live="polite">

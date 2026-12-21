@@ -14,6 +14,7 @@ import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
+import app.scene.event.lifecycle.EventWords;
 import app.scene.event.lifecycle.EventWriteGuard;
 import app.scene.event.lifecycle.EventZone;
 import app.scene.event.schedule.ScheduleSlotFill;
@@ -146,7 +147,17 @@ public class OperatorFormService {
       }
       saveSystem(spaceId, eventId, formId, NAME, "이름", null, 0);
       saveSystem(spaceId, eventId, formId, PHONE, "전화", null, 1);
-      saveSystem(spaceId, eventId, formId, COHORT, "또래", "출생연도 뒤 두 자리를 적어 주세요.", 2);
+      // #1302: 또래, 나이, 학년 or 소속, as the event calls it.
+      EventWords.Cohort cohort = events.findWords(spaceId, eventId).cohort();
+      saveSystem(
+          spaceId,
+          eventId,
+          formId,
+          COHORT,
+          cohort.label,
+          cohort.description,
+          FieldRules.cohortConfig(cohort),
+          2);
       if (customLabel != null) {
         saveCustom(spaceId, eventId, formId, customLabel, 3);
       }
@@ -605,6 +616,73 @@ public class OperatorFormService {
   }
 
   /**
+   * The 또래 word may change only before the form's first submitted application (#1302): the question
+   * then asks and checks something else, and stored answers were given to the old one.
+   */
+  public void requireCohortOpen(UUID spaceId, UUID eventId) {
+    FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
+    if (form != null && forms.countSubmitted(spaceId, eventId, form.id()) > 0) {
+      throw new SceneException(ErrorCode.FIELD_LOCKED, Map.of("field", "words.cohort"));
+    }
+  }
+
+  /**
+   * The 또래 question asks what the new word says (#1302): its label, help, placeholder and check.
+   * Whether it is turned off stays. The caller checked {@link #requireCohortOpen}.
+   */
+  public void followCohort(UUID spaceId, UUID eventId, EventWords.Cohort cohort) {
+    FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
+    if (form == null) {
+      return;
+    }
+    for (FieldDefinition field : definitions(spaceId, eventId, form.id())) {
+      if (!field.isSystem() || !COHORT.equals(field.systemKey())) {
+        continue;
+      }
+      FieldDefinition next =
+          new FieldDefinition(
+              field.fieldId(),
+              field.kind(),
+              field.systemKey(),
+              cohort.label,
+              field.position(),
+              field.answerType(),
+              true,
+              cohort.description,
+              FieldRules.cohortConfig(cohort),
+              null,
+              field.hidden(),
+              null,
+              null);
+      if (forms.update(spaceId, eventId, form.id(), field.fieldId(), cohort.label, values(next))
+          != 1) {
+        throw new IllegalStateException("cohort field was not stored");
+      }
+    }
+  }
+
+  /**
+   * The generated questions say the event's new 집회 word (#1302), in the caller's transaction. Only
+   * wording moves, as on a date shift: the form may hold applications.
+   */
+  public void followWords(
+      UUID spaceId, UUID eventId, UUID actorId, LocalDate start, LocalDate end) {
+    FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
+    if (form == null || form.setup() == null || start == null || end == null) {
+      return;
+    }
+    JsonNode stored = json.readTree(form.setup());
+    saveSetup(
+        spaceId,
+        eventId,
+        form.id(),
+        actorId,
+        FormSetup.fitSchedule(stored, FormSetup.days(start, end)),
+        start,
+        end);
+  }
+
+  /**
    * Fits the form setup to a period of the same length at new dates (#916, DEC-092 Follow-up
    * 2026-12-10), in the caller's transaction. The caller holds the event and form row locks and has
    * checked {@code EVENT_UPDATE}. Unlike {@link #followPeriod} the form may hold applications: the
@@ -662,9 +740,10 @@ public class OperatorFormService {
     // DEC-128: the place in the generated wording follows the event type. Wording only (DEC-003).
     PresetWording wording =
         PresetWording.of(events.findProfile(eventId).map(EventProfile::eventType).orElse(null));
+    String meeting = events.findWords(spaceId, eventId).meeting().word;
     FormSetupPlan plan =
         FormSetupPlan.of(
-            current, FormPreset.generate(setup, start, end, wording, idOf), locked, idOf);
+            current, FormPreset.generate(setup, start, end, wording, meeting, idOf), locked, idOf);
     if (plan.fields().size() > FieldRules.FIELDS_MAX) {
       throw FieldRules.invalid("fields");
     }
@@ -745,12 +824,32 @@ public class OperatorFormService {
       String label,
       String description,
       int position) {
+    saveSystem(
+        spaceId,
+        eventId,
+        formId,
+        systemKey,
+        label,
+        description,
+        FieldRules.systemConfig(systemKey),
+        position);
+  }
+
+  private void saveSystem(
+      UUID spaceId,
+      UUID eventId,
+      UUID formId,
+      String systemKey,
+      String label,
+      String description,
+      ObjectNode config,
+      int position) {
     FieldValues values =
         new FieldValues(
             AnswerType.SHORT_TEXT.name(),
             true,
             description,
-            json.writeValueAsString(FieldRules.systemConfig(systemKey)),
+            json.writeValueAsString(config),
             null,
             false);
     if (forms.saveField(

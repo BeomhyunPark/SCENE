@@ -13,6 +13,8 @@ import { BEFORE_CHECK_IN_GROUP } from "./participant/roomText";
 import "./ParticipantGroup.css";
 import { RetryButton } from "./RetryButton";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
+import { plain, type Say } from "../api/eventWords";
 
 /**
  * "내 조" from the latest publication (#303, DEC-072, DEC-083 · F3 #453), laid out after Figma P18 · group ·
@@ -38,6 +40,7 @@ export function ParticipantGroup({
   /** `serverTime` − phone time from the poll (§6), so "오늘" follows the server clock. */
   serverOffsetMs?: number;
 }) {
+  const t = useSay();
   const query = useParticipantGroupQuery(eventId, { leaderRefresh: true });
   // DEC-130: one per child in a family, so the heading id must stay unique.
   const titleId = `participant-group-title${useId()}`;
@@ -55,9 +58,9 @@ export function ParticipantGroup({
 
   let body;
   if (query.isPending) {
-    body = <p className="participant-gate__body">내 조를 불러오는 중이에요.</p>;
+    body = <p className="participant-gate__body">{t`내 조를 불러오는 중이에요.`}</p>;
   } else if (query.isError && !query.data) {
-    body = <p className="participant-gate__body">{sentenceLines(errorText(query.error))}</p>;
+    body = <p className="participant-gate__body">{sentenceLines(errorText(query.error, t))}</p>;
   } else {
     body = <GroupBody eventId={eventId} data={query.data!} name={name} now={now} />;
   }
@@ -65,11 +68,11 @@ export function ParticipantGroup({
   return (
     <section className="participant-group" aria-labelledby={titleId}>
       <h2 id={titleId} className="participant-group__heading">
-        내 조
+        {t`내 조`}
       </h2>
       {body}
       {query.isError && query.data ? (
-        <p className="participant-gate__error">{sentenceLines("최신 조를 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.")}</p>
+        <p className="participant-gate__error">{sentenceLines(t`최신 조를 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.`)}</p>
       ) : null}
       {refresh}
     </section>
@@ -77,18 +80,19 @@ export function ParticipantGroup({
 }
 
 function GroupBody({ eventId, data, name, now }: { eventId: string; data: GroupState; name: string; now: number }) {
+  const t = useSay();
   if (data.status === "BEFORE_CHECK_IN") {
-    return <Notice title={BEFORE_CHECK_IN_GROUP} />;
+    return <Notice title={t(BEFORE_CHECK_IN_GROUP)} />;
   }
   if (data.status === "NOT_PUBLISHED") {
     return (
-      <Notice title="조 편성을 아직 공개하지 않았어요" body="공개되면 이 화면에서 확인할 수 있어요." />
+      <Notice title={t`조 편성을 아직 공개하지 않았어요`} body="공개되면 이 화면에서 확인할 수 있어요." />
     );
   }
   if (data.status === "UNASSIGNED" || !data.group) {
     return (
       <>
-        <Notice title="아직 조가 정해지지 않았어요" body="조가 정해지면 이 화면에서 확인할 수 있어요." />
+        <Notice title={t`아직 조가 정해지지 않았어요`} body={t`조가 정해지면 이 화면에서 확인할 수 있어요.`} />
         <UpdatedAt at={data.publishedAt} />
       </>
     );
@@ -103,16 +107,16 @@ function GroupBody({ eventId, data, name, now }: { eventId: string; data: GroupS
         <p className="participant-group__leaders">
           {leaders.length > 0 ? (
             <>
-              조장<span className="participant-group__gap" aria-hidden="true" />
+              {t`조장`}<span className="participant-group__gap" aria-hidden="true" />
               {leaders.join(", ")}
             </>
           ) : (
-            "조장은 아직 정해지지 않았어요"
+            t`조장은 아직 정해지지 않았어요`
           )}
         </p>
         {deputies.length > 0 ? (
           <p className="participant-group__leaders">
-            부조장<span className="participant-group__gap" aria-hidden="true" />
+            {t`부조장`}<span className="participant-group__gap" aria-hidden="true" />
             {deputies.join(", ")}
           </p>
         ) : null}
@@ -129,10 +133,11 @@ function GroupBody({ eventId, data, name, now }: { eventId: string; data: GroupS
 
 /** Members' roster (DEC-083 §1): text only, nothing to press. 성별 is blank when the server has none. */
 function Roster({ members }: { members: ParticipantGroupMember[] }) {
+  const t = useSay();
   return (
     <div className="participant-group__roster">
-      <h3 className="participant-group__roster-title">우리 조 {members.length}명</h3>
-      <ul className="participant-group__members" aria-label="우리 조 조원">
+      <h3 className="participant-group__roster-title">{t`우리 조`} {members.length}명</h3>
+      <ul className="participant-group__members" aria-label={t`우리 조 조원`}>
         {members.map((member, index) => (
           <li key={`${index}-${member.name}`} className="participant-group__member">
             <span className="participant-group__member-name">{participantLabel(member)}</span>
@@ -146,10 +151,11 @@ function Roster({ members }: { members: ParticipantGroupMember[] }) {
 }
 
 function Marks({ leader, deputy = false, me, revised }: { leader: boolean; deputy?: boolean; me: boolean; revised?: boolean }) {
+  const t = useSay();
   return (
     <span className="participant-group__marks">
-      {leader ? <span className="participant-group__badge">조장</span> : null}
-      {deputy ? <span className="participant-group__badge">부조장</span> : null}
+      {leader ? <span className="participant-group__badge">{t`조장`}</span> : null}
+      {deputy ? <span className="participant-group__badge">{t`부조장`}</span> : null}
       {me ? <span className="participant-group__badge participant-group__badge--me">나</span> : null}
       {revised ? <span className="participant-group__badge participant-group__badge--revised">최근 수정</span> : null}
     </span>
@@ -158,6 +164,7 @@ function Marks({ leader, deputy = false, me, revised }: { leader: boolean; deput
 
 /** 조원 현황 (F3): the leader's own member list with arrival, today's comings and goings, and per-slot counts. */
 function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderView; today: string }) {
+  const t = useSay();
   const absent = view.members.filter((member) => !member.checkIn.checkedIn);
   const movements = todayMovements(view, today);
   const counts = slotCounts(view);
@@ -171,7 +178,7 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
     <section className="participant-group__status" aria-labelledby="participant-group-status-title">
       <div className="participant-group__status-head">
         <h3 id="participant-group-status-title" className="participant-group__roster-title">
-          조원 현황
+          {t`조원 현황`}
         </h3>
         <p className="participant-group__arrival" aria-label={`도착 ${view.checkedInCount}명, 전체 ${view.activeCount}명`}>
           도착 <strong>{view.checkedInCount}</strong> / {view.activeCount}명
@@ -183,7 +190,7 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
         {absent.length === 0 ? (
           <p className="participant-group__muted">모두 도착했어요.</p>
         ) : (
-          <ul className="participant-group__members" aria-label="미도착 조원">
+          <ul className="participant-group__members" aria-label={t`미도착 조원`}>
             {absent.map((member) => (
               <li key={member.participantId} className="participant-group__member participant-group__member--link">
                 <Link className="participant-group__member-link" to={href(member)}>
@@ -205,14 +212,14 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
           <MovementList title="오는 사람" items={movements.coming} suffix="부터" />
           <MovementList title="가는 사람" items={movements.going} suffix="까지" showLeft />
           {movements.unknown.length > 0 ? (
-            <p className="participant-group__muted">참석 칸을 모르는 조원 {movements.unknown.length}명은 세지 않았어요.</p>
+            <p className="participant-group__muted">{t`참석 칸을 모르는 조원`} {movements.unknown.length}명은 세지 않았어요.</p>
           ) : null}
         </div>
       ) : null}
 
       <div className="participant-group__block">
-        <h4 className="participant-group__block-title">조원 {view.members.length}명</h4>
-        <ul className="participant-group__members" aria-label="우리 조 조원">
+        <h4 className="participant-group__block-title">{t`조원`} {view.members.length}명</h4>
+        <ul className="participant-group__members" aria-label={t`우리 조 조원`}>
           {view.members.map((member) => (
             <li key={member.participantId} className="participant-group__member participant-group__member--link">
               <Link className="participant-group__member-link" to={href(member)}>
@@ -244,7 +251,7 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
       {counts.days.length > 0 ? (
         <div className="participant-group__block">
           <h4 className="participant-group__block-title">식사별 인원 (신청 기준)</h4>
-          <dl className="participant-group__slots" aria-label="식사별 조 인원">
+          <dl className="participant-group__slots" aria-label={t`식사별 조 인원`}>
             {counts.days.map((day) => (
               <div key={day.day} className="participant-group__slot-day">
                 <dt>{day.dayLabel}</dt>
@@ -253,7 +260,7 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
             ))}
           </dl>
           {counts.unknown > 0 ? (
-            <p className="participant-group__muted">참석 칸을 모르는 조원 {counts.unknown}명은 세지 않았어요.</p>
+            <p className="participant-group__muted">{t`참석 칸을 모르는 조원`} {counts.unknown}명은 세지 않았어요.</p>
           ) : null}
         </div>
       ) : null}
@@ -317,7 +324,7 @@ function UpdatedAt({ at }: { at: string | null }) {
   return text ? <p className="participant-group__updated">{text} 기준</p> : null;
 }
 
-function errorText(error: unknown): string {
+function errorText(error: unknown, t: Say = plain): string {
   if (isApiError(error, "AUTHENTICATION_REQUIRED")) return "행사 주소로 다시 들어와 주세요.";
-  return "내 조를 불러오지 못했어요.";
+  return t`내 조를 불러오지 못했어요.`;
 }

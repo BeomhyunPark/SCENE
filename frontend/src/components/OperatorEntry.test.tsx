@@ -244,6 +244,7 @@ describe("operator entry", () => {
       endDate: "2026-10-24",
       eventType: "BIBLE_SCHOOL",
       checkInDaily: true,
+      words: { cohort: "AGE", meeting: "WORSHIP", group: "CLASS" },
     });
 
     server.use(

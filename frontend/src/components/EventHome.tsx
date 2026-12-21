@@ -28,6 +28,7 @@ import { useEventOwner } from "./useEventOwner";
 import { taskStatusLabel } from "./taskCopy";
 import { monthDay } from "./taskMonth";
 import "./EventHome.css";
+import { useSay } from "./eventWordsContext";
 
 /** Application changes a participant made after submitting: the "변경 요청" summary card (#467). */
 const CHANGE_KINDS = new Set(["APPLICATION_REVISED", "APPLICATION_RESUBMITTED", "APPLICATION_CANCELLED"]);
@@ -51,6 +52,7 @@ function EventHomeBody({
   event: EventDetail;
   spaceName?: string;
 }) {
+  const t = useSay();
   const eventId = event.eventId;
   const context = eventContext(event);
   const status = event.lifecycleStatus;
@@ -75,7 +77,7 @@ function EventHomeBody({
           {context ? <p className="event-home__facts">{context}</p> : null}
           <span className="event-home__badge">{lifecycleLabel(status)}</span>
         </div>
-        {unassigned ? <p className="event-home__support">팀 배정 전이에요.</p> : null}
+        {unassigned ? <p className="event-home__support">{t`팀 배정 전이에요.`}</p> : null}
         {unassigned ? null : <EventHomeCards event={event} team={team} closed={closed} />}
       </div>
     </OperatorShell>
@@ -159,6 +161,7 @@ const FAILED = "불러오지 못했어요";
 const LOADING = "불러오는 중";
 
 function SummaryCards({ event }: { event: EventDetail }) {
+  const t = useSay();
   const eventId = event.eventId;
   const features = enabledFeatures(event);
   const checkInsOpen = event.lifecycleStatus === "ACTIVE" && features.has("checkin");
@@ -185,7 +188,7 @@ function SummaryCards({ event }: { event: EventDetail }) {
     let detail = "아직 신청이 없어요";
     if (summary.total > 0 && summary.attendance.asked) {
       const parts = [`전체 ${summary.attendance.full}`, `부분 ${summary.attendance.partial}`];
-      if (summary.attendance.worshipOnly > 0) parts.push(`집회만 ${summary.attendance.worshipOnly}`);
+      if (summary.attendance.worshipOnly > 0) parts.push(t`집회만 ${summary.attendance.worshipOnly}`);
       detail = parts.join(" · ");
     } else if (summary.total > 0) detail = `전체 참석 ${summary.attendance.full}`;
     people = { value: `${summary.total}명`, detail };

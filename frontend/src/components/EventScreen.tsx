@@ -10,6 +10,8 @@ import { ButtonLink } from "./ButtonLink";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import { RetryButton } from "./RetryButton";
+import { eventWords } from "../api/eventWords";
+import { EventWordsProvider } from "./EventWordsProvider";
 
 function useOperatorEvent(eventId: string) {
   return useQuery({
@@ -70,5 +72,6 @@ export function EventScreen({
       />
     );
   }
-  return children(event.data, spaceName);
+  // #1302: every screen of the event says the event's own 또래·집회·조.
+  return <EventWordsProvider words={eventWords(event.data.words, event.data.features?.includes("groups"))}>{children(event.data, spaceName)}</EventWordsProvider>;
 }

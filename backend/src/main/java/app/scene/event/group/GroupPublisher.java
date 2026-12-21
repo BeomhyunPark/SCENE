@@ -12,6 +12,8 @@ import app.scene.event.checkin.PlacementReveal;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.lifecycle.EventAccessGate;
+import app.scene.event.lifecycle.EventRepository;
+import app.scene.event.lifecycle.EventWords;
 import app.scene.event.notification.NotificationDraft;
 import app.scene.event.notification.Notifications;
 import java.time.Clock;
@@ -56,6 +58,7 @@ public class GroupPublisher {
   private final ParticipantFeedVersions feedVersions;
   private final Notifications notifications;
   private final PlacementReveal reveal;
+  private final EventRepository events;
 
   GroupPublisher(
       EventAccessGate gate,
@@ -66,7 +69,9 @@ public class GroupPublisher {
       Clock clock,
       ParticipantFeedVersions feedVersions,
       Notifications notifications,
-      PlacementReveal reveal) {
+      PlacementReveal reveal,
+      EventRepository events) {
+    this.events = events;
     this.gate = gate;
     this.access = access;
     this.groups = groups;
@@ -192,6 +197,8 @@ public class GroupPublisher {
       names.put(group.groupId(), group.name());
     }
     Map<UUID, Snapshot.Placement> was = before == null ? Map.of() : before.placements();
+    // #1302: 조·조장·부조장 as the event calls them (반·교사·보조 교사, 팀·팀장·부팀장).
+    EventWords.Group w = events.findWords(spaceId, eventId).group();
     Map<NotificationDraft, List<UUID>> drafts = new LinkedHashMap<>();
     Set<UUID> checkedIn = reveal.checkedIn(spaceId, eventId);
     for (ActiveParticipant person : active) {
@@ -209,20 +216,22 @@ public class GroupPublisher {
           && fromDeputy == person.deputy()) {
         continue;
       }
-      String role = person.leader() ? " · 조장" : person.deputy() ? " · 부조장" : "";
+      String role = person.leader() ? " · " + w.leader : person.deputy() ? " · " + w.deputy : "";
       String title;
       if (to == null) {
-        title = "조 배정이 바뀌었어요";
+        title = w.word + " 배정이 바뀌었어요";
       } else if (fromGroup == null) {
-        title = "내 조가 정해졌어요" + role;
+        title = "내 " + EventWords.josa(w.word, "가") + " 정해졌어요" + role;
       } else if (!fromGroup.equals(to)) {
-        title = "내 조가 바뀌었어요" + role;
+        title = "내 " + EventWords.josa(w.word, "가") + " 바뀌었어요" + role;
       } else if (fromLeader != person.leader()) {
-        title = person.leader() ? "조장으로 정해졌어요" : "조장 표시가 바뀌었어요";
+        title =
+            person.leader() ? EventWords.josa(w.leader, "로") + " 정해졌어요" : w.leader + " 표시가 바뀌었어요";
       } else {
-        title = person.deputy() ? "부조장으로 정해졌어요" : "부조장 표시가 바뀌었어요";
+        title =
+            person.deputy() ? EventWords.josa(w.deputy, "로") + " 정해졌어요" : w.deputy + " 표시가 바뀌었어요";
       }
-      String body = to == null ? "내 조 화면에서 확인해 주세요" : names.get(to);
+      String body = to == null ? "내 " + w.word + " 화면에서 확인해 주세요" : names.get(to);
       NotificationDraft draft =
           new NotificationDraft(GROUP_PUBLISHED, TARGET_GROUP, to, title, body, false);
       drafts.computeIfAbsent(draft, d -> new ArrayList<>()).add(person.participantId());

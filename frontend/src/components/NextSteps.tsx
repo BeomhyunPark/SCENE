@@ -16,6 +16,7 @@ import { localDate } from "./participant/scheduleNow";
 import { eventTimeZone } from "./eventTimeZone";
 import { sentenceLines } from "./sentenceLines";
 import "./NextSteps.css";
+import { useSay } from "./eventWordsContext";
 
 /**
  * 지금 할 일 (DEC-122, #1077): the wide card under the event home's counts (Figma 46:18316). The server's rules pick up to three things to do
@@ -30,6 +31,7 @@ import "./NextSteps.css";
 const ASK_OWNER_ONLY = "행사 Owner만 물어볼 수 있어요.";
 
 export function NextSteps({ event }: { event: EventDetail }) {
+  const t = useSay();
   const eventId = event.eventId;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -110,7 +112,7 @@ export function NextSteps({ event }: { event: EventDetail }) {
         {steps.map((step, index) => {
           const copy = NEXT_STEP_COPY[step.action];
           const words = (step.feature ? OFF_TEXT[step.action] : undefined) ?? copy.text;
-          const text = words(step.count, { today, startDate: event.startDate });
+          const text = t(words(step.count, { today, startDate: event.startDate }));
           const variant = index === 0 ? "primary" : "secondary";
           return (
             <li key={step.action} className="next-steps__row">
@@ -130,7 +132,7 @@ export function NextSteps({ event }: { event: EventDetail }) {
                     disabled={opening !== null}
                     onClick={() => void open(step)}
                   >
-                    {step.feature ? START_BUTTON[step.feature] : copy.button}
+                    {t(step.feature ? START_BUTTON[step.feature] : copy.button)}
                   </Button>
                 )}
               </div>

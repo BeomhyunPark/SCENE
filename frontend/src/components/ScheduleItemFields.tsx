@@ -18,6 +18,7 @@ import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { ChangeGroup } from "./EventSchedule";
 import { FIELD_LABEL, type ScheduleItemWriter } from "./scheduleItemWriter";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
 
 /** The 일정 fields shared by the item page and the add popover (#1113), each bound to one writer. */
 
@@ -107,6 +108,7 @@ export function PlaceField({ writer }: { writer: ScheduleItemWriter }) {
 
 /** `children` (#1273): the teams that also see a saved item, in the same row. */
 export function AudienceField({ writer, children }: { writer: ScheduleItemWriter; children?: ReactNode }) {
+  const t = useSay();
   const labelId = useId();
   const { draft } = writer;
   return (
@@ -118,13 +120,13 @@ export function AudienceField({ writer, children }: { writer: ScheduleItemWriter
         {(["ALL", "LEADERS", "STAFF"] as const).map((audience) => (
           <label key={audience} className={`event-schedule__segment scene-press scene-press--chip${draft.audience === audience ? " event-schedule__segment--on" : ""}`}>
             <input type="radio" name={`${labelId}-audience`} checked={draft.audience === audience} onChange={() => writer.update({ audience })} />
-            <span>{AUDIENCE_LABEL[audience]}</span>
+            <span>{t(AUDIENCE_LABEL[audience])}</span>
           </label>
         ))}
         {children}
       </div>
       {draft.audience === "STAFF" ? <span className="event-schedule__hint">{sentenceLines("운영진 일정은 참가자에게 보이지 않아요. 담당자·준비물은 설명에 적어요.")}</span> : null}
-      {draft.audience === "LEADERS" ? <span className="event-schedule__hint">공개한 조 편성의 조장에게만 보여요.</span> : null}
+      {draft.audience === "LEADERS" ? <span className="event-schedule__hint">{t`공개한 조 편성의 조장에게만 보여요.`}</span> : null}
     </div>
   );
 }

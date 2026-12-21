@@ -752,6 +752,7 @@ class EventCommandHttpIT {
       "spaceName",
       "features",
       "timeZone",
+      "words",
       "myTeamId",
       "myUnassigned",
       "checkInDaily"

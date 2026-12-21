@@ -6,6 +6,8 @@ import { Button } from "./Button";
 import { participantLabel } from "./participantLabel";
 import { sentenceLines } from "./sentenceLines";
 import "./GroupSeparations.css";
+import { plain, type Say } from "../api/eventWords";
+import { useSay } from "./eventWordsContext";
 
 export type StoredPair = {
   id: string;
@@ -35,6 +37,7 @@ export function PairManager({
   onAdd: (pair: [string, string]) => Promise<unknown>;
   onRemove: (id: string) => Promise<unknown>;
 }) {
+  const t = useSay();
   const people = board.participants;
   const groupNames = new Map(board.groups.map((group) => [group.groupId, group.name]));
   const byId = new Map(people.map((person) => [person.participantId, person]));
@@ -103,7 +106,7 @@ export function PairManager({
                 <li key={item.id} className="separation-sheet__pair">
                   <span className="separation-sheet__names">{names}</span>
                   <span className="separation-sheet__where">
-                    {where(byId.get(first.participantId), byId.get(second.participantId), groupNames)}
+                    {where(byId.get(first.participantId), byId.get(second.participantId), groupNames, t)}
                   </span>
                   <Button
                     type="button"
@@ -178,8 +181,8 @@ export function PairManager({
   );
 }
 
-function where(a: BoardParticipant | undefined, b: BoardParticipant | undefined, names: Map<string, string>): string {
-  const place = (person: BoardParticipant | undefined) => (person?.groupId ? (names.get(person.groupId) ?? "조") : "미배정");
-  if (a?.groupId && a.groupId === b?.groupId) return `같은 조 · ${place(a)}`;
+function where(a: BoardParticipant | undefined, b: BoardParticipant | undefined, names: Map<string, string>, t: Say = plain): string {
+  const place = (person: BoardParticipant | undefined) => (person?.groupId ? (names.get(person.groupId) ?? t`조`) : "미배정");
+  if (a?.groupId && a.groupId === b?.groupId) return t`같은 조 · ${place(a)}`;
   return `${place(a)} · ${place(b)}`;
 }

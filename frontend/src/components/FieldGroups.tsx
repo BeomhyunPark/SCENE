@@ -5,6 +5,7 @@ import { Button } from "./Button";
 import { FieldRosterRow, type RowPick } from "./FieldRosterRow";
 import { participantLabel } from "./participantLabel";
 import type { PendingRequest } from "./useCheckInQueue";
+import { useSay } from "./eventWordsContext";
 
 /** How many 미도착 names a closed group shows before "외 n명". */
 const MISSING_SHOWN = 5;
@@ -40,6 +41,7 @@ export function FieldGroups({
   selectedId?: string | null;
   onSelect?: (item: RosterItem) => void;
 }) {
+  const t = useSay();
   const [open, setOpen] = useState<Set<string>>(new Set());
   const groupsWithMissing = stats.filter((group) => group.key !== NO_GROUP && group.missing.length > 0).length;
   const groupCount = stats.filter((group) => group.key !== NO_GROUP).length;
@@ -56,9 +58,9 @@ export function FieldGroups({
   return (
     <>
       <p className="event-field__muted field-groups__summary">
-        {groupCount.toLocaleString("ko-KR")}개 조 중 {groupsWithMissing.toLocaleString("ko-KR")}개 조에 미도착이 있어요.
+        {groupCount.toLocaleString("ko-KR")}{t`개 조 중`} {groupsWithMissing.toLocaleString("ko-KR")}{t`개 조에 미도착이 있어요.`}
       </p>
-      <ul className="field-groups" aria-label="조별 체크인 현황">
+      <ul className="field-groups" aria-label={t`조별 체크인 현황`}>
         {stats.map((group) => {
           const expanded = open.has(group.key);
           const panelId = `field-group-${group.key}`;
@@ -81,9 +83,9 @@ export function FieldGroups({
                   </span>
                 </span>
                 {group.leaders.length > 0 ? (
-                  <span className="field-groups__line">조장 {group.leaders.join(", ")}</span>
+                  <span className="field-groups__line">{t`조장`} {group.leaders.join(", ")}</span>
                 ) : group.key !== NO_GROUP ? (
-                  <span className="field-groups__line">조장 없음</span>
+                  <span className="field-groups__line">{t`조장 없음`}</span>
                 ) : null}
                 <span className={group.missing.length === 0 ? "field-groups__line" : "field-groups__line field-groups__missing"}>
                   {group.missing.length > 0
@@ -93,21 +95,21 @@ export function FieldGroups({
                       : "모두 도착했어요"}
                 </span>
                 <span className="field-groups__toggle" aria-hidden="true">
-                  {expanded ? "접기" : "조원 보기"}
+                  {expanded ? "접기" : t`조원 보기`}
                 </span>
               </button>
               {expanded ? (
-                <ul className="event-field__list field-groups__members" id={panelId} aria-label={`${group.name} 조원`}>
+                <ul className="event-field__list field-groups__members" id={panelId} aria-label={t`${group.name} 조원`}>
                   {pick ? (
                     <li className="field-groups__pick-all">
                       <Button
                         type="button"
                         variant="tertiary"
                         size={32}
-                        aria-label={`${group.name} 조 전체 선택`}
+                        aria-label={t`${group.name} 조 전체 선택`}
                         onClick={() => pick.onMany(group.members.map(({ item }) => item))}
                       >
-                        조 전체
+                        {t`조 전체`}
                       </Button>
                     </li>
                   ) : null}
@@ -117,7 +119,7 @@ export function FieldGroups({
                       <FieldRosterRow
                         key={item.participantId}
                         item={item}
-                        note={leader ? "조장" : deputy ? "부조장" : undefined}
+                        note={leader ? t`조장` : deputy ? t`부조장` : undefined}
                         disabled={disabled}
                         request={request}
                         onCheckIn={() => onCheckIn(item)}

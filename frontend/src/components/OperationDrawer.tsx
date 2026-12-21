@@ -25,6 +25,8 @@ import { WithdrawApplication } from "./ApplicationWithdraw";
 import { statusChangeBlocked } from "./applicationStatus";
 import { sentenceLines } from "./sentenceLines";
 import "./OperationDrawer.css";
+import { useSay } from "./eventWordsContext";
+import { plain, type Say } from "../api/eventWords";
 
 const STATE_LABEL = new Map(FIELD_STATE_LABELS);
 
@@ -57,6 +59,7 @@ export function OperationDrawer({
   /** Called after a withdraw with the message to show; the drawer closes. */
   onWithdrawn?: (message: string) => void;
 }) {
+  const t = useSay();
   const queryClient = useQueryClient();
   const titleId = useId();
   const memoId = useId();
@@ -86,7 +89,7 @@ export function OperationDrawer({
   const [askClose, setAskClose] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
 
-  const columns = buildColumns(table);
+  const columns = buildColumns(table, t);
   const name = columns[0]?.text(row) ?? "";
   const nameField = table.columns.find((column) => column.systemKey === "NAME");
   const nameValue = nameField ? row.answers[nameField.fieldId]?.text : undefined;
@@ -98,7 +101,7 @@ export function OperationDrawer({
   // One line at the top says why; the controls below are only disabled, with no reason of their own.
   const closed = eventStatus === "ENDED" || eventStatus === "ARCHIVED";
   const memoBlocked = memoBlockedReason(effective.includes("PARTICIPANT_WRITE"), permissions.isPending);
-  const groupBlocked = groupBlockedReason(effective.includes("GROUP_WRITE"), permissions.isPending, row.participantId);
+  const groupBlocked = groupBlockedReason(effective.includes("GROUP_WRITE"), permissions.isPending, row.participantId, t);
   const memo = memoDraft ?? row.operation.memo;
   const currentGroup = row.group?.groupId ?? UNASSIGNED;
   const targetGroup = groupDraft ?? currentGroup;
@@ -106,7 +109,7 @@ export function OperationDrawer({
   const groupChanged = groupDraft !== null && groupDraft !== currentGroup;
   const dirty = memoChanged || groupChanged;
   const groups = board.data?.groups ?? (row.group ? [{ groupId: row.group.groupId, name: row.group.name }] : []);
-  const groupName = (id: string) => (id === UNASSIGNED ? "미배정" : (groups.find((group) => group.groupId === id)?.name ?? "알 수 없는 조"));
+  const groupName = (id: string) => (id === UNASSIGNED ? "미배정" : (groups.find((group) => group.groupId === id)?.name ?? t`알 수 없는 조`));
 
   // Focus moves in on open and back to the 수정 button on close; Tab stays inside; Esc asks to close.
   const panel = useRef<HTMLDivElement>(null);
@@ -210,7 +213,7 @@ export function OperationDrawer({
           ]);
           setGroupDraft(null);
         } catch (error) {
-          setFailure({ kind: "group", text: groupFailure(error) });
+          setFailure({ kind: "group", text: groupFailure(error, t) });
           return;
         } finally {
           void queryClient.invalidateQueries({ queryKey: queryKeys.applicationTable(eventId) });
@@ -284,7 +287,7 @@ export function OperationDrawer({
           {table.groupVisible ? (
             <div className="operation-drawer__field">
               <label className="operation-drawer__label" htmlFor={groupId}>
-                조 배정
+                {t`조 배정`}
               </label>
               <Select
                 id={groupId}
@@ -296,7 +299,7 @@ export function OperationDrawer({
                   { value: UNASSIGNED, label: "미배정" },
                   ...groups.map((group) => ({
                     value: group.groupId,
-                    label: `${group.name}${row.group?.groupId === group.groupId && row.group.leader ? " · 조장" : ""}`,
+                    label: `${group.name}${row.group?.groupId === group.groupId && row.group.leader ? t` · 조장` : ""}`,
                   })),
                 ]}
                 onChange={(value) => {
@@ -306,7 +309,7 @@ export function OperationDrawer({
               />
               {closed ? null : (
                 <p id={`${groupId}-note`} className="operation-drawer__hint">
-                  {sentenceLines(groupBlocked ?? "조 편성 작업본에만 반영해요. 조 편성에서 공개해야 참가자에게 보여요.")}
+                  {sentenceLines(groupBlocked ?? t`조 편성 작업본에만 반영해요. 조 편성에서 공개해야 참가자에게 보여요.`)}
                 </p>
               )}
             </div>
@@ -428,13 +431,13 @@ export function OperationDrawer({
               {groupChanged ? (
                 <li>
                   조 배정: {groupName(currentGroup)} → {groupName(targetGroup)} (공개 전까지 참가자에게는 보이지 않아요)
-                  {targetGroup !== UNASSIGNED ? " · 새 조의 맨 뒤에 들어가요" : ""}
+                  {targetGroup !== UNASSIGNED ? t` · 새 조의 맨 뒤에 들어가요` : ""}
                 </li>
               ) : null}
               {groupChanged && row.group?.leader ? (
                 <li className="operation-drawer__impact-warn">
-                  {row.group.name} 조장 표시가 풀려요. <br />
-                  조장은 조마다 1명이라 필요하면 조 편성에서 다시 정해 주세요.
+                  {row.group.name} {t`조장 표시가 풀려요.`} <br />
+                  {t`조장은 조마다 1명이라 필요하면 조 편성에서 다시 정해 주세요.`}
                 </li>
               ) : null}
               {memoChanged ? <li>운영 메모</li> : null}
@@ -468,10 +471,10 @@ function memoBlockedReason(mayWrite: boolean, pending: boolean): string | null {
   return null;
 }
 
-function groupBlockedReason(mayWrite: boolean, pending: boolean, participantId: string): string | null {
+function groupBlockedReason(mayWrite: boolean, pending: boolean, participantId: string, t: Say = plain): string | null {
   if (pending) return null;
-  if (!mayWrite) return "조 편성 권한이 있는 운영자만 조를 바꿀 수 있어요.";
-  if (!participantId) return "지금은 조를 바꿀 수 없어요. 조 편성 화면에서 바꿔 주세요.";
+  if (!mayWrite) return t`조 편성 권한이 있는 운영자만 조를 바꿀 수 있어요.`;
+  if (!participantId) return t`지금은 조를 바꿀 수 없어요. 조 편성 화면에서 바꿔 주세요.`;
   return null;
 }
 
@@ -484,12 +487,12 @@ function memoFailure(error: unknown): string {
   return "저장하지 못했어요. 잠시 후 다시 시도해 주세요.";
 }
 
-function groupFailure(error: unknown): string {
+function groupFailure(error: unknown, t: Say = plain): string {
   if (assignmentConflicts(error).length > 0 || isApiError(error, "CONCURRENT_MODIFICATION")) {
-    return "다른 운영자가 이 사람의 조를 먼저 바꿨어요. 지금 조를 다시 불러왔으니 확인한 뒤 다시 저장해 주세요.";
+    return t`다른 운영자가 이 사람의 조를 먼저 바꿨어요. 지금 조를 다시 불러왔으니 확인한 뒤 다시 저장해 주세요.`;
   }
-  if (isApiError(error, "FORBIDDEN")) return "조 편성 권한이 없어 조를 바꾸지 못했어요.";
-  if (isApiError(error, "INVALID_STATE_TRANSITION", "EVENT_ARCHIVED")) return "지금 행사 상태나 신청 상태에서는 조를 바꿀 수 없어요.";
-  if (isApiError(error, "RESOURCE_NOT_FOUND")) return "그 조가 지워졌어요. 다시 골라 주세요.";
-  return "조를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.";
+  if (isApiError(error, "FORBIDDEN")) return t`조 편성 권한이 없어 조를 바꾸지 못했어요.`;
+  if (isApiError(error, "INVALID_STATE_TRANSITION", "EVENT_ARCHIVED")) return t`지금 행사 상태나 신청 상태에서는 조를 바꿀 수 없어요.`;
+  if (isApiError(error, "RESOURCE_NOT_FOUND")) return t`그 조가 지워졌어요. 다시 골라 주세요.`;
+  return t`조를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.`;
 }

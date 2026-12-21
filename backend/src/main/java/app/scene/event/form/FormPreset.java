@@ -1,5 +1,6 @@
 package app.scene.event.form;
 
+import app.scene.event.lifecycle.EventWords;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -138,13 +139,24 @@ public final class FormPreset {
   /**
    * The questions for {@code setup}, in {@link #ORDER}. {@code wording} names the place by event
    * type (DEC-128). {@code ids} gives the field id for a preset key, for existing and new questions
-   * alike.
+   * alike. The 집회 slot and what names it (집회만 참석, 집회 차량) say {@code meeting}, the event's word for
+   * it (#1302).
    */
   public static List<Question> generate(
       FormSetup setup,
       LocalDate start,
       LocalDate end,
       PresetWording wording,
+      Function<String, UUID> ids) {
+    return generate(setup, start, end, wording, EventWords.Meeting.GATHERING.word, ids);
+  }
+
+  public static List<Question> generate(
+      FormSetup setup,
+      LocalDate start,
+      LocalDate end,
+      PresetWording wording,
+      String meeting,
       Function<String, UUID> ids) {
     List<Question> out = new ArrayList<>();
     int days = FormSetup.days(start, end);
@@ -172,7 +184,7 @@ public final class FormPreset {
       ArrayNode options = NODES.arrayNode();
       options.add(option(FULL, "전체 참석", null, false, null));
       options.add(option(PARTIAL, "부분 참석", null, !setup.partial(), null));
-      options.add(option(WORSHIP, "집회만 참석", null, !setup.worshipOnly(), null));
+      options.add(option(WORSHIP, meeting + "만 참석", null, !setup.worshipOnly(), null));
       out.add(
           new Question(
               "ATTENDANCE",
@@ -184,7 +196,7 @@ public final class FormPreset {
               null));
     }
     JsonNode whenPartial = attendance ? when(ids, "ATTENDANCE", PARTIAL) : null;
-    List<String[]> slots = slots(setup, start, days);
+    List<String[]> slots = slots(setup, start, days, meeting);
     if (setup.partial() && setup.range()) {
       // DEC-074: the arrival and departure slots stand for every slot between them.
       if (!slots.isEmpty()) {
@@ -296,7 +308,7 @@ public final class FormPreset {
         out.add(
             new Question(
                 "MEALS",
-                "참석할 집회를 선택해 주세요",
+                "참석할 " + EventWords.josa(meeting, "를") + " 선택해 주세요",
                 null,
                 AnswerType.MULTI_CHOICE,
                 true,
@@ -317,7 +329,7 @@ public final class FormPreset {
     }
 
     if (setup.anyTransport()) {
-      transport(out, setup, start, days, attendance, slots, wording, ids);
+      transport(out, setup, start, days, attendance, slots, wording, meeting, ids);
     }
 
     ObjectNode consent = NODES.objectNode();
@@ -465,6 +477,7 @@ public final class FormPreset {
       boolean attendance,
       List<String[]> slots,
       PresetWording wording,
+      String meeting,
       Function<String, UUID> ids) {
     // 집회 차량 runs only on days with a worship service, and only partial and worship-only
     // participants ride it. Without an attendance question everyone attends in full.
@@ -511,7 +524,7 @@ public final class FormPreset {
 
     ArrayNode in = NODES.arrayNode();
     in.add(option(GROUP_BUS, "단체 이동 차량", null, !setup.groupBus(), busIn));
-    in.add(option(SHUTTLE, "집회 차량", null, !shuttle, shuttleIn));
+    in.add(option(SHUTTLE, meeting + " 차량", null, !shuttle, shuttleIn));
     in.add(option(CAR, "자차 (직접 운전)", null, !setup.car(), null));
     in.add(option(RIDE, "카풀 (다른 사람 차를 타요)", null, !setup.car(), null));
     in.add(option(PUBLIC, "대중교통", null, !setup.publicTransit(), null));
@@ -529,11 +542,11 @@ public final class FormPreset {
       out.add(
           new Question(
               "SHUTTLE_IN",
-              "가는 집회 차량은 언제 타세요?",
+              "가는 " + meeting + " 차량은 언제 타세요?",
               wording.shuttleIn(),
               AnswerType.MULTI_CHOICE,
               true,
-              multi(rounds(worshipDays, start, "집회 전")),
+              multi(rounds(worshipDays, start, meeting + " 전")),
               when(ids, "TRANSPORT_IN", SHUTTLE)));
     }
     if (setup.car()) {
@@ -596,7 +609,7 @@ public final class FormPreset {
     if (setup.groupBus() || shuttle || setup.publicTransit() || setup.support()) {
       ArrayNode back = NODES.arrayNode();
       back.add(option(GROUP_BUS, "단체 이동 차량", null, !setup.groupBus(), busOut));
-      back.add(option(SHUTTLE, "집회 차량", null, !shuttle, shuttleOut));
+      back.add(option(SHUTTLE, meeting + " 차량", null, !shuttle, shuttleOut));
       back.add(option(PUBLIC, "대중교통", null, !setup.publicTransit(), null));
       back.add(option(SUPPORT, "이동 지원 요청", null, !setup.support(), null));
       out.add(
@@ -612,11 +625,11 @@ public final class FormPreset {
         out.add(
             new Question(
                 "SHUTTLE_OUT",
-                "오는 집회 차량은 언제 타세요?",
+                "오는 " + meeting + " 차량은 언제 타세요?",
                 wording.shuttleOut(),
                 AnswerType.MULTI_CHOICE,
                 true,
-                multi(rounds(worshipDays, start, "집회 후")),
+                multi(rounds(worshipDays, start, meeting + " 후")),
                 when(ids, "TRANSPORT_OUT", SHUTTLE)));
       }
       if (setup.support()) {
@@ -637,14 +650,14 @@ public final class FormPreset {
    * The setup's slots in {@link MealSlots} order: option id, {@code 1월 22일 (금) 저녁}, the day label,
    * and the meal wording.
    */
-  private static List<String[]> slots(FormSetup setup, LocalDate start, int days) {
+  private static List<String[]> slots(FormSetup setup, LocalDate start, int days, String meeting) {
     List<String[]> out = new ArrayList<>();
     for (int day = 1; day <= days; day++) {
       FormSetup.Day slots = setup.schedule().get(day - 1);
       String group = dayLabel(start.plusDays(day - 1L));
       boolean[] on = {slots.breakfast(), slots.lunch(), slots.dinner(), slots.worship()};
       String[] keys = {"breakfast", "lunch", "dinner", "worship"};
-      String[] words = {"아침", "점심", "저녁", "집회"};
+      String[] words = {"아침", "점심", "저녁", meeting};
       for (int kind = 0; kind < keys.length; kind++) {
         if (on[kind]) {
           out.add(

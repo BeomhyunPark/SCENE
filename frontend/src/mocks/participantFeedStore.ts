@@ -1,3 +1,4 @@
+import { parseWordKeys } from "../api/eventWords";
 import { checkInLogsOf, departureLogCount } from "./checkInStore";
 import { feeCardOn, feeVersionOf } from "./feeStore";
 import { completionNoticeOf, eventFormId } from "./formStore";
@@ -107,6 +108,7 @@ export function readHome(eventId: string, participant: { participantId: string; 
       endDate: event.endDate,
       place: event.place,
       timeZone: event.timeZone || "Asia/Seoul",
+      words: parseWordKeys(event.words),
     },
     participant: {
       name: participant.name,

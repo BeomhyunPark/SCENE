@@ -2,11 +2,12 @@ import { useState } from "react";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { withJosa } from "./josa";
 import "./AssignmentReset.css";
+import { useSay } from "./eventWordsContext";
 
 export type ResetChoice = { scope: "PEOPLE" | "ALL"; keepLeaders: boolean };
 
 const WORDS = {
-  group: { title: "편성을 초기화할까요?", unit: "조", published: "공개한 편성" },
+  group: { title: "편성을 초기화할까요?", unit: `조`, published: "공개한 편성" },
   room: { title: "배정을 초기화할까요?", unit: "방", published: "공개한 숙소" },
 } as const;
 
@@ -35,7 +36,8 @@ export function AssignmentResetDialog({
   onCancel: () => void;
   onConfirm: (choice: ResetChoice) => void;
 }) {
-  const words = WORDS[kind];
+  const t = useSay();
+  const words = { ...WORDS[kind], unit: t(WORDS[kind].unit) };
   const [scope, setScope] = useState<ResetChoice["scope"]>("PEOPLE");
   const [keepLeaders, setKeepLeaders] = useState(true);
   const leaderOption = leaders !== undefined && scope === "PEOPLE";
@@ -77,7 +79,7 @@ export function AssignmentResetDialog({
       {leaderOption ? (
         <label className="assignment-reset__option assignment-reset__keep">
           <input type="checkbox" checked={keepLeaders} onChange={(change) => setKeepLeaders(change.target.checked)} />
-          조장·부조장은 남기기
+          {t`조장·부조장은 남기기`}
         </label>
       ) : null}
     </ConfirmDialog>

@@ -69,6 +69,7 @@ import type { ItemPage } from "../api/types";
 import { RetryButton } from "./RetryButton";
 import { LoadMoreButton } from "./LoadMoreButton";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
 
 const PAGE_SIZE = 50;
 const SEARCH_DELAY_MS = 250;
@@ -102,6 +103,7 @@ export function EventField() {
 }
 
 function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
+  const t = useSay();
   const queryClient = useQueryClient();
   const eventId = event.eventId;
   const eventHref = `/events/${eventId}`;
@@ -436,7 +438,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             {(
               [
                 ["all", "전체 명단"],
-                ["groups", "조별 명단"],
+                ["groups", t`조별 명단`],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -636,7 +638,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                         <FieldRosterRow
                           key={item.participantId}
                           item={item}
-                          note={groupNames ? (groupNames.get(item.participantId) ?? "조 없음") : undefined}
+                          note={groupNames ? (groupNames.get(item.participantId) ?? t`조 없음`) : undefined}
                           disabled={Boolean(blocked)}
                           request={request}
                           onCheckIn={() => checkIn(item)}
@@ -806,22 +808,23 @@ function GroupsSection({
   published: UseQueryResult<PublishedGroups>;
   rosterAll: UseQueryResult<RosterItem[]>;
 } & Omit<Parameters<typeof FieldGroups>[0], "stats">) {
+  const t = useSay();
   if (published.isError) {
     if (isApiError(published.error, "FORBIDDEN")) {
-      return <p className="event-field__muted">{sentenceLines("조 편성을 볼 권한이 없어요. 전체 보기에서 명단을 확인해 주세요.")}</p>;
+      return <p className="event-field__muted">{sentenceLines(t`조 편성을 볼 권한이 없어요. 전체 보기에서 명단을 확인해 주세요.`)}</p>;
     }
     return (
       <div className="event-field__inline-error">
-        <p>공개한 조 편성을 불러오지 못했어요.</p>
+        <p>{t`공개한 조 편성을 불러오지 못했어요.`}</p>
         <RetryButton onClick={() => reloadQuery(published)}>
           다시 시도
         </RetryButton>
       </div>
     );
   }
-  if (!published.data) return <p className="event-field__muted">조 편성을 불러오는 중이에요.</p>;
+  if (!published.data) return <p className="event-field__muted">{t`조 편성을 불러오는 중이에요.`}</p>;
   if (!published.data.publishedAt) {
-    return <p className="event-field__muted">{sentenceLines("아직 공개한 조 편성이 없어요. 조 편성을 공개하면 조별로 볼 수 있어요.")}</p>;
+    return <p className="event-field__muted">{sentenceLines(t`아직 공개한 조 편성이 없어요. 조 편성을 공개하면 조별로 볼 수 있어요.`)}</p>;
   }
   if (rosterAll.isError && !rosterAll.data) {
     return (
@@ -834,7 +837,7 @@ function GroupsSection({
     );
   }
   if (!rosterAll.data) return <p className="event-field__muted">명단을 불러오는 중이에요.</p>;
-  return <FieldGroups stats={buildGroupStats(published.data, rosterAll.data)} {...rest} />;
+  return <FieldGroups stats={buildGroupStats(published.data, rosterAll.data, t)} {...rest} />;
 }
 
 function PendingList({

@@ -58,6 +58,7 @@ import { RetryButton } from "./RetryButton";
 import { sentenceLines } from "./sentenceLines";
 import { PageHead } from "./BoardParts";
 import { blockedReason, count, poolTitle, publicationHint } from "./boardText";
+import { useSay } from "./eventWordsContext";
 
 /**
  * 숙소 (G3 #458, DEC-085, api.md "숙소"). Same working-copy screen as 조 편성 and built from its parts (filters,
@@ -152,6 +153,7 @@ function Board({
   maySetScope: boolean;
   permissionsPending: boolean;
 }) {
+  const t = useSay();
   const [filters, setFilters] = useState<RoomFilters>(EMPTY_ROOM_FILTERS);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [target, setTarget] = useState("");
@@ -185,7 +187,7 @@ function Board({
   const people = board.participants;
   const byId = new Map(people.map((person) => [person.participantId, person]));
   const chosen = [...selected].filter((id) => byId.has(id));
-  const options = useMemo(() => filterOptions(board), [board]);
+  const options = useMemo(() => filterOptions(board, t), [board, t]);
   const genderOptions = useMemo(() => roomGenderOptions(board), [board]);
   const pool = people.filter((person) => matchesFilters(person, filters));
   // 숙박 안 함 people who are not in a room cannot be put anywhere, so "모두 고르기" leaves them out.
@@ -416,7 +418,7 @@ function Board({
         <Filters filters={filters} options={options} onChange={setFilters} />
         {notLodging.some((person) => person.roomId === null) && filters.lodging !== "NOT_LODGING" ? (
           <p className="event-rooms__not-lodging-note">
-            {sentenceLines(`숙박하지 않는 ${notLodging.filter((person) => person.roomId === null).length}명(집회만·통근·당일)은 방에 넣지 않아요. 미배정 수에도 들지 않아요.`)}{" "}
+            {sentenceLines(t`숙박하지 않는 ${notLodging.filter((person) => person.roomId === null).length}명(집회만·통근·당일)은 방에 넣지 않아요. 미배정 수에도 들지 않아요.`)}{" "}
             <button type="button" className="event-rooms__link scene-press scene-press--text" onClick={() => setFilters({ ...filters, lodging: "NOT_LODGING", assignment: "all" })}>
               명단 보기
             </button>

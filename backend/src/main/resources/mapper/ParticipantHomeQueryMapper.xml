@@ -17,7 +17,10 @@
            EXISTS (
              SELECT 1 FROM event_fee_settings fs
              WHERE fs.space_id = e.space_id AND fs.event_id = e.id
-               AND fs.amount IS NOT NULL) AS fee_set
+               AND fs.amount IS NOT NULL) AS fee_set,
+           e.cohort_word,
+           e.meeting_word,
+           e.group_word
     FROM events e
     LEFT JOIN forms f ON f.space_id = e.space_id AND f.event_id = e.id
     WHERE e.id = #{eventId} AND e.space_id = #{spaceId} AND e.deleted_at IS NULL

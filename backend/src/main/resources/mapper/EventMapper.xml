@@ -52,6 +52,17 @@
     WHERE id = #{eventId} AND space_id = #{spaceId}
   </update>
 
+  <update id="updateWords">
+    UPDATE events
+    SET cohort_word = #{cohortWord}, meeting_word = #{meetingWord}, group_word = #{groupWord}
+    WHERE id = #{eventId} AND space_id = #{spaceId}
+  </update>
+
+  <select id="findWords" resultType="app.scene.event.lifecycle.EventWordColumns">
+    SELECT cohort_word, meeting_word, group_word
+    FROM events WHERE id = #{eventId} AND space_id = #{spaceId}
+  </select>
+
   <select id="findTimeZone" resultType="string">
     SELECT time_zone FROM events WHERE id = #{eventId} AND space_id = #{spaceId}
   </select>

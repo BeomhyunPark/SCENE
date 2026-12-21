@@ -1,4 +1,5 @@
 import type { GroupAttendance, GroupSlot, LeaderView, LeaderViewMember } from "../../api/participantGroup";
+import { plain, type Say } from "../../api/eventWords";
 
 /**
  * 조원 현황 (F3, DEC-083): what the leader screen counts on the phone from `leaderView` alone. The
@@ -78,9 +79,9 @@ export function slotCounts(view: LeaderView): { days: SlotDay[]; unknown: number
   return { days, unknown: view.members.length - known.length };
 }
 
-export function attendanceText(type: GroupAttendance["type"]): string {
+export function attendanceText(type: GroupAttendance["type"], t: Say = plain): string {
   if (type === "PARTIAL") return "부분 참석";
-  if (type === "WORSHIP_ONLY") return "집회만";
+  if (type === "WORSHIP_ONLY") return t`집회만`;
   return "전체 참석";
 }
 

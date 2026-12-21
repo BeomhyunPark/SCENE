@@ -35,11 +35,12 @@ import { addSentence, type ScheduleNoticeDraftState } from "../scheduleNoticeDra
 import "./Notices.css";
 import { RetryButton } from "../RetryButton";
 import { sentenceLines } from "../sentenceLines";
+import { useSay } from "../eventWordsContext";
 
 const EMPTY: NoticeInput = { title: "", body: "", important: false, pinned: false, audience: "EVERYONE" };
 const GROUPS: { group: NoticeGroup; label: string }[] = [
   { group: "ALL", label: "참가자" },
-  { group: "LEADERS", label: "조장" },
+  { group: "LEADERS", label: `조장` },
   { group: "STAFF", label: "운영진" },
 ];
 
@@ -434,6 +435,7 @@ function AudienceChoice({
   /** 팀 (#1273): the event's teams, in the same row. */
   children?: ReactNode;
 }) {
+  const t = useSay();
   const groups = value ? noticeGroups(value) : [];
   const everyone = value === "EVERYONE";
   const toggle = (group: NoticeGroup, on: boolean) =>
@@ -450,7 +452,7 @@ function AudienceChoice({
         return (
           <label key={group} className="notice-form__group">
             <input type="checkbox" checked={checked} disabled={covered} onChange={(change) => toggle(group, change.target.checked)} />
-            <span>{label}</span>
+            <span>{t(label)}</span>
           </label>
         );
       })}

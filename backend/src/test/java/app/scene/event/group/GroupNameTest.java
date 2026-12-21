@@ -62,6 +62,18 @@ class GroupNameTest {
     assertThat(GroupService.positionName(15)).isEqualTo("16조");
   }
 
+  @Test
+  void anotherGroupWordNamesAndRenamesTheDefaults() {
+    assertThat(GroupService.isDefaultName("2반", "반")).isTrue();
+    assertThat(GroupService.isDefaultName("2조", "반")).isFalse();
+    assertThat(GroupService.isDefaultName("반", "반")).isFalse();
+    assertThat(GroupService.positionName(2, "팀")).isEqualTo("3팀");
+    // #1302: 조 → 반 renames the default names and keeps the operator's own.
+    List<Group> board = groups("1조", "찬양팀", "3조", "01조");
+    assertThat(names(board, GroupService.renumbering(board, "조", "반")))
+        .containsExactly("1반", "찬양팀", "3반", "01조");
+  }
+
   private static List<Group> groups(String... names) {
     List<Group> out = new ArrayList<>();
     for (int i = 0; i < names.length; i++) {

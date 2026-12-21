@@ -1,5 +1,6 @@
 import { DEFAULT_AUTO_OPTIONS, type AutoOptions } from "../api/groups";
-import { isDefaultGroupName, positionGroupName, renumberGroups } from "../components/groupBoardView";
+import { isDefaultGroupNameIn, positionGroupName, renumberGroups } from "../components/groupBoardView";
+import { eventWords, type GroupWord } from "../api/eventWords";
 import { localEvent, localUsers } from "./fixtures/seed";
 import { eventById, spacesFor } from "./operatorStore";
 import { requireEventRead } from "./formStore";
@@ -828,9 +829,9 @@ function displayName(userId: string): string {
 }
 
 /** Like the server's renumbering (#1098): every default "N조" takes its board position. Returns whether a name moved. */
-function renumber(board: { groups: GroupRow[] }): boolean {
+function renumber(board: { groups: GroupRow[] }, word = "조", from = word): boolean {
   let changed = false;
-  for (const row of renumberGroups(board.groups)) {
+  for (const row of renumberGroups(board.groups, word, from)) {
     const own = board.groups.find((group) => group.groupId === row.groupId)!;
     if (own.name === row.name) continue;
     own.name = row.name;
@@ -838,6 +839,18 @@ function renumber(board: { groups: GroupRow[] }): boolean {
     changed = true;
   }
   return changed;
+}
+
+/** The event's 조 word (#1302): "조", "반", "팀". */
+function groupWordOf(eventId: string): string {
+  return eventWords(eventById(eventId)?.words).group;
+}
+
+/** #1302: a new 조 word renames the default-named groups, as GroupService#followWord. */
+export function followGroupWord(eventId: string, from: GroupWord, to: GroupWord): void {
+  const board = boards.get(eventId);
+  if (!board) return;
+  if (renumber(board, eventWords({ group: to }).group, eventWords({ group: from }).group)) board.version += 1;
 }
 
 export function createGroup(eventId: string, actorId: string, body: unknown) {
@@ -849,11 +862,12 @@ export function createGroup(eventId: string, actorId: string, body: unknown) {
   if (state) return state;
   const board = boardOf(eventId);
   if (board.groups.length >= GROUPS_MAX) return { status: 409, code: "CONFLICT" };
-  renumber(board);
-  if (!isDefaultGroupName(name) && board.groups.some((group) => group.name === name)) return { status: 409, code: "CONFLICT" };
+  const word = groupWordOf(eventId);
+  renumber(board, word);
+  if (!isDefaultGroupNameIn(name, word) && board.groups.some((group) => group.name === name)) return { status: 409, code: "CONFLICT" };
   const group = {
     groupId: crypto.randomUUID(),
-    name: isDefaultGroupName(name) ? positionGroupName(board.groups.length) : name,
+    name: isDefaultGroupNameIn(name, word) ? positionGroupName(board.groups.length, word) : name,
     sortOrder: board.groups.length,
     version: 0,
   };
@@ -875,9 +889,10 @@ export function renameGroup(eventId: string, groupId: string, actorId: string, b
   const group = board.groups.find((row) => row.groupId === groupId);
   if (!group) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   if (group.version !== expected) return { status: 409, code: "CONCURRENT_MODIFICATION", version: group.version };
-  const renumbered = renumber(board);
+  const word = groupWordOf(eventId);
+  const renumbered = renumber(board, word);
   const index = [...board.groups].sort((a, b) => a.sortOrder - b.sortOrder).indexOf(group);
-  const wanted = isDefaultGroupName(name) ? positionGroupName(index) : name;
+  const wanted = isDefaultGroupNameIn(name, word) ? positionGroupName(index, word) : name;
   if (renumbered && group.name === wanted) board.version += 1;
   if (group.name === wanted) return { group: { ...group }, boardVersion: board.version };
   if (board.groups.some((row) => row.groupId !== groupId && row.name === wanted)) return { status: 409, code: "CONFLICT" };
@@ -910,7 +925,7 @@ export function deleteGroup(eventId: string, groupId: string, actorId: string, u
     .filter((row) => row.groupId !== groupId)
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((row, index) => ({ ...row, sortOrder: index }));
-  renumber(board);
+  renumber(board, groupWordOf(eventId));
   board.version += 1;
   return { unassignedCount, boardVersion: board.version };
 }
@@ -970,7 +985,7 @@ export function reorderGroups(eventId: string, actorId: string, body: unknown) {
   const current = [...board.groups].sort((a, b) => a.sortOrder - b.sortOrder).map((group) => group.groupId);
   if (current.every((id, index) => id === ids[index])) return { boardVersion: board.version };
   for (const group of board.groups) group.sortOrder = ids.indexOf(group.groupId);
-  renumber(board);
+  renumber(board, groupWordOf(eventId));
   board.version += 1;
   return { boardVersion: board.version };
 }
@@ -1161,10 +1176,11 @@ export function appointLeaders(eventId: string, actorId: string, body: unknown) 
   const leading = ids.filter((id) => assignmentOf(board, id).leader);
   if (leading.length > 0) return { status: 409, code: "CONFLICT", reason: "ALREADY_LEADER", participantIds: leading };
   if (board.groups.length + ids.length > GROUPS_MAX) return { status: 409, code: "CONFLICT", reason: "GROUPS_MAX" };
-  renumber(board);
+  const word = groupWordOf(eventId);
+  renumber(board, word);
   const created: GroupRow[] = [];
   for (const id of ids) {
-    const group = { groupId: crypto.randomUUID(), name: positionGroupName(board.groups.length), sortOrder: board.groups.length, version: 1 };
+    const group = { groupId: crypto.randomUUID(), name: positionGroupName(board.groups.length, word), sortOrder: board.groups.length, version: 1 };
     board.groups.push(group);
     created.push(group);
     const before = assignmentOf(board, id);

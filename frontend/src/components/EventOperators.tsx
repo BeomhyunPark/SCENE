@@ -60,6 +60,7 @@ import { ChoiceChips } from "./ChoiceChips";
 import { teamSuggestions } from "./teamSuggestions";
 import { LastActive } from "./LastActive";
 import { useOperatorUpdatesValue } from "./useOperatorUpdates";
+import { useSay } from "./eventWordsContext";
 
 /** Operator list refresh when the updates value has not arrived yet (its own fallback is 15s). */
 const FALLBACK_POLL_SECONDS = 15;
@@ -249,6 +250,7 @@ function OperatorRows({
   done: string;
   onDone: (message: string) => void;
 }) {
+  const t = useSay();
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
   const [action, setAction] = useState<ManageAction | null>(null);
@@ -330,9 +332,9 @@ function OperatorRows({
     onError: (caught) => {
       onDone("");
       setAction(null);
-      if (isApiError(caught, "VALIDATION_FAILED")) setAlert("옮길 수 없는 팀이에요. 목록을 새로 불러왔어요.");
-      else if (isApiError(caught, "FORBIDDEN")) setAlert("팀을 바꿀 권한이 없어요.");
-      else setAlert("팀을 바꾸지 못했어요. 다시 시도해 주세요.");
+      if (isApiError(caught, "VALIDATION_FAILED")) setAlert(t`옮길 수 없는 팀이에요. 목록을 새로 불러왔어요.`);
+      else if (isApiError(caught, "FORBIDDEN")) setAlert(t`팀을 바꿀 권한이 없어요.`);
+      else setAlert(t`팀을 바꾸지 못했어요. 다시 시도해 주세요.`);
       refresh();
     },
   });
@@ -370,7 +372,7 @@ function OperatorRows({
               onSelect: () => setAction({ kind: "role", target: item, role: other }),
             },
           ]),
-      ...(placing ? [{ label: "팀 바꾸기", onSelect: () => setAction({ kind: "team", target: item }) }] : []),
+      ...(placing ? [{ label: t`팀 바꾸기`, onSelect: () => setAction({ kind: "team", target: item }) }] : []),
       { label: "빼기", danger: true, onSelect: () => setAction({ kind: "remove", target: item }) },
     ];
   }
@@ -444,7 +446,7 @@ function OperatorRows({
             )}
           </p>
           <p>
-            {withJosa(operatorRoleLabel(action.role), "은/는")} {ROLE_SUMMARY[action.role]}.
+            {withJosa(operatorRoleLabel(action.role), "은/는")} {t(ROLE_SUMMARY[action.role])}.
           </p>
         </ConfirmDialog>
       ) : null}
@@ -529,6 +531,7 @@ function AddOperatorDialog({
   onAdded: (message: string) => void;
   onInvited: (result: IssuedNotice) => void;
 }) {
+  const t = useSay();
   const queryClient = useQueryClient();
   const members = useQuery({
     queryKey: queryKeys.spaceMembers(spaceId),
@@ -728,7 +731,7 @@ function AddOperatorDialog({
         )}
         {(way === "email" || candidates.length > 0) && teamsOn ? (
           <>
-            <label htmlFor="operator-add-team">팀</label>
+            <label htmlFor="operator-add-team">{t`팀`}</label>
             <Select
               id="operator-add-team"
               className="event-home__select"
@@ -956,11 +959,12 @@ function MoveTeamDialog({
   onClose: () => void;
   onMove: (placement: Placement) => void;
 }) {
+  const t = useSay();
   const current = placementOf(target);
   const [placement, setPlacement] = useState<Placement>(current);
   return (
     <ConfirmDialog
-      title={`${target.displayName}님 팀`}
+      title={t`${target.displayName}님 팀`}
       onClose={onClose}
       dismiss="돌아가기"
       dismissDisabled={pending}
@@ -971,12 +975,12 @@ function MoveTeamDialog({
           disabled={pending || placement === current}
           onClick={() => onMove(placement)}
         >
-          팀 바꾸기
+          {t`팀 바꾸기`}
         </DialogAction>
       }
     >
       <div className="event-home__invite">
-        <label htmlFor="operator-move-team">팀</label>
+        <label htmlFor="operator-move-team">{t`팀`}</label>
         <Select
           id="operator-move-team"
           className="event-home__select"
@@ -1006,6 +1010,7 @@ function Teams({
   teams: readonly Team[];
   archived: boolean;
 }) {
+  const t = useSay();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<TeamEdit | null>(null);
   const [removing, setRemoving] = useState<Team | null>(null);
@@ -1025,9 +1030,9 @@ function Teams({
       setAlert("");
     },
     onError: (caught) => {
-      if (isApiError(caught, "CONFLICT")) setFieldError("이미 있는 팀 이름이에요.");
-      else if (isApiError(caught, "VALIDATION_FAILED")) setFieldError("팀 이름을 확인해 주세요.");
-      else if (isApiError(caught, "EVENT_ARCHIVED")) setFieldError("보관한 행사에서는 팀을 바꿀 수 없어요.");
+      if (isApiError(caught, "CONFLICT")) setFieldError(t`이미 있는 팀 이름이에요.`);
+      else if (isApiError(caught, "VALIDATION_FAILED")) setFieldError(t`팀 이름을 확인해 주세요.`);
+      else if (isApiError(caught, "EVENT_ARCHIVED")) setFieldError(t`보관한 행사에서는 팀을 바꿀 수 없어요.`);
       else setFieldError("저장하지 못했어요. 다시 시도해 주세요.");
     },
   });
@@ -1042,7 +1047,7 @@ function Teams({
     },
     onError: (caught) => {
       setRemoving(null);
-      if (isApiError(caught, "CONFLICT")) setAlert("팀에 사람이 있어서 지울 수 없어요.");
+      if (isApiError(caught, "CONFLICT")) setAlert(t`팀에 사람이 있어서 지울 수 없어요.`);
       else setAlert("지우지 못했어요. 다시 시도해 주세요.");
       refresh();
     },
@@ -1062,7 +1067,7 @@ function Teams({
   return (
     <section className="event-home__applicants" aria-labelledby="teams-title">
       <div className="event-home__applicants-head">
-        <h2 id="teams-title">팀</h2>
+        <h2 id="teams-title">{t`팀`}</h2>
         {teams.length > 0 ? <span className="event-home__count">{teams.length}개</span> : null}
         {archived ? null : (
           <Button
@@ -1073,7 +1078,7 @@ function Teams({
             onClick={() => open({ teamId: null, name: "" })}
           >
             <PlusIcon />
-            팀 추가
+            {t`팀 추가`}
           </Button>
         )}
       </div>
@@ -1082,7 +1087,7 @@ function Teams({
           {alert}
         </p>
       ) : null}
-      {teams.length === 0 ? <p>아직 팀이 없어요.</p> : null}
+      {teams.length === 0 ? <p>{t`아직 팀이 없어요.`}</p> : null}
       {teams.length > 0 ? (
         <ul className="event-home__member-rows event-home__operator-rows event-home__team-rows" aria-labelledby="teams-title">
           {teams.map((team) => (
@@ -1109,7 +1114,7 @@ function Teams({
       ) : null}
       {editing ? (
         <ConfirmDialog
-          title={editing.teamId ? "팀 이름 바꾸기" : "팀 추가"}
+          title={editing.teamId ? t`팀 이름 바꾸기` : t`팀 추가`}
           onClose={() => {
             if (!save.isPending) setEditing(null);
           }}
@@ -1137,7 +1142,7 @@ function Teams({
               if (editing.name.trim().length > 0) save.mutate(editing);
             }}
           >
-            <label htmlFor="team-edit-name">팀 이름</label>
+            <label htmlFor="team-edit-name">{t`팀 이름`}</label>
             <input
               id="team-edit-name"
               className="event-home__address"
@@ -1155,7 +1160,7 @@ function Teams({
             ) : null}
             {editing.teamId === null && suggestions.length > 0 ? (
               <ChoiceChips
-                aria-label="팀 이름 제안"
+                aria-label={t`팀 이름 제안`}
                 options={suggestions.map((name) => ({ value: name, label: name }))}
                 value={editing.name.trim()}
                 onChange={(name) => {

@@ -7,6 +7,7 @@ import { Button } from "./Button";
 import { groupMembers, roomOptionLabel } from "./roomBoardView";
 import { Select } from "./Select";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
 
 /** 조 단위 일괄 배정 (DEC-085 §5): one request with the group's members; people who do not sleep over stay out. */
 export function GroupBatch({
@@ -20,6 +21,7 @@ export function GroupBatch({
   busy: boolean;
   onSend: (roomId: string, ids: string[], label: string) => void;
 }) {
+  const t = useSay();
   const hasDraft = board.participants.some((person) => person.draftGroupId !== null);
   const [source, setSource] = useState<"published" | "draft">("published");
   const [groupId, setGroupId] = useState("");
@@ -42,21 +44,21 @@ export function GroupBatch({
   return (
     <section className="event-rooms__batch" aria-labelledby="rooms-batch-title">
       <h2 id="rooms-batch-title" className="event-groups__subtitle">
-        조 단위로 넣기
+        {t`조 단위로 넣기`}
       </h2>
       <p className="event-groups__muted">
-        {sentenceLines(`${source === "draft" ? "조 편성 작업본" : "공개한 조 편성"}의 조원을 한 번에 한 방에 넣어요. 나중에 조가 바뀌어도 방은 그대로예요.`)}
+        {sentenceLines(t`${source === "draft" ? t`조 편성 작업본` : t`공개한 조 편성`}의 조원을 한 번에 한 방에 넣어요. 나중에 조가 바뀌어도 방은 그대로예요.`)}
       </p>
       <div className="event-groups__filters">
         {hasDraft ? (
           <label className="event-groups__field">
-            <span className="event-groups__field-label">조 기준</span>
+            <span className="event-groups__field-label">{t`조 기준`}</span>
             <Select
               className="event-groups__select"
               value={source}
               options={[
-                { value: "published", label: "공개된 조" },
-                { value: "draft", label: "작업 중인 조" },
+                { value: "published", label: t`공개된 조` },
+                { value: "draft", label: t`작업 중인 조` },
               ]}
               onChange={(value) => {
                 setSource(value as "published" | "draft");
@@ -66,12 +68,12 @@ export function GroupBatch({
           </label>
         ) : null}
         <label className="event-groups__field">
-          <span className="event-groups__field-label">조</span>
+          <span className="event-groups__field-label">{t`조`}</span>
           <Select
             className="event-groups__select"
             value={group ? groupId : ""}
             options={[
-              { value: "", label: "조 고르기" },
+              { value: "", label: t`조 고르기` },
               ...groups.map((item) => ({ value: item.groupId, label: `${item.name} (${groupMembers(board.participants, item.groupId, source).length}명)` })),
             ]}
             onChange={setGroupId}

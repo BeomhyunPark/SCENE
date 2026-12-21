@@ -29,6 +29,7 @@ import { Select } from "./Select";
 import "./EventHome.css";
 import "./EventNameTags.css";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
 
 /** Editing needs room for three columns; below this width the screen offers the preview and the print only. */
 const DESKTOP_QUERY = "(min-width: 1024px)";
@@ -286,6 +287,7 @@ function PrintView({
   preview: ReactNode;
   values: ReturnType<typeof valuesOf>;
 }) {
+  const t = useSay();
   const [duplex, setDuplex] = useState<"front" | "both">("both");
   const [groupId, setGroupId] = useState("");
   const [order, setOrder] = useState<Order>("group");
@@ -319,11 +321,11 @@ function PrintView({
           ]}
         />
         <Select
-          aria-label="조"
+          aria-label={t`조`}
           className="name-tags__select"
           value={groupId}
           onChange={setGroupId}
-          options={[{ value: "", label: "전체 조" }, ...groups.map((group) => ({ value: group.groupId, label: `${group.name} ${group.count}명` }))]}
+          options={[{ value: "", label: t`전체 조` }, ...groups.map((group) => ({ value: group.groupId, label: `${group.name} ${group.count}명` }))]}
         />
         <Select
           aria-label="정렬"
@@ -331,7 +333,7 @@ function PrintView({
           value={order}
           onChange={(value) => setOrder(value as Order)}
           options={[
-            { value: "group", label: "조별" },
+            { value: "group", label: t`조별` },
             { value: "name", label: "이름순" },
           ]}
         />

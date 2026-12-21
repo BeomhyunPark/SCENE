@@ -68,6 +68,8 @@ import "./EventRegistrationSetup.css";
 import "./formBuilder/QuestionEditor.css";
 import { RetryButton } from "./RetryButton";
 import { sentenceLines } from "./sentenceLines";
+import { plain, type Say } from "../api/eventWords";
+import { useSay } from "./eventWordsContext";
 
 const LENGTH_COPY = "질문을 1–200자로 써 주세요.";
 const LOCKED_COPY = "신청이 들어와서 질문 유형, 보기 삭제, 표시 조건은 바꿀 수 없어요. 필요 없는 질문은 숨겨 주세요.";
@@ -86,6 +88,7 @@ export function EventRegistrationSetup() {
 const MAX_TIMER_DELAY = 2 ** 31 - 1;
 
 function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
+  const t = useSay();
   const queryClient = useQueryClient();
   const eventId = event.eventId;
   const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
@@ -317,7 +320,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                     JSON.stringify(setup.schedule) !== JSON.stringify(saved.schedule))
                 ? "byTimeOn"
                 : null;
-      setSetupError(setupFailureCopy(caught, reason));
+      setSetupError(setupFailureCopy(caught, reason, t));
       if (isMissing(caught)) await reloadQuery(forms);
     } finally {
       setPending(false);
@@ -941,7 +944,7 @@ function isToggle(field: FormField): boolean {
 /** Which locked change a `409 FIELD_LOCKED` on the setup most likely refers to. */
 type LockReason = "mode" | "byTime" | "byTimeOn" | null;
 
-function setupFailureCopy(caught: unknown, reason: LockReason): string {
+function setupFailureCopy(caught: unknown, reason: LockReason, t: Say = plain): string {
   if (isApiError(caught, "FORBIDDEN")) return "신청서를 바꿀 권한이 없어요.";
   if (isApiError(caught, "FIELD_LOCKED") && reason === "mode") {
     return "신청이 들어온 신청서라 부분 참석을 받는 방식을 바꿀 수 없어요. 방식을 원래대로 두고 저장해 주세요.";
@@ -950,7 +953,7 @@ function setupFailureCopy(caught: unknown, reason: LockReason): string {
     return "신청이 들어온 신청서라 '도착·출발 시점에 맞는 차량만 보여 주기'를 바꿀 수 없어요. 원래대로 두고 저장해 주세요.";
   }
   if (isApiError(caught, "FIELD_LOCKED") && reason === "byTimeOn") {
-    return "'도착·출발 시점에 맞는 차량만 보여 주기'가 켜진 채 신청이 들어와서, 부분 참석 받기와 첫·마지막·집회 칸은 바꿀 수 없어요. 원래대로 두고 저장해 주세요.";
+    return t`'도착·출발 시점에 맞는 차량만 보여 주기'가 켜진 채 신청이 들어와서, 부분 참석 받기와 첫·마지막·집회 칸은 바꿀 수 없어요. 원래대로 두고 저장해 주세요.`;
   }
   if (isApiError(caught, "FIELD_LOCKED")) {
     return "신청을 받은 뒤에는 조건을 바꿀 수 없어요.";

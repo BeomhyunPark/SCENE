@@ -12,6 +12,7 @@ import {
   type ShowWhen,
 } from "../api/forms";
 import type { LifecycleResult } from "../api/lifecycle";
+import { cohortQuestion, eventWords, parseWordKeys } from "../api/eventWords";
 import { PRESET_ORDER, eventDays, generatePreset, type PresetQuestion } from "./formPreset";
 import { eventById, eventZoneOf, setLifecycle, spacesFor } from "./operatorStore";
 import { isoOffset, offsetMinutes } from "../components/eventTimeZone";
@@ -138,7 +139,7 @@ export function createForm(eventId: string, actorId: string, body: unknown): For
     acceptingEdits: true,
     opensAt: null,
     closesAt: null,
-    fields: [systemField("NAME", "이름", 0), systemField("PHONE", "전화", 1), systemField("COHORT", "또래", 2)],
+    fields: [systemField("NAME", "이름", 0), systemField("PHONE", "전화", 1), cohortField(eventId)],
     submitted: 0,
     setup: null,
     completionNotice: null,
@@ -487,7 +488,7 @@ function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetai
     if (!ids.has(key)) ids.set(key, crypto.randomUUID());
     return ids.get(key)!;
   };
-  const ideal = generatePreset(setup, event.startDate, event.endDate, idOf, presetWording(event.eventType));
+  const ideal = generatePreset(setup, event.startDate, event.endDate, idOf, presetWording(event.eventType), eventWords(event.words).meeting);
   const wanted = new Map(ideal.map((question) => [question.key, question]));
   // #1303: 구분 turned off asks everyone the questions that were for 참가자; locked, it stays on.
   const roleId = ids.get("ROLE");
@@ -956,6 +957,21 @@ function toDetail(form: StoredForm): FormDetail {
     setup: structuredClone(form.setup),
     completionNotice: form.completionNotice,
   };
+}
+
+/** The 또래 question in the event's word (#1302), as OperatorFormService#create writes it. */
+function cohortField(eventId: string): StoredField {
+  const question = cohortQuestion(parseWordKeys(eventById(eventId)?.words).cohort);
+  return { ...systemField("COHORT", question.label, 2), description: question.description, config: question.config };
+}
+
+/** #1302: a new 또래 word rewrites the question (the caller checked that no application is in). */
+export function followCohortWord(eventId: string): void {
+  const form = forms.find((candidate) => candidate.eventId === eventId);
+  const field = form?.fields.find((candidate) => candidate.systemKey === "COHORT");
+  if (!form || !field) return;
+  const fresh = cohortField(eventId);
+  Object.assign(field, { label: fresh.label, description: fresh.description, config: fresh.config });
 }
 
 function systemField(systemKey: "NAME" | "PHONE" | "COHORT", label: string, position: number): StoredField {

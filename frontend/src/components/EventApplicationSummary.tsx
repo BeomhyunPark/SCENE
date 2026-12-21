@@ -26,6 +26,7 @@ import "./EventApplicationSummary.css";
 import { RetryButton } from "./RetryButton";
 import { PrintIcon } from "./Icon";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
 
 /**
  * 신청 집계 (#251, DEC-073): the numbers operators used to count in a sheet, read from one request.
@@ -43,7 +44,7 @@ export function EventApplicationSummary() {
 
 const NOT_ASKED = "이 신청서에서는 묻지 않았어요.";
 const MEAL_ORDER: MealKind[] = ["BREAKFAST", "LUNCH", "DINNER", "WORSHIP"];
-const MEAL_NAMES: Record<MealKind, string> = { BREAKFAST: "아침", LUNCH: "점심", DINNER: "저녁", WORSHIP: "집회" };
+const MEAL_NAMES: Record<MealKind, string> = { BREAKFAST: "아침", LUNCH: "점심", DINNER: "저녁", WORSHIP: `집회` };
 
 function SummaryBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
   const eventId = event.eventId;
@@ -104,6 +105,7 @@ function SummaryBody({ event, spaceName }: { event: EventDetail; spaceName?: str
 }
 
 function SummaryContent({ eventId, data }: { eventId: string; data: ApplicationSummary }) {
+  const t = useSay();
   const setupLink = (
     <Link className="app-summary__link scene-press scene-press--text" to={`/events/${eventId}/participants/setup`}>
       신청서 설정으로 가기
@@ -131,7 +133,7 @@ function SummaryContent({ eventId, data }: { eventId: string; data: ApplicationS
           <h3>설정 카드로 만든 신청서가 아니에요</h3>
           <p>
             {sentenceLines(
-              "총 신청 수, 또래, 참석 방식만 집계할 수 있어요. 식수·숙박·차량도 집계하려면 신청서 설정에서 설정 카드를 채워 주세요.",
+              t`총 신청 수, 또래, 참석 방식만 집계할 수 있어요. 식수·숙박·차량도 집계하려면 신청서 설정에서 설정 카드를 채워 주세요.`,
             )}
           </p>
           {setupLink}
@@ -176,6 +178,7 @@ function Count({ value, unit = "명" }: { value: number; unit?: string }) {
 }
 
 function Overview({ data }: { data: ApplicationSummary }) {
+  const t = useSay();
   const { attendance } = data;
   return (
     <Card id="summary-overview" title="신청" aside={<Count value={data.total} />}>
@@ -187,7 +190,7 @@ function Overview({ data }: { data: ApplicationSummary }) {
             {attendance.asked ? (
               <>
                 <Chip label="부분 참석" count={attendance.partial} />
-                <Chip label="집회만 참석" count={attendance.worshipOnly} />
+                <Chip label={t`집회만 참석`} count={attendance.worshipOnly} />
               </>
             ) : null}
           </ul>
@@ -207,7 +210,7 @@ function Overview({ data }: { data: ApplicationSummary }) {
           )}
         </div>
         <div className="app-summary__group">
-          <h4>또래</h4>
+          <h4>{t`또래`}</h4>
           {data.cohorts ? (
             data.cohorts.items.length === 0 && data.cohorts.noAnswer === 0 ? (
               <p className="app-summary__hint">아직 답이 없어요.</p>
@@ -246,25 +249,26 @@ function visibleOptions(choice: SummaryChoice) {
 }
 
 function Meals({ meals }: { meals: ApplicationSummary["meals"] }) {
+  const t = useSay();
   if (!meals) {
     return (
-      <Card id="summary-meals" title="식수·집회">
+      <Card id="summary-meals" title={t`식수·집회`}>
         <NotAsked />
       </Card>
     );
   }
   const columns = MEAL_ORDER.filter((kind) => meals.days.some((day) => day.slots.some((slot) => slot.meal === kind)));
   return (
-    <Card id="summary-meals" title="식수·집회">
+    <Card id="summary-meals" title={t`식수·집회`}>
       <div className="app-summary__table-wrap">
         <table className="app-summary__table">
-          <caption className="app-summary__sr">일차별 식사와 집회 인원</caption>
+          <caption className="app-summary__sr">{t`일차별 식사와 집회 인원`}</caption>
           <thead>
             <tr>
               <th scope="col">일차</th>
               {columns.map((kind) => (
                 <th key={kind} scope="col">
-                  {MEAL_NAMES[kind]}
+                  {t(MEAL_NAMES[kind])}
                 </th>
               ))}
             </tr>
@@ -283,7 +287,7 @@ function Meals({ meals }: { meals: ApplicationSummary["meals"] }) {
                       {slot ? (
                         <>
                           <strong className="app-summary__cell">{slot.count}</strong>
-                          {slot.label !== MEAL_NAMES[kind] ? <span className="app-summary__date">{slot.label}</span> : null}
+                          {slot.label !== t(MEAL_NAMES[kind]) ? <span className="app-summary__date">{slot.label}</span> : null}
                         </>
                       ) : (
                         <span className="app-summary__none" aria-label="없음">
@@ -300,7 +304,7 @@ function Meals({ meals }: { meals: ApplicationSummary["meals"] }) {
       </div>
       {meals.unanswered > 0 ? (
         <p className="app-summary__warning">
-          부분·집회만 참석 {meals.unanswered}명은 식사 답이 없어 위 숫자에 들어가지 않았어요.
+          {t`부분·집회만 참석`} {meals.unanswered}명은 식사 답이 없어 위 숫자에 들어가지 않았어요.
         </p>
       ) : null}
     </Card>
@@ -431,6 +435,7 @@ function Transport({
   transport: ApplicationSummary["transport"];
   shuttle: ApplicationSummary["shuttle"];
 }) {
+  const t = useSay();
   const riding = transport?.in.options.some((option) => option.optionId === RIDE && (!option.hidden || option.count > 0));
   return (
     <Card id="summary-transport" title="차량">
@@ -452,7 +457,7 @@ function Transport({
       ) : null}
       {shuttle ? (
         <>
-          <h4 className="app-summary__subhead">집회 차량 회차</h4>
+          <h4 className="app-summary__subhead">{t`집회 차량 회차`}</h4>
           <div className="app-summary__pair">
             <ChoiceRows title="가는 차량" choice={shuttle.in} />
             <ChoiceRows title="오는 차량" choice={shuttle.out} />

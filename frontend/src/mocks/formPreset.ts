@@ -1,3 +1,4 @@
+import { josa } from "../api/eventWords";
 import type { AnswerType, Condition, FieldConfig, FieldOption, FormSetup, ShowWhen } from "../api/forms";
 import type { PresetWording } from "../components/formBuilder/presetWording";
 
@@ -157,6 +158,8 @@ export function generatePreset(
   end: string,
   idOf: (key: string) => string,
   wording: PresetWording,
+  /** The event's 집회 word (#1302). */
+  meeting = "집회",
 ): PresetQuestion[] {
   const out: PresetQuestion[] = [];
   const days = eventDays(start, end);
@@ -191,7 +194,7 @@ export function generatePreset(
         [
           option("opt_full", "전체 참석"),
           option("opt_partial", "부분 참석", { hidden: !setup.attendance.partial }),
-          option("opt_worship", "집회만 참석", { hidden: !setup.attendance.worshipOnly }),
+          option("opt_worship", `${meeting}만 참석`, { hidden: !setup.attendance.worshipOnly }),
         ],
         true,
       ),
@@ -204,7 +207,8 @@ export function generatePreset(
   const slots: [string, string, string, string][] = [];
   setup.schedule.forEach((day, index) => {
     const group = dayLabel(start, index);
-    for (const [key, word] of SLOT_WORDS) {
+    for (const [key, slotWord] of SLOT_WORDS) {
+      const word = key === "worship" ? meeting : slotWord;
       if (day[key]) slots.push([`opt_d${index + 1}_${key}`, `${group} ${word}`, group, word]);
     }
   });
@@ -264,7 +268,7 @@ export function generatePreset(
   if (setup.attendance.worshipOnly && range && cells.some((cell) => cell.optionId.endsWith("_worship"))) {
     // DEC-074: worship-only still picks services; meals stay listed but hidden so ids match SLOTS.
     const services = cells.map((cell) => ({ ...cell, hidden: !cell.optionId.endsWith("_worship") }));
-    add("MEALS", "참석할 집회를 선택해 주세요", null, "MULTI_CHOICE", true, multi(services), when("ATTENDANCE", "opt_worship"));
+    add("MEALS", `참석할 ${josa(meeting, "를")} 선택해 주세요`, null, "MULTI_CHOICE", true, multi(services), when("ATTENDANCE", "opt_worship"));
   }
   setup.schedule.forEach((slots, index) => {
     if (slots.worship) worshipDays.push(index + 1);
@@ -312,7 +316,7 @@ export function generatePreset(
       single(
         [
           option("opt_group", "단체 이동 차량", { hidden: !transport.groupBus, showWhen: busIn }),
-          option("opt_shuttle", "집회 차량", { hidden: !shuttle, showWhen: shuttleIn }),
+          option("opt_shuttle", `${meeting} 차량`, { hidden: !shuttle, showWhen: shuttleIn }),
           option("opt_car", "자차 (직접 운전)", { hidden: !transport.car }),
           option("opt_ride", "카풀 (다른 사람 차를 타요)", { hidden: !transport.car }),
           option("opt_public", "대중교통", { hidden: !transport.publicTransit }),
@@ -325,11 +329,11 @@ export function generatePreset(
     if (shuttle) {
       add(
         "SHUTTLE_IN",
-        "가는 집회 차량은 언제 타세요?",
+        `가는 ${meeting} 차량은 언제 타세요?`,
         wording.shuttleIn,
         "MULTI_CHOICE",
         true,
-        multi(rounds("집회 전")),
+        multi(rounds(`${meeting} 전`)),
         when("TRANSPORT_IN", "opt_shuttle"),
       );
     }
@@ -353,7 +357,7 @@ export function generatePreset(
         single(
           [
             option("opt_group", "단체 이동 차량", { hidden: !transport.groupBus, showWhen: busOut }),
-            option("opt_shuttle", "집회 차량", { hidden: !shuttle, showWhen: shuttleOut }),
+            option("opt_shuttle", `${meeting} 차량`, { hidden: !shuttle, showWhen: shuttleOut }),
             option("opt_public", "대중교통", { hidden: !transport.publicTransit }),
             option("opt_support", "이동 지원 요청", { hidden: !transport.support }),
           ],
@@ -364,11 +368,11 @@ export function generatePreset(
       if (shuttle) {
         add(
           "SHUTTLE_OUT",
-          "오는 집회 차량은 언제 타세요?",
+          `오는 ${meeting} 차량은 언제 타세요?`,
           wording.shuttleOut,
           "MULTI_CHOICE",
           true,
-          multi(rounds("집회 후")),
+          multi(rounds(`${meeting} 후`)),
           when("TRANSPORT_OUT", "opt_shuttle"),
         );
       }

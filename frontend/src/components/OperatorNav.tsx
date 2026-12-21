@@ -3,6 +3,7 @@ import caret from "../assets/event-nav/caret.svg";
 import { EventSwitcher } from "./EventSwitcher";
 import { OperatorAccountMenu } from "./OperatorAccountMenu";
 import { operatorMenuSections, type OperatorMenu } from "./operatorMenu";
+import { useSay } from "./eventWordsContext";
 
 
 /**
@@ -11,13 +12,14 @@ import { operatorMenuSections, type OperatorMenu } from "./operatorMenu";
  * menu link is chosen, so the drawer can close.
  */
 export function OperatorNav({ onNavigate, ...menu }: OperatorMenu & { onNavigate?: () => void }) {
+  const t = useSay();
   const { pathname } = useLocation();
   // Inside an event 홈 is the event's name with the event switcher (#609).
   const eventId = menu.eventHref ? /^\/events\/([^/]+)$/.exec(menu.eventHref)?.[1] : undefined;
   return (
     <>
       <nav className="operator-shell__nav" aria-label="운영 메뉴">
-        {operatorMenuSections(menu, pathname).map((section, index) => {
+        {operatorMenuSections(menu, pathname, t).map((section, index) => {
           const list = (
             <ul key={index} className="operator-shell__group">
               {section.items.map((item) => (

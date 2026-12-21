@@ -6,6 +6,8 @@ import { Button } from "../Button";
 import { sentenceLines } from "../sentenceLines";
 import { anyTransport, asksLodging, asksRoles, asksTransport, initialSetup, type SetupScope } from "./setupStart";
 import { presetWording, type PresetWording } from "./presetWording";
+import { useWords } from "../eventWordsContext";
+import { cohortQuestion, sayMeeting } from "../../api/eventWords";
 
 const DAYS_MAX = 10;
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -52,19 +54,19 @@ function dayLabel(start: string, index: number): string {
 }
 
 /** The slots on the schedule in order, with whether each is a worship service. */
-function slotKeys(start: string, schedule: SetupDay[]): { label: string; worship: boolean }[] {
+function slotKeys(start: string, schedule: SetupDay[], meeting: string): { label: string; worship: boolean }[] {
   return schedule.flatMap((day, index) =>
     SLOTS.filter((slot) => day[slot.key]).map((slot) => ({
-      label: `${dateLabel(start, index)} ${slot.label}`,
+      label: `${dateLabel(start, index)} ${sayMeeting(slot.label, meeting)}`,
       worship: slot.key === "worship",
     })),
   );
 }
 
 /** The slots on the schedule in order, worded like the generated options (`1월 22일 (금) 저녁`). */
-function slotLabels(start: string, schedule: SetupDay[]): string[] {
+function slotLabels(start: string, schedule: SetupDay[], meeting: string): string[] {
   return schedule.flatMap((day, index) =>
-    SLOTS.filter((slot) => day[slot.key]).map((slot) => `${dateLabel(start, index)} ${slot.label}`),
+    SLOTS.filter((slot) => day[slot.key]).map((slot) => `${dateLabel(start, index)} ${sayMeeting(slot.label, meeting)}`),
   );
 }
 
@@ -111,6 +113,8 @@ export function SetupCard({
   onSave: (setup: FormSetup) => void;
   onCohort: (on: boolean) => void;
 }) {
+  const w = useWords();
+  const m = (text: string) => sayMeeting(text, w.meeting);
   const days = startDate && endDate ? daysBetween(startDate, endDate) : 0;
   const usable = days >= 1 && days <= DAYS_MAX;
   const wording = presetWording(eventType);
@@ -191,7 +195,7 @@ export function SetupCard({
         <div className="setup-card__checks">
           {check("이름", true, () => undefined, undefined, true)}
           {check("전화", true, () => undefined, undefined, true)}
-          {check("또래", cohortOn, onCohort, "출생연도 뒤 두 자리 (예: 94)")}
+          {check(w.cohort, cohortOn, onCohort, w.keys.cohort === "COHORT" ? "출생연도 뒤 두 자리 (예: 94)" : cohortQuestion(w.keys.cohort).config.placeholder)}
           {rolesShown
             ? check(
                 "참가자·교사 구분",
@@ -230,19 +234,19 @@ export function SetupCard({
             (partial) => change({ ...draft, attendance: { ...draft.attendance, partial } }),
             draft.attendance.mode === "RANGE"
               ? "도착 칸과 출발 칸을 이어서 물어요."
-              : "도착·출발 시각, 숙박하는 밤, 참석할 식사·집회를 이어서 물어요.",
+              : m("도착·출발 시각, 숙박하는 밤, 참석할 식사·집회를 이어서 물어요."),
           )}
           {check(
-            "집회만 받기",
+            m("집회만 받기"),
             draft.attendance.worshipOnly,
             (worshipOnly) => change({ ...draft, attendance: { ...draft.attendance, worshipOnly } }),
-            draft.attendance.mode === "RANGE" ? "참석할 집회만 물어요." : "참석할 식사·집회만 물어요.",
+            m(draft.attendance.mode === "RANGE" ? "참석할 집회만 물어요." : "참석할 식사·집회만 물어요."),
           )}
         </div>
         {draft.attendance.partial ? (
           <ModePicker
             mode={draft.attendance.mode}
-            slots={slotLabels(startDate!, draft.schedule)}
+            slots={slotLabels(startDate!, draft.schedule, w.meeting)}
             wording={wording}
             fixed={modeFixed}
             onChange={(mode) => change({ ...draft, attendance: { ...draft.attendance, mode } })}
@@ -266,9 +270,9 @@ export function SetupCard({
       </fieldset>
 
       <fieldset className="setup-card__group">
-        <legend>일차별 식사·집회</legend>
-        <GroupHelp label="일차별 식사·집회">
-          {sentenceLines("실제로 있는 칸만 체크해 주세요. 부분 참석·집회만 참석자가 이 중에서 골라요. 전체 참석자는 모두 참석으로 집계해요.")}
+        <legend>{m("일차별 식사·집회")}</legend>
+        <GroupHelp label={m("일차별 식사·집회")}>
+          {sentenceLines(m("실제로 있는 칸만 체크해 주세요. 부분 참석·집회만 참석자가 이 중에서 골라요. 전체 참석자는 모두 참석으로 집계해요."))}
         </GroupHelp>
         <table className="setup-card__table">
           <thead>
@@ -276,7 +280,7 @@ export function SetupCard({
               <th scope="col">일차</th>
               {SLOTS.map((slot) => (
                 <th key={slot.key} scope="col">
-                  {slot.label}
+                  {m(slot.label)}
                 </th>
               ))}
             </tr>
@@ -289,7 +293,7 @@ export function SetupCard({
                   <td key={slot.key}>
                     <input
                       type="checkbox"
-                      aria-label={`${index + 1}일차 ${slot.label}`}
+                      aria-label={`${index + 1}일차 ${m(slot.label)}`}
                       checked={day[slot.key]}
                       onChange={(event) =>
                         change({
@@ -318,17 +322,17 @@ export function SetupCard({
             {TRANSPORTS.map((item) => (
               <span key={item.key}>
                 {check(
-                  item.label,
+                  m(item.label),
                   draft.transport[item.key],
                   (on) => change({ ...draft, transport: { ...draft.transport, [item.key]: on } }),
-                  item.hint,
+                  item.hint ? m(item.hint) : undefined,
                 )}
               </span>
             ))}
           </div>
           <VehicleTiming
             setup={draft}
-            slots={slotKeys(startDate!, draft.schedule)}
+            slots={slotKeys(startDate!, draft.schedule, w.meeting)}
             fixed={modeFixed}
             onChange={(partialByTime) => change({ ...draft, transport: { ...draft.transport, partialByTime } })}
           />
@@ -371,6 +375,8 @@ function ModePicker({
   fixed: boolean;
   onChange: (mode: AttendanceMode) => void;
 }) {
+  const w = useWords();
+  const m = (text: string) => sayMeeting(text, w.meeting);
   const first = slots[0];
   const last = slots.at(-1);
   return (
@@ -389,7 +395,7 @@ function ModePicker({
             />
             <span>
               {item.label}
-              {mode === item.mode ? <small>{sentenceLines(item.hint)}</small> : null}
+              {mode === item.mode ? <small>{sentenceLines(m(item.hint))}</small> : null}
             </span>
           </label>
         ))}
@@ -446,13 +452,15 @@ function VehicleTiming({
   fixed: boolean;
   onChange: (on: boolean) => void;
 }) {
+  const w = useWords();
+  const m = (text: string) => sayMeeting(text, w.meeting);
   const partial = setup.attendance.partial;
   const range = setup.attendance.mode === "RANGE";
   const on = setup.transport.partialByTime;
   const shuttle = setup.transport.worshipShuttle && slots.some((slot) => slot.worship);
-  const hint = range
+  const hint = m(range
     ? "첫 일정부터 오는 사람에게만 가는 단체 이동 차량을, 마지막 일정까지 있는 사람에게만 오는 단체 이동 차량을 보여 줘요. 집회 차량은 집회 시간에 오가는 사람에게만 보여 줘요."
-    : "첫 칸을 고른 사람에게만 가는 단체 이동 차량을, 마지막 칸을 고른 사람에게만 오는 단체 이동 차량을 보여 줘요.";
+    : "첫 칸을 고른 사람에게만 가는 단체 이동 차량을, 마지막 칸을 고른 사람에게만 오는 단체 이동 차량을 보여 줘요.");
   // What a partial attendee arriving at a slot would see on the way there.
   const offered = (index: number) =>
     TRANSPORTS.filter((item) => {
@@ -460,7 +468,7 @@ function VehicleTiming({
       if (item.key === "groupBus") return !on || index === 0;
       if (item.key === "worshipShuttle") return shuttle && (!on || !range || slots[index].worship);
       return true;
-    }).map((item) => VEHICLE_SHORT[item.key]);
+    }).map((item) => m(VEHICLE_SHORT[item.key]));
   const middle = slots.findIndex((slot, index) => index > 0 && !slot.worship);
   const samples = [0, middle].filter((index) => index >= 0);
   return (
@@ -480,7 +488,7 @@ function VehicleTiming({
       {fixed && partial ? (
         <p className="registration-setup__note">
           신청이 들어온 신청서라 이 설정을 바꿀 수 없어요.
-          {on ? " 켜 둔 동안에는 부분 참석 받기와 첫·마지막·집회 칸도 바꿀 수 없어요." : null}
+          {on ? m(" 켜 둔 동안에는 부분 참석 받기와 첫·마지막·집회 칸도 바꿀 수 없어요.") : null}
         </p>
       ) : null}
       {partial && range && slots.length > 1 && samples.length > 0 ? (

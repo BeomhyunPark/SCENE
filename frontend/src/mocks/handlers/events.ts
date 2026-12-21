@@ -1,3 +1,4 @@
+import { COHORT_WORDS, GROUP_WORDS, MEETING_WORDS, parseWordKeys } from "../../api/eventWords";
 import { http, HttpResponse } from "msw";
 import { currentOperator } from "./session";
 import { csrfMatches } from "../csrf";
@@ -23,7 +24,8 @@ import {
   type StoredEvent,
 } from "../operatorStore";
 import { addOperator, eventRoleOf, eventsOperatedBy, isUnassigned, permissionsFor, teamOfOperator } from "../taskStore";
-import { eventHasSetup, eventPeriodLocked, followEventPeriod } from "../formStore";
+import { eventHasSetup, eventPeriodLocked, followCohortWord, followEventPeriod } from "../formStore";
+import { followGroupWord } from "../groupStore";
 import { eventDays } from "../formPreset";
 import { fillScheduleSlots } from "../scheduleStore";
 import { bumpFeed } from "../participantFeedStore";
@@ -138,6 +140,8 @@ export const eventHandlers = [
     if ("checkInDaily" in body && typeof body.checkInDaily !== "boolean") {
       return problem(400, "VALIDATION_FAILED", { errors: [{ field: "checkInDaily" }] });
     }
+    const words = "words" in body ? wordsError(body.words) : null;
+    if (words) return problem(400, "VALIDATION_FAILED", { errors: [{ field: words }] });
     const event = {
       eventId: crypto.randomUUID(),
       spaceId: String(params.spaceId),
@@ -150,6 +154,8 @@ export const eventHandlers = [
       eventType: isEventType(body.eventType) ? body.eventType : null,
       timeZone: isTimeZoneId(body.timeZone) ? body.timeZone : "Asia/Seoul",
       checkInDaily: body.checkInDaily === true,
+      // #1302: the words the screen proposed; left out, 또래·집회·조.
+      words: parseWordKeys(body.words),
     };
     addEvent(event);
     // A new event starts with only 준비 업무 on (DEC-127, #1186); the type only suggests.
@@ -198,6 +204,8 @@ export const eventHandlers = [
       eventType: isEventType(body.eventType) ? body.eventType : null,
       // DEC-131: a copy keeps the source's zone.
       timeZone: eventZoneOf(source.eventId),
+      // #1302: and its words, as its copied form asks the source's 또래 question.
+      words: parseWordKeys(source.words),
     };
     addEvent(event);
     // DEC-120 §7: a copy keeps the source's features.
@@ -282,7 +290,7 @@ export const eventHandlers = [
     if (!perms.effective.includes("EVENT_UPDATE")) return problem(403, "FORBIDDEN");
     const fieldError = (field: string) => problem(400, "VALIDATION_FAILED", { errors: [{ field }] });
     if (!isRecord(body) || Object.keys(body).length === 0) return fieldError("name");
-    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "place", "timeZone", "checkInDaily", "confirmCheckInReset"].includes(key));
+    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "place", "timeZone", "checkInDaily", "words", "confirmCheckInReset"].includes(key));
     if (unknown) return fieldError(unknown);
     if ("confirmCheckInReset" in body && body.confirmCheckInReset !== null && typeof body.confirmCheckInReset !== "boolean") {
       return fieldError("confirmCheckInReset");
@@ -302,6 +310,13 @@ export const eventHandlers = [
     if ("timeZone" in body && !isTimeZoneId(body.timeZone)) return fieldError("timeZone");
     if ("checkInDaily" in body && typeof body.checkInDaily !== "boolean") return fieldError("checkInDaily");
     const timeZone = isTimeZoneId(body.timeZone) ? body.timeZone : eventZoneOf(event.eventId);
+    const badWords = "words" in body ? wordsError(body.words) : null;
+    if (badWords) return fieldError(badWords);
+    const wordsBefore = parseWordKeys(event.words);
+    const words = "words" in body ? parseWordKeys({ ...wordsBefore, ...(body.words as object) }) : wordsBefore;
+    if (words.cohort !== wordsBefore.cohort && eventPeriodLocked(event.eventId)) {
+      return problem(409, "FIELD_LOCKED");
+    }
     const zoneChanged = timeZone !== eventZoneOf(event.eventId);
     const periodChanged = startDate !== event.startDate || endDate !== event.endDate;
     if (periodChanged) {
@@ -324,6 +339,9 @@ export const eventHandlers = [
     event.endDate = endDate;
     event.timeZone = timeZone;
     if (typeof body.checkInDaily === "boolean") event.checkInDaily = body.checkInDaily;
+    event.words = words;
+    if (words.cohort !== wordsBefore.cohort) followCohortWord(event.eventId);
+    if (words.group !== wordsBefore.group) followGroupWord(event.eventId, wordsBefore.group, words.group);
     if (returning) {
       setLifecycle(event.eventId, "DRAFT", event.lifecycleVersion + 1);
       cancelAllCheckIns(event.eventId, operator.userId, "행사 날짜 변경");
@@ -331,6 +349,9 @@ export const eventHandlers = [
     if (periodChanged) {
       followEventPeriod(event.eventId);
       fillScheduleSlots(event.eventId, operator.userId);
+    } else if (words.meeting !== wordsBefore.meeting) {
+      // #1302: the generated questions say the new 집회 word.
+      followEventPeriod(event.eventId);
     }
     if (periodChanged || zoneChanged) bumpFeed(event.eventId, "schedule");
     return HttpResponse.json(toDetail(event));
@@ -397,7 +418,19 @@ function toDetail(event: StoredEvent) {
     features: featuresOf(event.eventId),
     timeZone: eventZoneOf(event.eventId),
     checkInDaily: Boolean(event.checkInDaily),
+    words: parseWordKeys(event.words),
   };
+}
+
+/** The field a bad `words` body names, like OperatorEventCommandService#parseWords, or null. */
+function wordsError(value: unknown): string | null {
+  if (!isRecord(value) || Object.keys(value).length === 0) return "words";
+  const allowed: Record<string, readonly string[]> = { cohort: COHORT_WORDS, meeting: MEETING_WORDS, group: GROUP_WORDS };
+  for (const [key, word] of Object.entries(value)) {
+    if (!(key in allowed)) return `words.${key}`;
+    if (typeof word !== "string" || !allowed[key].includes(word)) return `words.${key}`;
+  }
+  return null;
 }
 
 /**

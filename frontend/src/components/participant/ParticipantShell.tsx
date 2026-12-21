@@ -1,3 +1,5 @@
+import { eventWords } from "../../api/eventWords";
+import { EventWordsProvider } from "../EventWordsProvider";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, Route, Routes } from "react-router";
@@ -137,8 +139,10 @@ function Feed({
   const area = (feature: ParticipantFeatureKey, element: ReactNode) =>
     features?.[feature] ? element : <Navigate to={participantPath(eventId, "home")} replace />;
 
+  const words = useMemo(() => eventWords(home?.event.words), [home?.event.words]);
   return (
     <ParticipantFeedContext.Provider value={feed}>
+      <EventWordsProvider words={words}>
       <Frame eventId={eventId} features={features} status={status} bell={<InboxBell eventId={eventId} unread={unreadCount} />}>
         <Routes>
           <Route index element={<HomeTab />} />
@@ -155,6 +159,7 @@ function Feed({
           <Route path="*" element={<Navigate to={participantPath(eventId, "home")} replace />} />
         </Routes>
       </Frame>
+      </EventWordsProvider>
     </ParticipantFeedContext.Provider>
   );
 }

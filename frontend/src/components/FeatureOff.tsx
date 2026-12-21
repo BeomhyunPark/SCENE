@@ -8,17 +8,19 @@ import { Button } from "./Button";
 import { sentenceLines } from "./sentenceLines";
 import { useEventOwner } from "./useEventOwner";
 import "./MenuPending.css";
+import { useSay } from "./eventWordsContext";
 
 /**
  * A feature that is off, reached by a typed or saved address (#1005). Its data is kept, so the event
  * Owner can turn it on right here and the page comes back as it was; other operators are told who can.
  */
 export function FeatureOff({ eventId, feature }: { eventId: string; feature: EventFeature }) {
+  const t = useSay();
   const owner = useEventOwner(eventId);
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const label = FEATURE_LABEL[feature];
+  const label = t(FEATURE_LABEL[feature]);
 
   async function turnOn() {
     setBusy(true);

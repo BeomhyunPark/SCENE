@@ -1,6 +1,7 @@
 import { ANY, EMPTY_FILTERS, filterOptions, type AskedFilters, type AssignmentFilter, type GroupFilters } from "./groupBoardView";
 import { AnswerSelect, FilterSelect } from "./BoardParts";
 import { Button } from "./Button";
+import { useSay } from "./eventWordsContext";
 
 export function Filters({
   filters,
@@ -13,6 +14,7 @@ export function Filters({
   options: ReturnType<typeof filterOptions>;
   onChange: (filters: GroupFilters) => void;
 }) {
+  const t = useSay();
   const set = (patch: Partial<GroupFilters>) => onChange({ ...filters, ...patch });
   const active =
     filters.q.trim().length > 0 ||
@@ -44,7 +46,7 @@ export function Filters({
         onChange={(value) => set({ assignment: value as AssignmentFilter })}
       />
       <AnswerSelect label="성별" value={filters.gender} options={options.gender} onChange={(gender) => set({ gender })} />
-      <AnswerSelect label="또래" value={filters.cohort} options={options.cohort} onChange={(cohort) => set({ cohort })} />
+      <AnswerSelect label={t`또래`} value={filters.cohort} options={options.cohort} onChange={(cohort) => set({ cohort })} />
       <AnswerSelect
         label="참석 방식"
         value={filters.attendance}

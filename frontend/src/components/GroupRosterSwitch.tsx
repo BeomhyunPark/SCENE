@@ -6,6 +6,7 @@ import { queryKeys } from "../api/queryKeys";
 import { Switch } from "./Switch";
 import { formatPublishedAt } from "./eventFormat";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
 
 /**
  * "조원 명단 공개" (DEC-083 §2, F3 #453): whether ordinary members see their group's names, 또래 and 성별.
@@ -16,6 +17,7 @@ import { sentenceLines } from "./sentenceLines";
  * An ended or archived event is read-only (#802, #906). A change shows on participant phones through `updates.group`.
  */
 export function GroupRosterSwitch({ eventId, canWrite, status }: { eventId: string; canWrite: boolean; status: string }) {
+  const t = useSay();
   const queryClient = useQueryClient();
   const key = queryKeys.participantSettings(eventId);
   const settings = useQuery({
@@ -59,7 +61,7 @@ export function GroupRosterSwitch({ eventId, canWrite, status }: { eventId: stri
     state = (
       <p>
         {sentenceLines(
-          `${on ? "조원은 같은 조원의 이름/또래/성별만 볼 수 있어요." : "조원은 조 이름과 조장 이름만 볼 수 있어요."} 조장은 자기 조원 명단과 도착 여부를 볼 수 있어요. 연락처 및 기타 개인정보는 조장에게만 보여요.`,
+          t`${on ? t`조원은 같은 조원의 이름/또래/성별만 볼 수 있어요.` : t`조원은 조 이름과 조장 이름만 볼 수 있어요.`} 조장은 자기 조원 명단과 도착 여부를 볼 수 있어요. 연락처 및 기타 개인정보는 조장에게만 보여요.`,
         )}
         {updated ? (
           <span className="event-groups__muted">
@@ -75,7 +77,7 @@ export function GroupRosterSwitch({ eventId, canWrite, status }: { eventId: stri
   return (
     <section className="event-groups__roster-switch" aria-labelledby="groups-roster-switch-title">
       <div className="event-groups__roster-switch-copy">
-        <h3 id="groups-roster-switch-title">조원 명단 공개</h3>
+        <h3 id="groups-roster-switch-title">{t`조원 명단 공개`}</h3>
         {state}
       </div>
       {data && canWrite && !closed ? (
