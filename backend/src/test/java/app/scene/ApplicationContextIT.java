@@ -7,10 +7,14 @@ import app.scene.common.mybatis.UuidTypeHandler;
 import app.scene.support.PostgresTestcontainer;
 import java.time.Clock;
 import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.Objects;
 import java.util.UUID;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationInfo;
+import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -40,7 +44,21 @@ class ApplicationContextIT {
   void flywayAppliedBaselineMigration() {
     MigrationInfo current = flyway.info().current();
     assertThat(current).isNotNull();
-    assertThat(current.getVersion().getVersion()).isEqualTo("77");
+    // Every migration file is applied and the newest one is current. Compared with the files, not a
+    // fixed number, so PRs that each add a migration do not fail on each other.
+    MigrationInfo[] all = flyway.info().all();
+    assertThat(all)
+        .isNotEmpty()
+        .allSatisfy(info -> assertThat(info.getState().isApplied()).isTrue());
+    assertThat(all).noneMatch(info -> info.getState().isFailed());
+    assertThat(flyway.info().pending()).isEmpty();
+    MigrationVersion newest =
+        Arrays.stream(all)
+            .map(MigrationInfo::getVersion)
+            .filter(Objects::nonNull)
+            .max(Comparator.naturalOrder())
+            .orElseThrow();
+    assertThat(current.getVersion()).isEqualTo(newest);
 
     Integer baseline =
         jdbcTemplate.queryForObject(
