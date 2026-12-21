@@ -15,14 +15,6 @@ const SERVICE: { title: string; icon: string }[] = [
   { title: "귀찮고 복잡한 일은 AI와 함께", icon: "M2.5 13.5l7-7M8.5 5.5l2 2M11.5 1.5v3M10 3h3M13.5 7v2M12.5 8h2M4 2.5v2M3 3.5h2" },
 ];
 
-const ACRONYM = [
-  { letter: "S", word: "Schedule", line: "일정을 세우고" },
-  { letter: "C", word: "Connect", line: "사람을 잇고" },
-  { letter: "E", word: "Engage", line: "함께 참여하고" },
-  { letter: "N", word: "Notify", line: "빠짐없이 알리고" },
-  { letter: "E", word: "Eternalize", line: "한 장면으로 남겨요" },
-];
-
 const SIZES = [
   {
     title: "작은 모임",
@@ -204,20 +196,6 @@ export function PublicHome() {
                 <path d={item.icon} />
               </svg>
               <h3 className="public-home__card-title">{item.title}</h3>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section id="about" className="public-home__section" aria-label="SCENE">
-        <ol className="public-home__acronym">
-          {ACRONYM.map((item, index) => (
-            <li key={item.word} className="public-home__acronym-item" data-reveal="swing" style={order(index)}>
-              <span className="public-home__acronym-letter" aria-hidden="true">
-                {item.letter}
-              </span>
-              <span className="public-home__acronym-word">{item.word}</span>
-              <span className="public-home__acronym-line">{item.line}</span>
             </li>
           ))}
         </ol>
