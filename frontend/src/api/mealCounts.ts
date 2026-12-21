@@ -27,6 +27,8 @@ export type MealCounts = {
   nextSlotId: string | null;
   submitted: number;
   checkedIn: number;
+  /** Applicants with an allergy answer (a number; the names are on 현장 운영). 0 from an older server. */
+  allergy: number;
   unknown: { count: number; arrived: number };
   days: MealCountDay[];
 };
@@ -51,6 +53,7 @@ export function parseMealCounts(value: unknown): MealCounts {
       nextSlotId: v.nextSlotId === null || v.nextSlotId === undefined ? null : str(v.nextSlotId),
       submitted: num(v.submitted),
       checkedIn: num(v.checkedIn),
+      allergy: v.allergy === undefined ? 0 : num(v.allergy),
       unknown: { count: num(unknown.count), arrived: num(unknown.arrived) },
       days: list(v.days, (raw) => {
         const d = record(raw);

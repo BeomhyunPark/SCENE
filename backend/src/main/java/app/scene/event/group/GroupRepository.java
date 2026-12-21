@@ -1,6 +1,7 @@
 package app.scene.event.group;
 
 import app.scene.event.application.ApplicationStatusChanges;
+import app.scene.event.checkin.CheckInToday;
 import app.scene.event.group.mapper.AutoOptionsMapper;
 import app.scene.event.group.mapper.GroupMapper;
 import app.scene.event.group.param.GroupParam;
@@ -32,15 +33,19 @@ public class GroupRepository {
   private final ApplicationStatusChanges statuses;
   private final AutoOptionsMapper autoOptions;
 
+  private final CheckInToday today;
+
   public GroupRepository(
       GroupMapper groups,
       JsonMapper json,
       ApplicationStatusChanges statuses,
-      AutoOptionsMapper autoOptions) {
+      AutoOptionsMapper autoOptions,
+      CheckInToday today) {
     this.groups = groups;
     this.json = json;
     this.statuses = statuses;
     this.autoOptions = autoOptions;
+    this.today = today;
   }
 
   /** The auto assignment options of the event (DEC-126), or the defaults before the first save. */
@@ -279,13 +284,17 @@ public class GroupRepository {
 
   /**
    * Active participants among {@code participantIds} with what their group may see (DEC-083), in no
-   * order. The phone is in the row; only the member detail sends it.
+   * order. The phone is in the row; only the member detail sends it. For a daily event (#1305) the
+   * check-in state is today's.
    */
   public List<MemberRow> memberRows(UUID spaceId, UUID eventId, List<UUID> participantIds) {
     if (participantIds.isEmpty()) {
       return List.of();
     }
-    return groups.findMemberRows(GroupParam.of(spaceId, eventId).participants(participantIds));
+    return groups.findMemberRows(
+        GroupParam.of(spaceId, eventId)
+            .participants(participantIds)
+            .since(today.since(spaceId, eventId)));
   }
 
   /**

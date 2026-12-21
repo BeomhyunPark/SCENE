@@ -298,7 +298,7 @@ describe("operator notices", () => {
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
     const notice = seed({ title: "  집회 장소 변경 ", body: "대강당으로 와 주세요.\n7시 50분까지" });
     await open(`/events/${EVENT}/notices/${notice.noticeId}`);
-    const button = await screen.findByRole("button", { name: "공유 문구 복사" }, WAIT);
+    const button = await screen.findByRole("button", { name: "문구 복사" }, WAIT);
     fireEvent.click(button);
     // The button itself turns into 복사됨; no separate message box (button copy, #557).
     expect(await within(button).findByText("복사됨", { selector: ":not(.scene-copy__spacer)" }, WAIT)).toBeInTheDocument();
@@ -311,22 +311,22 @@ describe("operator notices", () => {
     write.mockRestore();
   });
 
-  it("offers 공유 문구 복사 to a reader, but not on a draft or a staff notice (D5)", async () => {
+  it("offers 문구 복사 to a reader, but not on a draft or a staff notice (D5)", async () => {
     const leaders = seed({ title: "조장 공지", audience: "LEADERS" });
     const view = await open(`/events/${EVENT}/notices/${leaders.noticeId}`, 2);
-    expect(await screen.findByRole("button", { name: "공유 문구 복사" }, WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "문구 복사" }, WAIT)).toBeInTheDocument();
     view.unmount();
 
     const draft = seed({ title: "초안", publish: false });
     const second = await open(`/events/${EVENT}/notices/${draft.noticeId}`);
     expect(await screen.findByRole("button", { name: "발행" }, WAIT)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "공유 문구 복사" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "문구 복사" })).not.toBeInTheDocument();
     second.unmount();
 
     const staff = seed({ title: "운영진 공지", audience: "STAFF" });
     await open(`/events/${EVENT}/notices/${staff.noticeId}`);
     expect(await screen.findByRole("link", { name: "고치기" }, WAIT)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "공유 문구 복사" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "문구 복사" })).not.toBeInTheDocument();
   });
 
   it("hides 공지 쓰기 from a MANAGER whose NOTICE_WRITE is revoked", async () => {

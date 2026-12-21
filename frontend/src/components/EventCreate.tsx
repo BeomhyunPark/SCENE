@@ -38,6 +38,7 @@ import {
   type OverviewDraft,
 } from "../api/eventOverview";
 import { EventOverviewFields } from "./EventOverviewFields";
+import { startsDaily } from "./fieldState";
 import "./EventCreate.css";
 
 const fieldMessage: Record<string, string> = {
@@ -193,6 +194,7 @@ export function EventCreate() {
             endDate: end || undefined,
             place: place.trim() || undefined,
             eventType: kind ? (kind as EventType) : undefined,
+            checkInDaily: startsDaily(kind as EventType) || undefined,
           });
       queryClient.setQueryData(queryKeys.event(created.eventId), created);
       const filled = {

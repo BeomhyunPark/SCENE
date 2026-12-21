@@ -51,7 +51,7 @@ describe("notice 다듬기 (DEC-099)", () => {
     expect(fields().body.value).toBe("오늘 저녁은 6시 30분에 식당에서 먹어요.");
     expect(screen.getByText("단체 대화방 공유 문구")).toBeInTheDocument();
     expect(await screen.findByText(/자세한 내용은 공지에서 확인해 주세요\.\s+\S*\/e\//, {}, WAIT)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "공유 문구 복사" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "문구 복사" })).toBeInTheDocument();
     // Nothing is saved yet: 발행 and 초안으로 저장 are still the operator's.
     expect(screen.getByRole("button", { name: "발행" })).toBeEnabled();
 

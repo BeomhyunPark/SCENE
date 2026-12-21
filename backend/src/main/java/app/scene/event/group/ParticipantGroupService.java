@@ -4,6 +4,7 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.event.application.MemberApplicationReader;
 import app.scene.event.application.MemberApplicationReader.MemberApplication;
+import app.scene.event.checkin.CheckInToday;
 import app.scene.event.checkin.Departure;
 import app.scene.event.checkin.DepartureRepository;
 import app.scene.event.checkin.PlacementReveal;
@@ -67,6 +68,7 @@ public class ParticipantGroupService {
   private final PublishedRooms rooms;
   private final PlacementReveal reveal;
   private final DepartureRepository departures;
+  private final CheckInToday today;
   private final JsonMapper json;
 
   public ParticipantGroupService(
@@ -78,6 +80,7 @@ public class ParticipantGroupService {
       PublishedRooms rooms,
       PlacementReveal reveal,
       DepartureRepository departures,
+      CheckInToday today,
       JsonMapper json) {
     this.groups = groups;
     this.board = board;
@@ -87,6 +90,7 @@ public class ParticipantGroupService {
     this.rooms = rooms;
     this.reveal = reveal;
     this.departures = departures;
+    this.today = today;
     this.json = json;
   }
 
@@ -279,7 +283,8 @@ public class ParticipantGroupService {
     List<LeaderMember> out = new ArrayList<>();
     PublishedRooms.Placements placements = roomsVisible ? rooms.placements(spaceId, eventId) : null;
     long checkedIn = 0;
-    Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId);
+    Map<UUID, Departure> departed =
+        departures.byParticipant(spaceId, eventId, today.since(spaceId, eventId));
     for (Member member : members) {
       MemberRow row = member.row();
       if (row.checkedIn()) {

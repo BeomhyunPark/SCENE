@@ -44,10 +44,11 @@ import { SetupCard } from "./formBuilder/SetupCard";
 import { WordingEditor } from "./formBuilder/WordingEditor";
 import { enabledFeatures } from "../api/eventFeatures";
 import {
+  baseRewording,
+  bundleDone,
   bundleInputs,
   bundlesFor,
   childQuestionsToNarrow,
-  missingQuestions,
   participantsOnly,
   type QuestionBundle,
 } from "./formBuilder/questionBundles";
@@ -267,12 +268,14 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   async function addBundle(bundle: QuestionBundle) {
     if (!form.data) return;
     const missing = bundleInputs(bundle, allFields);
-    if (missing.length === 0) return;
+    const base = baseRewording(bundle, allFields);
+    if (missing.length === 0 && !base) return;
     setBanner("");
     setFieldError("");
     setPending(true);
     try {
       for (const input of missing) remember(await addField(eventId, form.data.formId, input));
+      if (base) remember(await updateField(eventId, form.data.formId, base.fieldId, { label: base.label }));
     } catch (caught) {
       await afterFailure(caught);
     } finally {
@@ -708,7 +711,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                     trigger={{ className: "scene-button scene-button--secondary scene-button--size-32", content: "질문 묶음 추가" }}
                     items={[...bundles.fitting, ...bundles.others].map((bundle, index) => ({
                       label: bundle.name,
-                      disabled: missingQuestions(bundle, allFields).length === 0,
+                      disabled: bundleDone(bundle, allFields),
                       separated: bundles.fitting.length > 0 && index === bundles.fitting.length,
                       onSelect: () => void addBundle(bundle),
                     }))}

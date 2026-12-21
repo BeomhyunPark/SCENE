@@ -10,7 +10,8 @@ import java.util.UUID;
  * features} are the keys of the features that are on (DEC-120, #1003). {@code timeZone} is the
  * event's IANA zone, {@code Asia/Seoul} unless the operator chose another (DEC-131, #1227). {@code
  * myTeamId} is the reader's team (#1273) on the read route, null for the 준비팀 and on every other
- * body; {@code myUnassigned} is true there for a STAFF the OWNER has not placed yet (미배정).
+ * body; {@code myUnassigned} is true there for a STAFF the OWNER has not placed yet (미배정). {@code
+ * checkInDaily} is 날마다 도착·귀가 (#1305).
  */
 public record EventDetail(
     UUID eventId,
@@ -26,7 +27,8 @@ public record EventDetail(
     List<String> features,
     String timeZone,
     UUID myTeamId,
-    boolean myUnassigned) {
+    boolean myUnassigned,
+    boolean checkInDaily) {
 
   public EventDetail(
       UUID eventId,
@@ -40,7 +42,8 @@ public record EventDetail(
       UUID spaceId,
       String spaceName,
       List<String> features,
-      String timeZone) {
+      String timeZone,
+      boolean checkInDaily) {
     this(
         eventId,
         name,
@@ -55,7 +58,8 @@ public record EventDetail(
         features,
         timeZone,
         null,
-        false);
+        false,
+        checkInDaily);
   }
 
   /** The same body as read by someone in {@code teamId}, or in 미배정. */
@@ -74,6 +78,7 @@ public record EventDetail(
         features,
         timeZone,
         teamId,
-        unassigned);
+        unassigned,
+        checkInDaily);
   }
 }

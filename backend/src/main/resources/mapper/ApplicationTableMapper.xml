@@ -34,6 +34,7 @@
      AND c.event_id = app.event_id
      AND c.participant_id = app.participant_id
      AND c.status = 'CHECKED_IN'
+     <if test="since != null">AND c.checked_in_at &gt;= #{since}</if>
     WHERE app.space_id = #{spaceId} AND app.event_id = #{eventId} AND app.status = 'SUBMITTED'
   </select>
 

@@ -20,6 +20,7 @@ import { formatAnswer, NO_ANSWER } from "../answerDisplay";
 import { AnswerInput } from "../apply/AnswerInput";
 import { AnswerFields } from "../apply/AnswerFields";
 import { toAnswerItems, toRawAnswers, visibleFields } from "../apply/answerModel";
+import { carryFrom } from "../apply/carryOver";
 import { useAnswerDraft } from "../apply/useAnswerDraft";
 import { formatPublishedAt } from "../eventFormat";
 import { EachMember, ForMember } from "./family";
@@ -512,8 +513,8 @@ function PhoneLocked({ field, value }: { field: FormField; value: string }) {
 }
 
 /**
- * DEC-130 §7: "한 명 더 신청하기" while the form takes applications (`home.applyFormId`). The phone goes
- * along; Kakao keeps the same account.
+ * DEC-130 §7: "한 명 더 신청하기" while the form takes applications (`home.applyFormId`). The phone and
+ * the guardian answers go along (#1298); Kakao keeps the same account.
  */
 function ApplyAnother() {
   const { eventId, home } = useParticipantFeed();
@@ -523,10 +524,10 @@ function ApplyAnother() {
     mutationFn: applyAnotherPerson,
     onSuccess: ({ formId, kakao }) => {
       const data = application.data;
-      const phoneField = data?.fields.find((field) => field.systemKey === "PHONE");
-      const answer = phoneField ? data?.answers.find((item) => item.fieldId === phoneField.fieldId) : undefined;
-      const phone = typeof answer?.value.text === "string" ? answer.value.text : "";
-      void navigate(`/apply/${eventId}/${formId}${kakao ? "?kakao=1" : ""}`, { state: phone ? { again: { phone } } : null });
+      const carried = data ? carryFrom(data.fields, toRawAnswers(data.fields, data.answers)) : [];
+      void navigate(`/apply/${eventId}/${formId}${kakao ? "?kakao=1" : ""}`, {
+        state: carried.length > 0 ? { again: { carried } } : null,
+      });
     },
   });
   if (!home?.applyFormId) return null;

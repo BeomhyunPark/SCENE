@@ -70,11 +70,11 @@ public class DepartureService {
     CheckInService.Request request = CheckInService.checkInRequest(body);
     String pickedUpBy = optionalPickedUpBy(body);
     UUID spaceId = opened.location().spaceId();
-    checkIns.requireWritable(events.getForUpdate(spaceId, eventId));
+    Instant since = checkIns.requireWritable(events.getForUpdate(spaceId, eventId));
 
     CheckInTarget target = checkIns.target(spaceId, eventId, request);
     DepartureResult result =
-        leave(spaceId, eventId, actorId, target, request.method(), pickedUpBy, key);
+        leave(spaceId, eventId, actorId, target, request.method(), pickedUpBy, key, since);
     if (CheckInService.NOT_SUBMITTED.equals(result.result())
         || NOT_CHECKED_IN.equals(result.result())) {
       throw new SceneException(
@@ -100,7 +100,7 @@ public class DepartureService {
     CheckInService.BatchRequest request = CheckInService.batchRequest(body);
     String pickedUpBy = optionalPickedUpBy(body);
     UUID spaceId = opened.location().spaceId();
-    checkIns.requireWritable(events.getForUpdate(spaceId, eventId));
+    Instant since = checkIns.requireWritable(events.getForUpdate(spaceId, eventId));
 
     List<DepartureResult> items = new ArrayList<>();
     for (CheckInTarget target : checkIns.targets(spaceId, eventId, request)) {
@@ -112,14 +112,17 @@ public class DepartureService {
               target,
               request.method(),
               pickedUpBy,
-              CheckInService.personKey(key, target.participantId())));
+              CheckInService.personKey(key, target.participantId()),
+              since));
     }
     return new BatchResult<>(items);
   }
 
   /**
    * One person's departure after the event checks: same key → not submitted → already → not arrived
-   * → record. A key used for another action or person is {@code 409 CONFLICT}.
+   * → record. A key used for another action or person is {@code 409 CONFLICT}. For a daily event
+   * (#1305) {@code since} is the start of today: only today's arrival lets the person leave, and an
+   * earlier day's departure is not "already".
    */
   private DepartureResult leave(
       UUID spaceId,
@@ -128,7 +131,8 @@ public class DepartureService {
       CheckInTarget target,
       String method,
       String pickedUpBy,
-      String key) {
+      String key,
+      Instant since) {
     CheckInParticipant participant =
         new CheckInParticipant(target.participantId(), target.name(), target.cohort());
     KeyedLog keyed = departures.findKeyedLog(spaceId, eventId, key).orElse(null);
@@ -145,13 +149,13 @@ public class DepartureService {
     }
     Departure existing =
         departures.findByParticipant(spaceId, eventId, target.participantId()).orElse(null);
-    if (existing != null && existing.departed()) {
+    if (existing != null && existing.departedSince(since)) {
       return new DepartureResult("ALREADY_DEPARTED", participant, existing);
     }
     boolean arrived =
         arrivals
             .findByParticipant(spaceId, eventId, target.participantId())
-            .map(CheckIn::checkedIn)
+            .map(checkIn -> checkIn.checkedInSince(since))
             .orElse(false);
     if (!arrived) {
       return new DepartureResult(NOT_CHECKED_IN, participant, null);
@@ -165,7 +169,7 @@ public class DepartureService {
     } else {
       departureId = existing.departureId();
       if (!departures.markDeparted(
-          spaceId, eventId, departureId, method, pickedUpBy, actorId, now)) {
+          spaceId, eventId, departureId, method, pickedUpBy, actorId, now, since)) {
         throw new IllegalStateException("locked departure row changed");
       }
     }
@@ -205,7 +209,7 @@ public class DepartureService {
     String key = CheckInService.requiredKey(idempotencyKey);
     String reason = CheckInService.optionalReason(body);
     UUID spaceId = opened.location().spaceId();
-    checkIns.requireWritable(events.getForUpdate(spaceId, eventId));
+    Instant since = checkIns.requireWritable(events.getForUpdate(spaceId, eventId));
 
     Departure existing =
         departures
@@ -220,6 +224,11 @@ public class DepartureService {
     }
     if (!existing.departed()) {
       return new DepartureCancelResult("ALREADY_CANCELLED", existing);
+    }
+    // 날마다 (#1305): an earlier day's departure stays in that day's history.
+    if (existing.otherDay(since)) {
+      throw new SceneException(
+          ErrorCode.INVALID_STATE_TRANSITION, Map.of("reason", CheckInService.OTHER_DAY));
     }
     Instant now = checkIns.now();
     cancelRow(spaceId, eventId, existing, reason, key, actorId, now);

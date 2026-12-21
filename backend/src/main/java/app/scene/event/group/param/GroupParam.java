@@ -27,6 +27,7 @@ public final class GroupParam {
   private UUID actorUserId;
   private Instant at;
   private UUID publicationId;
+  private Instant since;
   private long boardVersion;
   private String snapshot;
 
@@ -62,6 +63,16 @@ public final class GroupParam {
   public GroupParam participants(List<UUID> value) {
     this.participantIds = value;
     return this;
+  }
+
+  /** 날마다 도착·귀가 (#1305): the start of today for a daily event, null otherwise. */
+  public GroupParam since(Instant value) {
+    this.since = value;
+    return this;
+  }
+
+  public Instant getSince() {
+    return since;
   }
 
   public GroupParam leader(boolean value) {
