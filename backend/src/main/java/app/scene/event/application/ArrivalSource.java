@@ -2,6 +2,7 @@ package app.scene.event.application;
 
 import app.scene.event.application.mapper.ApplicationTableMapper;
 import app.scene.event.application.param.EventApplicationKey;
+import app.scene.event.checkin.CheckInToday;
 import app.scene.event.checkin.Departure;
 import app.scene.event.checkin.DepartureRepository;
 import app.scene.event.form.FormFieldRow;
@@ -33,6 +34,7 @@ class ArrivalSource {
   private final ApplicationTableMapper tables;
   private final ScheduleSlotTimes slotTimes;
   private final DepartureRepository departures;
+  private final CheckInToday today;
   private final JsonMapper json;
 
   ArrivalSource(
@@ -41,12 +43,14 @@ class ArrivalSource {
       ApplicationTableMapper tables,
       ScheduleSlotTimes slotTimes,
       DepartureRepository departures,
+      CheckInToday today,
       JsonMapper json) {
     this.forms = forms;
     this.applications = applications;
     this.tables = tables;
     this.slotTimes = slotTimes;
     this.departures = departures;
+    this.today = today;
     this.json = json;
   }
 
@@ -64,8 +68,10 @@ class ArrivalSource {
         form == null ? List.of() : forms.findFields(spaceId, eventId, form.id());
     AttendedSlots attended = AttendedSlots.of(form == null ? null : form.setup(), fields, json);
 
+    // 날마다 (#1305): a daily event counts today's arrivals and departures only.
+    Instant since = today.since(spaceId, eventId);
     List<ApplicationTableState> states =
-        tables.findStates(EventApplicationKey.of(spaceId, eventId));
+        tables.findStates(EventApplicationKey.of(spaceId, eventId, since));
     List<MealSlots.Day> days = attended.days();
     Map<UUID, Map<UUID, JsonNode>> answers = new HashMap<>();
     if (!days.isEmpty()) {
@@ -76,7 +82,7 @@ class ArrivalSource {
       }
     }
     // Recorded departures (#964, DEC-117 §7): the meal counts drop the person from later slots.
-    Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId);
+    Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId, since);
     List<Person> people = new ArrayList<>();
     for (ApplicationTableState state : states) {
       people.add(

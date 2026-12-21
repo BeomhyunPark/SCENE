@@ -64,6 +64,9 @@ public class CheckInService {
   /** A batch item's result for a person with no {@code SUBMITTED} application. */
   static final String NOT_SUBMITTED = "APPLICATION_NOT_SUBMITTED";
 
+  /** A cancel of a daily event's arrival recorded on an earlier day (#1305). */
+  static final String OTHER_DAY = "OTHER_DAY";
+
   static final String QR = "QR";
   static final String MANUAL = "MANUAL";
 
@@ -121,7 +124,9 @@ public class CheckInService {
         events
             .find(spaceId, eventId)
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
-    CheckInCounts counts = checkIns.counts(spaceId, eventId);
+    Instant now = clock.instant();
+    Instant since = CheckInDay.since(event, now);
+    CheckInCounts counts = checkIns.counts(spaceId, eventId, since);
     ArrivalRoster.Snapshot snapshot = arrivals.read(spaceId, eventId, event.zone(), readTime());
     CheckInSummary.Arrival arrival =
         snapshot.slotted()
@@ -137,16 +142,13 @@ public class CheckInService {
         event.lifecycleStatus(),
         event.startDate(),
         CheckInDay.block(
-            event.lifecycleStatus(),
-            event.startDate(),
-            event.endDate(),
-            event.zone(),
-            clock.instant()),
+            event.lifecycleStatus(), event.startDate(), event.endDate(), event.zone(), now),
         counts.total(),
         counts.checkedIn(),
         counts.total() - counts.checkedIn(),
         arrival,
-        departureCounts(spaceId, eventId, snapshot));
+        departureCounts(spaceId, eventId, snapshot, since),
+        CheckInDay.day(event, now));
   }
 
   @Transactional(readOnly = true)
@@ -173,22 +175,23 @@ public class CheckInService {
     UUID spaceId = opened.location().spaceId();
     ArrivalRoster.Snapshot snapshot =
         arrivals.read(spaceId, eventId, opened.location().zone(), readTime());
-    Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId);
     Instant at = clock.instant();
+    Instant since = since(spaceId, eventId, at);
+    Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId, since);
     long total;
     List<RosterRow> rows;
     if (wanted == null && leaving == null) {
-      total = checkIns.countRoster(spaceId, eventId, text, byPhone, filter);
-      rows = checkIns.roster(spaceId, eventId, text, byPhone, filter, request);
+      total = checkIns.countRoster(spaceId, eventId, text, byPhone, filter, since);
+      rows = checkIns.roster(spaceId, eventId, text, byPhone, filter, since, request);
     } else {
       List<RosterRow> matching = new ArrayList<>();
-      for (RosterRow row : checkIns.rosterAll(spaceId, eventId, text, byPhone, filter)) {
+      for (RosterRow row : checkIns.rosterAll(spaceId, eventId, text, byPhone, filter, since)) {
         ArrivalRoster.Arrival standing = snapshot.of(row.participantId());
         if (wanted != null && (standing == null || standing.status() != wanted)) {
           continue;
         }
         if (leaving != null) {
-          RosterDeparture standingOut = departureOf(row, departed, snapshot, at);
+          RosterDeparture standingOut = departureOf(row, departed, snapshot, at, since);
           if (standingOut == null || !leaving.equals(standingOut.status())) {
             continue;
           }
@@ -225,7 +228,7 @@ public class CheckInService {
               CheckInRoom.of(stay),
               stay.lodging(),
               snapshot.of(row.participantId()),
-              departureOf(row, departed, snapshot, at)));
+              departureOf(row, departed, snapshot, at, since)));
     }
     return ItemPage.of(items, request, total);
   }
@@ -256,10 +259,10 @@ public class CheckInService {
     String key = requiredKey(idempotencyKey);
     Request request = checkInRequest(body);
     UUID spaceId = opened.location().spaceId();
-    requireWritable(events.getForUpdate(spaceId, eventId));
+    Instant since = requireWritable(events.getForUpdate(spaceId, eventId));
 
     CheckInTarget target = target(spaceId, eventId, request);
-    Arrival arrival = arrive(spaceId, eventId, actorId, target, request.method(), key);
+    Arrival arrival = arrive(spaceId, eventId, actorId, target, request.method(), key, since);
     if (NOT_SUBMITTED.equals(arrival.result())) {
       throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION, Map.of("reason", NOT_SUBMITTED));
     }
@@ -284,7 +287,7 @@ public class CheckInService {
     String key = requiredKey(idempotencyKey);
     BatchRequest request = batchRequest(body);
     UUID spaceId = opened.location().spaceId();
-    requireWritable(events.getForUpdate(spaceId, eventId));
+    Instant since = requireWritable(events.getForUpdate(spaceId, eventId));
 
     List<CheckInTarget> targets = targets(spaceId, eventId, request);
     RoomDesk.Stays stays =
@@ -298,7 +301,8 @@ public class CheckInService {
               actorId,
               target,
               request.method(),
-              personKey(key, target.participantId()));
+              personKey(key, target.participantId()),
+              since);
       RoomDesk.Stay stay = stays.of(target.participantId());
       items.add(
           new CheckInResult(
@@ -313,10 +317,18 @@ public class CheckInService {
 
   /**
    * One person's arrival after the event checks: same key → not submitted → already → record. A key
-   * used for another action or person is {@code 409 CONFLICT}.
+   * used for another action or person is {@code 409 CONFLICT}. For a daily event (#1305) {@code
+   * since} is the start of today: an arrival of an earlier day is not "already", and today's record
+   * reuses its row.
    */
   private Arrival arrive(
-      UUID spaceId, UUID eventId, UUID actorId, CheckInTarget target, String method, String key) {
+      UUID spaceId,
+      UUID eventId,
+      UUID actorId,
+      CheckInTarget target,
+      String method,
+      String key,
+      Instant since) {
     KeyedLog keyed = checkIns.findKeyedLog(spaceId, eventId, key).orElse(null);
     if (keyed != null) {
       if (!CheckIn.CHECKED_IN.equals(keyed.action())
@@ -331,7 +343,7 @@ public class CheckInService {
 
     CheckIn existing =
         checkIns.findByParticipant(spaceId, eventId, target.participantId()).orElse(null);
-    if (existing != null && existing.checkedIn()) {
+    if (existing != null && existing.checkedInSince(since)) {
       return new Arrival("ALREADY_CHECKED_IN", existing);
     }
     Instant now = now();
@@ -342,7 +354,7 @@ public class CheckInService {
           spaceId, eventId, checkInId, target.participantId(), method, actorId, now);
     } else {
       checkInId = existing.checkInId();
-      if (!checkIns.markCheckedIn(spaceId, eventId, checkInId, method, actorId, now)) {
+      if (!checkIns.markCheckedIn(spaceId, eventId, checkInId, method, actorId, now, since)) {
         throw new IllegalStateException("locked check-in row changed");
       }
     }
@@ -380,7 +392,7 @@ public class CheckInService {
     String key = requiredKey(idempotencyKey);
     String reason = optionalReason(body);
     UUID spaceId = opened.location().spaceId();
-    requireWritable(events.getForUpdate(spaceId, eventId));
+    Instant since = requireWritable(events.getForUpdate(spaceId, eventId));
 
     CheckIn existing =
         checkIns
@@ -396,10 +408,14 @@ public class CheckInService {
     if (!existing.checkedIn()) {
       return new CancelResult("ALREADY_CANCELLED", existing);
     }
+    // 날마다 (#1305): an earlier day's arrival stays in that day's history; only today's is cancelled.
+    if (existing.otherDay(since)) {
+      throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION, Map.of("reason", OTHER_DAY));
+    }
     // A departure never outlives its arrival (#964, DEC-117): the desk cancels the departure first.
     if (departures
         .findByParticipant(spaceId, eventId, existing.participantId())
-        .map(Departure::departed)
+        .map(departure -> departure.departedSince(since))
         .orElse(false)) {
       throw new SceneException(ErrorCode.INVALID_STATE_TRANSITION, Map.of("reason", "DEPARTED"));
     }
@@ -529,9 +545,10 @@ public class CheckInService {
 
   /**
    * ACTIVE, and within the event days (#901). Refused like a withdrawn applicant: {@code 409
-   * INVALID_STATE_TRANSITION} with a {@code reason}, plus the start date the screen names.
+   * INVALID_STATE_TRANSITION} with a {@code reason}, plus the start date the screen names. Returns
+   * {@link CheckInDay#since}: the start of today for a daily event (#1305), null otherwise.
    */
-  void requireWritable(EventRow event) {
+  Instant requireWritable(EventRow event) {
     switch (event.lifecycleStatus()) {
       case "ACTIVE" -> {}
       case "ENDED" -> throw new SceneException(ErrorCode.EVENT_ENDED);
@@ -540,15 +557,12 @@ public class CheckInService {
           throw new SceneException(
               ErrorCode.INVALID_STATE_TRANSITION, Map.of("eventStatus", event.lifecycleStatus()));
     }
+    Instant at = clock.instant();
     String block =
         CheckInDay.block(
-            event.lifecycleStatus(),
-            event.startDate(),
-            event.endDate(),
-            event.zone(),
-            clock.instant());
+            event.lifecycleStatus(), event.startDate(), event.endDate(), event.zone(), at);
     if (block == null) {
-      return;
+      return CheckInDay.since(event, at);
     }
     Map<String, Object> details = new LinkedHashMap<>();
     details.put("reason", block);
@@ -561,30 +575,39 @@ public class CheckInService {
   }
 
   private static RosterDeparture departureOf(
-      RosterRow row, Map<UUID, Departure> departed, ArrivalRoster.Snapshot snapshot, Instant now) {
+      RosterRow row,
+      Map<UUID, Departure> departed,
+      ArrivalRoster.Snapshot snapshot,
+      Instant now,
+      Instant since) {
     return DepartureStanding.of(
         CheckIn.CHECKED_IN.equals(row.status()),
         departed.get(row.participantId()),
         snapshot.leaveOf(row.participantId()),
         snapshot.zone(),
-        now);
+        now,
+        since != null);
   }
 
-  /** {@code departed} and {@code due} over the people checked in now (#964, DEC-117 §4). */
+  /**
+   * {@code departed} and {@code due} over the people checked in now (#964, DEC-117 §4), today's for
+   * a daily event (#1305).
+   */
   private CheckInSummary.Departure departureCounts(
-      UUID spaceId, UUID eventId, ArrivalRoster.Snapshot snapshot) {
-    Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId);
+      UUID spaceId, UUID eventId, ArrivalRoster.Snapshot snapshot, Instant since) {
+    Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId, since);
     Instant at = clock.instant();
     long gone = 0;
     long due = 0;
-    for (UUID participantId : checkIns.checkedInIds(spaceId, eventId, null)) {
+    for (UUID participantId : checkIns.checkedInIds(spaceId, eventId, null, since)) {
       RosterDeparture standing =
           DepartureStanding.of(
               true,
               departed.get(participantId),
               snapshot.leaveOf(participantId),
               snapshot.zone(),
-              at);
+              at,
+              since != null);
       if (standing == null) {
         continue;
       }
@@ -607,6 +630,11 @@ public class CheckInService {
       return value;
     }
     throw invalid("departure");
+  }
+
+  /** {@link CheckInDay#since} of the event: the start of today when it is daily (#1305). */
+  Instant since(UUID spaceId, UUID eventId, Instant now) {
+    return events.find(spaceId, eventId).map(event -> CheckInDay.since(event, now)).orElse(null);
   }
 
   /** Read time for the arrival standing, to the second like the meal counts. */

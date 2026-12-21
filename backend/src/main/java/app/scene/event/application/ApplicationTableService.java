@@ -8,6 +8,7 @@ import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
 import app.scene.event.application.mapper.ApplicationTableMapper;
 import app.scene.event.application.param.EventApplicationKey;
+import app.scene.event.checkin.CheckInToday;
 import app.scene.event.form.FormFieldRow;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
@@ -69,6 +70,7 @@ public class ApplicationTableService {
   private final RoomDesk roomDesk;
   private final PublishedRides publishedRides;
   private final ArrivalRoster arrivals;
+  private final CheckInToday today;
   private final ApplicationSeenRevisions seen;
   private final EventUserPermissionRepository permissions;
   private final AuditLogRepository auditLogs;
@@ -85,6 +87,7 @@ public class ApplicationTableService {
       RoomDesk roomDesk,
       PublishedRides publishedRides,
       ArrivalRoster arrivals,
+      CheckInToday today,
       ApplicationSeenRevisions seen,
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
@@ -99,6 +102,7 @@ public class ApplicationTableService {
     this.roomDesk = roomDesk;
     this.publishedRides = publishedRides;
     this.arrivals = arrivals;
+    this.today = today;
     this.seen = seen;
     this.permissions = permissions;
     this.auditLogs = auditLogs;
@@ -162,7 +166,8 @@ public class ApplicationTableService {
     }
     Map<UUID, ApplicationTableState> states = new HashMap<>();
     for (ApplicationTableState state :
-        tables.findStates(EventApplicationKey.of(spaceId, eventId))) {
+        tables.findStates(
+            EventApplicationKey.of(spaceId, eventId, today.since(spaceId, eventId)))) {
       states.put(state.applicationId(), state);
     }
 

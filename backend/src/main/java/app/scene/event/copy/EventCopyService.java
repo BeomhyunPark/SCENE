@@ -147,6 +147,10 @@ public class EventCopyService {
     if (eventUsers.saveOwner(spaceId, eventId, actorId) != 1) {
       throw new IllegalStateException("event owner was not stored");
     }
+    // #1305: 날마다 도착·귀가 carries over, like the features.
+    if (source.checkInDaily()) {
+      events.updateCheckInDaily(spaceId, eventId, true);
+    }
     Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
     // DEC-120: the new event uses the same features as the source.
     features.copy(spaceId, sourceEventId, eventId, actorId, now);

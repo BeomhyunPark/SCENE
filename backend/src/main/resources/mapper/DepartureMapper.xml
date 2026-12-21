@@ -24,11 +24,13 @@
     <if test="participantId != null">AND d.participant_id = #{participantId}</if>
   </select>
 
-  <!-- Every current row of the event, or of one participant. -->
+  <!-- Every current row of the event, or of one participant. since (#1305) keeps today's rows
+       only, for a daily event. -->
   <select id="findDepartures" resultType="app.scene.event.checkin.Departure">
     <include refid="departureColumns"/>
     WHERE d.space_id = #{spaceId} AND d.event_id = #{eventId}
     <if test="participantId != null">AND d.participant_id = #{participantId}</if>
+    <if test="since != null">AND d.departed_at &gt;= #{since}</if>
   </select>
 
   <select id="findKeyedLog" resultType="app.scene.event.checkin.KeyedLog">
@@ -52,7 +54,8 @@
         departed_by = #{actorUserId}, cancelled_at = NULL, cancelled_by = NULL,
         cancel_reason = NULL, picked_up_by = #{pickedUpBy}
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{checkInId}
-      AND status = 'CANCELLED'
+      AND (status = 'CANCELLED'
+      <if test="since != null">OR departed_at &lt; #{since}</if>)
   </update>
 
   <update id="updateCancelled">
