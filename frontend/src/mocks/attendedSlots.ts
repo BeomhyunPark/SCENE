@@ -1,5 +1,5 @@
 import type { MealKind } from "../api/applicationSummary";
-import type { FormDetail, FormField } from "../api/forms";
+import { columnWord, setupColumns, type FormDetail, type FormField } from "../api/forms";
 import { dayLabel } from "./formPreset";
 
 /**
@@ -15,16 +15,12 @@ export type MockSlot = {
   meal: MealKind;
   label: string;
   sortOrder: number;
+  /** The column's `HH:mm` default start (#1320). */
+  start: string;
 };
 
 type Value = Record<string, unknown>;
 
-const KINDS: [key: "breakfast" | "lunch" | "dinner" | "worship", meal: MealKind, label: string][] = [
-  ["breakfast", "BREAKFAST", "아침"],
-  ["lunch", "LUNCH", "점심"],
-  ["dinner", "DINNER", "저녁"],
-  ["worship", "WORSHIP", "집회"],
-];
 
 function dateAt(start: string, offset: number): string {
   return new Date(Date.parse(`${start}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
@@ -44,19 +40,29 @@ export function attendanceMode(form: FormDetail): "RANGE" | "SLOTS" {
   return form.setup?.attendance.mode ?? "SLOTS";
 }
 
-/** Slots in order (day, then 아침 → 점심 → 저녁 → 집회). Null without a setup or without any slot. */
+/** Slots in order (day, then the setup's columns, #1320). Null without a setup or without any slot. */
 export function formSlots(form: FormDetail): MockSlot[] | null {
   const setup = form.setup;
   const start = setup?.generatedFor?.startDate;
   if (!setup || !start) return null;
   const meals = preset(form, "MEALS");
   const slots: MockSlot[] = [];
+  const columns = setupColumns(setup);
   setup.schedule.forEach((entry, index) => {
-    for (const [key, meal, fallback] of KINDS) {
-      if (!entry[key]) continue;
-      const slotId = `opt_d${index + 1}_${key}`;
-      const label = meals?.config.options?.find((option) => option.optionId === slotId)?.label ?? fallback;
-      slots.push({ slotId, day: index + 1, date: dateAt(start, index), dayLabel: dayLabel(start, index), meal, label, sortOrder: slots.length });
+    for (const column of columns) {
+      if (!entry[column.key]) continue;
+      const slotId = `opt_d${index + 1}_${column.key}`;
+      const label = meals?.config.options?.find((option) => option.optionId === slotId)?.label ?? columnWord(column, "집회");
+      slots.push({
+        slotId,
+        day: index + 1,
+        date: dateAt(start, index),
+        dayLabel: dayLabel(start, index),
+        meal: column.kind,
+        label,
+        sortOrder: slots.length,
+        start: column.start,
+      });
     }
   });
   return slots.length > 0 ? slots : null;

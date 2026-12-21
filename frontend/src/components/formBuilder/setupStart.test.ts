@@ -50,7 +50,10 @@ describe("event kinds (#1297)", () => {
   it("starts 성경학교 as a daytime event for children", () => {
     const setup = initialSetup(null, 3, { eventType: "BIBLE_SCHOOL", features: on("groups", "meals", "checkin") });
     expect(setup.attendance).toEqual({ partial: false, worshipOnly: false, mode: "RANGE", noLodging: false });
-    expect(setup.schedule).toEqual(Array(3).fill({ breakfast: false, lunch: true, dinner: false, worship: false }));
+    // #1320: 예배 in the morning and 점심, no 아침·저녁; 소속 is called 반.
+    expect(setup.columns?.map((column) => column.key)).toEqual(["worship", "lunch"]);
+    expect(setup.schedule).toEqual(Array(3).fill({ worship: true, lunch: true }));
+    expect(setup.middleGroupWord).toBe("반");
     expect(Object.values(setup.transport)).toEqual(Array(6).fill(false));
     expect(bundlesFor("BIBLE_SCHOOL").fitting.map((bundle) => bundle.key)).toEqual(["GUARDIAN", "CHILD"]);
     expect(asksPickup("BIBLE_SCHOOL")).toBe(true);

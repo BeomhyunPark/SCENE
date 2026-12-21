@@ -177,10 +177,13 @@ export function useScheduleItemWriter({
     setDraft((current) => {
       const next = { ...current, ...patch };
       // A slot must match the day and the category (api.md 항목 `slotId`); drop it rather than send a 400.
-      const match = /^opt_d(\d+)_(breakfast|lunch|dinner|worship)$/.exec(next.slotId);
+      const match = /^opt_d(\d+)_(breakfast|lunch|dinner|worship|c[a-z0-9]+)$/.exec(next.slotId);
       if (next.slotId && match) {
+        // A column the operator added (#1320) may be a meal or a worship slot.
+        const custom = match[2].startsWith("c");
         const kind = match[2] === "worship" ? "WORSHIP" : "MEAL";
-        if (Number(match[1]) !== next.day || slotMeal(next.category) !== kind) next.slotId = "";
+        const category = slotMeal(next.category);
+        if (Number(match[1]) !== next.day || (custom ? category === null || category === undefined : category !== kind)) next.slotId = "";
       }
       return next;
     });

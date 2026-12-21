@@ -169,7 +169,7 @@ class FormPresetTest {
         .isEqualTo(FormPreset.listOptionId("mg", "1중그룹"))
         .startsWith("opt_mg_");
     assertThat(options.get(2).get("optionId").asString()).isEqualTo("opt_newcomer");
-    assertThat(options.get(2).get("label").asString()).isEqualTo("새가족 (등반X)");
+    assertThat(options.get(2).get("label").asString()).isEqualTo("새가족");
 
     FormPreset.Question cell = find(questions, "CELL");
     assertThat(cell.type()).isEqualTo(AnswerType.DROPDOWN);
@@ -482,6 +482,7 @@ class FormPresetTest {
     JsonMapper mapper = JsonMapper.builder().build();
     assertThat(
             MealSlots.nights(
+                FormSetup.DEFAULT_COLUMNS,
                 new MealSlots.Answers(
                     null,
                     mapper.readTree("{\"optionId\":\"opt_d1_worship\"}"),
@@ -489,6 +490,7 @@ class FormPresetTest {
         .containsExactly(1, 2);
     assertThat(
             MealSlots.nights(
+                FormSetup.DEFAULT_COLUMNS,
                 new MealSlots.Answers(
                     null,
                     mapper.readTree("{\"optionId\":\"opt_d2_lunch\"}"),
@@ -496,6 +498,7 @@ class FormPresetTest {
         .isEmpty();
     assertThat(
             MealSlots.nights(
+                FormSetup.DEFAULT_COLUMNS,
                 new MealSlots.Answers(
                     null, mapper.readTree("{\"optionId\":\"opt_d2_lunch\"}"), null)))
         .isNull();
