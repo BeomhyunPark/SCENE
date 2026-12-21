@@ -540,6 +540,85 @@ class FormSetupHttpIT {
     }
   }
 
+  @Test
+  void staffSkipQuestionsForParticipantsAndTurningRolesOffAsksEveryoneAgain() throws Exception {
+    // #1303: 구분 comes first, a question for 참가자 points at it, and 교사·스태프 never see it.
+    Held event = openEvent();
+    period(event, LocalDate.of(2027, 7, 21), LocalDate.of(2027, 7, 23));
+    jdbc.update("UPDATE events SET event_type = 'BIBLE_SCHOOL' WHERE id = ?", event.eventId);
+    JsonNode created = json.readTree(created(write(post(forms(event)), event, "{}")));
+    String formId = created.get("formId").asString();
+    String formPath = forms(event) + "/" + formId;
+    String setupPath = formPath + "/setup";
+
+    JsonNode on = json.readTree(ok(write(put(setupPath), event, rolesSetup(true))));
+    assertThat(on.get("setup").get("roles").booleanValue()).isTrue();
+    assertThat(keys(on)).containsExactly("NAME", "PHONE", "COHORT", "ROLE", "CONSENT");
+    String roleId = id(on, "ROLE");
+    assertThat(optionIds(preset(on, "ROLE"))).containsExactly("opt_participant", "opt_staff");
+    JsonNode withGuardian =
+        json.readTree(
+            created(
+                write(
+                    post(formPath + "/fields"),
+                    event,
+                    "{\"label\":\"보호자 이름\",\"answerType\":\"SHORT_TEXT\",\"required\":true,"
+                        + "\"showWhen\":{\"fieldId\":\""
+                        + roleId
+                        + "\",\"optionIds\":[\"opt_participant\"]}}")));
+    String guardianId = withGuardian.get("fields").get(5).get("fieldId").asString();
+
+    // Turned off before anyone applied: the question is asked of everyone and 구분 goes.
+    JsonNode off = json.readTree(ok(write(put(setupPath), event, rolesSetup(false))));
+    assertThat(keys(off)).containsExactly("NAME", "PHONE", "COHORT", "CONSENT", "CUSTOM");
+    assertThat(field(off, guardianId).get("showWhen").isNull()).isTrue();
+    // A body without the key keeps what is stored.
+    JsonNode kept =
+        json.readTree(
+            ok(write(put(setupPath), event, rolesSetup(true).replace("\"roles\":true,", ""))));
+    assertThat(kept.get("setup").get("roles").booleanValue()).isFalse();
+
+    JsonNode again = json.readTree(ok(write(put(setupPath), event, rolesSetup(true))));
+    String roleAgain = id(again, "ROLE");
+    ok(
+        write(
+            patch(formPath + "/fields/" + guardianId),
+            event,
+            "{\"showWhen\":{\"fieldId\":\""
+                + roleAgain
+                + "\",\"optionIds\":[\"opt_participant\"]}}"));
+    open(event, formPath);
+    String submitPath =
+        "/api/v1/public/events/" + event.eventId + "/forms/" + formId + "/applications";
+    String base =
+        answer(id(again, "NAME"), "김교사")
+            + ","
+            + answer(id(again, "PHONE"), "010-1234-5678")
+            + ","
+            + answer(id(again, "COHORT"), "94")
+            + ","
+            + value(id(again, "CONSENT"), "{\"value\":true}");
+    submit(submitPath, base + "," + value(roleAgain, "{\"optionId\":\"opt_participant\"}"), 400);
+    submit(submitPath, base + "," + value(roleAgain, "{\"optionId\":\"opt_staff\"}"), 201);
+
+    // With an application in, the condition is stored with it: 구분 stays on.
+    problem(write(put(setupPath), event, rolesSetup(false)), 409, "FIELD_LOCKED");
+  }
+
+  private static String rolesSetup(boolean roles) {
+    String day = "{\"breakfast\":false,\"lunch\":true,\"dinner\":false,\"worship\":false}";
+    return "{\"gender\":false,\"middleGroup\":false,\"cell\":false,\"roles\":"
+        + roles
+        + ",\"attendance\":{\"partial\":false,\"worshipOnly\":false},\"schedule\":["
+        + day
+        + ","
+        + day
+        + ","
+        + day
+        + "],\"transport\":{\"groupBus\":false,\"worshipShuttle\":false,\"car\":false,"
+        + "\"publicTransit\":false,\"support\":false}}";
+  }
+
   /**
    * Saves a RANGE setup with commuters on an event of {@code type}, saves it again, and returns the
    * arrival, departure, commuter option, and both transport labels. The second save must not move

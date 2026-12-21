@@ -4,7 +4,7 @@ import { ApplicantDetailLink } from "./ApplicantLink";
 import { Grip } from "./BoardParts";
 import { AttendanceBar } from "./GroupAttendance";
 import { groupName } from "./groupBoardView";
-import { AttendanceTag, NamePill } from "./GroupPerson";
+import { AttendanceTag, NamePill, STAFF_WORD } from "./GroupPerson";
 import { participantLabel } from "./participantLabel";
 
 /**
@@ -34,13 +34,13 @@ export const PoolCard = memo(function PoolCard({
   onStart: (event: ReactPointerEvent<HTMLElement>, person: BoardParticipant, fromGrip: boolean) => void;
 }) {
   const label = participantLabel(person);
-  const metaParts = [person.gender?.label, person.middleGroup, person.cell, showGroup ? groupName(groups, person.groupId) : null].filter(
+  const metaParts = [person.staff ? STAFF_WORD : null, person.gender?.label, person.middleGroup, person.cell, showGroup ? groupName(groups, person.groupId) : null].filter(
     (part): part is string => Boolean(part),
   );
   // 새가족은 이름 칸 배지 대신 맨 아랫줄의 '새가족' 글씨를 살짝 강조해 보인다. 판정은 배지와 같은 person.newcomer이고,
   // 신청서 답이 "새가족"이라고 적히지 않았어도 새가족이면 '새가족' 조각을 성별 뒤에 끼워 강조한다.
   const meta = metaParts.map((text) => ({ text, strong: person.newcomer && text.includes("새가족") }));
-  if (person.newcomer && !meta.some((part) => part.strong)) meta.splice(person.gender ? 1 : 0, 0, { text: "새가족", strong: true });
+  if (person.newcomer && !meta.some((part) => part.strong)) meta.splice((person.staff ? 1 : 0) + (person.gender ? 1 : 0), 0, { text: "새가족", strong: true });
   // 참석 막대가 있으면 막대 색이 전체/부분을 말하니 글씨는 화면 읽기용으로만 둔다. 막대 색이 없으면(참석 칸 정보 없음·참석 칸 모름) 글씨가 유일한 표시다.
   const barShown = slots !== null && slots.length > 0 && person.slotIds !== null;
   const body = (

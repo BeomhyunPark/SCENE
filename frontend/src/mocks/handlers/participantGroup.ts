@@ -34,7 +34,7 @@ type GroupBody = ReturnType<typeof readParticipantGroup>;
 
 function gate(eventId: string, participantId: string, body: GroupBody): GroupBody {
   if (body.status === "NOT_ELIGIBLE" || checkedInAtOf(eventId, participantId) !== null) return body;
-  if (body.status !== "ASSIGNED" || !body.leader) {
+  if (body.status !== "ASSIGNED" || !body.leaderView) {
     return { status: "BEFORE_CHECK_IN", publishedAt: null, group: null, leader: false, rosterVisible: false, members: null, leaderView: null };
   }
   if (!body.leaderView) return body;

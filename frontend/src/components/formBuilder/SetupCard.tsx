@@ -4,7 +4,7 @@ import type { EventType } from "../../api/events";
 import type { AttendanceMode, FormSetup, SetupDay } from "../../api/forms";
 import { Button } from "../Button";
 import { sentenceLines } from "../sentenceLines";
-import { anyTransport, asksLodging, asksTransport, initialSetup, type SetupScope } from "./setupStart";
+import { anyTransport, asksLodging, asksRoles, asksTransport, initialSetup, type SetupScope } from "./setupStart";
 import { presetWording, type PresetWording } from "./presetWording";
 
 const DAYS_MAX = 10;
@@ -131,6 +131,7 @@ export function SetupCard({
   // operator must still be able to see it and turn it off.
   const lodgingShown = asksLodging(scope) || (draft.attendance.noLodging ?? false);
   const transportShown = asksTransport(scope) || anyTransport(draft.transport);
+  const rolesShown = asksRoles(scope, draft);
 
   if (!usable) {
     return (
@@ -191,6 +192,16 @@ export function SetupCard({
           {check("이름", true, () => undefined, undefined, true)}
           {check("전화", true, () => undefined, undefined, true)}
           {check("또래", cohortOn, onCohort, "출생연도 뒤 두 자리 (예: 94)")}
+          {rolesShown
+            ? check(
+                "참가자·교사 구분",
+                draft.roles ?? false,
+                (roles) => change({ ...draft, roles }),
+                undefined,
+                // Applications were given with 구분, and the 보호자 questions point at it (#1303).
+                modeFixed && saved?.roles === true,
+              )
+            : null}
           {check("성별", draft.gender, (gender) => change({ ...draft, gender }))}
           {check("중그룹", draft.middleGroup, (middleGroup) => change({ ...draft, middleGroup }))}
           {check("셀", draft.cell, (cell) => change({ ...draft, cell }))}

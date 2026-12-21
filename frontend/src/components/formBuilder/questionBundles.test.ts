@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FormField } from "../../api/forms";
 import { findingsFor } from "../../ai/fieldPrivacy/localRules";
-import { baseRewording, bundleDone, bundlesFor, missingQuestions, QUESTION_BUNDLES } from "./questionBundles";
+import { baseRewording, bundleDone, bundleInputs, bundlesFor, childQuestionsToNarrow, missingQuestions, QUESTION_BUNDLES } from "./questionBundles";
 
 const byKey = (key: string) => QUESTION_BUNDLES.find((bundle) => bundle.key === key)!;
 
@@ -84,5 +84,33 @@ describe("question bundles (DEC-129)", () => {
     const added = [name, { ...phone, label: "보호자 전화" }, field("보호자 이름"), field("보호자 관계"), field("보호자로서 아이의 개인정보 수집·이용에 동의해요")];
     expect(bundleDone(byKey("GUARDIAN"), added)).toBe(true);
     expect(bundleDone(byKey("GUARDIAN"), [name, phone, field("보호자 이름"), field("보호자 관계"), field("보호자로서 아이의 개인정보 수집·이용에 동의해요")])).toBe(false);
+  });
+});
+
+describe("question bundles with 구분 (#1303)", () => {
+  const role = (active = true): FormField => ({ ...field("구분", !active), fieldId: "role", presetKey: "ROLE", presetActive: active });
+  const onlyParticipants = { fieldId: "role", optionIds: ["opt_participant"] };
+
+  it("asks the questions about the child of 참가자 only while the form asks 구분", () => {
+    const guardian = bundleInputs(byKey("GUARDIAN"), [role()]);
+    expect(guardian.map((input) => [input.label, input.showWhen])).toEqual([
+      ["보호자 이름", onlyParticipants],
+      ["보호자 관계", onlyParticipants],
+      ["보호자로서 아이의 개인정보 수집·이용에 동의해요", onlyParticipants],
+    ]);
+    const child = bundleInputs(byKey("CHILD"), [role()]);
+    expect(child.find((input) => input.label === "알레르기·복용약")?.showWhen).toBeNull();
+    expect(child.find((input) => input.label === "건강 정보 수집·이용에 동의해요")?.showWhen).toBeNull();
+    expect(child.find((input) => input.label === "나이·학년")?.showWhen).toEqual(onlyParticipants);
+    expect(bundleInputs(byKey("OVERSEAS"), [role()]).every((input) => input.showWhen === null)).toBe(true);
+    // Without 구분, or with it turned off, everyone is asked as before.
+    expect(bundleInputs(byKey("GUARDIAN"), []).every((input) => input.showWhen === null)).toBe(true);
+    expect(bundleInputs(byKey("GUARDIAN"), [role(false)]).every((input) => input.showWhen === null)).toBe(true);
+  });
+
+  it("narrows the questions about the child already on the form once 구분 is on", () => {
+    const fields = [role(), field("보호자 이름"), field("비상 연락처"), field("사진 촬영·게시 동의"), field("간식")];
+    expect(childQuestionsToNarrow(fields).map((item) => item.label)).toEqual(["보호자 이름", "사진 촬영·게시 동의"]);
+    expect(childQuestionsToNarrow(fields.slice(1))).toEqual([]);
   });
 });

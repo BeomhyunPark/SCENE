@@ -15,7 +15,7 @@ export const QUESTION_GROUPS: { key: QuestionGroupKey; name: string; setup: bool
   { key: "custom", name: "직접 추가", setup: false },
 ];
 
-const BASIC = new Set(["GENDER", "MIDDLE_GROUP", "CELL", "NEWCOMER"]);
+const BASIC = new Set(["ROLE", "GENDER", "MIDDLE_GROUP", "CELL", "NEWCOMER"]);
 const ATTENDANCE = new Set([
   "ATTENDANCE",
   "ARRIVAL_AT",

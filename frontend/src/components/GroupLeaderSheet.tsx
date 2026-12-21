@@ -15,6 +15,7 @@ import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { Button } from "./Button";
 import { Select } from "./Select";
 import { participantLabel } from "./participantLabel";
+import { STAFF_WORD } from "./GroupPerson";
 import { membersOf } from "./groupBoardView";
 import "./GroupLeaderSheet.css";
 
@@ -44,7 +45,8 @@ export function GroupLeaderSheet({
   const people = board.participants;
   const byId = new Map(people.map((person) => [person.participantId, person]));
   const groupName = new Map(board.groups.map((group) => [group.groupId, group.name]));
-  const candidates = people.filter((person) => !person.leader);
+  // 교사·스태프 first (#1303): they are who an operator usually appoints.
+  const candidates = people.filter((person) => !person.leader).sort((a, b) => Number(b.staff) - Number(a.staff));
   const needle = query.trim();
   const shown = needle ? candidates.filter((person) => participantLabel(person).includes(needle)) : candidates;
   const chosen = [...picked].filter((id) => byId.has(id) && !byId.get(id)!.leader);
@@ -153,7 +155,9 @@ export function GroupLeaderSheet({
                   onChange={() => toggle(person.participantId)}
                 />
                 <span className="leader-sheet__name">{participantLabel(person)}</span>
-                <span className="leader-sheet__meta">{person.groupId ? groupName.get(person.groupId) : ""}</span>
+                <span className="leader-sheet__meta">
+                  {[person.staff ? STAFF_WORD : null, person.groupId ? groupName.get(person.groupId) : null].filter(Boolean).join(" · ")}
+                </span>
               </label>
             </li>
           ))}

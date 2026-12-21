@@ -36,6 +36,7 @@ function person(patch: Partial<BoardParticipant>): BoardParticipant {
     publishedLeader: false,
     publishedDeputy: false,
     slotIds: null,
+    staff: false,
     ...patch,
   };
 }

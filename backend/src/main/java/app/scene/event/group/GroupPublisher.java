@@ -195,7 +195,8 @@ public class GroupPublisher {
     Map<NotificationDraft, List<UUID>> drafts = new LinkedHashMap<>();
     Set<UUID> checkedIn = reveal.checkedIn(spaceId, eventId);
     for (ActiveParticipant person : active) {
-      if (!PlacementReveal.seesGroup(checkedIn.contains(person.participantId()), person.leader())) {
+      if (!PlacementReveal.seesGroup(
+          checkedIn.contains(person.participantId()), person.leader() || person.deputy())) {
         continue;
       }
       Snapshot.Placement from = was.get(person.participantId());

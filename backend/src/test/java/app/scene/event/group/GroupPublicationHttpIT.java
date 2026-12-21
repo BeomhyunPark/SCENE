@@ -443,10 +443,12 @@ class GroupPublicationHttpIT {
     JsonNode roster = mine.get("members");
     assertThat(roster.get(1).get("deputy").asBoolean()).isTrue();
     assertThat(roster.get(0).get("deputy").asBoolean()).isFalse();
-    // The deputy is a mark only: no leader view (DEC-112 §7).
+    // The deputy looks after the same members (#1303): the leader view, with the deputy as me.
     JsonNode deputySees = myGroup(deputy);
     assertThat(deputySees.get("leader").asBoolean()).isFalse();
-    assertThat(deputySees.get("leaderView").isNull()).isTrue();
+    JsonNode deputyView = deputySees.get("leaderView").get("members");
+    assertThat(item(deputyView, deputy.id).get("me").asBoolean()).isTrue();
+    assertThat(item(deputyView, lead.id).get("me").asBoolean()).isFalse();
     JsonNode leaderSees = myGroup(lead).get("leaderView").get("members");
     assertThat(item(leaderSees, deputy.id).get("deputy").asBoolean()).isTrue();
 

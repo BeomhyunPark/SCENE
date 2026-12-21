@@ -644,7 +644,8 @@ public class OperatorFormService {
             FormSetup.days(start, end),
             storedMode == null ? FormSetup.Mode.RANGE : storedMode,
             FormSetup.partialByTime(stored),
-            FormSetup.noLodging(stored));
+            FormSetup.noLodging(stored),
+            FormSetup.roles(stored));
     boolean locked = forms.countSubmitted(spaceId, eventId, formId) > 0;
     if (locked && storedMode != null && storedMode != setup.mode()) {
       // DEC-074: stored answers were given under one mode, so the mode stays once one arrives.
@@ -689,6 +690,10 @@ public class OperatorFormService {
           throw new IllegalStateException("generated field was not stored");
         }
         continue;
+      }
+      if (plan.released().contains(id)
+          && forms.update(spaceId, eventId, formId, id, field.label(), values(field)) != 1) {
+        throw new IllegalStateException("released field was not updated");
       }
       if (field.isPreset()
           && (forms.update(spaceId, eventId, formId, id, field.label(), values(field)) != 1

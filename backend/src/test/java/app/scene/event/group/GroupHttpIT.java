@@ -149,8 +149,11 @@ class GroupHttpIT {
             "publishedGroupId",
             "publishedLeader",
             "publishedDeputy",
-            "slotIds");
+            "slotIds",
+            "staff");
     assertThat(first.get("slotIds").isNull()).isTrue();
+    // No 구분 question on this form (#1303): nobody is staff.
+    assertThat(first.get("staff").asBoolean()).isFalse();
     assertThat(first.get("cohort").asString()).isEqualTo("94");
     assertThat(first.get("gender").get("optionId").asString()).isEqualTo("opt_female");
     assertThat(first.get("gender").get("label").asString()).isEqualTo("여성");

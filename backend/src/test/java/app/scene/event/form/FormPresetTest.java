@@ -115,7 +115,8 @@ class FormPresetTest {
             true,
             true,
             false,
-            false);
+            false,
+            true);
 
     List<FormPreset.Question> questions = generate(setup, FRIDAY, FRIDAY.plusDays(9));
 
@@ -244,6 +245,7 @@ class FormPresetTest {
             1,
             FormSetup.Mode.SLOTS,
             false,
+            false,
             false);
 
     assertThat(setup.middleGroups()).isEmpty();
@@ -269,6 +271,7 @@ class FormPresetTest {
                         + "\"car\":false,\"publicTransit\":false,\"support\":false}}"),
             1,
             FormSetup.Mode.SLOTS,
+            false,
             false,
             false);
 
