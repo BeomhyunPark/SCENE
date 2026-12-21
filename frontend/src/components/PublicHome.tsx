@@ -6,13 +6,21 @@ import { OperationScene } from "./OperationScene";
 import { ScrollTopButton } from "./ScrollTopButton";
 import { sentenceLines } from "./sentenceLines";
 
-const TITLE = ["복잡한 행사 준비,", "SCENE에서 간단하게."];
+const TITLE = ["추억이 될 한 장면을 위해,", "SCENE"];
 
 const SERVICE: { title: string; icon: string }[] = [
   { title: "설문 앱 없이 신청받기", icon: "M6.5 9.5a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.9.9M9.5 6.5a3 3 0 0 0-4.2 0L3 8.8A3 3 0 0 0 7.2 13l.9-.9" },
   { title: "조 편성과 숙소 배정까지", icon: "M4 6.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM12 6.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM8 7a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM1.5 12.5c0-2 1.1-3.5 2.5-3.5s2.5 1.5 2.5 3.5M9.5 12.5c0-2 1.1-3.5 2.5-3.5s2.5 1.5 2.5 3.5M5.5 13c0-2.2 1.1-3.8 2.5-3.8s2.5 1.6 2.5 3.8" },
   { title: "업무와 담당자를 한눈에", icon: "M6 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM1.5 14c0-2.5 2-4.5 4.5-4.5 1 0 1.9.3 2.6.8M9.5 11.5l1.5 1.5 3-3" },
   { title: "귀찮고 복잡한 일은 AI와 함께", icon: "M2.5 13.5l7-7M8.5 5.5l2 2M11.5 1.5v3M10 3h3M13.5 7v2M12.5 8h2M4 2.5v2M3 3.5h2" },
+];
+
+const ACRONYM = [
+  { letter: "S", word: "Schedule", line: "일정을 세우고" },
+  { letter: "C", word: "Connect", line: "사람을 잇고" },
+  { letter: "E", word: "Engage", line: "함께 참여하고" },
+  { letter: "N", word: "Notify", line: "빠짐없이 알리고" },
+  { letter: "E", word: "Eternalize", line: "한 장면으로 남겨요" },
 ];
 
 const SIZES = [
@@ -196,6 +204,20 @@ export function PublicHome() {
                 <path d={item.icon} />
               </svg>
               <h3 className="public-home__card-title">{item.title}</h3>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="about" className="public-home__section" aria-label="SCENE">
+        <ol className="public-home__acronym">
+          {ACRONYM.map((item, index) => (
+            <li key={item.word} className="public-home__acronym-item" data-reveal="swing" style={order(index)}>
+              <span className="public-home__acronym-letter" aria-hidden="true">
+                {item.letter}
+              </span>
+              <span className="public-home__acronym-word">{item.word}</span>
+              <span className="public-home__acronym-line">{item.line}</span>
             </li>
           ))}
         </ol>
