@@ -121,7 +121,7 @@ export function NoticePolish({
             <div className="notice-polish__share">
               <p className="notice-polish__label">단체 대화방 공유 문구</p>
               <p className="notice-text">{share}</p>
-              <CopyButton label="공유 문구 복사" copy={share} />
+              <CopyButton label="문구 복사" copy={share} />
             </div>
           ) : null}
         </div>
