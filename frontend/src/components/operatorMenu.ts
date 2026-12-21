@@ -21,6 +21,7 @@ import wallet from "../assets/event-nav/wallet.svg";
 // 명찰 (#1118) is not a menu, so its own icon: a tag on a lanyard, apart from 참가 현황.
 import nameTag from "../assets/event-nav/name-tag.svg";
 import { onByDefault, type EventFeature } from "../api/eventFeatures";
+import { plain, type Say } from "../api/eventWords";
 
 export function matchesPath(pathname: string, href?: string): boolean {
   if (!href) return false;
@@ -128,7 +129,7 @@ export type MenuItem = {
 export type MenuSection = { label?: string; items: MenuItem[] };
 
 /** The operator menu for this place: the organization menus, or the menus of one event. */
-export function operatorMenuSections(menu: OperatorMenu, pathname: string): MenuSection[] {
+export function operatorMenuSections(menu: OperatorMenu, pathname: string, t: Say = plain): MenuSection[] {
   const { eventName, eventHref, notificationsBadge = null } = menu;
   const item = (key: MenuKey, label: string, icon: string, to: string | undefined, current = matchesPath(pathname, to)) => ({
     key,
@@ -180,7 +181,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string): Menu
         ...optional("checkin", item("field", "현장 운영", userCheck, `${eventHref}/field`)),
         // 식수 현황 (#454, DEC-089 §11): its own page next to 현장 운영, read on a phone before each meal.
         ...optional("meals", item("meals", "식수 현황", forkKnife, `${eventHref}/meals`)),
-        ...optional("groups", item("groups", "조 편성", people, `${eventHref}/groups`)),
+        ...optional("groups", item("groups", t`조 편성`, people, `${eventHref}/groups`)),
         ...optional("rooms", item("rooms", "숙소", bed, `${eventHref}/rooms`)),
         ...optional("rides", item("rides", "차량", bus, `${eventHref}/rides`)),
         // 회비 (DEC-132): after the vehicles.

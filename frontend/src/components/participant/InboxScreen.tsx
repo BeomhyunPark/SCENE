@@ -21,6 +21,7 @@ import "./InboxScreen.css";
 import { RetryButton } from "../RetryButton";
 import { LoadMoreButton } from "../LoadMoreButton";
 import { sentenceLines } from "../sentenceLines";
+import { useSay } from "../eventWordsContext";
 
 /**
  * The header bell (B5 #463, DEC-080 Follow-up): on every tab, with the unread count from `updates`.
@@ -55,6 +56,7 @@ export function InboxBell({ eventId, unread }: { eventId: string; unread: number
  * within one poll. Opening a row marks it read and goes to its screen (`inboxRoutes.ts`).
  */
 export function InboxScreen() {
+  const t = useSay();
   const { eventId, features, reportUnread } = useParticipantFeed();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -112,7 +114,7 @@ export function InboxScreen() {
         </div>
       ) : null}
       {list.isSuccess && items.length === 0 ? (
-        <EmptyNote>{sentenceLines("아직 받은 알림이 없어요. 새 공지나 일정·조·숙소가 공개되면 여기에 보여요.")}</EmptyNote>
+        <EmptyNote>{sentenceLines(t`아직 받은 알림이 없어요. 새 공지나 일정·조·숙소가 공개되면 여기에 보여요.`)}</EmptyNote>
       ) : null}
       {items.length > 0 ? (
         <ul className="participant-inbox__rows">

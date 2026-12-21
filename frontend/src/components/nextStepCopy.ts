@@ -57,8 +57,8 @@ export const NEXT_STEP_COPY: Record<NextStepAction, NextStepCopy> = {
     path: "schedule",
   },
   INVITE_OPERATORS: { text: () => "함께 준비할 운영진을 초대하세요", button: "운영 멤버", path: "operators" },
-  ASSIGN_GROUPS: { text: (count) => n(count, (p) => `조에 넣을 사람이 ${p} 있어요`, "조에 넣을 사람이 있어요"), button: "조 편성", path: "groups" },
-  PUBLISH_GROUPS: { text: (count) => n(count, (p) => `조 편성에 공개하지 않은 변경이 ${p} 있어요`, "조 편성에 공개하지 않은 변경이 있어요"), button: "조 편성", path: "groups" },
+  ASSIGN_GROUPS: { text: (count) => n(count, (p) => `조에 넣을 사람이 ${p} 있어요`, `조에 넣을 사람이 있어요`), button: `조 편성`, path: "groups" },
+  PUBLISH_GROUPS: { text: (count) => n(count, (p) => `조 편성에 공개하지 않은 변경이 ${p} 있어요`, `조 편성에 공개하지 않은 변경이 있어요`), button: `조 편성`, path: "groups" },
   ASSIGN_ROOMS: { text: (count) => n(count, (p) => `방을 배정할 사람이 ${p} 있어요`, "방을 배정할 사람이 있어요"), button: "숙소", path: "rooms" },
   PUBLISH_ROOMS: { text: (count) => n(count, (p) => `숙소에 공개하지 않은 변경이 ${p} 있어요`, "숙소에 공개하지 않은 변경이 있어요"), button: "숙소", path: "rooms" },
   ASSIGN_RIDES: { text: (count) => n(count, (p) => `차량에 태울 사람이 ${p} 있어요`, "차량에 태울 사람이 있어요"), button: "차량", path: "rides" },
@@ -88,7 +88,7 @@ export const NEXT_STEP_COPY: Record<NextStepAction, NextStepCopy> = {
  */
 export const OFF_TEXT: Partial<Record<NextStepAction, (count: number | null) => string>> = {
   CHECK_IN: (count) => n(count, (p) => `신청한 ${p}의 도착을 QR로 확인하세요`, "도착을 QR로 확인하세요"),
-  ASSIGN_GROUPS: (count) => n(count, (p) => `신청한 ${p}을 조로 나눠 보세요`, "신청한 사람을 조로 나눠 보세요"),
+  ASSIGN_GROUPS: (count) => n(count, (p) => `신청한 ${p}을 조로 나눠 보세요`, `신청한 사람을 조로 나눠 보세요`),
   ASSIGN_ROOMS: (count) => n(count, (p) => `숙박 신청이 ${p} 있어요`, "숙박 신청이 있어요"),
   ASSIGN_RIDES: (count) => n(count, (p) => `차량이 필요한 사람이 ${p} 있어요`, "차량이 필요한 사람이 있어요"),
   MEAL_COUNTS: (count) => n(count, (p) => `신청한 ${p}의 식사 인원을 끼니별로 보세요`, "끼니별 식사 인원을 확인하세요"),
@@ -100,7 +100,7 @@ export const OFF_TEXT: Partial<Record<NextStepAction, (count: number | null) => 
  * the plain screen name above.
  */
 export const START_BUTTON: Record<EventFeature, string> = {
-  groups: "조 편성 시작",
+  groups: `조 편성 시작`,
   rooms: "숙소 배정 시작",
   rides: "차량 배정 시작",
   meals: "식수 현황 시작",

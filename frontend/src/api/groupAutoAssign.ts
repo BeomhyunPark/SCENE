@@ -1,6 +1,7 @@
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 import type { AutoOptions, BoardParticipant, Group } from "./groups";
+import { plain, type Say } from "./eventWords";
 
 /**
  * 조 "자동 편성" (DEC-103, api.md "조 자동 편성"). Puts every unassigned participant into a group of
@@ -60,28 +61,28 @@ export function autoAssignGroups(
  * The notice after a run, one sentence per line on screen (sentenceLines). The pair sentences exist only for a holder
  * of GROUP_SEPARATION_MANAGE (DEC-125 §7); the options sentence (DEC-126) never counts anyone left for a pair.
  */
-export function autoAssignMessage(result: AutoAssignResult): string {
+export function autoAssignMessage(result: AutoAssignResult, t: Say = plain): string {
   const pairs: string[] = [];
   if (result.conditionLeft && result.conditionLeft > 0) {
-    pairs.push(`조건에 맞는 조가 없어 ${result.conditionLeft.toLocaleString("ko-KR")}명은 미배정으로 남겼어요.`);
+    pairs.push(t`조건에 맞는 조가 없어 ${result.conditionLeft.toLocaleString("ko-KR")}명은 미배정으로 남겼어요.`);
   }
   if (result.togetherLeft && result.togetherLeft > 0) {
-    pairs.push(`함께 넣을 조가 없어 꼭 같은 조 ${result.togetherLeft.toLocaleString("ko-KR")}명은 미배정으로 남겼어요.`);
+    pairs.push(t`함께 넣을 조가 없어 꼭 같은 조 ${result.togetherLeft.toLocaleString("ko-KR")}명은 미배정으로 남겼어요.`);
   }
   if (result.togetherExceptions && result.togetherExceptions > 0) {
     pairs.push(`조건 예외로 함께 넣은 짝이 ${result.togetherExceptions.toLocaleString("ko-KR")}쌍 있어요.`);
   }
-  if (result.apartLeft && result.apartLeft > 0) pairs.push(`조장·부조장과 짝이라 ${result.apartLeft}명은 미배정으로 남겼어요.`);
-  if (result.apartTogether && result.apartTogether > 0) pairs.push(`같은 조를 피하지 못한 짝이 ${result.apartTogether}쌍 있어요.`);
+  if (result.apartLeft && result.apartLeft > 0) pairs.push(t`조장·부조장과 짝이라 ${result.apartLeft}명은 미배정으로 남겼어요.`);
+  if (result.apartTogether && result.apartTogether > 0) pairs.push(t`같은 조를 피하지 못한 짝이 ${result.apartTogether}쌍 있어요.`);
   if (result.placed === 0) {
-    const none = result.method === "NONE" ? "미배정 참가자가 없어요." : "조에 넣은 사람이 없어요.";
+    const none = result.method === "NONE" ? "미배정 참가자가 없어요." : t`조에 넣은 사람이 없어요.`;
     return [none, ...pairs].join(" ");
   }
   const count = result.placed.toLocaleString("ko-KR");
   const line =
     result.method === "RULE"
       ? `${count}명을 기본 규칙으로 나눴어요. 확인한 뒤 공개해 주세요.`
-      : `${count}명을 조에 나눴어요. 확인한 뒤 공개해 주세요.`;
+      : t`${count}명을 조에 나눴어요. 확인한 뒤 공개해 주세요.`;
   return [line, ...pairs].join(" ");
 }
 

@@ -72,6 +72,7 @@ import "./EventRides.css";
 import { sentenceLines } from "./sentenceLines";
 import { FilterSelect, Grip, PageHead } from "./BoardParts";
 import { blockedReason, commonFailure, count, poolTitle, publicationHint, type BoardWords, type Notice } from "./boardText";
+import { useSay } from "./eventWordsContext";
 
 type Publishing = { unassigned: number | null; stale: boolean; notify: boolean };
 
@@ -1084,6 +1085,7 @@ function RideForm({
 }
 
 function GroupBatch({ board, noun, busy, onSend }: { board: RideBoard; noun: string; busy: boolean; onSend: (rideId: string, ids: string[], label: string) => void }) {
+  const t = useSay();
   const [groupId, setGroupId] = useState("");
   const [rideId, setRideId] = useState("");
   const members = (id: string) => board.participants.filter((person) => person.group?.groupId === id);
@@ -1093,15 +1095,15 @@ function GroupBatch({ board, noun, busy, onSend }: { board: RideBoard; noun: str
   return (
     <section className="event-rooms__batch" aria-labelledby="rides-batch-title">
       <h2 id="rides-batch-title" className="event-groups__subtitle">
-        조 단위로 태우기
+        {t`조 단위로 태우기`}
       </h2>
       <div className="event-groups__filters">
         <label className="event-groups__field">
-          <span className="event-groups__field-label">조</span>
+          <span className="event-groups__field-label">{t`조`}</span>
           <Select
             className="event-groups__select"
             value={group ? groupId : ""}
-            options={[{ value: "", label: "조 고르기" }, ...board.groups.map((item) => ({ value: item.groupId, label: `${item.name} (${members(item.groupId).length}명)` }))]}
+            options={[{ value: "", label: t`조 고르기` }, ...board.groups.map((item) => ({ value: item.groupId, label: `${item.name} (${members(item.groupId).length}명)` }))]}
             onChange={setGroupId}
           />
         </label>
@@ -1201,6 +1203,7 @@ function PublishDialog({
 }
 
 function Filters({ filters, board, flight, onChange }: { filters: RideFilters; board: RideBoard; flight: boolean; onChange: (filters: RideFilters) => void }) {
+  const t = useSay();
   const set = (patch: Partial<RideFilters>) => onChange({ ...filters, ...patch });
   const active =
     filters.q !== "" || (!flight && filters.transport !== EMPTY_RIDE_FILTERS.transport) || filters.group !== ANY || filters.assignment !== "unassigned";
@@ -1223,7 +1226,7 @@ function Filters({ filters, board, flight, onChange }: { filters: RideFilters; b
       {board.transportAsked && !flight ? <FilterSelect label="이동 수단" value={filters.transport} options={transportOptions(board)} onChange={(transport) => set({ transport })} /> : null}
       {board.groups.length > 0 ? (
         <FilterSelect
-          label="조"
+          label={t`조`}
           value={filters.group}
           options={[{ value: ANY, label: "전체" }, ...board.groups.map((group) => ({ value: group.groupId, label: group.name }))]}
           onChange={(group) => set({ group })}

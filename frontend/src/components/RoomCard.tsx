@@ -12,6 +12,7 @@ import { PersonName } from "./PersonName";
 import { genderTone, nightsText, warningText, type GenderOption } from "./roomBoardView";
 import { RoomForm } from "./RoomForm";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
 
 /**
  * 방 카드 하나. memo라 이 방의 값(방, 사람, 고름, 끌어 놓을 자리)이 바뀔 때만 다시 그린다(#1169). 콜백은 판이 한 번만 만든
@@ -224,11 +225,12 @@ const MemberRow = memo(function MemberRow({
   onToggle: (participantId: string) => void;
   onStartPerson: (event: ReactPointerEvent<HTMLElement>, person: RoomParticipant, fromGrip: boolean) => void;
 }) {
+  const t = useSay();
   const label = participantLabel(person);
   return (
     <li
       className={`event-rooms__member${dimmed ? " event-groups__member--dim" : ""}${checked ? " event-groups__member--checked" : ""}${flagged ? " event-rooms__member--flagged" : ""}`}
-      title={`${ATTENDANCE_LABEL[person.attendance]} · ${nightsText(person)}${person.gender ? ` · ${person.gender.label}` : ""}`}
+      title={`${t(ATTENDANCE_LABEL[person.attendance])} · ${nightsText(person)}${person.gender ? ` · ${person.gender.label}` : ""}`}
       onPointerDown={(event) => onStartPerson(event, person, false)}
     >
       {editable ? <input type="checkbox" checked={checked} onChange={() => onToggle(person.participantId)} aria-label={`${label} 고르기`} /> : null}

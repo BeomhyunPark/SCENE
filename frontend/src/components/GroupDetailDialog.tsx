@@ -4,6 +4,7 @@ import { AttendanceBar, SlotHeadcount, SlotHeader } from "./GroupAttendance";
 import { attendanceCounts, genderSummary } from "./groupBoardView";
 import { AttendanceTag, NamePill, RoleBadge } from "./GroupPerson";
 import { SeparationGroupChip } from "./GroupSeparationWarnings";
+import { useSay } from "./eventWordsContext";
 
 /**
  * 조 크게 보기: 카드가 좁아 잘리는 이름·소속과 날짜별 참석 막대, 시간대별 인원을 한 창에 넓게 보여 준다.
@@ -22,8 +23,9 @@ export function GroupDetailDialog({
   genderOrder: { value: string; label: string; count: number }[];
   onClose: () => void;
 }) {
+  const t = useSay();
   const gender = genderSummary(members, genderOrder);
-  const attendance = attendanceCounts(members);
+  const attendance = attendanceCounts(members, t);
   return (
     <ConfirmDialog title={group.name} dismiss="닫기" onClose={onClose} scroll portrait>
       <div className="event-groups__detail">
@@ -39,11 +41,11 @@ export function GroupDetailDialog({
           </div>
         ) : null}
         {members.length === 0 ? (
-          <p className="event-groups__card-empty">아직 조원이 없어요.</p>
+          <p className="event-groups__card-empty">{t`아직 조원이 없어요.`}</p>
         ) : (
           <div className="event-groups__detail-table">
             <SlotHeader slots={slots} />
-            <ul className="event-groups__members" aria-label={`${group.name} 조원`}>
+            <ul className="event-groups__members" aria-label={t`${group.name} 조원`}>
               {members.map((person) => {
                 const meta = [person.gender?.label, person.cohort, person.middleGroup, person.cell].filter(Boolean);
                 return (

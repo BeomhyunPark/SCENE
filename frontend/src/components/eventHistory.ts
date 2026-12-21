@@ -1,10 +1,11 @@
 import type { HistoryCategory, HistoryEntry } from "../api/history";
+import { plain, type Say } from "../api/eventWords";
 
 /** Filter chips, in order. `null` is 전체. */
 export const HISTORY_FILTERS: readonly [HistoryCategory | null, string][] = [
   [null, "전체"],
   ["CHECKIN", "체크인"],
-  ["GROUP", "조"],
+  ["GROUP", `조`],
   ["ROOM", "방"],
   ["PUBLICATION", "공개"],
   ["APPLICATION", "신청"],
@@ -15,7 +16,7 @@ export function historyCategory(value: string | null): HistoryCategory | null {
 }
 
 /** What happened, after the person's name when there is one (DEC-094 §3). */
-export function historyAction(entry: HistoryEntry): string {
+export function historyAction(entry: HistoryEntry, t: Say = plain): string {
   const between = (none: string) => `${entry.from ?? none} → ${entry.to ?? none}`;
   const titled = (verb: string) => (entry.notice?.title ? `${verb} · ${entry.notice.title}` : verb);
   switch (entry.kind) {
@@ -24,23 +25,23 @@ export function historyAction(entry: HistoryEntry): string {
     case "CHECKIN_CANCELLED":
       return "체크인 취소";
     case "GROUP_MOVED":
-      return `조 이동 · ${between("미배정")}`;
+      return t`조 이동 · ${between("미배정")}`;
     case "GROUP_LEADER_SET":
-      return entry.to ? `${entry.to} 조장 지정` : "조장 지정";
+      return entry.to ? t`${entry.to} 조장 지정` : t`조장 지정`;
     case "GROUP_LEADER_CLEARED":
-      return entry.from ? `${entry.from} 조장 해제` : "조장 해제";
+      return entry.from ? t`${entry.from} 조장 해제` : t`조장 해제`;
     case "GROUP_DEPUTY_SET":
-      return entry.to ? `${entry.to} 부조장 지정` : "부조장 지정";
+      return entry.to ? t`${entry.to} 부조장 지정` : t`부조장 지정`;
     case "GROUP_DEPUTY_CLEARED":
-      return entry.from ? `${entry.from} 부조장 해제` : "부조장 해제";
+      return entry.from ? t`${entry.from} 부조장 해제` : t`부조장 해제`;
     case "GROUP_DELETED":
-      return "조가 지워져 미배정";
+      return t`조가 지워져 미배정`;
     case "ROOM_MOVED":
       return `방 이동 · ${between("미배정")}`;
     case "ROOM_DELETED":
       return "방이 지워져 미배정";
     case "GROUPS_PUBLISHED":
-      return "조 편성 공개";
+      return t`조 편성 공개`;
     case "ROOMS_PUBLISHED":
       return "숙소 배정 공개";
     case "RIDES_PUBLISHED":

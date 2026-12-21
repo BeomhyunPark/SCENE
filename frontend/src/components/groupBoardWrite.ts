@@ -6,14 +6,16 @@ import { queryKeys } from "../api/queryKeys";
 import { commonFailure, type BoardWords, type Notice } from "./boardText";
 import type { ConflictReport } from "./GroupConflictPanel";
 import { applyPlan, type DropPlan } from "./groupDrop";
+import { useSay } from "./eventWordsContext";
 
-export const WORDS: BoardWords = { subject: "조 편성", board: "편성판" };
+export const WORDS: BoardWords = { subject: `조 편성`, board: "편성판" };
 
 /**
  * 조 편성판의 저장 흐름: 저장 중(busy), 아래에 뜨는 알림, 먼저 바뀐 사람 안내(conflict)와, 쓰고 나서 편성판을 다시
  * 읽는 write(), 끌어 놓은 결과를 먼저 보여 주는 showFirst(). 옮기기·조 관리·공개가 모두 이것을 거친다.
  */
 export function useGroupBoardWrite(eventId: string) {
+  const t = useSay();
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState<Notice | null>(null);
   const [conflict, setConflict] = useState<ConflictReport | null>(null);
@@ -46,7 +48,7 @@ export function useGroupBoardWrite(eventId: string) {
       if (isApiError(error, "FORBIDDEN")) {
         void queryClient.invalidateQueries({ queryKey: ["events", eventId, "operators"] });
       }
-      outcome = { tone: "error", text: commonFailure(WORDS, error) ?? failure(error) };
+      outcome = { tone: "error", text: commonFailure({ ...WORDS, subject: t(WORDS.subject) }, error) ?? failure(error) };
     }
     await reload();
     setNotice(outcome);

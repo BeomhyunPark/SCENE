@@ -60,6 +60,7 @@ import { ChoiceChips } from "./ChoiceChips";
 import { teamSuggestions } from "./teamSuggestions";
 import { LastActive } from "./LastActive";
 import { useOperatorUpdatesValue } from "./useOperatorUpdates";
+import { useSay } from "./eventWordsContext";
 
 /** Operator list refresh when the updates value has not arrived yet (its own fallback is 15s). */
 const FALLBACK_POLL_SECONDS = 15;
@@ -249,6 +250,7 @@ function OperatorRows({
   done: string;
   onDone: (message: string) => void;
 }) {
+  const t = useSay();
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
   const [action, setAction] = useState<ManageAction | null>(null);
@@ -444,7 +446,7 @@ function OperatorRows({
             )}
           </p>
           <p>
-            {withJosa(operatorRoleLabel(action.role), "은/는")} {ROLE_SUMMARY[action.role]}.
+            {withJosa(operatorRoleLabel(action.role), "은/는")} {t(ROLE_SUMMARY[action.role])}.
           </p>
         </ConfirmDialog>
       ) : null}

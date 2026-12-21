@@ -37,6 +37,7 @@ import "./EventGroups.css";
 import "./EventSchedule.css";
 import { sentenceLines } from "./sentenceLines";
 import { SidePanel } from "./SidePanel";
+import { useSay } from "./eventWordsContext";
 
 /**
  * One schedule item (C4): `/events/{eventId}/schedule/{itemId}`, or `/schedule/new?day=2`. Phone first:
@@ -126,6 +127,7 @@ function ItemForm({
   initialSpan?: { startTime: string; endTime: string };
   seed?: ScheduleDraftSeed;
 }) {
+  const t = useSay();
   const navigate = useNavigate();
   const backHref = `/events/${eventId}/schedule`;
   const writer = useScheduleItemWriter({
@@ -187,14 +189,14 @@ function ItemForm({
           <Select
             className="event-schedule__input"
             value={draft.category}
-            options={SCHEDULE_CATEGORIES.map((category) => ({ value: category, label: CATEGORY_LABEL[category] }))}
+            options={SCHEDULE_CATEGORIES.map((category) => ({ value: category, label: t(CATEGORY_LABEL[category]) }))}
             onChange={(value) => update({ category: value as ScheduleCategory })}
           />
           <FieldError writer={writer} field="category" />
         </label>
         {meal && (board.slots || unknownSlot) ? (
           <label className="event-schedule__field">
-            <span className="event-schedule__label">{meal === "WORSHIP" ? "집회 칸 연결 (선택)" : "식사 칸 연결 (선택)"}</span>
+            <span className="event-schedule__label">{meal === "WORSHIP" ? t`집회 칸 연결 (선택)` : "식사 칸 연결 (선택)"}</span>
             <Select
               className="event-schedule__input"
               value={draft.slotId}
@@ -212,7 +214,7 @@ function ItemForm({
               ]}
               onChange={(value) => update({ slotId: value })}
             />
-            <span className="event-schedule__hint">{sentenceLines("신청서의 식사·집회 칸과 이어 둬요. 참가자 화면에는 보이지 않아요.")}</span>
+            <span className="event-schedule__hint">{sentenceLines(t`신청서의 식사·집회 칸과 이어 둬요. 참가자 화면에는 보이지 않아요.`)}</span>
             <FieldError writer={writer} field="slotId" />
           </label>
         ) : null}

@@ -40,6 +40,7 @@ import { StateStatus } from "./applicantTable/StateStatus";
 import { rowState } from "./applicantTable/model";
 import { FIELD_STATE_LABELS } from "./fieldState";
 import "./EventApplication.css";
+import { useSay } from "./eventWordsContext";
 
 /**
  * One application with every answer. It has its own address under the participation screen, like
@@ -69,6 +70,7 @@ const STATE_LABEL = new Map(FIELD_STATE_LABELS);
 
 /** 도착 상태와 조, one line under the name (#1279). Nothing for a cancelled or an older application. */
 function StatusLine({ eventId, applicationId }: { eventId: string; applicationId: string }) {
+  const t = useSay();
   const table = useQuery({
     queryKey: queryKeys.applicationTable(eventId),
     queryFn: ({ signal }) => getApplicationTable(eventId, signal),
@@ -78,7 +80,7 @@ function StatusLine({ eventId, applicationId }: { eventId: string; applicationId
   return (
     <p className="application-status">
       <StateStatus row={row} label={STATE_LABEL.get(rowState(row))!} />
-      {table.data.groupVisible ? <span className="application-status__group">{row.group ? row.group.name : "조 미배정"}</span> : null}
+      {table.data.groupVisible ? <span className="application-status__group">{row.group ? row.group.name : t`조 미배정`}</span> : null}
     </p>
   );
 }
@@ -94,6 +96,7 @@ function Detail({
   applicationId: string;
   panel?: boolean;
 }) {
+  const t = useSay();
   const navigate = useNavigate();
   const eventId = event.eventId;
   const listPath = `/events/${eventId}/participants`;
@@ -157,7 +160,7 @@ function Detail({
         {notice ? (
           <p className="withdrawn__notice" role="status">
             {notice === "saved"
-              ? sentenceLines("고친 내용을 저장하고 참가자에게 알렸어요. 집계·조 편성·식수·숙소·엑셀에도 반영했어요.")
+              ? sentenceLines(t`고친 내용을 저장하고 참가자에게 알렸어요. 집계·조 편성·식수·숙소·엑셀에도 반영했어요.`)
               : notice === "added"
                 ? "직접 추가한 참가자예요."
                 : "바뀐 답이 없어 그대로 두었어요."}

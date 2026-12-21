@@ -7,6 +7,7 @@ import {
   slotRunsText,
   slotShortLabel,
 } from "./groupBoardView";
+import { useSay } from "./eventWordsContext";
 
 /**
  * 참석 막대 (#318) on the 조 편성 board. Columns are the form setup's day-by-day meal·worship slots (#315),
@@ -17,6 +18,7 @@ import {
  * `slots` nothing renders and the screen keeps only the tag; with `slotIds: null` the row says "참석 칸 모름".
  */
 export function SlotLegend({ slots }: { slots: AttendanceSlot[] | null }) {
+  const t = useSay();
   if (!slots || slots.length === 0) return null;
   return (
     <p className="event-groups__slot-legend">
@@ -32,7 +34,7 @@ export function SlotLegend({ slots }: { slots: AttendanceSlot[] | null }) {
         <span className="event-groups__slot-cell" aria-hidden="true" />
         미참석
       </span>
-      <span className="event-groups__legend-note">칸: 아침·점심·저녁·집회</span>
+      <span className="event-groups__legend-note">{t`칸: 아침·점심·저녁·집회`}</span>
     </p>
   );
 }

@@ -74,6 +74,9 @@ import { useGroupPublish } from "./groupPublish";
 import { dragAnnouncement, useGroupMoves } from "./groupMoves";
 import { useGroupPages } from "./groupPages";
 import { GroupDeleteDialog } from "./GroupDeleteDialog";
+import { useWords } from "./eventWordsContext";
+import { josa, sayer, type EventWords } from "../api/eventWords";
+import { useSay } from "./eventWordsContext";
 
 /**
  * 조 편성 (#301, DEC-072). Layout follows Figma P16-26 (1325:5129): page head with the 배정·미배정 chip
@@ -99,6 +102,7 @@ export function EventGroups() {
 }
 
 function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
+  const w = useWords();
   const eventId = event.eventId;
   const eventHref = `/events/${eventId}`;
   const board = useQuery({
@@ -121,7 +125,7 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
 
   return (
     <OperatorShell
-      title="조 편성"
+      title={`${w.group} 편성`}
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
@@ -147,7 +151,7 @@ function GroupsBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
             <PageHead label="편성 현황" slot="publish" context={context} chip={null} primary={null} />
             {isApiError(board.error) && board.error.status === 403 ? (
               <p className="event-groups__blocked" role="note">
-                {sentenceLines("조 편성을 볼 권한이 없어요. 행사 Owner에게 조 편성 권한을 요청해 주세요.")}
+                {sentenceLines(`${w.group} 편성을 볼 권한이 없어요. 행사 Owner에게 ${w.group} 편성 권한을 요청해 주세요.`)}
               </p>
             ) : board.isError ? (
               <div className="event-groups__inline-error">
@@ -185,6 +189,8 @@ function Board({
   mayReadContact: boolean;
   permissionsPending: boolean;
 }) {
+  const t = useSay();
+  const w = useWords();
   const saving = useGroupBoardWrite(eventId);
   const { busy, notice, setNotice, conflict, setConflict, reload, write } = saving;
   const [filters, setFilters] = useState<GroupFilters>(EMPTY_FILTERS);
@@ -203,13 +209,13 @@ function Board({
   // 간단히 보기에서 이름을 눌러 연 인적사항 (#956). 사람이 편성판에서 사라지면 닫힌다.
   const [personCard, setPersonCard] = useState<{ participantId: string; anchor: HTMLElement } | null>(null);
 
-  const blocked = blockedReason(WORDS, board.eventStatus, mayWrite, permissionsPending);
+  const blocked = blockedReason({ ...WORDS, subject: t(WORDS.subject) }, board.eventStatus, mayWrite, permissionsPending);
   const editable = !blocked && mayWrite;
   const { move, dropPeople, step, dropGroup } = useGroupMoves({ eventId, board, editable, saving, setSelected });
   const people = board.participants;
   const byId = new Map(people.map((person) => [person.participantId, person]));
   const chosen = [...selected].filter((id) => byId.has(id));
-  const options = useMemo(() => filterOptions(people), [people]);
+  const options = useMemo(() => filterOptions(people, t), [people, t]);
   const pool = people.filter((person) => matchesFilters(person, filters));
   const dimming = hasAnswerFilter(filters);
   const dim = useCallback((person: BoardParticipant) => dimming && !matchesAnswers(person, filters), [dimming, filters]);
@@ -231,7 +237,7 @@ function Board({
         const result = await resetGroups(eventId, { expectedBoardVersion: board.boardVersion, ...choice });
         if (result.unassigned === 0 && result.deletedGroups === 0) return { tone: "info", text: "비울 것이 없어요." };
         const people = result.unassigned > 0 ? `${result.unassigned.toLocaleString("ko-KR")}명을 미배정으로 뺐어요.` : null;
-        const groups = result.deletedGroups > 0 ? `조 ${result.deletedGroups.toLocaleString("ko-KR")}개를 지웠어요.` : null;
+        const groups = result.deletedGroups > 0 ? `${w.group} ${result.deletedGroups.toLocaleString("ko-KR")}개를 지웠어요.` : null;
         return [people, groups].filter(Boolean).join(" ");
       },
       (error) =>
@@ -246,12 +252,12 @@ function Board({
   async function autoAssign(options: AutoOptions) {
     setAutoRunning(true);
     await write(
-      async () => autoAssignMessage(await autoAssignGroups(eventId, board.boardVersion, options)),
+      async () => autoAssignMessage(await autoAssignGroups(eventId, board.boardVersion, options), sayer(w)),
       (error) =>
         isApiError(error, "CONCURRENT_MODIFICATION")
           ? "다른 운영자가 편성판을 바꿨어요. 다시 눌러 주세요."
           : isApiError(error, "INVALID_STATE_TRANSITION")
-            ? "조마다 조장을 먼저 정해 주세요."
+            ? `${w.group}마다 ${josa(w.leader, "을")} 먼저 정해 주세요.`
             : "나누지 못했어요. 다시 시도해 주세요.",
     );
     setAutoRunning(false);
@@ -308,13 +314,13 @@ function Board({
   const targetId = target && board.groups.some((group) => group.groupId === target) ? target : "";
   const rangeText =
     board.groups.length === 0
-      ? "아직 조가 없어요"
+      ? `아직 ${josa(w.group, "가")} 없어요`
       : overview
-        ? `전체 ${board.groups.length}개 조`
-        : `전체 ${board.groups.length}개 조 중 ${
+        ? `전체 ${board.groups.length}개 ${w.group}`
+        : `전체 ${board.groups.length}개 ${w.group} 중 ${
           shown.length === 1 ? current * pageSize + 1 : `${current * pageSize + 1}–${current * pageSize + shown.length}`
         }번째${
-          hiddenGroups > 0 ? ` · 나머지 ${hiddenGroups}개 조에 ${hiddenAssigned}명 배정` : ""
+          hiddenGroups > 0 ? ` · 나머지 ${hiddenGroups}개 ${w.group}에 ${hiddenAssigned}명 배정` : ""
         }`;
 
   /** 보기를 바꾸면 고른 사람은 풀어 둔다: 간단히 보기에는 체크 칸이 없어 고른 줄 모르고 함께 끌게 된다. */
@@ -423,7 +429,7 @@ function Board({
             <div className="event-groups__views" role="group" aria-label="편성판 보기">
               {(
                 [
-                  ["cards", "조별 카드"],
+                  ["cards", `${w.group}별 카드`],
                   ["overview", "간단히 보기"],
                 ] as const
               ).map(([value, label]) => (
@@ -456,14 +462,14 @@ function Board({
             ) : null}
             {/* 도구 묶음 (#957): 참가 현황 툴바와 같은 모양. 위험 동작인 편성 초기화는 묶음 밖에 둔다. */}
             {editable ? (
-              <ButtonGroup label="조 도구">
+              <ButtonGroup label={`${w.group} 도구`}>
                 {/* 조장 정하기 (DEC-112): 조장을 여러 명 임명하면 조가 하나씩 생긴다. 조장·부조장은 여기서만 바꾼다. */}
                 <LeadingIconButton type="button" icon={<LeaderIcon />} disabled={busy} onClick={() => setLeaderSheet(true)}>
-                  조장 정하기
+                  {t`조장 정하기`}
                 </LeadingIconButton>
                 {/* 조 추가는 맨 뒤 자리 번호의 조를 바로 만든다. 이름은 조 메뉴의 이름 바꾸기로 고친다 (#890, #1098). */}
-                <LeadingIconButton type="button" icon={<PlusIcon />} aria-label="조 추가" disabled={busy} onClick={create}>
-                  조 추가
+                <LeadingIconButton type="button" icon={<PlusIcon />} aria-label={`${w.group} 추가`} disabled={busy} onClick={create}>
+                  {t`조 추가`}
                 </LeadingIconButton>
               </ButtonGroup>
             ) : null}
@@ -472,10 +478,10 @@ function Board({
         {board.groups.length > 0 && !overview ? <SlotLegend slots={board.slots} /> : null}
         {board.groups.length === 0 ? (
           <p className="event-groups__empty">
-            {editable ? "'조장 정하기'에서 조장을 임명하면 조를 만들어요." : "아직 만든 조가 없어요."}
+            {editable ? `'${w.leader} 정하기'에서 ${josa(w.leader, "을")} 임명하면 ${josa(w.group, "를")} 만들어요.` : `아직 만든 ${josa(w.group, "가")} 없어요.`}
           </p>
         ) : overview ? (
-          <ol className="event-groups__overview" aria-label="모든 조">
+          <ol className="event-groups__overview" aria-label={`모든 ${w.group}`}>
             {board.groups.map((group, index) => {
               const nextGroupId = board.groups[index + 1]?.groupId ?? null;
               return (
@@ -499,11 +505,11 @@ function Board({
           <div className="event-groups__grid-wrap">
           {/* 조 넘기기는 카드 양옆에 뜬 화살표로 한다(다른 편성 앱처럼). 끌고 있을 때는 그 자리가 넘김 칸이 된다. */}
           {board.groups.length > pageSize && !drag ? (
-            <div className="event-groups__pager" role="group" aria-label="조 넘겨 보기">
+            <div className="event-groups__pager" role="group" aria-label={`${w.group} 넘겨 보기`}>
               <button
                 type="button"
                 className="event-groups__side-arrow event-groups__side-arrow--prev"
-                aria-label="이전 조"
+                aria-label={`이전 ${w.group}`}
                 disabled={current === 0}
                 onClick={() => setPage(current - 1)}
               >
@@ -512,7 +518,7 @@ function Board({
               <button
                 type="button"
                 className="event-groups__side-arrow event-groups__side-arrow--next"
-                aria-label="다음 조"
+                aria-label={`다음 ${w.group}`}
                 disabled={current >= pages - 1}
                 onClick={() => setPage(current + 1)}
               >
@@ -522,12 +528,12 @@ function Board({
           ) : null}
           {drag && current > 0 ? (
             <div className="event-groups__page-zone event-groups__page-zone--prev" data-drop="page" data-dir="-1" aria-hidden="true">
-              ‹ 이전 조
+              {t`‹ 이전 조`}
             </div>
           ) : null}
           {drag && current < pages - 1 ? (
             <div className="event-groups__page-zone event-groups__page-zone--next" data-drop="page" data-dir="1" aria-hidden="true">
-              다음 조 ›
+              {t`다음 조 ›`}
             </div>
           ) : null}
           <ol className="event-groups__grid" style={{ ["--groups-per-page" as string]: pageSize }}>
@@ -590,7 +596,7 @@ function Board({
             </h2>
             {editable ? (
               <span className="event-groups__pool-hint">
-                {drag?.item.kind === "people" ? "여기에 놓으면 미배정으로 빠져요" : "조로 끌어 놓거나, 이름을 눌러 고른 뒤 조로 보내요"}
+                {drag?.item.kind === "people" ? "여기에 놓으면 미배정으로 빠져요" : `${josa(w.group, "로")} 끌어 놓거나, 이름을 눌러 고른 뒤 ${josa(w.group, "로")} 보내요`}
               </span>
             ) : null}
             {editable && pool.length > 0 ? (
@@ -615,7 +621,7 @@ function Board({
           ) : null}
           <Filters filters={filters} options={options} onChange={setFilters} />
           {pool.length === 0 ? (
-            <p className="event-groups__muted">{poolEmpty(filters, people.length)}</p>
+            <p className="event-groups__muted">{poolEmpty(filters, people.length, w)}</p>
           ) : (
             <ul className="event-groups__people event-groups__people--cards" aria-label={poolTitle(filters.assignment)}>
               {pool.map((person) => (
@@ -637,14 +643,14 @@ function Board({
           )}
           {board.withdrawn.length > 0 ? (
             <div className="event-groups__withdrawn">
-              <h3 className="event-groups__subtitle">신청 취소 · 이전 조 {board.withdrawn.length}명</h3>
-              <p className="event-groups__muted">{sentenceLines("신청을 취소해 조별 인원에서 빠진 사람이에요. 다른 조로는 옮길 수 없어요.")}</p>
+              <h3 className="event-groups__subtitle">신청 취소 · 이전 {w.group} {board.withdrawn.length}명</h3>
+              <p className="event-groups__muted">{sentenceLines(`신청을 취소해 ${w.group}별 인원에서 빠진 사람이에요. 다른 ${josa(w.group, "로")}는 옮길 수 없어요.`)}</p>
               <ul className="event-groups__withdrawn-list" aria-label="신청 취소">
                 {board.withdrawn.map((person) => (
                   <li key={person.participantId} className="event-groups__withdrawn-row">
                     <span>
                       {person.name}
-                      <span className="event-groups__meta"> · 이전 조 {groupName(board.groups, person.groupId)}</span>
+                      <span className="event-groups__meta"> · 이전 {w.group} {groupName(board.groups, person.groupId)}</span>
                     </span>
                   </li>
                 ))}
@@ -658,13 +664,13 @@ function Board({
         <div className="event-groups__bar event-groups__bar--float" role="region" aria-label="고른 사람 옮기기">
           <p className="event-groups__bar-count">{chosen.length}명 골랐어요</p>
           <label className="event-groups__visually-hidden" htmlFor="groups-target">
-            보낼 조
+            {t`보낼 조`}
           </label>
           <Select
             id="groups-target"
             className="event-groups__select"
             value={targetId}
-            options={[{ value: "", label: "보낼 조 고르기" }, ...board.groups.map((group) => ({ value: group.groupId, label: group.name }))]}
+            options={[{ value: "", label: `보낼 ${w.group} 고르기` }, ...board.groups.map((group) => ({ value: group.groupId, label: group.name }))]}
             onChange={setTarget}
           />
           <Button type="button" variant="primary" size={40} disabled={busy || !targetId} onClick={() => void move(targetId, chosen)}>
@@ -686,7 +692,7 @@ function Board({
       ) : null}
 
       <p className="event-groups__visually-hidden" aria-live="assertive">
-        {drag ? dragAnnouncement(drag.item, drag.over, board) : ""}
+        {drag ? dragAnnouncement(drag.item, drag.over, board, t) : ""}
       </p>
       {drag ? (
         <div className="event-groups__ghost" ref={ghostRef} aria-hidden="true">
@@ -789,8 +795,8 @@ function membersByGroup(people: BoardParticipant[], groups: Group[], previous: M
   return next;
 }
 
-function poolEmpty(filters: GroupFilters, total: number): string {
+function poolEmpty(filters: GroupFilters, total: number, w: EventWords): string {
   if (total === 0) return "아직 신청한 참가자가 없어요.";
-  if (filters.assignment === "unassigned" && !hasAnswerFilter(filters)) return "모두 조에 배정했어요.";
+  if (filters.assignment === "unassigned" && !hasAnswerFilter(filters)) return `모두 ${w.group}에 배정했어요.`;
   return "조건에 맞는 참가자가 없어요.";
 }

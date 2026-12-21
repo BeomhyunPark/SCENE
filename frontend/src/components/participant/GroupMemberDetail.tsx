@@ -8,6 +8,7 @@ import { attendanceText, lodgingText, spanText } from "./groupStatusView";
 import { participantPath } from "./participantTabs";
 import { RetryButton } from "../RetryButton";
 import { sentenceLines } from "../sentenceLines";
+import { useSay } from "../eventWordsContext";
 
 /**
  * 조원 상세 (F3, DEC-083 §3): one member of the leader's group, opened from 조원 현황. The server logs
@@ -17,21 +18,22 @@ import { sentenceLines } from "../sentenceLines";
  * 404 on the server and one sentence here, so nothing tells who exists in another group.
  */
 export function GroupMemberDetail({ eventId, participantId }: { eventId: string; participantId: string }) {
+  const t = useSay();
   const query = useGroupMemberQuery(eventId, participantId);
   // Slot names for the attendance line come from the 내 조 read already on this tab (no extra request).
   const group = useParticipantGroupQuery(eventId);
   const slots = group.data?.leaderView?.slots ?? null;
-  const back = <BackLink className="participant-tab__back" label="조원 현황" to={participantPath(eventId, "group")} />;
+  const back = <BackLink className="participant-tab__back" label={t`조원 현황`} to={participantPath(eventId, "group")} />;
 
   let body;
   if (query.isPending) {
-    body = <p className="participant-gate__body">조원 정보를 불러오는 중이에요.</p>;
+    body = <p className="participant-gate__body">{t`조원 정보를 불러오는 중이에요.`}</p>;
   } else if (query.isError) {
     body = isApiError(query.error, "RESOURCE_NOT_FOUND") ? (
       <p className="participant-gate__body">볼 수 없어요.</p>
     ) : (
       <>
-        <p className="participant-gate__body">조원 정보를 불러오지 못했어요.</p>
+        <p className="participant-gate__body">{t`조원 정보를 불러오지 못했어요.`}</p>
         <RetryButton onClick={() => reloadQuery(query)}>
           다시 시도
         </RetryButton>
@@ -46,7 +48,7 @@ export function GroupMemberDetail({ eventId, participantId }: { eventId: string;
         <div className="participant-member__head">
           <p className="participant-member__name">{participantLabel(member)}</p>
           <p className="participant-member__meta">
-            {[member.gender, member.leader ? "조장" : member.deputy ? "부조장" : null].filter(Boolean).join(" · ")}
+            {[member.gender, member.leader ? t`조장` : member.deputy ? t`부조장` : null].filter(Boolean).join(" · ")}
             {revisedAt ? <span className="participant-group__badge participant-group__badge--revised">최근 수정 {revisedAt}</span> : null}
           </p>
         </div>
@@ -69,7 +71,7 @@ export function GroupMemberDetail({ eventId, participantId }: { eventId: string;
           <div>
             <dt>참석</dt>
             <dd>
-              {attendanceText(member.attendance.type)}
+              {attendanceText(member.attendance.type, t)}
               {span ? ` · ${span}` : member.attendance.type === "FULL" ? "" : " · 참석 칸 모름"}
             </dd>
           </div>
@@ -106,7 +108,7 @@ export function GroupMemberDetail({ eventId, participantId }: { eventId: string;
           )}
         </div>
         <p className="participant-group__muted">
-          {sentenceLines("조장만 볼 수 있는 정보예요. 이 화면을 열 때마다 연락처 열람 기록을 남겨요. 다른 사람에게 전달하지 말아 주세요.")}
+          {sentenceLines(t`조장만 볼 수 있는 정보예요. 이 화면을 열 때마다 연락처 열람 기록을 남겨요. 다른 사람에게 전달하지 말아 주세요.`)}
         </p>
       </>
     );
@@ -117,7 +119,7 @@ export function GroupMemberDetail({ eventId, participantId }: { eventId: string;
       <div className="participant-tab__head">
         {back}
         <h2 id="participant-member-title" className="participant-group__heading">
-          조원 상세
+          {t`조원 상세`}
         </h2>
       </div>
       {body}

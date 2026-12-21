@@ -17,6 +17,8 @@ import { Select } from "./Select";
 import { participantLabel } from "./participantLabel";
 import { membersOf } from "./groupBoardView";
 import "./GroupLeaderSheet.css";
+import { useWords } from "./eventWordsContext";
+import { josa } from "../api/eventWords";
 
 type Line = { tone: "success" | "error"; text: string };
 
@@ -37,6 +39,7 @@ export function GroupLeaderSheet({
   onChanged: () => Promise<unknown>;
   onClose: () => void;
 }) {
+  const w = useWords();
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -81,13 +84,13 @@ export function GroupLeaderSheet({
         setPicked(new Set());
         setQuery("");
         const names = result.groups.map((group) => group.name);
-        return names.length === 1 ? `${names[0]}를 만들었어요.` : `${names[0]}–${names.at(-1)}를 만들었어요.`;
+        return names.length === 1 ? `${josa(names[0], "를")} 만들었어요.` : `${names[0]}–${josa(names.at(-1)!, "를")} 만들었어요.`;
       },
       (error) => {
         if (isApiError(error, "CONCURRENT_MODIFICATION")) return "다른 운영자가 편성판을 바꿨어요. 다시 눌러 주세요.";
-        if (isApiError(error, "CONFLICT") && problemReason(error) === "GROUPS_MAX") return `조는 ${GROUPS_MAX}개까지예요.`;
+        if (isApiError(error, "CONFLICT") && problemReason(error) === "GROUPS_MAX") return `${josa(w.group, "는")} ${GROUPS_MAX}개까지예요.`;
         if (isApiError(error, "CONFLICT") && problemReason(error) === "ALREADY_LEADER") {
-          return `이미 조장이에요: ${names(problemParticipantIds(error))}`;
+          return `이미 ${josa(w.leader, "이에요")}: ${names(problemParticipantIds(error))}`;
         }
         if (isApiError(error, "INVALID_STATE_TRANSITION")) return `신청을 취소한 사람이 있어요: ${names(problemParticipantIds(error))}`;
         return "임명하지 못했어요.";
@@ -103,11 +106,11 @@ export function GroupLeaderSheet({
       },
       (error) =>
         isApiError(error, "CONCURRENT_MODIFICATION")
-          ? "다른 운영자가 이 조를 먼저 바꿨어요. 다시 골라 주세요."
+          ? `다른 운영자가 이 ${josa(w.group, "를")} 먼저 바꿨어요. 다시 골라 주세요.`
           : isApiError(error, "VALIDATION_FAILED") && problemReason(error) === "NOT_ALLOWED_TOGETHER"
-            ? "같은 조 피하기로 정한 두 사람이에요. 한 조의 조장·부조장으로 함께 정할 수 없어요."
+            ? `같은 ${w.group} 피하기로 정한 두 사람이에요. 한 ${w.group}의 ${w.leader}·${josa(w.deputy, "로")} 함께 정할 수 없어요.`
           : isApiError(error, "CONFLICT")
-            ? "그사이 조원이 바뀌었어요. 다시 골라 주세요."
+            ? `그사이 ${josa(w.member, "이")} 바뀌었어요. 다시 골라 주세요.`
             : "저장하지 못했어요.",
     );
   }
@@ -118,7 +121,7 @@ export function GroupLeaderSheet({
 
   return (
     <ConfirmDialog
-      title="조장 정하기"
+      title={`${w.leader} 정하기`}
       dismiss="닫기"
       onClose={onClose}
       scroll
@@ -141,7 +144,7 @@ export function GroupLeaderSheet({
             onChange={(change) => setQuery(change.target.value)}
           />
         </label>
-        <ul className="leader-sheet__people" aria-label="조장 후보">
+        <ul className="leader-sheet__people" aria-label={`${w.leader} 후보`}>
           {shown.map((person) => (
             <li key={person.participantId}>
               <label className="leader-sheet__person">
@@ -157,13 +160,13 @@ export function GroupLeaderSheet({
               </label>
             </li>
           ))}
-          {shown.length === 0 ? <li className="leader-sheet__empty">{needle ? "찾는 사람이 없어요." : "모두 조장이에요."}</li> : null}
+          {shown.length === 0 ? <li className="leader-sheet__empty">{needle ? "찾는 사람이 없어요." : `모두 ${josa(w.leader, "이에요")}.`}</li> : null}
         </ul>
-        <p className="leader-sheet__note">조장 한 명당 조를 하나씩 만들어요.</p>
+        <p className="leader-sheet__note">{w.leader} 한 명당 {josa(w.group, "를")} 하나씩 만들어요.</p>
 
         {board.groups.length > 0 ? (
-          <section className="leader-sheet__groups" aria-label="조별 조장">
-            <h3 className="leader-sheet__subtitle">조별 조장 · 부조장</h3>
+          <section className="leader-sheet__groups" aria-label={`${w.group}별 ${w.leader}`}>
+            <h3 className="leader-sheet__subtitle">{w.group}별 {w.leader} · {w.deputy}</h3>
             <ul className="leader-sheet__group-list">
               {board.groups.map((group) => (
                 <GroupRow key={group.groupId} group={group} members={membersOf(people, group.groupId)} busy={busy} onSave={save} />
@@ -190,6 +193,7 @@ function GroupRow({
   busy: boolean;
   onSave: (group: Group, leaderIds: string[], deputyIds: string[] | undefined, done: string) => void;
 }) {
+  const w = useWords();
   const leader = members.find((person) => person.leader) ?? null;
   const deputy = members.find((person) => person.deputy) ?? null;
   const others = members.filter((person) => !person.leader);
@@ -197,7 +201,7 @@ function GroupRow({
     <li className="leader-sheet__group">
       <span className="leader-sheet__group-name">{group.name}</span>
       <span className="leader-sheet__seat">
-        <span className="leader-sheet__role leader-sheet__role--leader">조장</span>
+        <span className="leader-sheet__role leader-sheet__role--leader">{w.leader}</span>
         {leader ? (
           <>
             <span className="leader-sheet__seat-name">{participantLabel(leader)}</span>
@@ -206,8 +210,8 @@ function GroupRow({
               variant="tertiary"
               size={32}
               disabled={busy}
-              aria-label={`${group.name} 조장 ${participantLabel(leader)} 해제`}
-              onClick={() => onSave(group, [], undefined, `${group.name} 조장을 비웠어요.`)}
+              aria-label={`${group.name} ${w.leader} ${participantLabel(leader)} 해제`}
+              onClick={() => onSave(group, [], undefined, `${group.name} ${josa(w.leader, "을")} 비웠어요.`)}
             >
               해제
             </Button>
@@ -215,13 +219,13 @@ function GroupRow({
         ) : others.length > 0 ? (
           <Select
             className="leader-sheet__select"
-            aria-label={`${group.name} 조장`}
+            aria-label={`${group.name} ${w.leader}`}
             value=""
-            placeholder="조원 중에서"
+            placeholder={`${w.member} 중에서`}
             disabled={busy}
-            options={[{ value: "", label: "조원 중에서" }, ...others.map((person) => ({ value: person.participantId, label: participantLabel(person) }))]}
+            options={[{ value: "", label: `${w.member} 중에서` }, ...others.map((person) => ({ value: person.participantId, label: participantLabel(person) }))]}
             onChange={(id) => {
-              if (id) onSave(group, [id], undefined, `${group.name} 조장을 정했어요.`);
+              if (id) onSave(group, [id], undefined, `${group.name} ${josa(w.leader, "을")} 정했어요.`);
             }}
           />
         ) : (
@@ -229,15 +233,15 @@ function GroupRow({
         )}
       </span>
       <span className="leader-sheet__seat">
-        <span className="leader-sheet__role">부조장</span>
+        <span className="leader-sheet__role">{w.deputy}</span>
         <Select
           className="leader-sheet__select"
-          aria-label={`${group.name} 부조장`}
+          aria-label={`${group.name} ${w.deputy}`}
           value={deputy?.participantId ?? ""}
           disabled={busy || others.length === 0}
           options={[{ value: "", label: "없음" }, ...others.map((person) => ({ value: person.participantId, label: participantLabel(person) }))]}
           onChange={(id) =>
-            onSave(group, leader ? [leader.participantId] : [], id ? [id] : [], id ? `${group.name} 부조장을 정했어요.` : `${group.name} 부조장을 비웠어요.`)
+            onSave(group, leader ? [leader.participantId] : [], id ? [id] : [], id ? `${group.name} ${josa(w.deputy, "을")} 정했어요.` : `${group.name} ${josa(w.deputy, "을")} 비웠어요.`)
           }
         />
       </span>

@@ -4,6 +4,7 @@ import { EmptyNote, HomeCard } from "../HomeCard";
 import { useParticipantFeed } from "../participantFeed";
 import { participantPath } from "../participantTabs";
 import { BEFORE_CHECK_IN_BOTH, BEFORE_CHECK_IN_GROUP } from "../roomText";
+import { useSay } from "../../eventWordsContext";
 
 /**
  * 내 조 summary (§1): group name, leader and deputy (DEC-112) names; the whole card opens the 내 조 tab. A leader gets
@@ -12,6 +13,7 @@ import { BEFORE_CHECK_IN_BOTH, BEFORE_CHECK_IN_GROUP } from "../roomText";
  * the room card steps aside.
  */
 export function GroupCard() {
+  const t = useSay();
   const { eventId, features } = useParticipantFeed();
   const query = useParticipantGroupQuery(eventId);
   const to = participantPath(eventId, "group");
@@ -20,19 +22,19 @@ export function GroupCard() {
   if (data?.status === "BEFORE_CHECK_IN") {
     const both = Boolean(features?.rooms);
     return (
-      <HomeCard title={both ? "조·숙소" : "내 조"}>
-        <EmptyNote>{both ? BEFORE_CHECK_IN_BOTH : BEFORE_CHECK_IN_GROUP}</EmptyNote>
+      <HomeCard title={both ? t`조·숙소` : t`내 조`}>
+        <EmptyNote>{t(both ? BEFORE_CHECK_IN_BOTH : BEFORE_CHECK_IN_GROUP)}</EmptyNote>
       </HomeCard>
     );
   }
 
   let body;
   if (!data) {
-    body = <EmptyNote>{query.isError ? "내 조를 불러오지 못했어요." : "불러오는 중이에요."}</EmptyNote>;
+    body = <EmptyNote>{query.isError ? t`내 조를 불러오지 못했어요.` : "불러오는 중이에요."}</EmptyNote>;
   } else if (data.status === "NOT_PUBLISHED") {
-    body = <EmptyNote>조가 공개되면 여기에 보여요.</EmptyNote>;
+    body = <EmptyNote>{t`조가 공개되면 여기에 보여요.`}</EmptyNote>;
   } else if (data.status === "UNASSIGNED" || !data.group) {
-    body = <EmptyNote>아직 조가 정해지지 않았어요.</EmptyNote>;
+    body = <EmptyNote>{t`아직 조가 정해지지 않았어요.`}</EmptyNote>;
   } else {
     const leaders = data.group.leaders.map((item) => item.name).filter((item) => item.trim().length > 0);
     const deputies = data.group.deputies.map((item) => item.name).filter((item) => item.trim().length > 0);
@@ -40,8 +42,8 @@ export function GroupCard() {
       <>
         <p className="participant-card__event">{data.group.name}</p>
         <p className="participant-card__meta">
-          {leaders.length > 0 ? `조장 ${leaders.join(", ")}` : "조장은 아직 정해지지 않았어요"}
-          {deputies.length > 0 ? ` · 부조장 ${deputies.join(", ")}` : ""}
+          {leaders.length > 0 ? t`조장 ${leaders.join(", ")}` : t`조장은 아직 정해지지 않았어요`}
+          {deputies.length > 0 ? t` · 부조장 ${deputies.join(", ")}` : ""}
         </p>
         {data.leader ? (
           <Link className="participant-card__link" to={to}>
@@ -53,10 +55,10 @@ export function GroupCard() {
   }
   return (
     <HomeCard
-      title="내 조"
+      title={t`내 조`}
       failed={query.isError && Boolean(data)}
       action={
-        <Link className="participant-card__link" to={to} aria-label="내 조 자세히 보기">
+        <Link className="participant-card__link" to={to} aria-label={t`내 조 자세히 보기`}>
           자세히
         </Link>
       }

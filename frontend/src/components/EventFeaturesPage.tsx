@@ -15,6 +15,7 @@ import { Button } from "./Button";
 import { sentenceLines } from "./sentenceLines";
 import { useEventOwner } from "./useEventOwner";
 import "./EventFeaturesPage.css";
+import { useSay } from "./eventWordsContext";
 
 /**
  * 기능 더하기 (#1006, once 다른 기능 시작 #266, Figma A02 310:25482): an event starts with its skeleton
@@ -34,6 +35,7 @@ export function EventFeaturesPage() {
 type Feature = (typeof EVENT_FEATURE_CATALOG)[number];
 
 function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
+  const t = useSay();
   const eventId = event.eventId;
   const eventHref = `/events/${eventId}`;
   const navigate = useNavigate();
@@ -94,9 +96,9 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
         <div className="event-features__copy">
           {!enabled && recommended.has(feature.key) ? <span className="event-features__tag">추천</span> : null}
           <h3 id={titleId} className="event-features__name">
-            {featureLabel(feature.key)}
+            {t(featureLabel(feature.key))}
           </h3>
-          <p className="event-features__does">{feature.does}</p>
+          <p className="event-features__does">{t(feature.does)}</p>
         </div>
         <div className="event-features__side">
           {canChange ? (
@@ -179,7 +181,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
       </div>
       {confirmOff ? (
         <ConfirmDialog
-          title={`${featureLabel(confirmOff.key)}${josa(featureLabel(confirmOff.key).slice(-1))} 끌까요?`}
+          title={`${t(featureLabel(confirmOff.key))}${josa(t(featureLabel(confirmOff.key)).slice(-1))} 끌까요?`}
           dismiss="취소"
           dismissDisabled={pending !== null}
           onClose={() => setConfirmOff(null)}

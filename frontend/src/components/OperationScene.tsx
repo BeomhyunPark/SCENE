@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import "./OperationScene.css";
+import { useSay } from "./eventWordsContext";
 
 // A looping, decorative scene for the public home: an event "running" in SCENE.
 // Everything here is sample data drawn in code, so it stays sharp and matches the
@@ -55,6 +56,7 @@ function useCountUp(target: number, still: boolean) {
 }
 
 export function OperationScene() {
+  const t = useSay();
   const [still] = useState(prefersReducedMotion);
   const [step, setStep] = useState(still ? LAST_STEP - 1 : 0);
 
@@ -134,7 +136,7 @@ export function OperationScene() {
 
         <section className="op-scene__panel op-scene__panel--groups">
           <header className="op-scene__head">
-            <span>조 편성</span>
+            <span>{t`조 편성`}</span>
           </header>
           <div className="op-scene__groups">
             {GROUPS.map((group) => (

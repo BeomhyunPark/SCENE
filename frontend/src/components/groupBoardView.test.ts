@@ -95,6 +95,14 @@ describe("group board view", () => {
     expect(["1조", "12조"].every(isDefaultGroupName)).toBe(true);
     expect(["찬양팀", "청년1팀", "01조", "0조", "1 조"].some(isDefaultGroupName)).toBe(false);
   });
+
+  it("numbers in the event's word, and renames the old default names when it changes (#1302)", () => {
+    const board = (...names: string[]) => names.map((name, i) => ({ groupId: `g${i}`, name, sortOrder: i, version: 0 }));
+    const names = (groups: { name: string }[]) => groups.map((group) => group.name);
+    expect(nextGroupName(board("1반", "2반"), "반")).toBe("3반");
+    expect(names(renumberGroups(board("1반", "3반", "찬양조"), "반"))).toEqual(["1반", "2반", "찬양조"]);
+    expect(names(renumberGroups(board("1조", "2조", "찬양팀"), "팀", "조"))).toEqual(["1팀", "2팀", "찬양팀"]);
+  });
 });
 
 describe("attendance slots (#318)", () => {

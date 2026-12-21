@@ -3,6 +3,7 @@ import { Button } from "./Button";
 import { groupName } from "./groupBoardView";
 import { withJosa } from "./josa";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
 
 /** One row of the "아무것도 저장하지 않았어요" report after a 409 CONCURRENT_MODIFICATION. */
 export type ConflictReport = {
@@ -26,6 +27,7 @@ export function ConflictPanel({
   onRetry: () => void;
   onClose: () => void;
 }) {
+  const t = useSay();
   return (
     <div className="event-groups__conflict" role="alert">
       <p className="event-groups__conflict-title">
@@ -34,7 +36,7 @@ export function ConflictPanel({
       <ul className="event-groups__conflict-list" aria-label="먼저 바뀐 사람">
         {report.items.map((item) => (
           <li key={item.participantId}>
-            <strong>{item.label}</strong> — 내가 본 조 {item.seenName} → 지금 {groupName(groups, item.currentGroupId)}
+            <strong>{item.label}</strong> {t`— 내가 본 조`} {item.seenName} → 지금 {groupName(groups, item.currentGroupId)}
           </li>
         ))}
       </ul>

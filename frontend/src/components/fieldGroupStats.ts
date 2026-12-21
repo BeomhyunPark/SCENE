@@ -3,6 +3,7 @@ import type { PublishedGroups } from "../api/groups";
 import { fieldState } from "./fieldState";
 import { participantLabel } from "./participantLabel";
 import { targetOf, type PendingRequest } from "./useCheckInQueue";
+import { plain, type Say } from "../api/eventWords";
 
 export const NO_GROUP = "__none__";
 
@@ -25,7 +26,7 @@ export type GroupStat = {
  * counted (active applications); anyone on the roster outside every published group is "조 없음".
  * Groups with someone missing come first, keeping the published order within each part; "조 없음" is last.
  */
-export function buildGroupStats(published: PublishedGroups, roster: RosterItem[]): GroupStat[] {
+export function buildGroupStats(published: PublishedGroups, roster: RosterItem[], t: Say = plain): GroupStat[] {
   const byId = new Map(roster.map((item) => [item.participantId, item]));
   const placed = new Set<string>();
   const stats: GroupStat[] = published.groups.map((group) => {
@@ -47,7 +48,7 @@ export function buildGroupStats(published: PublishedGroups, roster: RosterItem[]
     ...stats.filter((group) => group.missing.length === 0),
   ];
   const rest = roster.filter((item) => !placed.has(item.participantId)).map((item) => ({ item, leader: false, deputy: false }));
-  if (rest.length > 0) ordered.push(stat(NO_GROUP, "조 없음", [], rest));
+  if (rest.length > 0) ordered.push(stat(NO_GROUP, t`조 없음`, [], rest));
   return ordered;
 }
 

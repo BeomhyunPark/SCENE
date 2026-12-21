@@ -44,6 +44,7 @@ import { useRefMarks } from "./useRefMarks";
 import { breakAtCaret, clipboardCell, composing, range_, shownText, swallowNextClick } from "./sheetGridHelpers";
 import { NO_MARKS, type Cell, type Editing, type Freeze, type Line, type Range } from "./sheetGridTypes";
 import "./SheetGrid.css";
+import { useSay } from "../eventWordsContext";
 
 export type { Freeze } from "./sheetGridTypes";
 export { LeaderMark } from "./LeaderMark";
@@ -142,6 +143,7 @@ export function SheetGrid({
   /** Clicking cells into formulas, also from another tab (#946). */
   pointing?: Pointing;
 }) {
+  const t = useSay();
   const [active, setActive] = useState<Cell>({ r: 0, c: 0 });
   const [anchor, setAnchor] = useState<Cell | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -1322,9 +1324,9 @@ export function SheetGrid({
                   key={column.id}
                   className={c < frozenCols ? "roster__sticky" : undefined}
                   style={frozenStyle(c)}
-                  title={summarize(summaryRows, column)}
+                  title={summarize(summaryRows, column, t)}
                 >
-                  {summarize(summaryRows, column)}
+                  {summarize(summaryRows, column, t)}
                 </td>
               ))}
             </tr>

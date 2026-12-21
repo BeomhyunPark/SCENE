@@ -11,6 +11,8 @@ import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { participantLabel } from "./participantLabel";
 import { sentenceLines } from "./sentenceLines";
 import "./GroupSeparations.css";
+import { useSay } from "./eventWordsContext";
+import { plain, type Say } from "../api/eventWords";
 
 type Line = { tone: "success" | "error"; text: string };
 
@@ -21,6 +23,7 @@ type Line = { tone: "success" | "error"; text: string };
  * pair, and adds one from two people picked on the board. Manual moves on the board never look at pairs.
  */
 export function GroupSeparations({ eventId, board }: { eventId: string; board: GroupBoard }) {
+  const t = useSay();
   const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
   const permissions = useQuery({
     queryKey: queryKeys.permissions(eventId, me.data?.userId ?? ""),
@@ -33,7 +36,7 @@ export function GroupSeparations({ eventId, board }: { eventId: string; board: G
   return (
     <>
       <Button type="button" variant="tertiary" size={32} className="group-separations__open" onClick={() => setOpen(true)}>
-        같은 조 피하기
+        {t`같은 조 피하기`}
       </Button>
       {open ? <SeparationSheet eventId={eventId} board={board} onClose={() => setOpen(false)} /> : null}
     </>
@@ -41,6 +44,7 @@ export function GroupSeparations({ eventId, board }: { eventId: string; board: G
 }
 
 function SeparationSheet({ eventId, board, onClose }: { eventId: string; board: GroupBoard; onClose: () => void }) {
+  const t = useSay();
   const people = board.participants;
   const groupNames = new Map(board.groups.map((group) => [group.groupId, group.name]));
   const queryClient = useQueryClient();
@@ -117,7 +121,7 @@ function SeparationSheet({ eventId, board, onClose }: { eventId: string; board: 
 
   return (
     <ConfirmDialog
-      title="같은 조 피하기"
+      title={t`같은 조 피하기`}
       dismiss="닫기"
       onClose={onClose}
       scroll
@@ -128,7 +132,7 @@ function SeparationSheet({ eventId, board, onClose }: { eventId: string; board: 
       }
     >
       <div className="separation-sheet">
-        <p className="separation-sheet__note">{sentenceLines("자동 편성 때 두 사람을 서로 다른 조에 배정해요. 직접 옮길 때는 막지 않아요.")}</p>
+        <p className="separation-sheet__note">{sentenceLines(t`자동 편성 때 두 사람을 서로 다른 조에 배정해요. 직접 옮길 때는 막지 않아요.`)}</p>
 
         <section aria-label="짝 목록">
           {list.isPending ? (
@@ -142,7 +146,7 @@ function SeparationSheet({ eventId, board, onClose }: { eventId: string; board: 
               {list.data.map((item) => {
                 const [first, second] = item.people;
                 const names = `${label(first.participantId, first.name)} · ${label(second.participantId, second.name)}`;
-                const where = placeOf(byId.get(first.participantId), byId.get(second.participantId), groupNames);
+                const where = placeOf(byId.get(first.participantId), byId.get(second.participantId), groupNames, t);
                 return (
                   <li key={item.separationId} className={`separation-sheet__pair${where.together ? " separation-sheet__pair--together" : ""}`}>
                     <span className="separation-sheet__names">{names}</span>
@@ -212,11 +216,11 @@ function placeOf(
   a: BoardParticipant | undefined,
   b: BoardParticipant | undefined,
   groupNames: Map<string, string>,
-): { together: boolean; text: string } {
+ t: Say = plain): { together: boolean; text: string } {
   const name = (person: BoardParticipant | undefined) => (person?.groupId ? groupNames.get(person.groupId) ?? "" : "미배정");
   if (a?.groupId && a.groupId === b?.groupId) {
     const leading = (a.leader || a.deputy) && (b.leader || b.deputy);
-    return { together: true, text: `같은 조 · ${name(a)}${leading ? " (조장·부조장)" : ""}` };
+    return { together: true, text: t`같은 조 · ${name(a)}${leading ? t` (조장·부조장)` : ""}` };
   }
   return { together: false, text: `${name(a)} · ${name(b)}` };
 }

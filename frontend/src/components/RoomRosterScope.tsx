@@ -6,8 +6,10 @@ import { getParticipantSettings, updateRoomRosterScope, type RoomRosterScope } f
 import type { Notice } from "./boardText";
 import { ROSTER_SCOPE_LABEL } from "./roomBoardView";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
 
 export function RosterScope({ eventId, maySet, status, published }: { eventId: string; maySet: boolean; status: string; published: boolean }) {
+  const t = useSay();
   const queryClient = useQueryClient();
   const settings = useQuery({
     queryKey: queryKeys.participantSettings(eventId),
@@ -48,7 +50,7 @@ export function RosterScope({ eventId, maySet, status, published }: { eventId: s
       <h2 id="rooms-scope-title" className="event-groups__subtitle">
         참가자가 보는 범위
       </h2>
-      <p className="event-groups__muted">{sentenceLines("연락처·신청 답·숙박 밤·미배정 명단은 어떤 범위에서도 보이지 않아요. 조장은 범위와 상관없이 조원의 방을 봐요.")}</p>
+      <p className="event-groups__muted">{sentenceLines(t`연락처·신청 답·숙박 밤·미배정 명단은 어떤 범위에서도 보이지 않아요. 조장은 범위와 상관없이 조원의 방을 봐요.`)}</p>
       <div className="event-rooms__scope-options" role="radiogroup" aria-label="방 배정표 공개 범위">
         {(["ALL", "ROOMMATES", "MY_ROOM"] as const).map((scope) => (
           <label key={scope} className="event-rooms__scope-option">

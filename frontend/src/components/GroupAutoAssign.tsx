@@ -4,6 +4,7 @@ import { queryKeys } from "../api/queryKeys";
 import { AiButton } from "./AiButton";
 import { Button } from "./Button";
 import { AiCreditLine } from "./AiCreditLine";
+import { useSay } from "./eventWordsContext";
 
 /**
  * "자동 편성" (DEC-103): under the 미배정 heading. Disabled with one line while a group has no leader.
@@ -24,6 +25,7 @@ export function GroupAutoAssign({
   onRun: () => void;
   eventId: string;
 }) {
+  const t = useSay();
   const aiAvailable = useQuery({
     queryKey: queryKeys.taskSuggest,
     queryFn: ({ signal }) => getTaskSuggestAvailable(signal),
@@ -49,7 +51,7 @@ export function GroupAutoAssign({
       )}
       {ready ? null : (
         <span className="event-groups__auto-hint" id="groups-auto-hint">
-          조마다 조장을 먼저 정해 주세요.
+          {t`조마다 조장을 먼저 정해 주세요.`}
         </span>
       )}
       {aiAvailable.data === true ? <AiCreditLine eventId={eventId} /> : null}

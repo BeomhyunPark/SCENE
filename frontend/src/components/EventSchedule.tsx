@@ -39,6 +39,7 @@ import "./EventSchedule.css";
 import { RetryButton } from "./RetryButton";
 import { ScheduleItemPopover, type ItemRequest } from "./ScheduleItemPopover";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
 
 export type ScheduleNotice = { tone: "success" | "info" | "error"; text: string };
 
@@ -156,7 +157,7 @@ const AUDIENCE_VIEWS: SegmentedOption<AudienceView>[] = [
   { value: "all", label: "전체" },
   { value: "staff", label: "운영진" },
   { value: "participant", label: "참가자" },
-  { value: "leader", label: "조장" },
+  { value: "leader", label: `조장` },
 ];
 /** Whether the item is on the timetable in this view. */
 function shownIn(view: AudienceView, item: ScheduleItem): boolean {
@@ -188,6 +189,7 @@ function saveAudience(eventId: string, view: AudienceView) {
 
 /** `team` (#1273): a team STAFF reads the items shared with their team, without publication or audience. */
 function Board({ eventId, context, board, fetching, team = false }: { eventId: string; context: string; board: ScheduleBoard; fetching: boolean; team?: boolean }) {
+  const t = useSay();
   const eventHref = `/events/${eventId}`;
   const location = useLocation();
   const navigate = useNavigate();
@@ -407,7 +409,7 @@ function Board({ eventId, context, board, fetching, team = false }: { eventId: s
             <SegmentedControl
               className="event-schedule__audience-switch"
               label="누구의 일정"
-              options={AUDIENCE_VIEWS}
+              options={AUDIENCE_VIEWS.map((option) => ({ ...option, label: t(option.label) }))}
               value={audience}
               onChange={(next) => {
                 setAudience(next);
@@ -646,6 +648,7 @@ function itemLinkLabel(item: ScheduleItem, editable: boolean): string {
 }
 
 function ItemSummary({ item, board, now = false, next = false }: { item: ScheduleItem; board: ScheduleBoard; now?: boolean; next?: boolean }) {
+  const t = useSay();
   const slot = item.slotId ? (board.slots?.find((entry) => entry.slotId === item.slotId) ?? null) : null;
   return (
     <>
@@ -657,7 +660,7 @@ function ItemSummary({ item, board, now = false, next = false }: { item: Schedul
         {now ? <span className="event-schedule__tag event-schedule__tag--now timetable__badge">지금</span> : null}
         {next ? <span className="event-schedule__tag event-schedule__tag--next timetable__badge">다음</span> : null}
         {/* On the time line so a one-hour block still shows who it is for (C8). */}
-        {item.audience !== "ALL" ? <span className="event-schedule__tag event-schedule__tag--audience timetable__badge">{AUDIENCE_LABEL[item.audience]}만</span> : null}
+        {item.audience !== "ALL" ? <span className="event-schedule__tag event-schedule__tag--audience timetable__badge">{t(AUDIENCE_LABEL[item.audience])}만</span> : null}
       </span>
       <span className="event-schedule__main">
         <span className="event-schedule__title timetable__title">{item.title}</span>

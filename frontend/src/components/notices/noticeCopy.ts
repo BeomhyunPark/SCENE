@@ -3,9 +3,9 @@ import type { NoticeAudienceType, NoticeReads, NoticeStatus } from "../../api/no
 export const AUDIENCE_LABEL: Record<NoticeAudienceType, string> = {
   EVERYONE: "전체",
   ALL: "참가자",
-  LEADERS: "조장",
+  LEADERS: `조장`,
   STAFF: "운영진",
-  LEADERS_STAFF: "조장·운영진",
+  LEADERS_STAFF: `조장·운영진`,
 };
 
 export const STATUS_LABEL: Record<NoticeStatus, string> = {

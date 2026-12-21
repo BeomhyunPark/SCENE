@@ -21,6 +21,7 @@ import "./EventGroups.css";
 import "./EventSchedule.css";
 import "./SchedulePaste.css";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
 
 export const PASTE_TEXT_MAX = 6000;
 
@@ -329,6 +330,7 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
 }
 
 function RowEditor({ row, index, board, onChange }: { row: PasteRow; index: number; board: ScheduleBoard; onChange: (patch: Partial<PasteRow>) => void }) {
+  const t = useSay();
   const problems = rowProblems(row, board.days);
   const match = problems.length === 0 ? existingMatch(row, board.items) : null;
   const label = `${index + 1}번째 줄`;
@@ -379,7 +381,7 @@ function RowEditor({ row, index, board, onChange }: { row: PasteRow; index: numb
         <Select
           className="event-schedule__input"
           value={row.category}
-          options={SCHEDULE_CATEGORIES.map((category) => ({ value: category, label: CATEGORY_LABEL[category] }))}
+          options={SCHEDULE_CATEGORIES.map((category) => ({ value: category, label: t(CATEGORY_LABEL[category]) }))}
           onChange={(value) => onChange({ category: value as ScheduleCategory })}
           aria-label={`${label} 분류`}
         />

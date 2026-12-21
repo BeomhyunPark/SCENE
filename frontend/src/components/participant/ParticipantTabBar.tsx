@@ -1,12 +1,14 @@
 import { Link, useLocation } from "react-router";
 import type { ParticipantFeatures } from "../../api/participantHome";
 import { participantPath, tabOfPath, visibleTabs, type ParticipantTabKey } from "./participantTabs";
+import { useSay } from "../eventWordsContext";
 
 /**
  * Bottom tabs (DEC-080 §1), shaped like the operator bottom bar (#368): within thumb reach, above the
  * phone's safe area. Only tabs whose area is on show; the order stays fixed.
  */
 export function ParticipantTabBar({ eventId, features }: { eventId: string; features: ParticipantFeatures | null }) {
+  const t = useSay();
   const { pathname } = useLocation();
   const current = tabOfPath(eventId, pathname);
   return (
@@ -22,7 +24,7 @@ export function ParticipantTabBar({ eventId, features }: { eventId: string; feat
                 aria-current={active ? "page" : undefined}
               >
                 <TabIcon tab={tab.key} />
-                <span className="participant-tabs__label">{tab.label}</span>
+                <span className="participant-tabs__label">{t(tab.label)}</span>
               </Link>
             </li>
           );

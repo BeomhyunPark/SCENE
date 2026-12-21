@@ -5,6 +5,7 @@ import { leadersFirst } from "./groupMembers";
 import { NamePill, RoleBadge } from "./GroupPerson";
 import { SeparationGroupChip } from "./GroupSeparationWarnings";
 import "./GroupOverview.css";
+import { useSay } from "./eventWordsContext";
 
 /**
  * 간단히 보기 (#942, #956)의 조 한 칸: 흰 카드에 조 이름(굵게)과 인원·성별(회색), 그 아래 조원 한 줄씩.
@@ -45,6 +46,7 @@ export const OverviewCard = memo(function OverviewCard({
   onStartGroup: (event: ReactPointerEvent<HTMLElement>, group: Group, fromGrip: boolean) => void;
   onOpenPerson: (person: BoardParticipant, anchor: HTMLElement) => void;
 }) {
+  const t = useSay();
   const headingId = `overview-${group.groupId}`;
   const gender = genderSummary(members, genderOrder);
   const shown = leadersFirst(members);
@@ -78,7 +80,7 @@ export const OverviewCard = memo(function OverviewCard({
         <span className="event-groups__overview-size">{[`${members.length}명`, gender].filter(Boolean).join(" · ")}</span>
       </header>
       {shown.length > 0 ? (
-        <ul className="event-groups__overview-members" aria-label={`${group.name} 조원`}>
+        <ul className="event-groups__overview-members" aria-label={t`${group.name} 조원`}>
           {shown.map((person, index) => {
             const moving = movingIds !== null && movingIds.includes(person.participantId);
             const before = dropBefore === person.participantId;
@@ -98,7 +100,7 @@ export const OverviewCard = memo(function OverviewCard({
           })}
         </ul>
       ) : (
-        <p className="event-groups__overview-empty">조원 없음</p>
+        <p className="event-groups__overview-empty">{t`조원 없음`}</p>
       )}
     </article>
   );
@@ -110,6 +112,7 @@ export const OverviewCard = memo(function OverviewCard({
  * 위에서는 시작되지 않기 때문이다(useBoardDrag). 끌고 난 뒤의 click은 끌기가 삼킨다.
  */
 export function SimplePerson({ person, onOpen }: { person: BoardParticipant; onOpen: (person: BoardParticipant, anchor: HTMLElement) => void }) {
+  const t = useSay();
   return (
     <span
       className="event-groups__simple-person scene-press scene-press--row"
@@ -127,7 +130,7 @@ export function SimplePerson({ person, onOpen }: { person: BoardParticipant; onO
       <NamePill person={person} compact link={false} />
       {person.attendance !== "FULL" ? (
         <span className={`event-groups__pill event-groups__pill--${person.attendance.toLowerCase()} event-groups__simple-attendance`}>
-          {person.attendance === "WORSHIP_ONLY" ? "집회만" : "부분"}
+          {person.attendance === "WORSHIP_ONLY" ? t`집회만` : "부분"}
           <span className="event-groups__visually-hidden"> 참석</span>
         </span>
       ) : null}

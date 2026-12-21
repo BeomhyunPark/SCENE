@@ -19,6 +19,8 @@ import { isEventBlocked, type ActionDelivery, type CheckInAction } from "./useCh
 import type { DeskMode } from "./fieldState";
 import { RetryButton } from "./RetryButton";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
+import { plain, type Say } from "../api/eventWords";
 
 /** A just-handled QR read again within this window after "다음 스캔" is ignored (#286). */
 const REPEAT_MS = 2500;
@@ -285,6 +287,7 @@ function ScanOutcome({
   groupOf?: (participantId: string) => string | null;
   onNext: () => void;
 }) {
+  const t = useSay();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.querySelector<HTMLButtonElement>(".event-field__scan-next")?.focus();
@@ -294,7 +297,7 @@ function ScanOutcome({
   }
   const person = outcome.kind === "checked-in" ? outcome.result : null;
   const leaver = outcome.kind === "departed" ? outcome.result : null;
-  const copy = outcomeCopy(outcome);
+  const copy = outcomeCopy(outcome, t);
   const group = person && groupOf ? groupOf(person.participant.participantId) : undefined;
   return (
     <div
@@ -309,7 +312,7 @@ function ScanOutcome({
           {outcome.kind === "checked-in" && outcome.already ? <p className="event-field__scan-already">이미 체크인됨</p> : null}
           {group !== undefined ? (
             <p className="event-field__scan-group">
-              <span className="event-field__scan-group-label">조</span> {group ?? "없음"}
+              <span className="event-field__scan-group-label">{t`조`}</span> {group ?? "없음"}
             </p>
           ) : null}
           <ScanRoom room={person.room} lodging={person.lodging} />
@@ -326,7 +329,7 @@ function ScanOutcome({
           ) : null}
           {groupOf ? (
             <p className="event-field__scan-group">
-              <span className="event-field__scan-group-label">조</span> {groupOf(leaver.participant.participantId) ?? "없음"}
+              <span className="event-field__scan-group-label">{t`조`}</span> {groupOf(leaver.participant.participantId) ?? "없음"}
             </p>
           ) : null}
         </>
@@ -358,6 +361,7 @@ function FamilyOutcome({
   onNext: () => void;
   box: RefObject<HTMLDivElement | null>;
 }) {
+  const t = useSay();
   const departure = outcome.mode === "departure";
   const ok = new Set(departure ? ["DEPARTED", "ALREADY_DEPARTED"] : ["CHECKED_IN", "ALREADY_CHECKED_IN"]);
   const count = outcome.items.filter((item) => ok.has(item.result)).length;
@@ -378,7 +382,7 @@ function FamilyOutcome({
           const room = stay ? deskRoomText(stay.room, stay.lodging) : null;
           const picker = departure && "departure" in item ? item.departure?.pickedUpBy : null;
           const meta = [
-            group ? `조 ${group}` : "",
+            group ? t`조 ${group}` : "",
             room ? (stay?.room ? `방 ${room}` : room) : "",
             picker ? `데려간 사람 ${picker}` : "",
           ]
@@ -394,7 +398,7 @@ function FamilyOutcome({
           );
         })}
       </ul>
-      {count > 0 ? <p className="event-field__scan-detail">또래와 이름이 맞는지 확인해 주세요.</p> : null}
+      {count > 0 ? <p className="event-field__scan-detail">{t`또래와 이름이 맞는지 확인해 주세요.`}</p> : null}
       <Button type="button" variant="primary" size={48} className="event-field__scan-next" onClick={onNext}>
         다음 스캔
       </Button>
@@ -413,12 +417,12 @@ function ScanRoom({ room, lodging }: { room: CheckInResult["room"]; lodging: Che
   );
 }
 
-function outcomeCopy(outcome: Outcome): { tone: "success" | "info" | "error"; label: string; detail?: string } {
+function outcomeCopy(outcome: Outcome, t: Say = plain): { tone: "success" | "info" | "error"; label: string; detail?: string } {
   switch (outcome.kind) {
     case "checked-in":
-      return { tone: "success", label: "체크인됨", detail: "또래와 이름이 맞는지 확인해 주세요." };
+      return { tone: "success", label: "체크인됨", detail: t`또래와 이름이 맞는지 확인해 주세요.` };
     case "departed":
-      return { tone: "success", label: "귀가 기록됨", detail: "또래와 이름이 맞는지 확인해 주세요." };
+      return { tone: "success", label: "귀가 기록됨", detail: t`또래와 이름이 맞는지 확인해 주세요.` };
     case "not-arrived":
       return { tone: "error", label: "도착 체크인 전이에요", detail: "체크인을 한 사람만 귀가로 기록할 수 있어요." };
     case "not-scene":

@@ -17,6 +17,7 @@ import { RetryButton } from "../RetryButton";
 import { LoadMoreButton } from "../LoadMoreButton";
 import { BackLink } from "../BackLink";
 import { sentenceLines } from "../sentenceLines";
+import { useSay } from "../eventWordsContext";
 
 /** 공지 tab (`/participate/{eventId}/notices`, D4): the list, and a notice at `notices/{noticeId}`. */
 export function NoticesTab() {
@@ -64,13 +65,14 @@ function NoticeListView() {
 }
 
 export function ParticipantNoticeBadges({ notice }: { notice: ParticipantNotice }) {
+  const t = useSay();
   if (!notice.unread && !notice.pinned && !notice.important && !notice.leadersOnly) return null;
   return (
     <span className="notice-badges">
       {notice.unread ? <span className="notice-badge notice-badge--new">새 공지</span> : null}
       {notice.pinned ? <span className="notice-badge notice-badge--pin">고정</span> : null}
       {notice.important ? <span className="notice-badge notice-badge--important">중요</span> : null}
-      {notice.leadersOnly ? <span className="notice-badge notice-badge--audience">조장 공지</span> : null}
+      {notice.leadersOnly ? <span className="notice-badge notice-badge--audience">{t`조장 공지`}</span> : null}
     </span>
   );
 }

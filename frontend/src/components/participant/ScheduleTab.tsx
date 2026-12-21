@@ -15,6 +15,7 @@ import { useParticipantScheduleQuery } from "./scheduleQuery";
 import { previousLines, timeRange } from "./scheduleView";
 import "./ParticipantSchedule.css";
 import { sentenceLines } from "../sentenceLines";
+import { useSay } from "../eventWordsContext";
 
 const NO_ITEMS: ParticipantScheduleItem[] = [];
 const NO_DAYS: ScheduleDay[] = [];
@@ -200,6 +201,7 @@ export function ScheduleTab() {
 }
 
 function ItemRow({ item, days, now, next }: { item: ParticipantScheduleItem; days: ScheduleDay[]; now: boolean; next: boolean }) {
+  const t = useSay();
   const lines = previousLines(item, days);
   return (
     // Focusable so a tap opens the whole block (changes and the description) when it is short.
@@ -217,7 +219,7 @@ function ItemRow({ item, days, now, next }: { item: ParticipantScheduleItem; day
           {item.change ? (
             <span className="participant-schedule__badge participant-schedule__badge--changed">{item.change.kind === "ADDED" ? "새 일정" : "변경됨"}</span>
           ) : null}
-          {item.leadersOnly ? <span className="participant-schedule__badge">조장</span> : null}
+          {item.leadersOnly ? <span className="participant-schedule__badge">{t`조장`}</span> : null}
         </p>
         {item.place ? <p className="participant-schedule__place timetable__place">{item.place}</p> : null}
         {lines.length > 0 ? (

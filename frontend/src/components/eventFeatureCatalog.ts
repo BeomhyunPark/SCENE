@@ -11,7 +11,7 @@ export const EVENT_FEATURE_CATALOG: {
   path: string;
 }[] = [
   { key: "tasks", does: "운영진끼리 할 일을 나누고 챙겨요.", path: "tasks" },
-  { key: "groups", does: "참가자를 조로 나누고 조장을 정해요.", path: "groups" },
+  { key: "groups", does: `참가자를 조로 나누고 조장을 정해요.`, path: "groups" },
   { key: "rooms", does: "방을 만들고 참가자를 배정해요.", path: "rooms" },
   { key: "rides", does: "차량과 탑승자를 정해요.", path: "rides" },
   { key: "fees", does: "회비와 입금 안내를 정하고 입금을 확인해요.", path: "fees" },

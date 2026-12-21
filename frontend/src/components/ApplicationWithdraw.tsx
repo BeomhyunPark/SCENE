@@ -16,6 +16,8 @@ import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { formatSubmittedAt } from "./eventFormat";
 import "./ApplicationWithdraw.css";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
+import { plain, type Say } from "../api/eventWords";
 
 /**
  * 신청 취소 in the 수정 서랍 (DEC-084, #421). One confirm dialog with what changes, an optional
@@ -40,6 +42,7 @@ export function WithdrawApplication({
   /** Tells the drawer a dialog is open over it, so its own Esc and Tab handling stands aside. */
   onDialog?: (open: boolean) => void;
 }) {
+  const t = useSay();
   const queryClient = useQueryClient();
   const reasonId = useId();
   const blockId = useId();
@@ -108,14 +111,14 @@ export function WithdrawApplication({
               <li>신청 집계(식수·숙박·이동), 체크인 현황, 엑셀 내려받기, 참가 현황 표에서 빠져요.</li>
               {row.group ? (
                 <li>
-                  조 배정({row.group.name})이 지워져요.
-                  {row.group.leader ? <strong className="withdraw__warn"> {row.group.name} 조장 표시도 풀려요.</strong> : null} 공개된 조
-                  편성에서도 다시 공개하지 않아도 바로 빠져요.
+                  {t`조 배정`}({row.group.name})이 지워져요.
+                  {row.group.leader ? <strong className="withdraw__warn"> {row.group.name} {t`조장 표시도 풀려요.`}</strong> : null}{" "}
+                  {t`공개된 조 편성에서도 다시 공개하지 않아도 바로 빠져요.`}
                 </li>
               ) : null}
               {row.checkedInAt ? <li>도착 확인도 함께 취소해요.</li> : null}
               <li>참가자 화면 접속을 끊어요. 참가자는 다시 들어올 수 없어요.</li>
-              <li>되돌리면 신청은 돌아오지만 조는 다시 정해야 해요.</li>
+              <li>{t`되돌리면 신청은 돌아오지만 조는 다시 정해야 해요.`}</li>
             </ul>
           </div>
           <label className="withdraw__label" htmlFor={reasonId}>
@@ -174,6 +177,7 @@ export function WithdrawnList({
   withdrawn: WithdrawnApplicant[];
   blocked: string | null;
 }) {
+  const t = useSay();
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState<WithdrawnApplicant | null>(null);
   const [busy, setBusy] = useState(false);
@@ -187,7 +191,7 @@ export function WithdrawnList({
       const result = await restoreApplication(eventId, item.applicationId);
       refreshAfterStatusChange(queryClient, eventId);
       setAsking(null);
-      setDone(restoredMessage(item.name, result));
+      setDone(restoredMessage(item.name, result, t));
     } catch (error) {
       if (isApiError(error, "CONCURRENT_MODIFICATION")) refreshAfterStatusChange(queryClient, eventId);
       setFailure(restoreFailure(error));
@@ -202,7 +206,7 @@ export function WithdrawnList({
         취소 이력 {withdrawn.length}명
       </h3>
       <p className="withdrawn__lead">
-        {sentenceLines("표와 집계·체크인·엑셀 내려받기에는 들어가지 않아요. 되돌리면 신청은 돌아오고 조는 다시 정해요.")}
+        {sentenceLines(t`표와 집계·체크인·엑셀 내려받기에는 들어가지 않아요. 되돌리면 신청은 돌아오고 조는 다시 정해요.`)}
       </p>
       {done ? (
         <p className="withdrawn__done" role="status">
@@ -266,7 +270,7 @@ export function WithdrawnList({
             <li>집계·체크인·엑셀 내려받기·참가 현황 표에 다시 들어가요.</li>
             <li>
               {sentenceLines(
-                `조는 돌아오지 않아요. 미배정으로 들어가니 조 편성에서 다시 정해 주세요${asking.previousGroup ? ` (이전 조: ${asking.previousGroup.name})` : ""}.`,
+                t`조는 돌아오지 않아요. 미배정으로 들어가니 조 편성에서 다시 정해 주세요${asking.previousGroup ? ` (이전 조: ${asking.previousGroup.name})` : ""}.`,
               )}
             </li>
             <li>참가자는 카카오(또는 이름·전화번호·생년월일)로 다시 들어와요.</li>
@@ -282,11 +286,11 @@ export function WithdrawnList({
   );
 }
 
-function restoredMessage(name: string, result: RestoreResult): string {
+function restoredMessage(name: string, result: RestoreResult, t: Say = plain): string {
   if (result.result === "ALREADY_SUBMITTED") return `${name}님의 신청은 이미 접수 상태예요.`;
-  const group = result.previousGroup ? ` 이전 조는 ${result.previousGroup.name}였어요.` : "";
+  const group = result.previousGroup ? t` 이전 조는 ${result.previousGroup.name}였어요.` : "";
   const signIn = result.reapplyBlocked ? " 생년월일로 들어오게 해야 들어올 수 있어요." : "";
-  return `${name}님의 신청을 되돌렸어요. 조는 미배정이에요.${group}${signIn}`;
+  return t`${name}님의 신청을 되돌렸어요. 조는 미배정이에요.${group}${signIn}`;
 }
 
 function withdrawFailure(error: unknown): string {

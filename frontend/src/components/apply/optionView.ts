@@ -2,6 +2,7 @@ import { withJosa } from "../josa";
 import type { FieldOption, FormField } from "../../api/forms";
 import { optionsHiddenByCondition, visibleFields, visibleOptions, type RawAnswers } from "./answerModel";
 import { ARRIVAL, DEPARTURE } from "./attendanceRange";
+import { plain, type Say } from "../../api/eventWords";
 
 /**
  * What one choice question offers on screen, and a short line on why some choices are gone.
@@ -49,7 +50,7 @@ function narrowRange(field: FormField, fields: FormField[], raw: RawAnswers, opt
  * `anyOf` conditions come from that setting; other conditions follow the attendance answer and
  * need no word.
  */
-function vehicleNotice(field: FormField, fields: FormField[], raw: RawAnswers): string | null {
+function vehicleNotice(field: FormField, fields: FormField[], raw: RawAnswers, t: Say = plain): string | null {
   const back = field.presetKey === "TRANSPORT_OUT";
   // Word it only for someone who answered by time: a full or worship-only attendee never had the
   // vehicle on offer, as before the setting.
@@ -70,7 +71,7 @@ function vehicleNotice(field: FormField, fields: FormField[], raw: RawAnswers): 
         return back ? `마지막 일정까지 있는 분만 ${withJosa(option.label, "을/를")} 탈 수 있어요.` : `첫 일정부터 오는 분만 ${withJosa(option.label, "을/를")} 탈 수 있어요.`;
       }
       if (option.optionId === "opt_shuttle") {
-        return back ? `집회 시간에 떠나는 분만 ${withJosa(option.label, "을/를")} 탈 수 있어요.` : `집회 시간에 오는 분만 ${withJosa(option.label, "을/를")} 탈 수 있어요.`;
+        return back ? t`집회 시간에 떠나는 분만 ${withJosa(option.label, "을/를")} 탈 수 있어요.` : t`집회 시간에 오는 분만 ${withJosa(option.label, "을/를")} 탈 수 있어요.`;
       }
       return null;
     })

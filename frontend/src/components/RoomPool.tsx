@@ -19,6 +19,7 @@ import {
   type RoomAssignmentFilter,
   type RoomFilters,
 } from "./roomBoardView";
+import { useSay } from "./eventWordsContext";
 
 export function Filters({
   filters,
@@ -29,6 +30,7 @@ export function Filters({
   options: ReturnType<typeof filterOptions>;
   onChange: (filters: RoomFilters) => void;
 }) {
+  const t = useSay();
   const set = (patch: Partial<RoomFilters>) => onChange({ ...filters, ...patch });
   const active = hasAnswerFilter(filters) || filters.assignment !== "unassigned";
   return (
@@ -56,7 +58,7 @@ export function Filters({
         onChange={(value) => set({ assignment: value as RoomAssignmentFilter })}
       />
       <AnswerSelect label="성별" value={filters.gender} options={options.gender} onChange={(gender) => set({ gender })} />
-      <AnswerSelect label="또래" value={filters.cohort} options={options.cohort} onChange={(cohort) => set({ cohort })} />
+      <AnswerSelect label={t`또래`} value={filters.cohort} options={options.cohort} onChange={(cohort) => set({ cohort })} />
       <FilterSelect
         label="참석 방식"
         value={filters.attendance}
@@ -64,12 +66,12 @@ export function Filters({
           { value: ANY, label: "전체" },
           { value: "FULL", label: "전체 참석" },
           { value: "PARTIAL", label: "부분 참석" },
-          { value: "WORSHIP_ONLY", label: "집회만" },
+          { value: "WORSHIP_ONLY", label: t`집회만` },
         ]}
         onChange={(attendance) => set({ attendance })}
       />
       <AnswerSelect label="숙박" value={filters.lodging} options={options.lodging} onChange={(lodging) => set({ lodging })} />
-      {options.group.length > 0 ? <AnswerSelect label="조" value={filters.group} options={options.group} onChange={(group) => set({ group })} /> : null}
+      {options.group.length > 0 ? <AnswerSelect label={t`조`} value={filters.group} options={options.group} onChange={(group) => set({ group })} /> : null}
       {active ? (
         <Button type="button" variant="tertiary" size={40} onClick={() => onChange(EMPTY_ROOM_FILTERS)}>
           초기화

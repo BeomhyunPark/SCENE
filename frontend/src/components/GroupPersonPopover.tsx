@@ -8,6 +8,7 @@ import { AttendanceBar } from "./GroupAttendance";
 import { ATTENDANCE_LABEL, groupName, slotRunsText } from "./groupBoardView";
 import { CloseIcon } from "./Icon";
 import "./GroupPersonPopover.css";
+import { useSay } from "./eventWordsContext";
 
 /**
  * 간단히 보기에서 누른 사람의 인적사항 (#956). Figma 참가자 상세 Drawer(272:953)의 머리(이름 굵게, 또래·성별
@@ -32,6 +33,7 @@ export function PersonPopover({
   anchor: HTMLElement;
   onClose: () => void;
 }) {
+  const t = useSay();
   const contact = useQuery({
     queryKey: queryKeys.groupContact(eventId, person.participantId),
     queryFn: ({ signal }) => getGroupContact(eventId, person.participantId, signal),
@@ -93,7 +95,7 @@ export function PersonPopover({
     };
   }, [anchor]);
 
-  const role = person.leader ? "조장" : person.deputy ? "부조장" : null;
+  const role = person.leader ? t`조장` : person.deputy ? t`부조장` : null;
   const where = person.groupId === null ? "미배정" : [groupName(groups, person.groupId), role].filter(Boolean).join(" · ");
   const belong = [person.middleGroup, person.cell].filter(Boolean).join(" · ");
   const sub = [person.cohort, person.gender?.label].filter(Boolean).join(" · ");
@@ -117,12 +119,12 @@ export function PersonPopover({
       </div>
       {sub ? <p className="event-groups__person-sub">{sub}</p> : null}
       <div className="event-groups__person-pills">
-        <span className={`event-groups__pill event-groups__pill--${person.attendance.toLowerCase()}`}>{ATTENDANCE_LABEL[person.attendance]}</span>
+        <span className={`event-groups__pill event-groups__pill--${person.attendance.toLowerCase()}`}>{t(ATTENDANCE_LABEL[person.attendance])}</span>
         {person.newcomer ? <span className="event-groups__newcomer">새가족</span> : null}
       </div>
       <dl className="event-groups__person-facts">
         <div>
-          <dt>조 배정</dt>
+          <dt>{t`조 배정`}</dt>
           <dd>{where}</dd>
         </div>
         {belong ? (

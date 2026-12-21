@@ -3,6 +3,7 @@ import type { BoardParticipant } from "../api/groups";
 import { SeparationMark } from "./GroupSeparationWarnings";
 import { PersonName } from "./PersonName";
 import { participantLabel } from "./participantLabel";
+import { useSay } from "./eventWordsContext";
 
 /** "94 김하늘" on a tint of the GENDER answer; the gender is also in words for screen readers and the title. */
 /**
@@ -63,8 +64,9 @@ export function RoleBadge(props: { person: BoardParticipant; compact?: boolean }
 }
 
 function Role({ person, compact = false }: { person: BoardParticipant; compact?: boolean }) {
+  const t = useSay();
   if (!person.leader && !person.deputy) return null;
-  const word = person.leader ? "조장" : "부조장";
+  const word = person.leader ? t`조장` : t`부조장`;
   if (!compact) return <span className={`event-groups__role${person.leader ? " event-groups__role--leader" : ""}`}>{word}</span>;
   // 조 카드 줄: 배지 없이 이름 색(조장·부조장)으로 보인다. 말은 화면 읽기용으로만 남긴다.
   return <span className="event-groups__visually-hidden">{word}</span>;
@@ -72,9 +74,10 @@ function Role({ person, compact = false }: { person: BoardParticipant; compact?:
 
 /** `quiet`: 글씨는 화면 읽기용으로만 남기고 눈에는 보이지 않는다(참석은 막대 색으로 읽는다). */
 export function AttendanceTag({ person, quiet = false }: { person: BoardParticipant; quiet?: boolean }) {
+  const t = useSay();
   return (
     <span className={`event-groups__tag event-groups__tag--${person.attendance.toLowerCase()}${quiet ? " event-groups__visually-hidden" : ""}`}>
-      {ATTENDANCE_LABEL[person.attendance]}
+      {t(ATTENDANCE_LABEL[person.attendance])}
     </span>
   );
 }

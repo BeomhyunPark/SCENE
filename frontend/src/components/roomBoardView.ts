@@ -1,6 +1,7 @@
 import type { Lodging, ReviewReason, Room, RoomBoard, RoomChange, RoomParticipant, RoomWarning } from "../api/rooms";
 import { compareCohort } from "./cohort";
 import { participantLabel } from "./participantLabel";
+import { plain, type Say } from "../api/eventWords";
 
 /** Screen-side filters for 숙소 (DEC-085). The server sends every active participant; the screen narrows. */
 export const ANY = "";
@@ -85,7 +86,7 @@ function match(value: string | null, wanted: string): boolean {
 
 type Option = { value: string; label: string; count: number };
 
-export function filterOptions(board: RoomBoard): {
+export function filterOptions(board: RoomBoard, t: Say = plain): {
   gender: Option[];
   cohort: Option[];
   lodging: Option[];
@@ -119,7 +120,7 @@ export function filterOptions(board: RoomBoard): {
   const group = board.groups
     .filter((item) => groupCounts.has(item.groupId))
     .map((item) => ({ value: item.groupId, label: item.name, count: groupCounts.get(item.groupId)! }));
-  if (board.groups.length > 0 && noGroup > 0) group.push({ value: NO_ANSWER, label: "조 없음", count: noGroup });
+  if (board.groups.length > 0 && noGroup > 0) group.push({ value: NO_ANSWER, label: t`조 없음`, count: noGroup });
   return { gender, cohort, lodging, group };
 }
 
