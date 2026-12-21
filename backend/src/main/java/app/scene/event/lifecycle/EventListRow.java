@@ -11,4 +11,11 @@ public record EventListRow(
     LocalDate startDate,
     LocalDate endDate,
     String place,
-    String eventType) {}
+    String eventType,
+    String eventDates) {
+
+  /** The event days (#1324). */
+  public EventDays days() {
+    return EventDays.of(startDate, endDate, eventDates);
+  }
+}

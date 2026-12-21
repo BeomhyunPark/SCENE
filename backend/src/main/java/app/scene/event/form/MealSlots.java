@@ -1,5 +1,6 @@
 package app.scene.event.form;
 
+import app.scene.event.lifecycle.EventDays;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -78,13 +79,12 @@ public final class MealSlots {
     if (setup == null) {
       return List.of();
     }
-    JsonNode start = setup.path("generatedFor").path("startDate");
+    EventDays period = period(setup);
     JsonNode schedule = setup.path("schedule");
-    if (!start.isString() || !schedule.isArray()) {
+    if (period.isEmpty() || !schedule.isArray()) {
       return List.of();
     }
     List<FormSetup.Column> columns = FormSetup.columns(setup);
-    LocalDate first = LocalDate.parse(start.asString());
     List<Day> days = new ArrayList<>();
     for (int day = 1; day <= schedule.size(); day++) {
       JsonNode entry = schedule.get(day - 1);
@@ -105,7 +105,7 @@ public final class MealSlots {
                 day * STRIDE + index));
       }
       if (!slots.isEmpty()) {
-        LocalDate date = first.plusDays(day - 1L);
+        LocalDate date = period.date(day);
         days.add(new Day(day, date, FormPreset.dayLabel(date), List.copyOf(slots)));
       }
     }
@@ -292,22 +292,36 @@ public final class MealSlots {
   public record LodgingAnswers(boolean lodgingAsked, JsonNode lodging, JsonNode noLodging) {}
 
   /**
-   * Number of nights of the setup period ({@code generatedFor.startDate} to {@code endDate}), or 0
-   * when the setup has no usable period.
+   * The event days the setup was saved for: {@code generatedFor.startDate} to {@code endDate}, or
+   * {@code generatedFor.dates} for an event on days apart (#1324). No days without a usable period.
+   */
+  public static EventDays period(JsonNode setup) {
+    JsonNode generated = setup == null ? null : setup.path("generatedFor");
+    if (generated == null || !generated.path("startDate").isString()) {
+      return EventDays.none();
+    }
+    JsonNode dates = generated.path("dates");
+    if (dates.isArray() && !dates.isEmpty()) {
+      List<LocalDate> list = new ArrayList<>();
+      for (JsonNode date : dates) {
+        list.add(LocalDate.parse(date.asString()));
+      }
+      return EventDays.of(list);
+    }
+    JsonNode end = generated.path("endDate");
+    return EventDays.range(
+        LocalDate.parse(generated.get("startDate").asString()),
+        end.isString() ? LocalDate.parse(end.asString()) : null);
+  }
+
+  /**
+   * Number of nights of the setup period, or 0 when the setup has no usable period. Night {@code n}
+   * is the evening of day {@code n}; on days apart a night before a gap is not slept at the event
+   * ({@link EventDays#nightAfter}) and {@link #lodgingNights} leaves it out.
    */
   public static int nightCount(JsonNode setup) {
-    if (setup == null) {
-      return 0;
-    }
-    JsonNode start = setup.path("generatedFor").path("startDate");
-    JsonNode end = setup.path("generatedFor").path("endDate");
-    if (!start.isString() || !end.isString()) {
-      return 0;
-    }
-    long nights =
-        LocalDate.parse(end.asString()).toEpochDay()
-            - LocalDate.parse(start.asString()).toEpochDay();
-    return nights > 0 ? (int) nights : 0;
+    int days = period(setup).count();
+    return days > 1 ? days - 1 : 0;
   }
 
   /**
@@ -332,6 +346,16 @@ public final class MealSlots {
     if (count == 0) {
       return null;
     }
+    List<Integer> nights = lodgingNights(setup, kind, slots, answers, count);
+    if (nights == null) {
+      return null;
+    }
+    EventDays period = period(setup);
+    return nights.stream().filter(period::nightAfter).toList();
+  }
+
+  private static List<Integer> lodgingNights(
+      JsonNode setup, String kind, Answers slots, LodgingAnswers answers, int count) {
     if (home(answers.noLodging()) || WORSHIP_ONLY.equals(kind)) {
       return List.of();
     }

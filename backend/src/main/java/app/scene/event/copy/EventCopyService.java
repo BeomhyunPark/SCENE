@@ -16,6 +16,7 @@ import app.scene.event.fee.mapper.FeeMapper;
 import app.scene.event.form.FormSetup;
 import app.scene.event.form.OperatorFormService;
 import app.scene.event.lifecycle.EventAccessGate;
+import app.scene.event.lifecycle.EventDays;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventWords;
@@ -62,7 +63,7 @@ public class EventCopyService {
   private static final int NAME_MAX = 200;
   private static final int PLACE_MAX = 200;
   private static final Set<String> KEYS =
-      Set.of("name", "startDate", "endDate", "place", "eventType", "groups", "rooms");
+      Set.of("name", "startDate", "endDate", "dates", "place", "eventType", "groups", "rooms");
 
   private final EventAccessGate gate;
   private final EventRepository events;
@@ -124,7 +125,13 @@ public class EventCopyService {
             .findProfile(sourceEventId)
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
     SourceForm sourceForm = copies.findForm(spaceId, sourceEventId);
-    int days = FormSetup.days(request.startDate(), request.endDate());
+    // #1324: the copy runs on the days it is given; a source on days apart does not pass its gaps
+    // on.
+    EventDays period =
+        request.days() != null
+            ? request.days()
+            : EventDays.range(request.startDate(), request.endDate());
+    int days = period.count();
     if (sourceForm != null && sourceForm.setup() != null && days > FormSetup.DAYS_MAX) {
       // The setup card holds at most DAYS_MAX days (DEC-070), as on a period change.
       throw field("endDate");
@@ -138,6 +145,7 @@ public class EventCopyService {
             request.name(),
             request.startDate(),
             request.endDate(),
+            period.stored(),
             request.place(),
             request.eventType() == null ? null : request.eventType().name(),
             // DEC-131: a copy happens where the source happened, so it keeps the source's zone.
@@ -176,7 +184,7 @@ public class EventCopyService {
     if (sourceForm != null && sourceForm.setup() != null) {
       // Dated wording, option groups and generatedFor follow the new period; the day table fits
       // the new day count; missing meal and worship slots fill the schedule (DEC-090).
-      forms.followPeriod(spaceId, eventId, actorId, request.startDate(), request.endDate());
+      forms.followPeriod(spaceId, eventId, actorId, period);
     }
     int tasks = copyTasks(spaceId, sourceEventId, eventId, source.startDate(), request.startDate());
     int groups = 0;
@@ -325,6 +333,9 @@ public class EventCopyService {
         name,
         start,
         end,
+        body.has("dates") && !body.get("dates").isNull()
+            ? OperatorEventCommandService.parseDays(body.get("dates"), start, end)
+            : null,
         place(body.get("place")),
         eventType(body.get("eventType")),
         flag(body.get("groups"), "groups"),

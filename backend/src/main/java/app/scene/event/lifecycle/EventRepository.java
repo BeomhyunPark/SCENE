@@ -137,11 +137,13 @@ public class EventRepository {
       String name,
       LocalDate startDate,
       LocalDate endDate,
+      String eventDates,
       String place,
       String eventType,
       String timeZone) {
     return events.save(
-        EventInsert.of(id, spaceId, name, startDate, endDate, place, eventType, timeZone));
+        EventInsert.of(
+            id, spaceId, name, startDate, endDate, eventDates, place, eventType, timeZone));
   }
 
   /** The event's words (#1302), {@link EventWords#DEFAULT} for an event that is gone. */
@@ -163,10 +165,12 @@ public class EventRepository {
       String name,
       LocalDate startDate,
       LocalDate endDate,
+      String eventDates,
       String place,
       String timeZone) {
     return events.updateDetails(
-        EventDetailsUpdate.of(spaceId, eventId, name, startDate, endDate, place, timeZone));
+        EventDetailsUpdate.of(
+            spaceId, eventId, name, startDate, endDate, eventDates, place, timeZone));
   }
 
   /** 날마다 도착·귀가 (#1305). */

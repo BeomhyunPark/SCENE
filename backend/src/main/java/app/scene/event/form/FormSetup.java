@@ -1,5 +1,6 @@
 package app.scene.event.form;
 
+import app.scene.event.lifecycle.EventDays;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
@@ -592,8 +593,16 @@ public record FormSetup(
     return node != null && node.isBoolean() && node.booleanValue();
   }
 
-  /** The stored and returned JSON. {@code generatedFor} is the event period the questions used. */
+  /** {@link #toJson(EventDays)} for every day from {@code start} to {@code end}. */
   public ObjectNode toJson(LocalDate start, LocalDate end) {
+    return toJson(EventDays.range(start, end));
+  }
+
+  /**
+   * The stored and returned JSON. {@code generatedFor} is the event period the questions used, with
+   * {@code dates} for an event on days apart (#1324).
+   */
+  public ObjectNode toJson(EventDays period) {
     ObjectNode out = NODES.objectNode();
     out.put("gender", gender);
     out.put("middleGroup", middleGroup);
@@ -644,8 +653,12 @@ public record FormSetup(
     transport.put("support", support);
     transport.put("partialByTime", partialByTime);
     ObjectNode generatedFor = out.putObject("generatedFor");
-    generatedFor.put("startDate", start.toString());
-    generatedFor.put("endDate", end.toString());
+    generatedFor.put("startDate", period.start().toString());
+    generatedFor.put("endDate", period.end().toString());
+    if (period.apart()) {
+      ArrayNode dates = generatedFor.putArray("dates");
+      period.all().forEach(date -> dates.add(date.toString()));
+    }
     return out;
   }
 

@@ -12,7 +12,9 @@ import java.util.UUID;
  * event's IANA zone, {@code Asia/Seoul} unless the operator chose another (DEC-131, #1227). {@code
  * myTeamId} is the reader's team (#1273) on the read route, null for the 준비팀 and on every other
  * body; {@code myUnassigned} is true there for a STAFF the OWNER has not placed yet (미배정). {@code
- * checkInDaily} is 날마다 도착·귀가 (#1305). {@code words} are the event's 또래·집회·조 words (#1302, DEC-142).
+ * checkInDaily} is 날마다 도착·귀가 (#1305). {@code dates} lists every event date of an event on days
+ * apart (1월 9·10일과 17일, #1324), and is null for one on every day from start to end. {@code words}
+ * are the event's 또래·집회·조 words (#1302, DEC-142).
  */
 public record EventDetail(
     UUID eventId,
@@ -30,7 +32,8 @@ public record EventDetail(
     EventWords words,
     UUID myTeamId,
     boolean myUnassigned,
-    boolean checkInDaily) {
+    boolean checkInDaily,
+    List<LocalDate> dates) {
 
   public EventDetail(
       UUID eventId,
@@ -46,7 +49,8 @@ public record EventDetail(
       List<String> features,
       String timeZone,
       boolean checkInDaily,
-      EventWords words) {
+      EventWords words,
+      List<LocalDate> dates) {
     this(
         eventId,
         name,
@@ -63,7 +67,8 @@ public record EventDetail(
         words,
         null,
         false,
-        checkInDaily);
+        checkInDaily,
+        dates);
   }
 
   /** The same body as read by someone in {@code teamId}, or in 미배정. */
@@ -84,6 +89,7 @@ public record EventDetail(
         words,
         teamId,
         unassigned,
-        checkInDaily);
+        checkInDaily,
+        dates);
   }
 }

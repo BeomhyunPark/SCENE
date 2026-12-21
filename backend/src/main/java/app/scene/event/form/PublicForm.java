@@ -14,6 +14,15 @@ public record PublicForm(UUID formId, Event event, List<FormFieldView> fields) {
     fields = List.copyOf(fields);
   }
 
-  /** Absent period ends and place are null. */
-  public record Event(String name, LocalDate startDate, LocalDate endDate, String place) {}
+  /**
+   * Absent period ends and place are null. {@code dates} lists the days of an event on days apart
+   * (#1324), null otherwise.
+   */
+  public record Event(
+      String name, LocalDate startDate, LocalDate endDate, String place, List<LocalDate> dates) {
+
+    public Event(String name, LocalDate startDate, LocalDate endDate, String place) {
+      this(name, startDate, endDate, place, null);
+    }
+  }
 }

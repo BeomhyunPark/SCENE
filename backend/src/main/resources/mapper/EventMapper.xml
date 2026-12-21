@@ -11,14 +11,14 @@
 
   <select id="find" resultType="app.scene.event.lifecycle.EventRow">
     SELECT id, space_id, lifecycle_status, lifecycle_version, start_date, end_date, time_zone,
-           check_in_daily
+           check_in_daily, array_to_string(event_dates, ',') AS event_dates
     FROM events
     WHERE id = #{eventId} AND space_id = #{spaceId} AND deleted_at IS NULL
   </select>
 
   <select id="findForUpdate" resultType="app.scene.event.lifecycle.EventRow">
     SELECT id, space_id, lifecycle_status, lifecycle_version, start_date, end_date, time_zone,
-           check_in_daily
+           check_in_daily, array_to_string(event_dates, ',') AS event_dates
     FROM events
     WHERE id = #{eventId} AND space_id = #{spaceId} AND deleted_at IS NULL
     FOR UPDATE
@@ -32,16 +32,17 @@
 
   <insert id="save">
     INSERT INTO events (
-      id, space_id, name, lifecycle_status, lifecycle_version, start_date, end_date, place, event_type,
-      time_zone)
+      id, space_id, name, lifecycle_status, lifecycle_version, start_date, end_date, event_dates,
+      place, event_type, time_zone)
     VALUES (
-      #{id}, #{spaceId}, #{name}, 'DRAFT', 0, #{startDate}, #{endDate}, #{place}, #{eventType},
-      #{timeZone})
+      #{id}, #{spaceId}, #{name}, 'DRAFT', 0, #{startDate}, #{endDate},
+      CAST(#{eventDates,jdbcType=VARCHAR} AS date[]), #{place}, #{eventType}, #{timeZone})
   </insert>
 
   <update id="updateDetails">
     UPDATE events
-    SET name = #{name}, start_date = #{startDate}, end_date = #{endDate}, place = #{place},
+    SET name = #{name}, start_date = #{startDate}, end_date = #{endDate},
+        event_dates = CAST(#{eventDates,jdbcType=VARCHAR} AS date[]), place = #{place},
         time_zone = #{timeZone}
     WHERE id = #{eventId} AND space_id = #{spaceId}
   </update>

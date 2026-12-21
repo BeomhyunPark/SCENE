@@ -25,7 +25,13 @@ public record EventProfile(
     boolean checkInDaily,
     String cohortWord,
     String meetingWord,
-    String groupWord) {
+    String groupWord,
+    String eventDates) {
+
+  /** The event days (#1324). */
+  public EventDays days() {
+    return EventDays.of(startDate, endDate, eventDates);
+  }
 
   public ZoneId zone() {
     return EventZone.of(timeZone);

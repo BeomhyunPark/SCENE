@@ -14,6 +14,7 @@ public final class EventDetailsUpdate {
   private final String name;
   private final LocalDate startDate;
   private final LocalDate endDate;
+  private final String eventDates;
   private final String place;
   private final String timeZone;
 
@@ -23,6 +24,7 @@ public final class EventDetailsUpdate {
       String name,
       LocalDate startDate,
       LocalDate endDate,
+      String eventDates,
       String place,
       String timeZone) {
     this.spaceId = spaceId;
@@ -30,6 +32,7 @@ public final class EventDetailsUpdate {
     this.name = name;
     this.startDate = startDate;
     this.endDate = endDate;
+    this.eventDates = eventDates;
     this.place = place;
     this.timeZone = timeZone;
   }
@@ -40,9 +43,11 @@ public final class EventDetailsUpdate {
       String name,
       LocalDate startDate,
       LocalDate endDate,
+      String eventDates,
       String place,
       String timeZone) {
-    return new EventDetailsUpdate(spaceId, eventId, name, startDate, endDate, place, timeZone);
+    return new EventDetailsUpdate(
+        spaceId, eventId, name, startDate, endDate, eventDates, place, timeZone);
   }
 
   public UUID getSpaceId() {
@@ -63,6 +68,11 @@ public final class EventDetailsUpdate {
 
   public LocalDate getEndDate() {
     return endDate;
+  }
+
+  /** {@code events.event_dates} as {@code {2027-01-09,...}}, null for every day (#1324). */
+  public String getEventDates() {
+    return eventDates;
   }
 
   public String getPlace() {

@@ -16,6 +16,7 @@ import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.form.MealSlots;
 import app.scene.event.lifecycle.EventAccessGate;
+import app.scene.event.lifecycle.EventDays;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
@@ -44,7 +45,6 @@ import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -154,7 +154,7 @@ public class ScheduleService {
   private Board board(UUID actorId, UUID eventId, boolean withTeams) {
     UUID spaceId = openForRead(actorId, eventId);
     EventProfile profile = profile(eventId);
-    int dayCount = ScheduleViews.dayCount(profile.startDate(), profile.endDate());
+    int dayCount = ScheduleViews.dayCount(profile.days());
     List<ScheduleItemRow> rows = schedule.items(spaceId, eventId);
     Map<UUID, List<UUID>> itemTeams =
         withTeams ? teamSchedule.itemTeams(spaceId, eventId) : Map.of();
@@ -171,7 +171,7 @@ public class ScheduleService {
       items.add(
           operatorItem(
               row,
-              profile.startDate(),
+              profile.days(),
               dayCount,
               profile.zone(),
               previous,
@@ -193,7 +193,7 @@ public class ScheduleService {
         profile.startDate(),
         profile.endDate(),
         profile.zone().getId(),
-        ScheduleViews.days(profile.startDate(), profile.endDate()),
+        ScheduleViews.days(profile.days()),
         items,
         publication,
         slots(setupDays, rows));
@@ -204,10 +204,10 @@ public class ScheduleService {
   public Published published(UUID actorId, UUID eventId) {
     UUID spaceId = openForRead(actorId, eventId);
     EventProfile profile = profile(eventId);
-    LocalDate start = profile.startDate();
+    EventDays start = profile.days();
     ZoneId zone = profile.zone();
     Instant now = now();
-    List<ScheduleViews.Day> days = ScheduleViews.days(start, profile.endDate());
+    List<ScheduleViews.Day> days = ScheduleViews.days(start);
     Optional<LatestPublication> latest = schedule.latestPublication(spaceId, eventId);
     if (latest.isEmpty()) {
       return new Published(
@@ -398,7 +398,7 @@ public class ScheduleService {
               ErrorCode.INVALID_STATE_TRANSITION, Map.of("eventStatus", event.lifecycleStatus()));
     }
     EventProfile profile = profile(eventId);
-    List<ScheduleViews.Day> days = ScheduleViews.days(profile.startDate(), profile.endDate());
+    List<ScheduleViews.Day> days = ScheduleViews.days(profile.days());
     if (days.isEmpty()) {
       throw new SceneException(ErrorCode.CONFLICT, Map.of("reason", "EVENT_PERIOD_REQUIRED"));
     }
@@ -542,7 +542,7 @@ public class ScheduleService {
     OperatorItem item =
         operatorItem(
             row,
-            locked.startDate(),
+            locked.days(),
             locked.dayCount(),
             locked.zone(),
             snapshot,
@@ -855,9 +855,9 @@ public class ScheduleService {
       throw new SceneException(ErrorCode.AUTHENTICATION_REQUIRED);
     }
     Instant now = now();
-    LocalDate start = row.startDate();
+    EventDays start = row.days();
     ZoneId zone = row.zone();
-    List<ScheduleViews.Day> days = ScheduleViews.days(start, row.endDate());
+    List<ScheduleViews.Day> days = ScheduleViews.days(start);
     if (!viewer.active()) {
       return new ParticipantSchedule(
           ParticipantSchedule.NOT_ELIGIBLE, null, zone.getId(), now, days, List.of(), List.of());
@@ -997,7 +997,7 @@ public class ScheduleService {
 
   private OperatorItem operatorItem(
       ScheduleItemRow row,
-      LocalDate start,
+      EventDays start,
       int dayCount,
       ZoneId zone,
       ScheduleSnapshot snapshot,
@@ -1051,7 +1051,7 @@ public class ScheduleService {
       UUID team,
       UUID spaceId,
       UUID eventId) {
-    LocalDate start = profile.startDate();
+    EventDays start = profile.days();
     ZoneId zone = profile.zone();
     JsonNode everyone = json.readTree("[{\"type\":\"ALL\"}]");
     List<OperatorItem> items = new ArrayList<>();
@@ -1088,10 +1088,10 @@ public class ScheduleService {
     return new Board(
         profile.lifecycleStatus(),
         schedule.boardVersion(spaceId, eventId),
-        start,
+        profile.startDate(),
         profile.endDate(),
         zone.getId(),
-        ScheduleViews.days(start, profile.endDate()),
+        ScheduleViews.days(start),
         items,
         new Publication(null, null, null, false, new PendingChanges(0, 0, 0)),
         List.of());
@@ -1121,7 +1121,7 @@ public class ScheduleService {
         snapshotOf(schedule.latestPublication(locked.spaceId(), locked.eventId()));
     return operatorItem(
         row,
-        locked.startDate(),
+        locked.days(),
         locked.dayCount(),
         locked.zone(),
         snapshot,
@@ -1162,8 +1162,7 @@ public class ScheduleService {
   // ---------------------------------------------------------------- access and rules
 
   /** The locked event: its state is writable and its period is read under the lock. */
-  private record Locked(
-      UUID spaceId, UUID eventId, LocalDate startDate, int dayCount, ZoneId zone) {}
+  private record Locked(UUID spaceId, UUID eventId, EventDays days, int dayCount, ZoneId zone) {}
 
   private Locked lockWritable(UUID spaceId, UUID eventId) {
     EventRow event = events.getForUpdate(spaceId, eventId);
@@ -1177,11 +1176,7 @@ public class ScheduleService {
     }
     EventProfile profile = profile(eventId);
     return new Locked(
-        spaceId,
-        eventId,
-        profile.startDate(),
-        ScheduleViews.dayCount(profile.startDate(), profile.endDate()),
-        profile.zone());
+        spaceId, eventId, profile.days(), ScheduleViews.dayCount(profile.days()), profile.zone());
   }
 
   private static void requirePeriod(Locked locked) {

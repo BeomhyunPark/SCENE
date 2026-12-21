@@ -11,6 +11,7 @@ import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.form.param.FieldValues;
 import app.scene.event.lifecycle.EventAccessGate;
+import app.scene.event.lifecycle.EventDays;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
@@ -21,7 +22,6 @@ import app.scene.event.schedule.ScheduleSlotFill;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
@@ -584,12 +584,14 @@ public class OperatorFormService {
         events
             .findProfile(eventId)
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
-    LocalDate start = profile.startDate();
-    LocalDate end = profile.endDate();
-    if (start == null || end == null || FormSetup.days(start, end) > FormSetup.DAYS_MAX) {
+    EventDays days = profile.days();
+    if (profile.startDate() == null
+        || profile.endDate() == null
+        || days.count() < 1
+        || days.count() > FormSetup.DAYS_MAX) {
       throw FieldRules.invalid("eventPeriod");
     }
-    saveSetup(spaceId, eventId, formId, actorId, body, start, end);
+    saveSetup(spaceId, eventId, formId, actorId, body, days);
     return detail(spaceId, eventId, formId);
   }
 
@@ -601,8 +603,7 @@ public class OperatorFormService {
    * the new day count ({@link FormSetup#fitSchedule}); the questions, their date options, and the
    * schedule's meal and worship items follow as on a setup save (DEC-070 §2, DEC-090).
    */
-  public void followPeriod(
-      UUID spaceId, UUID eventId, UUID actorId, LocalDate start, LocalDate end) {
+  public void followPeriod(UUID spaceId, UUID eventId, UUID actorId, EventDays days) {
     FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
     if (form == null || form.setup() == null) {
       return;
@@ -611,8 +612,8 @@ public class OperatorFormService {
       throw new IllegalStateException("period change reached a locked form");
     }
     JsonNode stored = json.readTree(form.setup());
-    ObjectNode body = FormSetup.fitSchedule(stored, FormSetup.days(start, end));
-    saveSetup(spaceId, eventId, form.id(), actorId, body, start, end);
+    ObjectNode body = FormSetup.fitSchedule(stored, days.count());
+    saveSetup(spaceId, eventId, form.id(), actorId, body, days);
   }
 
   /**
@@ -665,21 +666,14 @@ public class OperatorFormService {
    * The generated questions say the event's new 집회 word (#1302), in the caller's transaction. Only
    * wording moves, as on a date shift: the form may hold applications.
    */
-  public void followWords(
-      UUID spaceId, UUID eventId, UUID actorId, LocalDate start, LocalDate end) {
+  public void followWords(UUID spaceId, UUID eventId, UUID actorId, EventDays days) {
     FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
-    if (form == null || form.setup() == null || start == null || end == null) {
+    if (form == null || form.setup() == null || days.isEmpty() || days.end() == null) {
       return;
     }
     JsonNode stored = json.readTree(form.setup());
     saveSetup(
-        spaceId,
-        eventId,
-        form.id(),
-        actorId,
-        FormSetup.fitSchedule(stored, FormSetup.days(start, end)),
-        start,
-        end);
+        spaceId, eventId, form.id(), actorId, FormSetup.fitSchedule(stored, days.count()), days);
   }
 
   /**
@@ -690,36 +684,28 @@ public class OperatorFormService {
    * lock is not touched; only the dated wording, the date and time ranges and {@code generatedFor}
    * follow the new dates. A form without a setup, or no form, is left alone.
    */
-  public void followShift(
-      UUID spaceId, UUID eventId, UUID actorId, LocalDate start, LocalDate end) {
+  public void followShift(UUID spaceId, UUID eventId, UUID actorId, EventDays days) {
     FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
     if (form == null || form.setup() == null) {
       return;
     }
     JsonNode stored = json.readTree(form.setup());
-    int days = FormSetup.days(start, end);
-    if (stored.path("schedule").size() != days) {
+    if (stored.path("schedule").size() != days.count()) {
       throw new IllegalStateException("date shift changed the day count");
     }
     saveSetup(
-        spaceId, eventId, form.id(), actorId, FormSetup.fitSchedule(stored, days), start, end);
+        spaceId, eventId, form.id(), actorId, FormSetup.fitSchedule(stored, days.count()), days);
   }
 
   private void saveSetup(
-      UUID spaceId,
-      UUID eventId,
-      UUID formId,
-      UUID actorId,
-      JsonNode body,
-      LocalDate start,
-      LocalDate end) {
+      UUID spaceId, UUID eventId, UUID formId, UUID actorId, JsonNode body, EventDays days) {
     String storedSetup = forms.find(spaceId, eventId, formId).map(FormRow::setup).orElse(null);
     JsonNode stored = storedSetup == null ? null : json.readTree(storedSetup);
     FormSetup.Mode storedMode = stored == null ? null : MealSlots.mode(stored);
     FormSetup setup =
         FormSetup.parse(
             body,
-            FormSetup.days(start, end),
+            days.count(),
             storedMode == null ? FormSetup.Mode.RANGE : storedMode,
             FormSetup.partialByTime(stored),
             FormSetup.noLodging(stored),
@@ -743,7 +729,7 @@ public class OperatorFormService {
     String meeting = events.findWords(spaceId, eventId).meeting().word;
     FormSetupPlan plan =
         FormSetupPlan.of(
-            current, FormPreset.generate(setup, start, end, wording, meeting, idOf), locked, idOf);
+            current, FormPreset.generate(setup, days, wording, meeting, idOf), locked, idOf);
     if (plan.fields().size() > FieldRules.FIELDS_MAX) {
       throw FieldRules.invalid("fields");
     }
@@ -785,8 +771,7 @@ public class OperatorFormService {
         throw new IllegalStateException("field position was not stored");
       }
     }
-    if (forms.updateSetup(
-            spaceId, eventId, formId, json.writeValueAsString(setup.toJson(start, end)))
+    if (forms.updateSetup(spaceId, eventId, formId, json.writeValueAsString(setup.toJson(days)))
         != 1) {
       throw new IllegalStateException("form setup was not stored");
     }

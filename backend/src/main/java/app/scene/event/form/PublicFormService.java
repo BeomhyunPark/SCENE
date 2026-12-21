@@ -85,7 +85,11 @@ public class PublicFormService {
             .map(
                 profile ->
                     new PublicForm.Event(
-                        profile.name(), profile.startDate(), profile.endDate(), profile.place()))
+                        profile.name(),
+                        profile.startDate(),
+                        profile.endDate(),
+                        profile.place(),
+                        profile.days().apartDates()))
             .orElse(new PublicForm.Event(location.name(), null, location.endDate(), null));
     return new PublicForm(form.id(), event, fields);
   }

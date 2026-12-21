@@ -3,6 +3,7 @@ package app.scene.event.task.suggest;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.web.PageRequest;
+import app.scene.event.lifecycle.EventDays;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.notice.polish.AiDailyCalls;
@@ -130,7 +131,7 @@ public class TaskSuggest {
     TaskSuggestModel.Request request =
         new TaskSuggestModel.Request(
             typeWord(event.eventType()),
-            period(event.startDate(), event.endDate()),
+            period(event.days()),
             timing(event.startDate(), event.endDate(), today),
             event.place() == null ? "" : mask.mask(event.place().strip()),
             existing.stream().map(title -> mask.mask(title.strip())).toList(),
@@ -170,6 +171,14 @@ public class TaskSuggest {
   /** The event kind as a Korean word; also used by {@link ChecklistSuggest} and "다음 할 일". */
   public static String typeWord(String eventType) {
     return TYPES.getOrDefault(eventType, "미정");
+  }
+
+  /** {@link #period(LocalDate, LocalDate)}; on days apart the day count and "띄엄띄엄" (#1324). */
+  public static String period(EventDays days) {
+    if (days.apart()) {
+      return days.count() + "일간 (날짜가 띄엄띄엄)";
+    }
+    return period(days.start(), days.end());
   }
 
   public static String period(LocalDate start, LocalDate end) {

@@ -24,6 +24,7 @@ import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
 import app.scene.event.form.MealSlots;
 import app.scene.event.lifecycle.EventAccessGate;
+import app.scene.event.lifecycle.EventDays;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
 import java.time.LocalDate;
@@ -277,9 +278,9 @@ public class ApplicationSummaryService {
    */
   private static Lodging lodging(
       JsonNode setup, Answers answers, Map<String, List<Applicant>> byAttendance) {
-    LocalDate start = start(setup);
+    EventDays period = MealSlots.period(setup);
     int count = MealSlots.nightCount(setup);
-    if (start == null || count == 0) {
+    if (period.isEmpty() || count == 0) {
       return null;
     }
     Question labels = answers.any("LODGING");
@@ -302,8 +303,12 @@ public class ApplicationSummaryService {
     }
     List<Night> nights = new ArrayList<>();
     for (int night = 1; night <= count; night++) {
+      if (!period.nightAfter(night)) {
+        // #1324: on days apart nobody sleeps at the event before a gap.
+        continue;
+      }
       String id = "opt_n" + night;
-      LocalDate date = start.plusDays(night - 1L);
+      LocalDate date = period.date(night);
       String label = labels == null ? null : labels.label(id);
       nights.add(
           new Night(
