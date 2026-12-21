@@ -135,6 +135,9 @@ export const eventHandlers = [
     if ("timeZone" in body && !isTimeZoneId(body.timeZone)) {
       return problem(400, "VALIDATION_FAILED", { errors: [{ field: "timeZone" }] });
     }
+    if ("checkInDaily" in body && typeof body.checkInDaily !== "boolean") {
+      return problem(400, "VALIDATION_FAILED", { errors: [{ field: "checkInDaily" }] });
+    }
     const event = {
       eventId: crypto.randomUUID(),
       spaceId: String(params.spaceId),
@@ -146,6 +149,7 @@ export const eventHandlers = [
       place: stringOrNull(body.place),
       eventType: isEventType(body.eventType) ? body.eventType : null,
       timeZone: isTimeZoneId(body.timeZone) ? body.timeZone : "Asia/Seoul",
+      checkInDaily: body.checkInDaily === true,
     };
     addEvent(event);
     // A new event starts with only 준비 업무 on (DEC-127, #1186); the type only suggests.
@@ -278,7 +282,7 @@ export const eventHandlers = [
     if (!perms.effective.includes("EVENT_UPDATE")) return problem(403, "FORBIDDEN");
     const fieldError = (field: string) => problem(400, "VALIDATION_FAILED", { errors: [{ field }] });
     if (!isRecord(body) || Object.keys(body).length === 0) return fieldError("name");
-    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "place", "timeZone", "confirmCheckInReset"].includes(key));
+    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "place", "timeZone", "checkInDaily", "confirmCheckInReset"].includes(key));
     if (unknown) return fieldError(unknown);
     if ("confirmCheckInReset" in body && body.confirmCheckInReset !== null && typeof body.confirmCheckInReset !== "boolean") {
       return fieldError("confirmCheckInReset");
@@ -296,6 +300,7 @@ export const eventHandlers = [
       return fieldError("place");
     }
     if ("timeZone" in body && !isTimeZoneId(body.timeZone)) return fieldError("timeZone");
+    if ("checkInDaily" in body && typeof body.checkInDaily !== "boolean") return fieldError("checkInDaily");
     const timeZone = isTimeZoneId(body.timeZone) ? body.timeZone : eventZoneOf(event.eventId);
     const zoneChanged = timeZone !== eventZoneOf(event.eventId);
     const periodChanged = startDate !== event.startDate || endDate !== event.endDate;
@@ -318,6 +323,7 @@ export const eventHandlers = [
     event.startDate = startDate;
     event.endDate = endDate;
     event.timeZone = timeZone;
+    if (typeof body.checkInDaily === "boolean") event.checkInDaily = body.checkInDaily;
     if (returning) {
       setLifecycle(event.eventId, "DRAFT", event.lifecycleVersion + 1);
       cancelAllCheckIns(event.eventId, operator.userId, "행사 날짜 변경");
@@ -390,6 +396,7 @@ function toDetail(event: StoredEvent) {
     spaceName: spaceNameOf(event.spaceId),
     features: featuresOf(event.eventId),
     timeZone: eventZoneOf(event.eventId),
+    checkInDaily: Boolean(event.checkInDaily),
   };
 }
 

@@ -1,5 +1,6 @@
 import type { CheckInSummary, RosterArrival, RosterItem } from "../api/checkIns";
-import type { EventType } from "../api/events";
+import type { EventDetail, EventType } from "../api/events";
+import { enabledFeatures } from "../api/eventFeatures";
 
 /**
  * 현장 운영 says one of three words for a person (user decision 2026-11-26, DEC-089 Follow-up 현장 운영):
@@ -18,6 +19,25 @@ export type DeskMode = "arrival" | "departure";
  */
 export function asksPickup(type: EventType | null | undefined): boolean {
   return type === "BIBLE_SCHOOL" || type === "CAMP";
+}
+
+/**
+ * 날마다 도착·귀가 (#1305): a 성경학교 starts with one arrival and one 귀가 a day, since children come in the
+ * morning and go home in the afternoon. Only the first value: the event keeps what it was made with, and
+ * 행사 설정 changes it. The server never reads the type for it (DEC-003).
+ */
+export function startsDaily(type: EventType | null | undefined): boolean {
+  return type === "BIBLE_SCHOOL";
+}
+
+/**
+ * The 도착·귀가 choice shows on a 현장 운영 event of two days or more. A 수련회 and an event without a type
+ * keep one record for the whole event and never see it, unless it was already set to 날마다.
+ */
+export function showsCheckInChoice(event: EventDetail): boolean {
+  if (!enabledFeatures(event).has("checkin")) return false;
+  if (!event.startDate || !event.endDate || event.startDate === event.endDate) return false;
+  return Boolean(event.checkInDaily) || (event.eventType !== null && event.eventType !== "RETREAT");
 }
 
 export function fieldState(item: RosterItem): FieldState {

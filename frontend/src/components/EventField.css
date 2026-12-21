@@ -42,6 +42,13 @@
   font: var(--scene-body-s);
 }
 
+.event-field__day {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+  font-weight: 700;
+}
+
 /* "확인 14:50": 11px bold, brand-subtle pill, text-brand. A button, so the hit area is padded out. */
 .event-field__read {
   flex: none;

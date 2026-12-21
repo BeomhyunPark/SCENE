@@ -280,7 +280,15 @@ export function readSummary(eventId: string, actorId: string) {
       ).length,
       due: 0,
     },
+    // 날마다 (#1305): today in the event zone; the mock keeps one record per person.
+    day: event.checkInDaily ? seoulDay() : null,
   };
+}
+
+function seoulDay(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(
+    new Date(),
+  );
 }
 
 export function readRoster(eventId: string, actorId: string, url: URL) {

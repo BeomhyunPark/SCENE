@@ -71,6 +71,8 @@ export type CheckInSummary = {
   arrival: SummaryArrival | null;
   /** Zeros from an older server. */
   departure: SummaryDeparture;
+  /** 날마다 도착·귀가 (#1305): "2027-07-21", today in the event zone, when every count is that day's; null otherwise. */
+  day?: string | null;
 };
 
 export type RosterCheckIn = {
@@ -469,6 +471,7 @@ function parseSummary(value: unknown): CheckInSummary {
     notCheckedIn: value.notCheckedIn,
     arrival: value.arrival === null || value.arrival === undefined ? null : parseSummaryArrival(value.arrival),
     departure: parseSummaryDeparture(value.departure),
+    ...(typeof value.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.day) ? { day: value.day } : {}),
   };
 }
 
