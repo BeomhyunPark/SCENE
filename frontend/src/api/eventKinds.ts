@@ -51,6 +51,8 @@ export type FormStart = {
   columns?: readonly SetupColumn[];
   /** What a new setup calls its two units of 소속 (#1320). Missing is 중그룹 and 셀. */
   units?: readonly [string, string];
+  /** A new setup's 소속 list ends with 새가족 (#1320). Missing is true; children's events have none. */
+  newcomer?: boolean;
 };
 
 export type EventKind = {
@@ -95,7 +97,7 @@ const KINDS: Record<EventType, EventKind> = {
   },
   CAMP: {
     features: ["groups", "rooms", "meals", "checkin", "fees"],
-    form: { gender: true, partial: true, lodging: "WITH_ROOMS", transport: "BUS_WITH_RIDES", days: "STAY", roles: true },
+    form: { gender: true, partial: true, lodging: "WITH_ROOMS", transport: "BUS_WITH_RIDES", days: "STAY", roles: true, newcomer: false },
     place: "CAMP",
     bundles: ["GUARDIAN", "CHILD"],
     teams: ["진행팀", "찬양팀", "방송팀", "식사팀", "안전팀", "차량팀"],
@@ -118,6 +120,7 @@ const KINDS: Record<EventType, EventKind> = {
         { key: "lunch", label: null, kind: "LUNCH", start: "12:00" },
       ],
       units: ["반", "조"],
+      newcomer: false,
     },
     place: "NEUTRAL",
     bundles: ["GUARDIAN", "CHILD"],

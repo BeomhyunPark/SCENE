@@ -92,11 +92,16 @@ export type AskedFilters = { middleGroup: boolean; cell: boolean; newcomer: bool
  */
 export function askedFilters(
   type: EventType | null | undefined,
-  setup: Pick<FormSetup, "middleGroup" | "cell" | "middleGroupWord" | "cellWord"> | null | undefined,
+  setup: Pick<FormSetup, "middleGroup" | "cell" | "middleGroupWord" | "cellWord" | "newcomerOption"> | null | undefined,
 ): AskedFilters {
   const words = unitWords(setup);
   if (!type || type === "RETREAT" || !setup) return { middleGroup: true, cell: true, newcomer: true, words };
-  return { middleGroup: setup.middleGroup, cell: setup.cell, newcomer: setup.middleGroup || setup.cell, words };
+  return {
+    middleGroup: setup.middleGroup,
+    cell: setup.cell,
+    newcomer: (setup.middleGroup || setup.cell) && setup.newcomerOption !== false,
+    words,
+  };
 }
 
 /** Options present in the data, with "응답 없음" last when someone has no answer. 또래 sorts by birth year (cohort.ts). */

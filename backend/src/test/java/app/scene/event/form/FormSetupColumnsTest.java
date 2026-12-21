@@ -94,7 +94,8 @@ class FormSetupColumnsTest {
             key -> ids.computeIfAbsent(key, missing -> UUID.randomUUID()));
     FormPreset.Question middle = find(questions, "MIDDLE_GROUP");
     assertThat(middle.label()).isEqualTo("목장");
-    assertThat(middle.description()).startsWith("소속 목장을 골라 주세요. 아직 목장이 없는");
+    assertThat(middle.description()).isEqualTo("소속 목장을 골라 주세요. 아직 목장이 없으면 '새가족'을 골라 주세요.");
+    assertThat(middle.config().get("options").get(1).get("label").asString()).isEqualTo("새가족");
     FormPreset.Question cell = find(questions, "CELL");
     assertThat(cell.label()).isEqualTo("순");
     assertThat(cell.description()).isEqualTo("소속 순이 있으면 적어 주세요.");
@@ -108,6 +109,42 @@ class FormSetupColumnsTest {
     assertThat(meals.get(0).get("hidden").booleanValue()).isFalse();
     assertThat(meals.get(1).get("hidden").booleanValue()).isTrue();
     assertThat(meals.get(2).get("hidden").booleanValue()).isTrue();
+  }
+
+  @Test
+  void theNewcomerOptionCanBeTurnedOffAndIsOnForASetupWithoutTheKey() {
+    ObjectNode body = body(usualDay());
+    body.put("middleGroup", true);
+    body.put("cell", true);
+    body.putArray("middleGroups").add("1반");
+    body.putArray("cells").add("믿음");
+    assertThat(parse(body, 1).newcomerOption()).isTrue();
+    assertThat(parse(body, 1).toJson(FRIDAY, FRIDAY).has("newcomerOption")).isFalse();
+
+    body.put("newcomerOption", false);
+    FormSetup setup = parse(body, 1);
+    assertThat(setup.toJson(FRIDAY, FRIDAY).get("newcomerOption").booleanValue()).isFalse();
+    List<FormPreset.Question> questions =
+        FormPreset.generate(
+            setup,
+            FRIDAY,
+            FRIDAY,
+            PresetWording.RETREAT,
+            key -> ids.computeIfAbsent(key, missing -> UUID.randomUUID()));
+    FormPreset.Question middle = find(questions, "MIDDLE_GROUP");
+    assertThat(labels(middle)).containsExactly("1반");
+    assertThat(middle.description()).isEqualTo("소속 중그룹을 골라 주세요.");
+    body.put("middleGroup", false);
+    FormPreset.Question cell =
+        find(
+            FormPreset.generate(
+                parse(body, 1),
+                FRIDAY,
+                FRIDAY,
+                PresetWording.RETREAT,
+                key -> ids.computeIfAbsent(key, missing -> UUID.randomUUID())),
+            "CELL");
+    assertThat(labels(cell)).containsExactly("믿음");
   }
 
   @Test

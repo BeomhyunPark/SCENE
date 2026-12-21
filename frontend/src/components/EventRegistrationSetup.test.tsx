@@ -618,7 +618,7 @@ describe("event registration setup", () => {
     expect(await screen.findByText(/신청을 받은 뒤에는 조건을 바꿀 수 없어요/)).toBeInTheDocument();
   });
 
-  it("lists middle groups as a dropdown with 새가족 (등반X) and hides the cell for a newcomer", async () => {
+  it("lists middle groups as a dropdown with 새가족 and hides the cell for a newcomer", async () => {
     await login({ userId: localUsers[0].userId });
     const retreat = await createEvent(localSpace.spaceId, {
       name: "새가족 수련회",
@@ -636,6 +636,10 @@ describe("event registration setup", () => {
     expect(screen.getByRole("textbox", { name: "단위 이름" })).toHaveValue("중그룹");
     fireEvent.click(screen.getByRole("button", { name: "+ 아래 단위" }));
     expect(screen.getAllByRole("textbox", { name: "단위 이름" }).map((input) => (input as HTMLInputElement).value)).toEqual(["중그룹", "셀"]);
+    // Each unit is typed until the operator lists names to choose from (#1320).
+    expect(screen.queryByRole("textbox", { name: /목록/ })).not.toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "중그룹 받는 방식" })).getByRole("radio", { name: "목록에서 고르기" }));
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "셀 받는 방식" })).getByRole("radio", { name: "목록에서 고르기" }));
     // Each list shows its own example (#526).
     expect(screen.getByRole("textbox", { name: /중그룹 목록/ })).toHaveAttribute(
       "placeholder",
@@ -646,6 +650,7 @@ describe("event registration setup", () => {
       "한 줄에 하나씩 적어 주세요\n예) 1셀\n2셀",
     );
     fireEvent.change(screen.getByRole("textbox", { name: /중그룹 목록/ }), { target: { value: "1중그룹\n2중그룹\n" } });
+    expect(screen.getByRole("checkbox", { name: /목록 끝에 '새가족' 붙이기/ })).toBeChecked();
     expect(screen.getByText(/새가족으로 분류하고 셀은 묻지 않아요/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "질문 만들기" }));
 
@@ -656,7 +661,7 @@ describe("event registration setup", () => {
     expect(sent.at(-1)?.body).not.toHaveProperty("newcomer");
     const preview = within(screen.getByRole("region", { name: "참가자 화면 미리보기" }));
     const middle = await preview.findByRole("combobox", { name: /중그룹/ });
-    expect(optionLabels(middle)).toContain("새가족 (등반X)");
+    expect(optionLabels(middle)).toContain("새가족");
     // The cell is asked only after a listed middle group.
     expect(preview.queryByRole("textbox", { name: /^셀/ })).not.toBeInTheDocument();
     chooseOptionByLabel(middle, "1중그룹");
@@ -708,6 +713,10 @@ describe("event registration setup", () => {
     // 성경학교: 소속 is called 반.
     fireEvent.click(await screen.findByRole("checkbox", { name: "소속" }));
     expect(screen.getByRole("textbox", { name: "단위 이름" })).toHaveValue("반");
+    fireEvent.click(screen.getByRole("radio", { name: "목록에서 고르기" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /반 목록/ }), { target: { value: "사랑반\n기쁨반" } });
+    // A children's event has no 새가족 at the end of the list.
+    expect(screen.getByRole("checkbox", { name: /목록 끝에 '새가족' 붙이기/ })).not.toBeChecked();
 
     // A column of its own: 간식, a meal at 15:00.
     fireEvent.click(screen.getByRole("button", { name: "칸 추가" }));
@@ -735,6 +744,7 @@ describe("event registration setup", () => {
       middleGroupWord: string;
     };
     expect(body.middleGroupWord).toBe("반");
+    expect(body).toMatchObject({ middleGroups: ["사랑반", "기쁨반"], newcomerOption: false });
     expect(body.columns.map((column) => [column.label, column.kind])).toEqual([
       ["도시락", "LUNCH"],
       ["간식", "MEAL"],

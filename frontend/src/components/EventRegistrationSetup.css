@@ -908,3 +908,11 @@ span.registration-setup__open {
   gap: 8px;
   margin-left: auto;
 }
+
+.setup-card__unit-newcomer {
+  margin-top: 12px;
+}
+
+.setup-card__unit-way {
+  margin-top: 8px;
+}

@@ -87,7 +87,7 @@ public final class FormPreset {
 
   public static final String ROLE_STAFF = "opt_staff";
 
-  static final String NEWCOMER_LABEL = "새가족 (등반X)";
+  static final String NEWCOMER_LABEL = "새가족";
 
   private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
   private static final String[] WEEKDAYS = {"월", "화", "수", "목", "금", "토", "일"};
@@ -356,6 +356,7 @@ public final class FormPreset {
    */
   private static void affiliation(List<Question> out, FormSetup setup, Function<String, UUID> ids) {
     boolean middleChoice = setup.middleGroup() && !setup.middleGroups().isEmpty();
+    boolean newcomer = setup.newcomerOption();
     boolean cellChoice = setup.cell() && !setup.cells().isEmpty();
     // What the event calls its units (#1320): 중그룹·셀 unless the operator named them.
     String middle = setup.middleGroupName();
@@ -368,18 +369,17 @@ public final class FormPreset {
         middleIds.add(id);
         options.add(option(id, name, null, false, null));
       }
-      options.add(option(NEWCOMER, NEWCOMER_LABEL, null, false, null));
+      String description = "소속 " + EventWords.josa(middle, "을") + " 골라 주세요.";
+      if (newcomer) {
+        options.add(option(NEWCOMER, NEWCOMER_LABEL, null, false, null));
+        description +=
+            " 아직 " + EventWords.josa(middle, "이") + " 없으면 '" + NEWCOMER_LABEL + "'을 골라 주세요.";
+      }
       out.add(
           new Question(
               "MIDDLE_GROUP",
               middle,
-              "소속 "
-                  + EventWords.josa(middle, "을")
-                  + " 골라 주세요. 아직 "
-                  + EventWords.josa(middle, "이")
-                  + " 없는 새가족은 '"
-                  + NEWCOMER_LABEL
-                  + "'을 골라 주세요.",
+              description,
               AnswerType.DROPDOWN,
               true,
               dropdown(options),
@@ -406,10 +406,10 @@ public final class FormPreset {
         options.add(option(listOptionId("cell", name), name, null, false, null));
       }
       String description = "소속 " + EventWords.josa(cell, "을") + " 골라 주세요.";
-      if (!middleChoice) {
+      if (!middleChoice && newcomer) {
         options.add(option(NEWCOMER, NEWCOMER_LABEL, null, false, null));
         description +=
-            " 아직 " + EventWords.josa(cell, "이") + " 없는 새가족은 '" + NEWCOMER_LABEL + "'을 골라 주세요.";
+            " 아직 " + EventWords.josa(cell, "이") + " 없으면 '" + NEWCOMER_LABEL + "'을 골라 주세요.";
       }
       out.add(
           new Question(

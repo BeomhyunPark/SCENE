@@ -81,9 +81,9 @@ const longText = (): FieldConfig => ({ maxLength: 1000, placeholder: null });
 /** The one option of NO_LODGING. */
 export const NO_LODGING_OPTION = "opt_no_lodging";
 
-/** Option id of the 새가족 (등반X) option (DEC-070 Follow-up 2026-11-17). */
+/** Option id of the 새가족 option (DEC-070 Follow-up 2026-11-17). */
 export const NEWCOMER_OPTION = "opt_newcomer";
-const NEWCOMER_LABEL = "새가족 (등반X)";
+const NEWCOMER_LABEL = "새가족";
 
 /**
  * A listed name's option id. The server hashes with SHA-256; the mock uses FNV-1a, which is enough
@@ -118,13 +118,19 @@ function affiliation(
   const middleNames = setup.middleGroup ? cleanNames(setup.middleGroups) : [];
   const cellNames = setup.cell ? cleanNames(setup.cells) : [];
   const middleIds = middleNames.map((name) => listOptionId("mg", name));
+  // #1320: 새가족 is a choice of the setup; a setup saved before it always offered one.
+  const newcomer = setup.newcomerOption !== false;
   if (middleNames.length > 0) {
     const options = middleNames.map((name, index) => option(middleIds[index], name));
-    options.push(option(NEWCOMER_OPTION, NEWCOMER_LABEL));
+    let description = `소속 ${josa(middle, "을")} 골라 주세요.`;
+    if (newcomer) {
+      options.push(option(NEWCOMER_OPTION, NEWCOMER_LABEL));
+      description += ` 아직 ${josa(middle, "이")} 없으면 '${NEWCOMER_LABEL}'을 골라 주세요.`;
+    }
     add(
       "MIDDLE_GROUP",
       middle,
-      `소속 ${josa(middle, "을")} 골라 주세요. 아직 ${josa(middle, "이")} 없는 새가족은 '${NEWCOMER_LABEL}'을 골라 주세요.`,
+      description,
       "DROPDOWN",
       true,
       { options },
@@ -138,9 +144,9 @@ function affiliation(
   if (cellNames.length > 0) {
     const options = cellNames.map((name) => option(listOptionId("cell", name), name));
     let description = `소속 ${josa(cell, "을")} 골라 주세요.`;
-    if (middleIds.length === 0) {
+    if (middleIds.length === 0 && newcomer) {
       options.push(option(NEWCOMER_OPTION, NEWCOMER_LABEL));
-      description += ` 아직 ${josa(cell, "이")} 없는 새가족은 '${NEWCOMER_LABEL}'을 골라 주세요.`;
+      description += ` 아직 ${josa(cell, "이")} 없으면 '${NEWCOMER_LABEL}'을 골라 주세요.`;
     }
     add("CELL", cell, description, "DROPDOWN", true, { options }, whenListed);
   } else {

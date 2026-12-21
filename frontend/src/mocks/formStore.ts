@@ -660,6 +660,7 @@ function readSetup(body: unknown, days: number): FormSetup | FormFailure {
   const word = (value: unknown) => value === undefined || value === null || (typeof value === "string" && value.trim().length <= 20);
   if (!word(body.middleGroupWord)) return invalid("middleGroupWord");
   if (!word(body.cellWord)) return invalid("cellWord");
+  if (body.newcomerOption !== undefined && typeof body.newcomerOption !== "boolean") return invalid("newcomerOption");
   const columns = body.columns === undefined || body.columns === null ? DEFAULT_COLUMNS : body.columns;
   const usualKinds: Record<string, string> = { breakfast: "BREAKFAST", lunch: "LUNCH", dinner: "DINNER", worship: "WORSHIP" };
   if (
@@ -701,6 +702,7 @@ function readSetup(body: unknown, days: number): FormSetup | FormFailure {
     ...(cleanText(body.middleGroupWord) ? { middleGroupWord: cleanText(body.middleGroupWord) } : {}),
     ...(cleanText(body.cellWord) ? { cellWord: cleanText(body.cellWord) } : {}),
     ...(usual ? {} : { columns: sorted }),
+    ...(body.newcomerOption === false ? { newcomerOption: false } : {}),
     attendance,
     schedule: (schedule as Record<string, boolean>[]).map((day) => Object.fromEntries(keys.map((key) => [key, day[key] === true]))),
     transport,

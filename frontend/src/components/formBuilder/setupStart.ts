@@ -82,5 +82,6 @@ export function initialSetup(saved: FormSetup | null, days: number, scope: Setup
     ...(start.roles ? { roles: true } : {}),
     ...(columns ? { columns: columns.map((column) => ({ ...column })) } : {}),
     ...(start.units ? { middleGroupWord: start.units[0], cellWord: start.units[1] } : {}),
+    ...(start.newcomer === false ? { newcomerOption: false } : {}),
   };
 }

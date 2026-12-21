@@ -151,7 +151,7 @@ export type FormSetup = {
   cell: boolean;
   /**
    * Names to choose from, one per entry (DEC-070 Follow-up 2026-11-17). With names the question is a
-   * dropdown and the first one also offers 새가족 (등반X); without, it stays a free answer. A setup
+   * dropdown and the first one may also offer 새가족; without, it stays a free answer. A setup
    * saved before the lists existed has none.
    */
   middleGroups: string[];
@@ -159,6 +159,11 @@ export type FormSetup = {
   /** What the event calls its two units of 소속 (#1320). Missing or null is 중그룹 and 셀. */
   middleGroupWord?: string | null;
   cellWord?: string | null;
+  /**
+   * The first 소속 list ends with 새가족 (#1320). Missing is true, as every setup was before; a
+   * church with its own 새가족 group, or a children's event, turns it off.
+   */
+  newcomerOption?: boolean;
   /** The day table's columns (#1320). Missing is the usual 아침·점심·저녁·집회. */
   columns?: SetupColumn[];
   /** `mode` is always in a response. A setup saved before DEC-074 reads as `SLOTS`. */
@@ -366,6 +371,7 @@ export function putSetup(eventId: string, formId: string, setup: FormSetup): Pro
     middleGroupWord: setup.middleGroupWord?.trim() || null,
     cellWord: setup.cellWord?.trim() || null,
     columns: setupColumns(setup),
+    newcomerOption: setup.newcomerOption !== false,
     attendance: setup.attendance,
     // Only the columns the setup has: a removed column's checks go with it.
     schedule: setup.schedule.map((day) => Object.fromEntries(setupColumns(setup).map((column) => [column.key, day[column.key] === true]))),

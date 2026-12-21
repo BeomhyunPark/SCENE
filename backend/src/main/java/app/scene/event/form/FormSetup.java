@@ -22,7 +22,8 @@ import tools.jackson.databind.node.ObjectNode;
  * questions. {@code schedule} has one entry per event day, in date order. {@code middleGroupWord}
  * and {@code cellWord} are what the event calls its two units of 소속 (#1320), null for 중그룹 and 셀.
  * {@code columns} are the slots a day can have (#1320), in time order: 아침·점심·저녁·집회 unless the
- * operator changed them.
+ * operator changed them. {@code newcomerOption} adds 새가족 to the first 소속 list (#1320); an event
+ * whose church lists its own 새가족 group, or a children's event, turns it off.
  */
 public record FormSetup(
     boolean gender,
@@ -44,14 +45,15 @@ public record FormSetup(
     boolean roles,
     String middleGroupWord,
     String cellWord,
-    List<Column> columns) {
+    List<Column> columns,
+    boolean newcomerOption) {
 
   /** Events longer than this cannot use the setup. Meals fit in one question's 50 options. */
   public static final int DAYS_MAX = 10;
 
   /**
-   * Most entries in the middle group or cell list. One more option, {@code 새가족 (등반X)}, may join
-   * them, and a question holds at most 50 options.
+   * Most entries in the middle group or cell list. One more option, {@code 새가족}, may join them, and
+   * a question holds at most 50 options.
    */
   public static final int LIST_MAX = 49;
 
@@ -129,7 +131,8 @@ public record FormSetup(
         roles,
         null,
         null,
-        DEFAULT_COLUMNS);
+        DEFAULT_COLUMNS,
+        true);
   }
 
   /** A setup without the {@code roles} switch (#1303): nobody is asked 구분. */
@@ -481,6 +484,7 @@ public record FormSetup(
         "middleGroupWord",
         "cellWord",
         "columns",
+        "newcomerOption",
         "generatedFor");
     JsonNode attendance = object(body.get("attendance"), "attendance");
     only(attendance, "attendance", "partial", "worshipOnly", "mode", "noLodging");
@@ -556,7 +560,9 @@ public record FormSetup(
         body.has("roles") ? flag(body, "roles", "roles") : fallbackRoles,
         word(body.get("middleGroupWord"), "middleGroupWord"),
         word(body.get("cellWord"), "cellWord"),
-        columns);
+        columns,
+        // A setup saved before #1320 always offered 새가족.
+        !body.has("newcomerOption") || flag(body, "newcomerOption", "newcomerOption"));
   }
 
   /**
@@ -599,6 +605,9 @@ public record FormSetup(
     }
     if (cellWord != null) {
       out.put("cellWord", cellWord);
+    }
+    if (!newcomerOption) {
+      out.put("newcomerOption", false);
     }
     if (!columns.equals(DEFAULT_COLUMNS)) {
       ArrayNode list = out.putArray("columns");

@@ -253,7 +253,16 @@ export function SetupCard({
             + 아래 단위
           </Button>
         ) : null}
-        {draft.middleGroup || draft.cell ? <p className="registration-setup__note">{sentenceLines(newcomerNote(draft))}</p> : null}
+        {listed(draft) ? (
+          <div className="setup-card__checks setup-card__unit-newcomer">
+            {check(
+              "목록 끝에 '새가족' 붙이기",
+              draft.newcomerOption !== false,
+              (newcomerOption) => change({ ...draft, newcomerOption }),
+              newcomerNote(draft),
+            )}
+          </div>
+        ) : null}
       </fieldset>
 
       <fieldset className="setup-card__group">
@@ -586,23 +595,25 @@ function VehicleTiming({
   );
 }
 
-/** Where 새가족 (등반X) shows up, matching the server's rule (DEC-070 Follow-up 2026-11-17). */
+/** True when a 소속 list has names: only then can 새가족 join it (#1320). */
+function listed(setup: FormSetup): boolean {
+  return (
+    (setup.middleGroup && setup.middleGroups.some((name) => name.trim() !== "")) ||
+    (setup.cell && setup.cells.some((name) => name.trim() !== ""))
+  );
+}
+
+/** What choosing 새가족 does, matching the server's rule (DEC-070 Follow-up 2026-11-17, #1320). */
 function newcomerNote(setup: FormSetup): string {
-  const { middle: middleWord, cell: cellWord } = unitWords(setup);
+  const { cell } = unitWords(setup);
   const middle = setup.middleGroup && setup.middleGroups.some((name) => name.trim() !== "");
-  const cell = setup.cell && setup.cells.some((name) => name.trim() !== "");
-  if (middle) {
-    return setup.cell
-      ? `${middleWord} 보기 맨 끝에 '새가족 (등반X)'이 붙어요. 그걸 고르면 새가족으로 분류하고 ${josa(cellWord, "은")} 묻지 않아요.`
-      : `${middleWord} 보기 맨 끝에 '새가족 (등반X)'이 붙어요. 그걸 고르면 새가족으로 분류해요.`;
-  }
-  if (cell) return `${cellWord} 보기 맨 끝에 '새가족 (등반X)'이 붙어요. 그걸 고르면 새가족으로 분류해요.`;
-  return "목록을 적으면 보기에 '새가족 (등반X)'이 붙어 새가족을 알 수 있어요. 목록이 없으면 직접 적는 칸이 되고 새가족은 알 수 없어요.";
+  return middle && setup.cell ? `고르면 새가족으로 분류하고 ${josa(cell, "은")} 묻지 않아요.` : "고르면 새가족으로 분류해요.";
 }
 
 /**
- * One unit of 소속 (#1320): its name, then the names to choose from. New element: no Figma frame
- * has it, so it reuses the name list and the card's text input look.
+ * One unit of 소속 (#1320): its name, whether people type it or choose it from a list, and the list.
+ * New element: no Figma frame has it, so it reuses the name list, the card's radio rows and a text
+ * input in the list's look.
  */
 function UnitList({
   word,
@@ -617,6 +628,10 @@ function UnitList({
   onChange: (names: string[]) => void;
   onRemove?: () => void;
 }) {
+  // An empty list is a free answer, as it always was; 목록에서 고르기 opens the list to fill.
+  const [choosing, setChoosing] = useState(names.length > 0);
+  const listing = choosing || names.length > 0;
+  const name = useId();
   return (
     <div className="setup-card__unit">
       <div className="setup-card__unit-head">
@@ -630,7 +645,25 @@ function UnitList({
           </Button>
         ) : null}
       </div>
-      <NameList label={`${word || "소속"} 목록`} names={names} examples={[`1${word}`, `2${word}`]} onChange={onChange} />
+      <div className="setup-card__checks setup-card__unit-way" role="radiogroup" aria-label={`${word || "소속"} 받는 방식`}>
+        <label className="setup-card__check">
+          <input
+            type="radio"
+            name={name}
+            checked={!listing}
+            onChange={() => {
+              setChoosing(false);
+              onChange([]);
+            }}
+          />
+          <span>직접 적기</span>
+        </label>
+        <label className="setup-card__check">
+          <input type="radio" name={name} checked={listing} onChange={() => setChoosing(true)} />
+          <span>목록에서 고르기</span>
+        </label>
+      </div>
+      {listing ? <NameList label={`${word || "소속"} 목록`} names={names} examples={[`1${word}`, `2${word}`]} onChange={onChange} /> : null}
     </div>
   );
 }
