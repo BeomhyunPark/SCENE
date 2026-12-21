@@ -36,7 +36,7 @@ describe("question bundles (DEC-129)", () => {
   it("skips questions whose title is already on the form, hidden ones included", () => {
     const missing = missingQuestions(byKey("OVERSEAS"), [field("비상연락처", true), field("여권 영문 이름")]);
     expect(missing.map((input) => input.label)).toEqual(["여권 만료일"]);
-    expect(missingQuestions(byKey("GUARDIAN"), [])).toHaveLength(3);
+    expect(missingQuestions(byKey("GUARDIAN"), [])).toHaveLength(4);
   });
 
   it("never asks the passport number", () => {
@@ -48,6 +48,17 @@ describe("question bundles (DEC-129)", () => {
     const phones = QUESTION_BUNDLES.flatMap((bundle) => bundle.questions).filter((input) => input.label.includes("연락처"));
     expect(phones.length).toBeGreaterThan(0);
     for (const input of phones) expect(input.config).toMatchObject({ format: "PHONE" });
+  });
+
+  it("asks the guardian's consent and a separate health consent for children (#1301)", () => {
+    const guardian = byKey("GUARDIAN").questions.find((input) => input.label === "보호자로서 아이의 개인정보 수집·이용에 동의해요");
+    expect(guardian).toMatchObject({ answerType: "YES_NO", required: true, config: { style: "CONSENT" } });
+    const health = byKey("CHILD").questions.find((input) => input.label === "건강 정보 수집·이용에 동의해요");
+    expect(health).toMatchObject({ answerType: "YES_NO", config: { style: "CONSENT" } });
+    // Only asked of those who wrote an allergy or medicine, so it never blocks an application.
+    expect(health?.required).toBe(false);
+    // Neither is part of the overseas bundle or the general consent.
+    expect(byKey("OVERSEAS").questions.some((input) => input.label.includes("동의"))).toBe(false);
   });
 
   it("uses the bundle's grades and relations in order", () => {
