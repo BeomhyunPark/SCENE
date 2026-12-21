@@ -199,7 +199,7 @@ describe("task month (#475)", () => {
     if (Array.isArray(existing)) existing.forEach((task) => removeTask(localEvent.eventId, task.taskId, owner));
     await login({ userId: owner });
     renderTasks();
-    expect(await screen.findByText("아직 준비 업무가 없어요")).toBeInTheDocument();
+    expect(await screen.findByText(/아직 준비 업무가 없어요\./)).toHaveTextContent("업무 추가로 시작해 보세요.");
     expect(screen.getByRole("grid", { name: "2027년 1월" })).toBeInTheDocument();
   });
 

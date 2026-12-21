@@ -1,12 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
 import { getNameTagAiAvailable, getNameTagTemplate, saveNameTagTemplate, type StoredTemplate } from "../api/nameTagTemplate";
 import { getNameTags, type NameTag } from "../api/nameTags";
 import { reloadQuery } from "../api/queryClient";
+import { getMyPermissions } from "../api/operators";
 import { queryKeys } from "../api/queryKeys";
+import { getMe } from "../api/session";
 import { getPublishedSchedule } from "../api/schedule";
 import { NameTagAiTools } from "../nameTag/NameTagAiTools";
 import { NameTagCard } from "../nameTag/NameTagCard";
@@ -290,6 +292,16 @@ function PrintView({
   const [groupId, setGroupId] = useState("");
   const [order, setOrder] = useState<Order>("group");
   const [guides, setGuides] = useState(true);
+  const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
+  const permissions = useQuery({
+    queryKey: queryKeys.permissions(event.eventId, me.data?.userId ?? ""),
+    queryFn: () => getMyPermissions(event.eventId, me.data!.userId),
+    enabled: Boolean(me.data?.userId),
+    retry: false,
+  });
+  // 신청이 없을 때 "참가 신청 준비"로 안내한다: 신청서를 고칠 권한이 있고 행사가 끝나기 전일 때만.
+  const mayStartApplications =
+    (permissions.data?.effective.includes("FORM_WRITE") ?? false) && event.lifecycleStatus !== "ENDED" && event.lifecycleStatus !== "ARCHIVED";
   const shown = useMemo<PrintTag[]>(() => {
     const list = groupId ? tags.filter((tag) => tag.group?.groupId === groupId) : [...tags];
     if (order === "name") list.sort((a, b) => a.name.localeCompare(b.name, "ko") || a.participantId.localeCompare(b.participantId));
@@ -345,7 +357,21 @@ function PrintView({
         </Button>
       </div>
       {duplex === "both" ? <p className="name-tags__muted ntp-no-print">양면 인쇄는 '긴 쪽 넘김'으로 설정해 주세요.</p> : null}
-      {shown.length === 0 ? <p className="name-tags__muted ntp-no-print">인쇄할 참가자가 없어요.</p> : null}
+      {shown.length === 0 ? (
+        <p className="name-tags__muted ntp-no-print">
+          {tags.length === 0 ? "아직 신청한 사람이 없어요." : "인쇄할 참가자가 없어요."}
+          {tags.length === 0 && mayStartApplications ? (
+            <>
+              {" "}
+              <br />
+              <Link className="scene-press scene-press--text" to={`/events/${event.eventId}/participants/setup`}>
+                참가 신청 준비
+              </Link>
+              에서 신청을 열어 보세요.
+            </>
+          ) : null}
+        </p>
+      ) : null}
       <NameTagPrintSheets template={template} tags={shown} duplex={duplex === "both"} timetable={timetable} cutGuides={guides} />
     </div>
   );

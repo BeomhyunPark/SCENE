@@ -91,6 +91,24 @@ describe("명찰 편집기 screen", () => {
     expect(canvasText()).toContain("2조 부조장");
   });
 
+  it("points an empty 명찰 at 참가 신청 준비, and only the sentence without 신청서 권한 (#1295)", async () => {
+    seedPublished();
+    seededParticipants().forEach((item) => withdrawParticipant(EVENT, item.participantId));
+    await login({ userId: OWNER });
+    const view = open();
+    fireEvent.click(await screen.findByRole("button", { name: "인쇄" }, WAIT));
+    expect(await screen.findByText(/아직 신청한 사람이 없어요\./, {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "참가 신청 준비" }, WAIT)).toHaveAttribute("href", `/events/${EVENT}/participants/setup`);
+    view.unmount();
+    revokePermissions(EVENT, OWNER, ["FORM_WRITE"]);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "인쇄" }, WAIT));
+    expect(await screen.findByText("아직 신청한 사람이 없어요.", {}, WAIT)).toBeInTheDocument();
+    // 권한은 명단보다 늦게 도착할 수 있다: 잠시 기다린 뒤에도 링크가 없어야 한다.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.queryByRole("link", { name: "참가 신청 준비" })).not.toBeInTheDocument();
+  });
+
   it("starts empty, adds elements and saves with the version", async () => {
     seedPublished();
     await login({ userId: OWNER });

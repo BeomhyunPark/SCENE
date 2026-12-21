@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App } from "../App";
 import type { HistoryEntry } from "../api/history";
+import { RETREAT, seedRetreat } from "../test/summarySeed";
 import { login } from "../api/session";
 import { cancel, checkIn } from "../mocks/checkInStore";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
@@ -136,6 +137,15 @@ describe("기록 screen (I7 #280)", () => {
 
     fireEvent.click(within(checks).getAllByRole("link")[0]);
     expect(await screen.findByRole("heading", { name: "김하나" }, WAIT)).toBeInTheDocument();
+  });
+
+  it("says what fills an empty 기록, and keeps the plain line under a filter (#1295)", async () => {
+    seedRetreat(null);
+    await login({ userId: OWNER });
+    openApp(`/events/${RETREAT}/history`);
+    expect(await screen.findByText(/아직 기록이 없어요\./, {}, WAIT)).toHaveTextContent("신청이나 설정을 바꾸면 여기에 남아요.");
+    fireEvent.click(screen.getByRole("button", { name: "체크인" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/^아직 기록이 없어요\.$/), WAIT);
   });
 
   it("puts 기록 in the event menu after 알림 (Figma P07-01)", async () => {

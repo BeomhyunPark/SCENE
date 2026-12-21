@@ -6,7 +6,7 @@ import {
   useQueryClient,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import searchIcon from "../assets/icon-search.svg";
 import {
   CANCEL_REASON_MAX,
@@ -178,6 +178,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
 
   const status: LifecycleStatus = summary.data?.eventStatus ?? event.lifecycleStatus;
   const mayWrite = permissions.data?.effective.includes("CHECKIN_WRITE") ?? false;
+  const mayStartApplications = (permissions.data?.effective.includes("FORM_WRITE") ?? false) && status !== "ENDED" && status !== "ARCHIVED";
   const blocked = blockedReason(status, summary.data ?? null, mayWrite, permissions.isPending);
   const scanOpen = scanning && !blocked && mayWrite;
 
@@ -625,7 +626,21 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                     </RetryButton>
                   </div>
                 ) : null}
-                {roster.data && items.length === 0 ? <p className="event-field__muted">{emptyCopy(q, filter, mode)}</p> : null}
+                {roster.data && items.length === 0 ? (
+                  <p className="event-field__muted">
+                    {emptyCopy(q, filter, mode)}
+                    {!q && filter === "all" && mode !== "departure" && mayStartApplications ? (
+                      <>
+                        {" "}
+                        <br />
+                        <Link className="scene-press scene-press--text" to={`/events/${eventId}/participants/setup`}>
+                          참가 신청 준비
+                        </Link>
+                        에서 신청을 열어 보세요.
+                      </>
+                    ) : null}
+                  </p>
+                ) : null}
                 {items.length > 0 ? (
                   <ul className="event-field__list" aria-label="체크인 명단">
                     {items.map((item) => {
@@ -1094,5 +1109,5 @@ function emptyCopy(q: string, filter: Filter, mode: DeskMode): string {
   if (filter === "absent") return "미도착 참가자가 없어요.";
   if (filter === "expected") return "도착 예정인 참가자가 없어요.";
   if (filter === "arrived") return "아직 도착한 참가자가 없어요.";
-  return "신청을 마친 참가자가 아직 없어요.";
+  return "아직 신청한 사람이 없어요.";
 }

@@ -145,6 +145,7 @@ function TaskList({
   const queryClient = useQueryClient();
   const [starring, setStarring] = useState<string | null>(null);
   const [starFailed, setStarFailed] = useState(false);
+  const eventClosed = event.lifecycleStatus === "ENDED" || event.lifecycleStatus === "ARCHIVED";
   const canStar = canWrite && event.lifecycleStatus !== "ARCHIVED";
   const setStarredInList = (taskId: string, starred: boolean) =>
     queryClient.setQueryData<ItemPage<TaskListItem>>(queryKeys.tasks(eventId, 0), (page) =>
@@ -182,7 +183,9 @@ function TaskList({
             다시 시도
           </RetryButton>
         ) : null}
-        {tasks.data && tasks.data.page.totalItems === 0 ? <p>아직 준비 업무가 없어요</p> : null}
+        {tasks.data && tasks.data.page.totalItems === 0 ? (
+          <p>{sentenceLines(canWrite && !eventClosed ? "아직 준비 업무가 없어요. 업무 추가로 시작해 보세요." : "아직 준비 업무가 없어요.")}</p>
+        ) : null}
         {starFailed ? (
           <p className="event-tasks__alert" role="alert">
             {sentenceLines("중요 표시를 바꾸지 못했어요. 다시 시도해 주세요.")}

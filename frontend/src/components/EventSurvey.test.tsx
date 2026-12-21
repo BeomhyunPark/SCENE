@@ -33,6 +33,14 @@ describe("event survey (DEC-116)", () => {
     expect(screen.getByText("행사를 종료한 뒤에 열 수 있어요.")).toBeInTheDocument();
   });
 
+  it("points the empty 결과 at 설문 열기 only when the owner can open it (#1295)", async () => {
+    const view = await openAs(0, "ENDED");
+    expect(await screen.findByText(/아직 응답이 없어요\./, {}, { timeout: 4000 })).toHaveTextContent("설문 열기로 받기 시작해 보세요.");
+    view.unmount();
+    await openAs(0, "ACTIVE");
+    expect(await screen.findByText("아직 응답이 없어요.", {}, { timeout: 4000 })).toBeInTheDocument();
+  });
+
   it("opens with one notification per participant and then closes", async () => {
     await openAs(0, "ENDED");
     fireEvent.click(await screen.findByRole("button", { name: "설문 열기" }, { timeout: 4000 }));

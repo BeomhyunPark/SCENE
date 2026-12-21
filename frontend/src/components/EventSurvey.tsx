@@ -290,7 +290,11 @@ function SurveyBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
                   </Button>
                 ) : null}
               </div>
-              {data.responseCount === 0 ? <p className="event-flow__meta">아직 응답이 없어요.</p> : null}
+              {data.responseCount === 0 ? (
+                <p className="event-flow__meta">
+                  {sentenceLines(canEdit && ended && data.status === "DRAFT" ? "아직 응답이 없어요. 설문 열기로 받기 시작해 보세요." : "아직 응답이 없어요.")}
+                </p>
+              ) : null}
               {results.data ? <SurveyResultList questions={results.data.questions} /> : null}
               {results.isError ? <RetryButton onClick={() => reloadQuery(results)}>다시 시도</RetryButton> : null}
             </section>

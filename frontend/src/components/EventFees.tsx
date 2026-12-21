@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import searchIcon from "../assets/icon-search.svg";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
@@ -62,6 +62,9 @@ function FeesBody({ event, spaceName }: { event: EventDetail; spaceName?: string
     retry: false,
   });
   const mayWrite = (permissions.data?.effective ?? []).includes("FINANCE_WRITE") && event.lifecycleStatus !== "ARCHIVED";
+  // 신청이 없을 때 "참가 신청 준비"로 안내한다: 신청서를 고칠 권한이 있고 행사가 끝나기 전일 때만.
+  const mayStartApplications =
+    (permissions.data?.effective ?? []).includes("FORM_WRITE") && event.lifecycleStatus !== "ENDED" && event.lifecycleStatus !== "ARCHIVED";
   const context = eventContext(event);
 
   return (
@@ -69,7 +72,7 @@ function FeesBody({ event, spaceName }: { event: EventDetail; spaceName?: string
       <div className="event-fees">
         {context ? <p className="event-fees__context">{context}</p> : null}
         {board.data ? (
-          <Fees eventId={eventId} board={board.data} mayWrite={mayWrite} />
+          <Fees eventId={eventId} board={board.data} mayWrite={mayWrite} mayStartApplications={mayStartApplications} />
         ) : isApiError(board.error) && board.error.status === 403 ? (
           <p className="event-fees__blocked" role="note">
             {sentenceLines("회비를 볼 권한이 없어요. 행사 Owner에게 요청해 주세요.")}
@@ -89,7 +92,7 @@ function FeesBody({ event, spaceName }: { event: EventDetail; spaceName?: string
   );
 }
 
-function Fees({ eventId, board, mayWrite }: { eventId: string; board: FeeBoard; mayWrite: boolean }) {
+function Fees({ eventId, board, mayWrite, mayStartApplications }: { eventId: string; board: FeeBoard; mayWrite: boolean; mayStartApplications: boolean }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const totals = feeTotals(board.people);
@@ -151,7 +154,19 @@ function Fees({ eventId, board, mayWrite }: { eventId: string; board: FeeBoard; 
           </div>
         </div>
         {board.people.length === 0 ? (
-          <p className="event-fees__muted">신청한 사람이 없어요.</p>
+          <p className="event-fees__muted">
+            아직 신청한 사람이 없어요.
+            {mayStartApplications ? (
+              <>
+                {" "}
+                <br />
+                <Link className="scene-press scene-press--text" to={`/events/${eventId}/participants/setup`}>
+                  참가 신청 준비
+                </Link>
+                에서 신청을 열어 보세요.
+              </>
+            ) : null}
+          </p>
         ) : shown.length === 0 ? (
           <p className="event-fees__muted">맞는 사람이 없어요.</p>
         ) : (

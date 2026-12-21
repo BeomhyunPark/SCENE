@@ -200,6 +200,19 @@ describe("field check-in", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("points an empty 현장 운영 at 참가 신청 준비, and only the sentence once the event ended (#1295)", async () => {
+    seededParticipants().forEach((item) => withdrawParticipant(EVENT, item.participantId));
+    const view = await openAs(0);
+    expect(await screen.findByText(/아직 신청한 사람이 없어요\./, {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "참가 신청 준비" }, { timeout: 4000 })).toHaveAttribute("href", `/events/${EVENT}/participants/setup`);
+    view.unmount();
+    await openAs(0, "ENDED");
+    expect(await screen.findByText("아직 신청한 사람이 없어요.", {}, WAIT)).toBeInTheDocument();
+    // 권한은 명단·회비보다 늦게 도착할 수 있다: 잠시 기다린 뒤에도 링크가 없어야 한다.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.queryByRole("link", { name: "참가 신청 준비" })).not.toBeInTheDocument();
+  });
+
   it("is read only without CHECKIN_WRITE and hides phone last 4", async () => {
     revokePermissions(EVENT, localUsers[2].userId, ["CHECKIN_WRITE"]);
     await openAs(2);

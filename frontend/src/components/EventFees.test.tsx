@@ -115,6 +115,23 @@ describe("회비 (DEC-132)", () => {
     expect(await screen.findByText(/회비를 볼 권한이 없어요/)).toBeInTheDocument();
   });
 
+  it("points an empty 회비 at 참가 신청 준비, and only the sentence without 신청서 권한 (#1295)", async () => {
+    seedRetreat(null);
+    await login({ userId: OWNER });
+    await setFeature(RETREAT, "fees", true);
+    const view = openFees();
+    expect(await screen.findByText(/아직 신청한 사람이 없어요\./)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "참가 신청 준비" }, { timeout: 4000 })).toHaveAttribute("href", `/events/${RETREAT}/participants/setup`);
+    view.unmount();
+
+    revokePermissions(RETREAT, OWNER, ["FORM_WRITE"]);
+    openFees();
+    expect(await screen.findByText("아직 신청한 사람이 없어요.")).toBeInTheDocument();
+    // 권한은 명단·회비보다 늦게 도착할 수 있다: 잠시 기다린 뒤에도 링크가 없어야 한다.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.queryByRole("link", { name: "참가 신청 준비" })).not.toBeInTheDocument();
+  });
+
   it("shows the 꺼져 있어요 page while the feature is off", async () => {
     await seedThree();
     await setFeature(RETREAT, "fees", false);

@@ -74,7 +74,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
               </div>
             ) : items.length === 0 ? (
               <p className="event-history__empty" role="status">
-                아직 기록이 없어요.
+                {category ? "아직 기록이 없어요." : sentenceLines("아직 기록이 없어요. 신청이나 설정을 바꾸면 여기에 남아요.")}
               </p>
             ) : (
               <ul className="event-history__list" aria-label="기록 목록">
