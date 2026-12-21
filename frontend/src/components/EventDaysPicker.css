@@ -35,15 +35,83 @@
   outline-offset: 2px;
 }
 
-/* Stays out of sight; the button opens the browser's own date picker from it. */
-.event-days__picker {
+/* Our own month calendar under "+ 날짜 더하기": only a press on a day changes the days. */
+.event-days__calendar {
   position: absolute;
-  bottom: 0;
+  top: calc(100% + 4px);
   left: 0;
-  width: 1px;
-  height: 1px;
-  padding: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  width: 264px;
+  padding: 8px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-text-primary) 18%, transparent);
+}
+
+.event-days__month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.event-days__month-title {
+  color: var(--color-text-primary);
+  font: var(--scene-body-m-strong);
+}
+
+.event-days__nav {
+  width: 32px;
+  height: 32px;
   border: 0;
-  opacity: 0;
-  pointer-events: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.event-days__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.event-days__weekday {
+  padding: 4px 0;
+  color: var(--color-text-tertiary);
+  font: var(--scene-label-s);
+  text-align: center;
+}
+
+.event-days__day {
+  height: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+  cursor: pointer;
+}
+
+.event-days__day:hover:not(:disabled, [aria-pressed="true"]) {
+  background: var(--color-bg-hover-row);
+}
+
+.event-days__day[aria-pressed="true"] {
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+}
+
+.event-days__day:disabled {
+  cursor: default;
+}
+
+.event-days__day:focus-visible,
+.event-days__nav:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
 }

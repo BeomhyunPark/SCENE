@@ -41,7 +41,11 @@ for (const [tag, w, h] of [["pc", 1440, 960], ["phone", 390, 844]]) {
   await page.waitForTimeout(700);
   await add.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${out}/${tag}-1-settings-period.png` });
-  await page.locator("#event-info-days-add").fill("2027-01-17");
+  await add.click();
+  await page.getByRole("button", { name: "1월 17일" }).click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${out}/${tag}-2a-calendar.png` });
+  await add.click();
   await page.getByRole("button", { name: "17일 (일) 빼기" }).waitFor();
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}/${tag}-2-settings-added.png` });
