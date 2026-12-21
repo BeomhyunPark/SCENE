@@ -73,5 +73,5 @@ export function EventScreen({
     );
   }
   // #1302: every screen of the event says the event's own 또래·집회·조.
-  return <EventWordsProvider words={eventWords(event.data.words)}>{children(event.data, spaceName)}</EventWordsProvider>;
+  return <EventWordsProvider words={eventWords(event.data.words, event.data.features?.includes("groups"))}>{children(event.data, spaceName)}</EventWordsProvider>;
 }

@@ -27,6 +27,8 @@ export type EventWords = {
   deputy: string;
   /** 조원, 반원, 팀원 */
   member: string;
+  /** 운영진 팀(#1273): 운영팀 while the participants' groups are 팀 too, so the two never read alike. */
+  staffTeam: string;
 };
 
 const COHORT: Record<CohortWord, string> = { COHORT: "또래", AGE: "나이", GRADE: "학년", AFFILIATION: "소속" };
@@ -54,13 +56,14 @@ export function groupWordLabel(key: GroupWord): string {
   return `${GROUP[key].group}·${GROUP[key].leader}`;
 }
 
-export function eventWords(keys?: Partial<EventWordKeys> | null): EventWords {
+export function eventWords(keys?: Partial<EventWordKeys> | null, groupsOn = false): EventWords {
   const filled = parseWordKeys(keys);
   return {
     keys: filled,
     cohort: COHORT[filled.cohort],
     meeting: MEETING[filled.meeting],
     ...GROUP[filled.group],
+    staffTeam: groupsOn && filled.group === "TEAM" ? "운영팀" : "팀",
   };
 }
 
@@ -144,7 +147,7 @@ export function sayMeeting(text: string, meeting: string): string {
   return text.replace(/집회(으로|로|가|이|를|을|는|은|와|과)?/g, (_, particle?: Particle) => (particle ? josa(meeting, particle) : meeting));
 }
 
-const WORD = /(부조장|조장|조원|또래|집회|조)(이에요|예요|으로|로|가|이|를|을|는|은|와|과)?/g;
+const WORD = /(부조장|조장|조원|또래|집회|조|팀)(이에요|예요|으로|로|가|이|를|을|는|은|와|과)?/g;
 const HANGUL = /[가-힣]/;
 /** Words that start with 조 and are not a group: 조건, 조정, 조직, 조회 … */
 const NOT_GROUP = /^[건정직회용금심합절각사언식치퇴리항명류기작율미]/;
@@ -157,8 +160,14 @@ const NOT_GROUP = /^[건정직회용금심합절각사언식치퇴리항명류�
  */
 export function say(text: string, w: EventWords): string {
   const { cohort, meeting, group } = w.keys;
-  if (cohort === "COHORT" && meeting === "GATHERING" && group === "GROUP") return text;
+  if (cohort === "COHORT" && meeting === "GATHERING" && group === "GROUP" && w.staffTeam === "팀") return text;
   return text.replace(WORD, (match: string, word: string, particle: Particle | undefined, offset: number, whole: string) => {
+    if (word === "팀") {
+      // 팀 in the app's own sentences is always the operators' team (#1273); 찬양팀, 팀장 stay.
+      if (offset > 0 && HANGUL.test(whole[offset - 1])) return match;
+      if (!particle && /^[장원]/.test(whole.slice(offset + 1))) return match;
+      return particle ? josa(w.staffTeam, particle) : w.staffTeam;
+    }
     if (word === "조") {
       // 강조, 구조, 노조 …: a 조 inside a longer word is left alone, and so are 조건, 조정 ….
       if (offset > 0 && HANGUL.test(whole[offset - 1])) return match;

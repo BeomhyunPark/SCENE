@@ -5,6 +5,7 @@ import { listTasks, type TaskListItem } from "../api/tasks";
 import type { Team } from "../api/teams";
 import { monthDay } from "./taskMonth";
 import "./TeamLines.css";
+import { useSay } from "./eventWordsContext";
 
 /**
  * 팀 (#1273): what the 준비팀 sees of each team, one line: "방송팀 3/5", with a date only when a team
@@ -19,9 +20,10 @@ export function TeamLines({
   teams: readonly Team[];
   renderTasks: (tasks: readonly TaskListItem[]) => ReactNode;
 }) {
+  const t = useSay();
   const [open, setOpen] = useState<string | null>(null);
   return (
-    <ul className="team-lines" aria-label="팀">
+    <ul className="team-lines" aria-label={t`팀`}>
       {teams.map((team) => {
         const expanded = open === team.teamId;
         return (

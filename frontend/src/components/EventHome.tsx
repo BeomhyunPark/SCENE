@@ -52,6 +52,7 @@ function EventHomeBody({
   event: EventDetail;
   spaceName?: string;
 }) {
+  const t = useSay();
   const eventId = event.eventId;
   const context = eventContext(event);
   const status = event.lifecycleStatus;
@@ -76,7 +77,7 @@ function EventHomeBody({
           {context ? <p className="event-home__facts">{context}</p> : null}
           <span className="event-home__badge">{lifecycleLabel(status)}</span>
         </div>
-        {unassigned ? <p className="event-home__support">팀 배정 전이에요.</p> : null}
+        {unassigned ? <p className="event-home__support">{t`팀 배정 전이에요.`}</p> : null}
         {unassigned ? null : <EventHomeCards event={event} team={team} closed={closed} />}
       </div>
     </OperatorShell>
