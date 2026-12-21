@@ -39,7 +39,7 @@ describe("public shell", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: /복잡한 행사 준비,\s*SCENE에서 간단하게\./,
+        name: /추억이 될 한 장면을 위해,\s*SCENE/,
       }),
     ).toBeInTheDocument();
     expect(document.querySelector(".public-home__support")).toBeNull();

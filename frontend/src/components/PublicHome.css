@@ -90,7 +90,7 @@
   letter-spacing: -0.03em;
 }
 
-/* "간단하게."는 넓은 화면에서 한 줄을 따로 쓰고 청록으로 빛난다. */
+/* 마지막 줄 "SCENE"은 넓은 화면에서 한 줄을 따로 쓰고 청록으로 빛난다. */
 .public-home__word--accent {
   background: linear-gradient(100deg, var(--color-text-brand), #b6eef6);
   background-clip: text;
@@ -141,6 +141,11 @@
 
 .public-home__title-line {
   display: inline;
+}
+
+/* 슬로건 줄은 작게, 마지막 줄 "SCENE"은 제목 크기 그대로. */
+.public-home__title-line:first-child {
+  font-size: 0.7em;
 }
 
 .public-home__word,

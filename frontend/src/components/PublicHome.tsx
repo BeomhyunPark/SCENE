@@ -6,7 +6,7 @@ import { OperationScene } from "./OperationScene";
 import { ScrollTopButton } from "./ScrollTopButton";
 import { sentenceLines } from "./sentenceLines";
 
-const TITLE = ["복잡한 행사 준비,", "SCENE에서 간단하게."];
+const TITLE = ["추억이 될 한 장면을 위해,", "SCENE"];
 
 const SERVICE: { title: string; icon: string }[] = [
   { title: "설문 앱 없이 신청받기", icon: "M6.5 9.5a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.9.9M9.5 6.5a3 3 0 0 0-4.2 0L3 8.8A3 3 0 0 0 7.2 13l.9-.9" },
