@@ -12,7 +12,7 @@ import java.util.UUID;
  * departureAnswer} are the same for the visible ARRIVAL_SLOT and DEPARTURE_SLOT questions
  * (DEC-074). {@code applicationId} is the latest SUBMITTED application the answers come from.
  * {@code deputy} is the 부조장 mark (DEC-112). {@code position} orders members within the group and is
- * null when unassigned.
+ * null when unassigned. {@code roleOptionId} is the visible ROLE answer (#1303), or null.
  */
 public record BoardRow(
     UUID participantId,
@@ -35,4 +35,5 @@ public record BoardRow(
     String mealsAnswer,
     String arrivalAnswer,
     String departureAnswer,
-    UUID applicationId) {}
+    UUID applicationId,
+    String roleOptionId) {}

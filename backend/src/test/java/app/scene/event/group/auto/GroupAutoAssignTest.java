@@ -198,6 +198,41 @@ class GroupAutoAssignTest {
   }
 
   @Test
+  void staffWithoutAGroupStayWhereTheyAre() {
+    // #1303: a 교사 is placed by hand, as a leader or beside one.
+    BoardParticipant teacher = people.get(3);
+    people.set(3, staff(teacher));
+    GroupAutoAssign.Result result = run(false, 7);
+    assertThat(result.placed()).isEqualTo(11);
+    assertThat(written()).hasSize(11).doesNotContainKey(teacher.participantId());
+
+    people.removeIf(person -> person.groupId() == null && !person.staff());
+    assertThat(run(false, 7).method()).isEqualTo("NONE");
+  }
+
+  private static BoardParticipant staff(BoardParticipant person) {
+    return new BoardParticipant(
+        person.participantId(),
+        person.applicationId(),
+        person.name(),
+        person.cohort(),
+        person.gender(),
+        person.attendance(),
+        person.middleGroup(),
+        person.cell(),
+        person.newcomer(),
+        person.groupId(),
+        person.leader(),
+        person.deputy(),
+        person.position(),
+        person.publishedGroupId(),
+        person.publishedLeader(),
+        person.publishedDeputy(),
+        person.slotIds(),
+        true);
+  }
+
+  @Test
   void noKeyOrDailyLimitUsesTheRuleWithoutTheModel() {
     assertThat(run(false, 7).method()).isEqualTo("RULE");
     assertThat(model.requests).isEmpty();
@@ -510,7 +545,8 @@ class GroupAutoAssignTest {
             null,
             false,
             false,
-            null));
+            null,
+            false));
     assertThat(runWith(false, SEPARATE).conditionLeft()).isZero();
   }
 
@@ -765,7 +801,8 @@ class GroupAutoAssignTest {
         null,
         false,
         false,
-        null);
+        null,
+        false);
   }
 
   /** Answers with {@link #answer}; records what it was asked. */

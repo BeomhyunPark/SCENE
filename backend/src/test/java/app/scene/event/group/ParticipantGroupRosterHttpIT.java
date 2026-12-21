@@ -156,10 +156,13 @@ class ParticipantGroupRosterHttpIT {
             "checkIn",
             "attendance",
             "room",
-            "applicationRevisedAt");
+            "applicationRevisedAt",
+            "me");
     assertThat(item.get("participantId").asString()).isEqualTo(mate.id.toString());
     assertThat(item.get("room").isNull()).isTrue();
     assertThat(item.get("applicationRevisedAt").isNull()).isTrue();
+    assertThat(item.get("me").asBoolean()).isFalse();
+    assertThat(view.get("members").get(0).get("me").asBoolean()).isTrue();
     assertThat(item.get("checkIn").get("checkedIn").asBoolean()).isTrue();
     assertThat(item.get("checkIn").get("checkedInAt").isString()).isTrue();
     JsonNode attendance = item.get("attendance");

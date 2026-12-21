@@ -6,10 +6,11 @@ import java.util.UUID;
 
 /**
  * {@code GET /api/v1/participant/group} (DEC-072 §6, DEC-083). {@code group} is set only for {@code
- * ASSIGNED}. {@code rosterVisible} is whether this reader sees the roster: always for a leader of
- * the group in the latest publication, the event switch for other members, false unless {@code
- * ASSIGNED}. {@code members} is set only when {@code rosterVisible}. {@code leaderView} is set only
- * for a leader. No phone anywhere in this response.
+ * ASSIGNED}. {@code rosterVisible} is whether this reader sees the roster: always for a leader or
+ * deputy of the group in the latest publication (deputy since #1303), the event switch for other
+ * members, false unless {@code ASSIGNED}. {@code members} is set only when {@code rosterVisible}.
+ * {@code leader} is the 조장 mark alone. {@code leaderView} is set for the 조장 and the 부조장. No phone
+ * anywhere in this response.
  */
 public record ParticipantGroup(
     String status,
@@ -50,7 +51,7 @@ public record ParticipantGroup(
 
   /**
    * One member in the leader view. {@code room} is the member's room in the latest room
-   * publication, or null.
+   * publication, or null. {@code me} marks the reader, the 조장 or the 부조장 (#1303).
    */
   public record LeaderMember(
       UUID participantId,
@@ -62,7 +63,8 @@ public record ParticipantGroup(
       CheckInState checkIn,
       Attendance attendance,
       Room room,
-      Instant applicationRevisedAt) {}
+      Instant applicationRevisedAt,
+      boolean me) {}
 
   /**
    * The same meaning as the participant check-in screen's {@code checkedIn} and time. {@code

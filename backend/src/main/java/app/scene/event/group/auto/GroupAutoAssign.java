@@ -159,7 +159,10 @@ public class GroupAutoAssign {
     List<BoardParticipant> unassigned = new ArrayList<>();
     for (BoardParticipant person : board.participants()) {
       if (person.groupId() == null) {
-        unassigned.add(person);
+        // #1303: 교사·스태프 lead or join a group by hand, never by a run.
+        if (!person.staff()) {
+          unassigned.add(person);
+        }
       } else if (person.leader()) {
         leaders.put(person.groupId(), person);
       }
@@ -591,7 +594,8 @@ public class GroupAutoAssign {
         person.publishedGroupId(),
         person.publishedLeader(),
         person.publishedDeputy(),
-        person.slotIds());
+        person.slotIds(),
+        person.staff());
   }
 
   /**

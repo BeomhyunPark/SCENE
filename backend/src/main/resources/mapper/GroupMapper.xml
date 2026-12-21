@@ -140,7 +140,8 @@
            mea.value::text AS meals_answer,
            arr.value::text AS arrival_answer,
            dep.value::text AS departure_answer,
-           app.id AS application_id
+           app.id AS application_id,
+           rol.value ->> 'optionId' AS role_option_id
     FROM participants p
     JOIN LATERAL (<include refid="submittedApplication"/>) app ON true
     LEFT JOIN LATERAL (
@@ -158,6 +159,11 @@
         <property name="column" value="preset_key"/>
         <property name="key" value="ATTENDANCE"/>
       </include>) att ON true
+    LEFT JOIN LATERAL (
+      <include refid="keyedAnswer">
+        <property name="column" value="preset_key"/>
+        <property name="key" value="ROLE"/>
+      </include>) rol ON true
     LEFT JOIN LATERAL (
       <include refid="keyedAnswer">
         <property name="column" value="preset_key"/>
