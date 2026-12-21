@@ -1,6 +1,7 @@
 import type { EventFeature } from "./eventFeatures";
 import type { EventType } from "./events";
 import { DEFAULT_WORD_KEYS, type EventWordKeys } from "./eventWords";
+import type { SetupColumn } from "./forms";
 
 /**
  * What the kind of event picked at creation suggests and starts with (#1296, #1297). Every table that
@@ -43,6 +44,15 @@ export type FormStart = {
    * lead a 반.
    */
   roles: boolean;
+  /**
+   * The day table's columns a new setup starts with (#1320), every one checked each day. Missing is
+   * the usual 아침·점심·저녁·집회 in the `days` shape.
+   */
+  columns?: readonly SetupColumn[];
+  /** What a new setup calls its two units of 소속 (#1320). Missing is 중그룹 and 셀. */
+  units?: readonly [string, string];
+  /** A new setup's 소속 list ends with 새가족 (#1320). Missing is true; children's events have none. */
+  newcomer?: boolean;
 };
 
 export type EventKind = {
@@ -87,7 +97,7 @@ const KINDS: Record<EventType, EventKind> = {
   },
   CAMP: {
     features: ["groups", "rooms", "meals", "checkin", "fees"],
-    form: { gender: true, partial: true, lodging: "WITH_ROOMS", transport: "BUS_WITH_RIDES", days: "STAY", roles: true },
+    form: { gender: true, partial: true, lodging: "WITH_ROOMS", transport: "BUS_WITH_RIDES", days: "STAY", roles: true, newcomer: false },
     place: "CAMP",
     bundles: ["GUARDIAN", "CHILD"],
     teams: ["진행팀", "찬양팀", "방송팀", "식사팀", "안전팀", "차량팀"],
@@ -97,7 +107,21 @@ const KINDS: Record<EventType, EventKind> = {
   },
   BIBLE_SCHOOL: {
     features: ["groups", "meals", "checkin"],
-    form: { gender: true, partial: false, lodging: "WITH_ROOMS", transport: "NEVER", days: "DAYTIME", roles: true },
+    form: {
+      gender: true,
+      partial: false,
+      lodging: "WITH_ROOMS",
+      transport: "NEVER",
+      days: "DAYTIME",
+      roles: true,
+      // A day of 성경학교 (user 2026-12-21): no breakfast or dinner, 예배 in the morning.
+      columns: [
+        { key: "worship", label: null, kind: "WORSHIP", start: "10:00" },
+        { key: "lunch", label: null, kind: "LUNCH", start: "12:00" },
+      ],
+      units: ["반", "조"],
+      newcomer: false,
+    },
     place: "NEUTRAL",
     bundles: ["GUARDIAN", "CHILD"],
     teams: ["교사팀", "찬양팀", "간식팀", "안전팀", "진행팀", "차량팀"],

@@ -87,7 +87,7 @@ public final class FormPreset {
 
   public static final String ROLE_STAFF = "opt_staff";
 
-  static final String NEWCOMER_LABEL = "새가족 (등반X)";
+  static final String NEWCOMER_LABEL = "새가족";
 
   private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
   private static final String[] WEEKDAYS = {"월", "화", "수", "목", "금", "토", "일"};
@@ -300,7 +300,7 @@ public final class FormPreset {
       ArrayNode cells = NODES.arrayNode();
       boolean anyWorship = false;
       for (String[] slot : slots) {
-        boolean worship = slot[0].endsWith("_worship");
+        boolean worship = "WORSHIP".equals(slot[4]);
         anyWorship |= worship;
         cells.add(option(slot[0], slot[3], slot[2], !worship, null));
       }
@@ -356,7 +356,11 @@ public final class FormPreset {
    */
   private static void affiliation(List<Question> out, FormSetup setup, Function<String, UUID> ids) {
     boolean middleChoice = setup.middleGroup() && !setup.middleGroups().isEmpty();
+    boolean newcomer = setup.newcomerOption();
     boolean cellChoice = setup.cell() && !setup.cells().isEmpty();
+    // What the event calls its units (#1320): 중그룹·셀 unless the operator named them.
+    String middle = setup.middleGroupName();
+    String cell = setup.cellName();
     List<String> middleIds = new ArrayList<>();
     if (middleChoice) {
       ArrayNode options = NODES.arrayNode();
@@ -365,12 +369,17 @@ public final class FormPreset {
         middleIds.add(id);
         options.add(option(id, name, null, false, null));
       }
-      options.add(option(NEWCOMER, NEWCOMER_LABEL, null, false, null));
+      String description = "소속 " + EventWords.josa(middle, "을") + " 골라 주세요.";
+      if (newcomer) {
+        options.add(option(NEWCOMER, NEWCOMER_LABEL, null, false, null));
+        description +=
+            " 아직 " + EventWords.josa(middle, "이") + " 없으면 '" + NEWCOMER_LABEL + "'을 골라 주세요.";
+      }
       out.add(
           new Question(
               "MIDDLE_GROUP",
-              "중그룹",
-              "소속 중그룹을 골라 주세요. 아직 중그룹이 없는 새가족은 '" + NEWCOMER_LABEL + "'을 골라 주세요.",
+              middle,
+              description,
               AnswerType.DROPDOWN,
               true,
               dropdown(options),
@@ -379,8 +388,8 @@ public final class FormPreset {
       out.add(
           new Question(
               "MIDDLE_GROUP",
-              "중그룹",
-              "소속 중그룹이 있으면 적어 주세요.",
+              middle,
+              "소속 " + EventWords.josa(middle, "이") + " 있으면 적어 주세요.",
               AnswerType.SHORT_TEXT,
               false,
               shortText(50),
@@ -396,20 +405,21 @@ public final class FormPreset {
       for (String name : setup.cells()) {
         options.add(option(listOptionId("cell", name), name, null, false, null));
       }
-      String description = "소속 셀을 골라 주세요.";
-      if (!middleChoice) {
+      String description = "소속 " + EventWords.josa(cell, "을") + " 골라 주세요.";
+      if (!middleChoice && newcomer) {
         options.add(option(NEWCOMER, NEWCOMER_LABEL, null, false, null));
-        description += " 아직 셀이 없는 새가족은 '" + NEWCOMER_LABEL + "'을 골라 주세요.";
+        description +=
+            " 아직 " + EventWords.josa(cell, "이") + " 없으면 '" + NEWCOMER_LABEL + "'을 골라 주세요.";
       }
       out.add(
           new Question(
-              "CELL", "셀", description, AnswerType.DROPDOWN, true, dropdown(options), whenListed));
+              "CELL", cell, description, AnswerType.DROPDOWN, true, dropdown(options), whenListed));
     } else {
       out.add(
           new Question(
               "CELL",
-              "셀",
-              "소속 셀이 있으면 적어 주세요.",
+              cell,
+              "소속 " + EventWords.josa(cell, "이") + " 있으면 적어 주세요.",
               AnswerType.SHORT_TEXT,
               false,
               shortText(50),
@@ -483,7 +493,7 @@ public final class FormPreset {
     // participants ride it. Without an attendance question everyone attends in full.
     List<Integer> worshipDays = new ArrayList<>();
     for (int day = 1; day <= days; day++) {
-      if (setup.schedule().get(day - 1).worship()) {
+      if (setup.worshipOn(setup.schedule().get(day - 1))) {
         worshipDays.add(day);
       }
     }
@@ -503,7 +513,7 @@ public final class FormPreset {
       if (setup.range()) {
         List<String> worship = new ArrayList<>();
         for (String[] slot : slots) {
-          if (slot[0].endsWith("_worship")) {
+          if ("WORSHIP".equals(slot[4])) {
             worship.add(slot[0]);
           }
         }
@@ -648,21 +658,23 @@ public final class FormPreset {
 
   /**
    * The setup's slots in {@link MealSlots} order: option id, {@code 1월 22일 (금) 저녁}, the day label,
-   * and the meal wording.
+   * the column's word, and its kind.
    */
   private static List<String[]> slots(FormSetup setup, LocalDate start, int days, String meeting) {
     List<String[]> out = new ArrayList<>();
     for (int day = 1; day <= days; day++) {
       FormSetup.Day slots = setup.schedule().get(day - 1);
       String group = dayLabel(start.plusDays(day - 1L));
-      boolean[] on = {slots.breakfast(), slots.lunch(), slots.dinner(), slots.worship()};
-      String[] keys = {"breakfast", "lunch", "dinner", "worship"};
-      String[] words = {"아침", "점심", "저녁", meeting};
-      for (int kind = 0; kind < keys.length; kind++) {
-        if (on[kind]) {
+      for (FormSetup.Column column : setup.columns()) {
+        if (slots.has(column.key())) {
+          String word = column.word(meeting);
           out.add(
               new String[] {
-                "opt_d" + day + "_" + keys[kind], group + " " + words[kind], group, words[kind]
+                "opt_d" + day + "_" + column.key(),
+                group + " " + word,
+                group,
+                word,
+                column.worship() ? "WORSHIP" : column.kind()
               });
         }
       }

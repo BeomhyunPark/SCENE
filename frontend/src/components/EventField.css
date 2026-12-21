@@ -630,6 +630,14 @@ button.event-field__row-main {
   gap: 6px;
 }
 
+/* The 보호자 이름 the form named, above 데려간 사람 (user 2026-12-21). */
+.event-field__pickup-guardian {
+  margin: 0 0 12px;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  font-weight: 600;
+}
+
 .event-field__pickup-label {
   color: var(--color-text-primary);
   font: var(--scene-label-m);

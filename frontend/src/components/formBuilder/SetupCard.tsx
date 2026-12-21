@@ -1,22 +1,26 @@
 import { useId, useState, type ReactNode } from "react";
 import type { EventFeature } from "../../api/eventFeatures";
 import type { EventType } from "../../api/events";
-import type { AttendanceMode, FormSetup, SetupDay } from "../../api/forms";
+import {
+  columnWord,
+  setupColumns,
+  unitWords,
+  type AttendanceMode,
+  type FormSetup,
+  type SetupColumn,
+  type SetupDay,
+} from "../../api/forms";
 import { Button } from "../Button";
 import { sentenceLines } from "../sentenceLines";
 import { anyTransport, asksLodging, asksRoles, asksTransport, initialSetup, type SetupScope } from "./setupStart";
 import { presetWording, type PresetWording } from "./presetWording";
 import { useWords } from "../eventWordsContext";
-import { cohortQuestion, sayMeeting } from "../../api/eventWords";
+import { cohortQuestion, josa, sayMeeting } from "../../api/eventWords";
 
 const DAYS_MAX = 10;
+/** Most columns a day table has, as the server allows (#1320). */
+const COLUMNS_MAX = 6;
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
-const SLOTS: { key: keyof SetupDay; label: string }[] = [
-  { key: "breakfast", label: "아침" },
-  { key: "lunch", label: "점심" },
-  { key: "dinner", label: "저녁" },
-  { key: "worship", label: "집회" },
-];
 type TransportKey = Exclude<keyof FormSetup["transport"], "partialByTime">;
 const TRANSPORTS: { key: TransportKey; label: string; hint?: string }[] = [
   { key: "groupBus", label: "단체 이동 차량" },
@@ -54,20 +58,35 @@ function dayLabel(start: string, index: number): string {
 }
 
 /** The slots on the schedule in order, with whether each is a worship service. */
-function slotKeys(start: string, schedule: SetupDay[], meeting: string): { label: string; worship: boolean }[] {
+function slotKeys(
+  start: string,
+  schedule: SetupDay[],
+  columns: readonly SetupColumn[],
+  meeting: string,
+): { label: string; worship: boolean }[] {
   return schedule.flatMap((day, index) =>
-    SLOTS.filter((slot) => day[slot.key]).map((slot) => ({
-      label: `${dateLabel(start, index)} ${sayMeeting(slot.label, meeting)}`,
-      worship: slot.key === "worship",
-    })),
+    columns
+      .filter((column) => day[column.key])
+      .map((column) => ({ label: `${dateLabel(start, index)} ${columnWord(column, meeting)}`, worship: column.kind === "WORSHIP" })),
   );
 }
 
 /** The slots on the schedule in order, worded like the generated options (`1월 22일 (금) 저녁`). */
-function slotLabels(start: string, schedule: SetupDay[], meeting: string): string[] {
-  return schedule.flatMap((day, index) =>
-    SLOTS.filter((slot) => day[slot.key]).map((slot) => `${dateLabel(start, index)} ${sayMeeting(slot.label, meeting)}`),
-  );
+function slotLabels(start: string, schedule: SetupDay[], columns: readonly SetupColumn[], meeting: string): string[] {
+  return slotKeys(start, schedule, columns, meeting).map((slot) => slot.label);
+}
+
+/** A key for a column the operator adds: random, so a removed column's answers never come back. */
+function newColumnKey(columns: readonly SetupColumn[]): string {
+  for (;;) {
+    const key = `c${Math.random().toString(36).slice(2, 8)}`;
+    if (/^c[a-z0-9]{1,11}$/.test(key) && !columns.some((column) => column.key === key)) return key;
+  }
+}
+
+/** Columns in time order, as the server keeps them. */
+function byTime(columns: SetupColumn[]): SetupColumn[] {
+  return [...columns].sort((a, b) => a.start.localeCompare(b.start));
 }
 
 const MODES: { mode: AttendanceMode; label: string; hint: string }[] = [
@@ -136,6 +155,10 @@ export function SetupCard({
   const lodgingShown = asksLodging(scope) || (draft.attendance.noLodging ?? false);
   const transportShown = asksTransport(scope) || anyTransport(draft.transport);
   const rolesShown = asksRoles(scope, draft);
+  const units = unitWords(draft);
+  const columns = setupColumns(draft);
+  const [editing, setEditing] = useState<string | null>(null);
+  const setColumns = (next: SetupColumn[]) => change({ ...draft, columns: byTime(next) });
 
   if (!usable) {
     return (
@@ -207,21 +230,39 @@ export function SetupCard({
               )
             : null}
           {check("성별", draft.gender, (gender) => change({ ...draft, gender }))}
-          {check("중그룹", draft.middleGroup, (middleGroup) => change({ ...draft, middleGroup }))}
-          {check("셀", draft.cell, (cell) => change({ ...draft, cell }))}
+          {check("소속", draft.middleGroup || draft.cell, (on) => change({ ...draft, middleGroup: on, cell: on && draft.cell }))}
         </div>
         {draft.middleGroup ? (
-          <NameList
-            label="중그룹 목록"
+          <UnitList
+            word={units.middle}
+            onWord={(middleGroupWord) => change({ ...draft, middleGroupWord })}
             names={draft.middleGroups}
-            examples={["1중그룹", "2중그룹"]}
             onChange={(middleGroups) => change({ ...draft, middleGroups })}
           />
         ) : null}
         {draft.cell ? (
-          <NameList label="셀 목록" names={draft.cells} examples={["1셀", "2셀"]} onChange={(cells) => change({ ...draft, cells })} />
+          <UnitList
+            word={units.cell}
+            onWord={(cellWord) => change({ ...draft, cellWord })}
+            names={draft.cells}
+            onChange={(cells) => change({ ...draft, cells })}
+            onRemove={draft.middleGroup ? () => change({ ...draft, cell: false }) : undefined}
+          />
+        ) : draft.middleGroup ? (
+          <Button type="button" variant="tertiary" size={32} className="setup-card__add" onClick={() => change({ ...draft, cell: true })}>
+            + 아래 단위
+          </Button>
         ) : null}
-        {draft.middleGroup || draft.cell ? <p className="registration-setup__note">{sentenceLines(newcomerNote(draft))}</p> : null}
+        {listed(draft) ? (
+          <div className="setup-card__checks setup-card__unit-newcomer">
+            {check(
+              "목록 끝에 '새가족' 붙이기",
+              draft.newcomerOption !== false,
+              (newcomerOption) => change({ ...draft, newcomerOption }),
+              newcomerNote(draft),
+            )}
+          </div>
+        ) : null}
       </fieldset>
 
       <fieldset className="setup-card__group">
@@ -246,7 +287,7 @@ export function SetupCard({
         {draft.attendance.partial ? (
           <ModePicker
             mode={draft.attendance.mode}
-            slots={slotLabels(startDate!, draft.schedule, w.meeting)}
+            slots={slotLabels(startDate!, draft.schedule, columns, w.meeting)}
             wording={wording}
             fixed={modeFixed}
             onChange={(mode) => change({ ...draft, attendance: { ...draft.attendance, mode } })}
@@ -278,38 +319,80 @@ export function SetupCard({
           <thead>
             <tr>
               <th scope="col">일차</th>
-              {SLOTS.map((slot) => (
-                <th key={slot.key} scope="col">
-                  {m(slot.label)}
+              {columns.map((column) => (
+                <th key={column.key} scope="col">
+                  <button
+                    type="button"
+                    className="setup-card__column"
+                    aria-expanded={editing === column.key}
+                    aria-label={`${columnWord(column, w.meeting)} 칸 고치기`}
+                    onClick={() => setEditing((current) => (current === column.key ? null : column.key))}
+                  >
+                    {columnWord(column, w.meeting)}
+                  </button>
                 </th>
               ))}
+              {columns.length < COLUMNS_MAX ? (
+                <th scope="col">
+                  <button
+                    type="button"
+                    className="setup-card__column setup-card__column--add"
+                    aria-label="칸 추가"
+                    onClick={() => {
+                      const column: SetupColumn = { key: newColumnKey(columns), label: "새 칸", kind: "MEAL", start: "15:00" };
+                      setColumns([...columns, column]);
+                      setEditing(column.key);
+                    }}
+                  >
+                    +
+                  </button>
+                </th>
+              ) : null}
             </tr>
           </thead>
           <tbody>
             {draft.schedule.map((day, index) => (
               <tr key={index}>
                 <th scope="row">{dayLabel(startDate!, index)}</th>
-                {SLOTS.map((slot) => (
-                  <td key={slot.key}>
+                {columns.map((column) => (
+                  <td key={column.key}>
                     <input
                       type="checkbox"
-                      aria-label={`${index + 1}일차 ${m(slot.label)}`}
-                      checked={day[slot.key]}
+                      aria-label={`${index + 1}일차 ${columnWord(column, w.meeting)}`}
+                      checked={day[column.key] === true}
                       onChange={(event) =>
                         change({
                           ...draft,
                           schedule: draft.schedule.map((item, at) =>
-                            at === index ? { ...item, [slot.key]: event.target.checked } : item,
+                            at === index ? { ...item, [column.key]: event.target.checked } : item,
                           ),
                         })
                       }
                     />
                   </td>
                 ))}
+                {columns.length < COLUMNS_MAX ? <td /> : null}
               </tr>
             ))}
           </tbody>
         </table>
+        {editing !== null && columns.some((column) => column.key === editing) ? (
+          <ColumnEditor
+            column={columns.find((column) => column.key === editing)!}
+            meeting={w.meeting}
+            removable={columns.length > 1}
+            onChange={(next) => setColumns(columns.map((column) => (column.key === next.key ? next : column)))}
+            onRemove={() => {
+              setEditing(null);
+              change({
+                ...draft,
+                columns: columns.filter((column) => column.key !== editing),
+                schedule: draft.schedule.map((day) => Object.fromEntries(Object.entries(day).filter(([key]) => key !== editing))),
+              });
+            }}
+            onClose={() => setEditing(null)}
+          />
+        ) : null}
       </fieldset>
 
       {transportShown ? (
@@ -332,7 +415,7 @@ export function SetupCard({
           </div>
           <VehicleTiming
             setup={draft}
-            slots={slotKeys(startDate!, draft.schedule, w.meeting)}
+            slots={slotKeys(startDate!, draft.schedule, columns, w.meeting)}
             fixed={modeFixed}
             onChange={(partialByTime) => change({ ...draft, transport: { ...draft.transport, partialByTime } })}
           />
@@ -512,17 +595,143 @@ function VehicleTiming({
   );
 }
 
-/** Where 새가족 (등반X) shows up, matching the server's rule (DEC-070 Follow-up 2026-11-17). */
+/** True when a 소속 list has names: only then can 새가족 join it (#1320). */
+function listed(setup: FormSetup): boolean {
+  return (
+    (setup.middleGroup && setup.middleGroups.some((name) => name.trim() !== "")) ||
+    (setup.cell && setup.cells.some((name) => name.trim() !== ""))
+  );
+}
+
+/** What choosing 새가족 does, matching the server's rule (DEC-070 Follow-up 2026-11-17, #1320). */
 function newcomerNote(setup: FormSetup): string {
+  const { cell } = unitWords(setup);
   const middle = setup.middleGroup && setup.middleGroups.some((name) => name.trim() !== "");
-  const cell = setup.cell && setup.cells.some((name) => name.trim() !== "");
-  if (middle) {
-    return setup.cell
-      ? "중그룹 보기 맨 끝에 '새가족 (등반X)'이 붙어요. 그걸 고르면 새가족으로 분류하고 셀은 묻지 않아요."
-      : "중그룹 보기 맨 끝에 '새가족 (등반X)'이 붙어요. 그걸 고르면 새가족으로 분류해요.";
-  }
-  if (cell) return "셀 보기 맨 끝에 '새가족 (등반X)'이 붙어요. 그걸 고르면 새가족으로 분류해요.";
-  return "중그룹이나 셀 목록을 적으면 보기에 '새가족 (등반X)'이 붙어 새가족을 알 수 있어요. 목록이 없으면 직접 적는 칸이 되고 새가족은 알 수 없어요.";
+  return middle && setup.cell ? `고르면 새가족으로 분류하고 ${josa(cell, "은")} 묻지 않아요.` : "고르면 새가족으로 분류해요.";
+}
+
+/**
+ * One unit of 소속 (#1320): its name, whether people type it or choose it from a list, and the list.
+ * New element: no Figma frame has it, so it reuses the name list, the card's radio rows and a text
+ * input in the list's look.
+ */
+function UnitList({
+  word,
+  onWord,
+  names,
+  onChange,
+  onRemove,
+}: {
+  word: string;
+  onWord: (word: string) => void;
+  names: string[];
+  onChange: (names: string[]) => void;
+  onRemove?: () => void;
+}) {
+  // An empty list is a free answer, as it always was; 목록에서 고르기 opens the list to fill.
+  const [choosing, setChoosing] = useState(names.length > 0);
+  const listing = choosing || names.length > 0;
+  const name = useId();
+  return (
+    <div className="setup-card__unit">
+      <div className="setup-card__unit-head">
+        <label className="setup-card__field">
+          <span>단위 이름</span>
+          <input type="text" value={word} maxLength={20} placeholder="예: 목장" onChange={(event) => onWord(event.target.value)} />
+        </label>
+        {onRemove ? (
+          <Button type="button" variant="tertiary" size={32} onClick={onRemove}>
+            빼기
+          </Button>
+        ) : null}
+      </div>
+      <div className="setup-card__checks setup-card__unit-way" role="radiogroup" aria-label={`${word || "소속"} 받는 방식`}>
+        <label className="setup-card__check">
+          <input
+            type="radio"
+            name={name}
+            checked={!listing}
+            onChange={() => {
+              setChoosing(false);
+              onChange([]);
+            }}
+          />
+          <span>직접 적기</span>
+        </label>
+        <label className="setup-card__check">
+          <input type="radio" name={name} checked={listing} onChange={() => setChoosing(true)} />
+          <span>목록에서 고르기</span>
+        </label>
+      </div>
+      {listing ? <NameList label={`${word || "소속"} 목록`} names={names} examples={[`1${word}`, `2${word}`]} onChange={onChange} /> : null}
+    </div>
+  );
+}
+
+/**
+ * Name, kind and time of one day-table column (#1320). New element: no Figma frame has it, so it
+ * reuses the card's fields and radio rows under the table.
+ */
+function ColumnEditor({
+  column,
+  meeting,
+  removable,
+  onChange,
+  onRemove,
+  onClose,
+}: {
+  column: SetupColumn;
+  meeting: string;
+  removable: boolean;
+  onChange: (column: SetupColumn) => void;
+  onRemove: () => void;
+  onClose: () => void;
+}) {
+  const usual = column.key === "breakfast" || column.key === "lunch" || column.key === "dinner" || column.key === "worship";
+  const word = columnWord(column, meeting);
+  const usualWord = columnWord({ ...column, label: null }, meeting);
+  return (
+    <div className="setup-card__column-editor" role="group" aria-label={`${word} 칸`}>
+      <label className="setup-card__field">
+        <span>칸 이름</span>
+        <input
+          type="text"
+          value={column.label ?? word}
+          maxLength={20}
+          autoFocus
+          onChange={(event) => {
+            const text = event.target.value;
+            // The usual word stays unset, so it follows the event's word for 집회.
+            onChange({ ...column, label: usual && (text.trim() === "" || text.trim() === usualWord) ? null : text });
+          }}
+        />
+      </label>
+      <label className="setup-card__field">
+        <span>시각</span>
+        <input type="time" value={column.start} required onChange={(event) => event.target.value && onChange({ ...column, start: event.target.value })} />
+      </label>
+      {usual ? null : (
+        <div className="setup-card__checks" role="radiogroup" aria-label="칸 종류">
+          {(["MEAL", "WORSHIP"] as const).map((kind) => (
+            <label key={kind} className="setup-card__check">
+              <input type="radio" name={`column-kind-${column.key}`} checked={column.kind === kind} onChange={() => onChange({ ...column, kind })} />
+              <span>{kind === "MEAL" ? "식사" : meeting}</span>
+            </label>
+          ))}
+        </div>
+      )}
+      <div className="setup-card__column-actions">
+        {removable ? (
+          <Button type="button" variant="tertiary" size={32} onClick={onRemove}>
+            칸 빼기
+          </Button>
+        ) : null}
+        <Button type="button" variant="secondary" size={32} onClick={onClose}>
+          완료
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 /** One name per line. Blank lines are kept while typing; the server drops them. */

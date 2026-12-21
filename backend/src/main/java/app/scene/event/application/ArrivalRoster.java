@@ -50,7 +50,8 @@ public class ArrivalRoster {
       Map<ArrivalStatus, Long> counts,
       Map<UUID, Leave> leaving,
       ZoneId zone,
-      Map<UUID, String> allergy) {
+      Map<UUID, String> allergy,
+      Map<UUID, String> guardian) {
 
     /** The participant's arrival, or null when not slotted or not a submitted participant. */
     public Arrival of(UUID participantId) {
@@ -60,6 +61,11 @@ public class ArrivalRoster {
     /** The participant's 알레르기 answer, or null when there is none. */
     public String allergyOf(UUID participantId) {
       return allergy.get(participantId);
+    }
+
+    /** The participant's 보호자 이름 answer, or null when there is none. */
+    public String guardianOf(UUID participantId) {
+      return guardian.get(participantId);
     }
 
     /** The participant's leave slot when they leave before the event's last slot, else null. */
@@ -75,13 +81,18 @@ public class ArrivalRoster {
       counts.put(status, 0L);
     }
     Map<UUID, String> allergy = new HashMap<>();
+    Map<UUID, String> guardian = new HashMap<>();
     for (ArrivalSource.Person person : loaded.people()) {
       if (person.allergy() != null) {
         allergy.put(person.participantId(), person.allergy());
       }
+      if (person.guardian() != null) {
+        guardian.put(person.participantId(), person.guardian());
+      }
     }
     if (loaded.days().isEmpty()) {
-      return new Snapshot(false, now, null, Map.of(), counts, Map.of(), loaded.zone(), allergy);
+      return new Snapshot(
+          false, now, null, Map.of(), counts, Map.of(), loaded.zone(), allergy, guardian);
     }
     Map<String, Slot> slots = new HashMap<>();
     Map<String, LocalDate> dates = new HashMap<>();
@@ -107,7 +118,8 @@ public class ArrivalRoster {
       List<String> attended = person.attended();
       if (attended != null && !attended.isEmpty() && finalSlot != null) {
         String last = attended.get(attended.size() - 1);
-        if (MealSlots.order(last) < MealSlots.order(finalSlot) && slots.containsKey(last)) {
+        if (MealSlots.order(loaded.days(), last) < MealSlots.order(loaded.days(), finalSlot)
+            && slots.containsKey(last)) {
           leaving.put(person.participantId(), new Leave(slots.get(last), dates.get(last)));
         }
       }
@@ -121,6 +133,7 @@ public class ArrivalRoster {
         counts,
         leaving,
         loaded.zone(),
-        allergy);
+        allergy,
+        guardian);
   }
 }

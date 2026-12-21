@@ -133,7 +133,7 @@ public class ScheduleSlotFill {
         if (count >= ScheduleService.ITEMS_MAX) {
           break;
         }
-        String start = MealSlots.defaultStart(slot.meal());
+        String start = slot.start();
         ItemContent content =
             new ItemContent(
                 day.day(),

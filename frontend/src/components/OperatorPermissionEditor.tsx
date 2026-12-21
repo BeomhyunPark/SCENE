@@ -3,17 +3,15 @@ import { sentenceLines } from "./sentenceLines";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "../api/errors";
-import { getEvent } from "../api/events";
 import { getMyPermissions, replaceOperatorPermissions, type EventOperator, type PermissionBody } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { operatorRoleLabel } from "./eventFormat";
 import {
-  FEE_PERMISSION_GROUP,
-  PERMISSION_GROUPS,
   ROLE_PERMISSION_LABEL,
-  ROLE_SUMMARY,
+  permissionGroups,
+  roleSummary,
   TEAM_OVERRIDES,
   TEAM_PERMISSION_LABEL,
   isAdjusted,
@@ -27,6 +25,7 @@ import {
 import "./OperatorPermissionEditor.css";
 import { RetryButton } from "./RetryButton";
 import { useSay } from "./eventWordsContext";
+import { useEventFeatures } from "./useEventFeatures";
 
 /** One operator's permissions for the event OWNER (DEC-079). Shared by the row summary and the dialog. */
 function useOperatorPermissions(eventId: string, userId: string, enabled: boolean) {
@@ -60,10 +59,11 @@ export function PermissionSummary({
       : "";
   // An OWNER has every permission and no overrides, so their row asks the server nothing.
   const permissions = useOperatorPermissions(eventId, userId, role !== "OWNER");
+  const features = useEventFeatures(eventId);
   const adjusted = permissions.data
     ? team
       ? !sameOverrides(permissions.data.overrides, TEAM_OVERRIDES)
-      : isAdjusted(permissions.data)
+      : isAdjusted(permissions.data, features)
     : false;
   return (
     <span className="operator-permissions__summary">
@@ -94,9 +94,9 @@ export function OperatorPermissionDialog({
   const t = useSay();
   const queryClient = useQueryClient();
   const permissions = useOperatorPermissions(eventId, target.userId, true);
-  // 회비 keys only where the event uses 회비 (DEC-132); the event is already cached by the screen.
-  const event = useQuery({ queryKey: queryKeys.event(eventId), queryFn: () => getEvent(eventId) });
-  const groups = event.data?.features?.includes("fees") ? [...PERMISSION_GROUPS, FEE_PERMISSION_GROUP] : PERMISSION_GROUPS;
+  // Only the keys of features this event has on, 회비 included (DEC-132).
+  const features = useEventFeatures(eventId);
+  const groups = permissionGroups(features);
   const [draft, setDraft] = useState<PermissionState["overrides"] | null>(null);
   const [alert, setAlert] = useState("");
 
@@ -129,8 +129,8 @@ export function OperatorPermissionDialog({
     : null;
   const changed = Boolean(loaded && current && !sameOverrides(current.overrides, loaded.overrides));
   const roleLabel = operatorRoleLabel(target.role);
-  const roleSummary =
-    target.role === "MANAGER" || target.role === "STAFF" ? t(ROLE_SUMMARY[target.role]) : null;
+  const summary =
+    target.role === "MANAGER" || target.role === "STAFF" ? t(roleSummary(target.role, features)) : null;
 
   function close() {
     if (!save.isPending) onClose();
@@ -159,7 +159,7 @@ export function OperatorPermissionDialog({
       <p>
         {sentenceLines(`${roleLabel} 역할 기본 권한에 추가하거나 뺄 수 있어요. 저장하는 즉시 이 사람에게 적용해요.`)}
       </p>
-      {roleSummary ? <p>{withJosa(roleLabel, "은/는")} 기본으로 {roleSummary}.</p> : null}
+      {summary ? <p>{withJosa(roleLabel, "은/는")} 기본으로 {summary}.</p> : null}
       {archived ? <p>보관한 행사에서는 권한을 끄기만 할 수 있어요.</p> : null}
       {permissions.isPending ? <p>불러오는 중이에요.</p> : null}
       {permissions.isError ? (

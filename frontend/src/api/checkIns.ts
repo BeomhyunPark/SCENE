@@ -102,6 +102,8 @@ export type RosterItem = {
   departure: RosterDeparture | null;
   /** The 알레르기 answer; only with CHECKIN_WRITE, null without one (or from an older server). */
   allergy: string | null;
+  /** The 보호자 이름 answer for the 귀가 desk (#1229); only with CHECKIN_WRITE, never the guardian's phone. */
+  guardian: string | null;
 };
 
 export type CheckIn = {
@@ -559,6 +561,7 @@ function parseRosterItem(value: unknown): RosterItem {
     arrival: value.arrival === null || value.arrival === undefined ? null : parseRosterArrival(value.arrival),
     departure: parseRosterDeparture(value.departure),
     allergy: typeof value.allergy === "string" ? value.allergy : null,
+    guardian: typeof value.guardian === "string" ? value.guardian : null,
   };
 }
 

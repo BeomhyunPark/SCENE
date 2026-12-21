@@ -69,14 +69,14 @@ describe("event owner adds organization members (#363)", () => {
     expect(within(again).getByRole("button", { name: "운영 멤버로 추가" })).toBeDisabled();
   });
 
-  it("says in one line what MANAGER and STAFF do by default (DEC-079 Follow-up 2026-11-20)", async () => {
+  it("says in two lines what MANAGER and STAFF do by default (DEC-079 Follow-up 2026-11-20)", async () => {
     await login({ userId: OWNER });
     openApp();
 
     const section = await addSection();
     const role = await within(section).findByLabelText("역할");
     expect(role).toHaveAccessibleDescription(
-      "Manager: 행사 시작·종료, 운영 멤버 관리, 같은 조 피하기만 빼고 모두 할 수 있어요 · Staff: 체크인과 보기만 할 수 있어요",
+      "Manager: 행사 시작·종료, 운영 멤버 관리, 같은 조 피하기만 빼고 모두 할 수 있어요Staff: 체크인과 보기만 할 수 있어요",
     );
   });
 
@@ -193,7 +193,7 @@ describe("event owner adds organization members (#363)", () => {
     expect(within(dialog).getByRole("button", { name: "초대 메일 보내기" })).toBeInTheDocument();
     // The role picker and its summary appear once for either way (DEC-079 Follow-up).
     expect(within(dialog).getAllByLabelText("역할")).toHaveLength(1);
-    expect(within(dialog).getByLabelText("역할")).toHaveAccessibleDescription(/^Manager: .* · Staff: /);
+    expect(within(dialog).getByLabelText("역할")).toHaveAccessibleDescription(/^Manager: .*Staff: /);
   });
 
   it("closes with Escape and returns focus to the add button", async () => {

@@ -180,7 +180,7 @@ describe("group board (#301)", () => {
 
     expect(screen.getAllByRole("combobox").some((filter) => optionLabels(filter).includes("응답 없음 (4)"))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "초기화" }));
-    chooseOption(screen.getByLabelText("중그룹"), "새가족 (등반X)");
+    chooseOption(screen.getByLabelText("중그룹"), "새가족");
     expect(screen.getByRole("heading", { name: "미배정 참가자 2명" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "초기화" }));

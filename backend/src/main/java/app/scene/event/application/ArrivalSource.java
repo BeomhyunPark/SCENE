@@ -56,14 +56,16 @@ class ArrivalSource {
 
   /**
    * One submitted participant. {@code attended} is null when unknown or without slots. {@code
-   * allergy} is the 알레르기 answer ({@link AllergyAnswers}), null when there is none.
+   * allergy} is the 알레르기 answer ({@link AllergyAnswers}), null when there is none; {@code guardian}
+   * the 보호자 이름 answer ({@link GuardianAnswers}), likewise.
    */
   record Person(
       UUID participantId,
       List<String> attended,
       boolean arrived,
       Instant departedAt,
-      String allergy) {}
+      String allergy,
+      String guardian) {}
 
   /** {@code scheduled} is the {@code HH:mm} start time by slot id from the working schedule. */
   record Loaded(
@@ -82,8 +84,9 @@ class ArrivalSource {
         tables.findStates(EventApplicationKey.of(spaceId, eventId, since));
     List<MealSlots.Day> days = attended.days();
     List<UUID> allergyFields = AllergyAnswers.fieldIds(fields);
+    UUID guardianField = GuardianAnswers.fieldId(fields);
     Map<UUID, Map<UUID, JsonNode>> answers = new HashMap<>();
-    if (!days.isEmpty() || !allergyFields.isEmpty()) {
+    if (!days.isEmpty() || !allergyFields.isEmpty() || guardianField != null) {
       for (ExportAnswerRow answer : applications.listSubmittedAnswers(spaceId, eventId)) {
         answers
             .computeIfAbsent(answer.applicationId(), id -> new HashMap<>())
@@ -101,7 +104,8 @@ class ArrivalSource {
               attended.of(own),
               state.checkedInAt() != null,
               state.checkedInAt() == null ? null : departedAt(departed.get(state.participantId())),
-              AllergyAnswers.of(own, allergyFields)));
+              AllergyAnswers.of(own, allergyFields),
+              GuardianAnswers.of(own, guardianField)));
     }
     Map<String, String> scheduled =
         days.isEmpty() ? Map.of() : slotTimes.startTimes(spaceId, eventId);

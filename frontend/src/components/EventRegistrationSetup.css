@@ -816,3 +816,103 @@ span.registration-setup__open {
   display: none;
 }
 
+
+/*
+ * 소속 units and day-table columns the operator names (#1320). New elements: no Figma frame has
+ * them, so they reuse the name list's field look and the table's header type.
+ */
+.setup-card__unit {
+  margin-top: 12px;
+}
+
+.setup-card__unit-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.setup-card__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font: var(--scene-label-m);
+  letter-spacing: 0;
+}
+
+.setup-card__field input {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  letter-spacing: 0;
+}
+
+.setup-card__field input[type="text"] {
+  width: 12rem;
+  max-width: 100%;
+}
+
+.setup-card__unit .setup-card__names {
+  margin-top: 8px;
+}
+
+.setup-card__add {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
+/* A column name opens its editor: a quiet text button with a dotted line so it reads as one. */
+.setup-card__column {
+  min-height: 32px;
+  padding: 2px 4px;
+  border: 0;
+  border-bottom: 1px dashed var(--color-border-field);
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.setup-card__column[aria-expanded="true"] {
+  border-bottom-style: solid;
+  border-bottom-color: currentColor;
+  color: var(--color-text-primary);
+}
+
+.setup-card__column--add {
+  min-width: 32px;
+  border-bottom: 0;
+  font: var(--scene-label-m);
+}
+
+.setup-card__column-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  margin-top: 12px;
+}
+
+.setup-card__column-editor .setup-card__checks {
+  align-self: center;
+  margin-top: 20px;
+}
+
+.setup-card__column-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.setup-card__unit-newcomer {
+  margin-top: 12px;
+}
+
+.setup-card__unit-way {
+  margin-top: 8px;
+}

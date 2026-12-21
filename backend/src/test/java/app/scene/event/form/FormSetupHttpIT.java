@@ -468,7 +468,7 @@ class FormSetupHttpIT {
     JsonNode options = middle.get("config").get("options");
     assertThat(options).hasSize(3);
     assertThat(options.get(2).get("optionId").asString()).isEqualTo("opt_newcomer");
-    assertThat(options.get(2).get("label").asString()).isEqualTo("새가족 (등반X)");
+    assertThat(options.get(2).get("label").asString()).isEqualTo("새가족");
     JsonNode cell = preset(on, "CELL");
     assertThat(cell.get("answerType").asString()).isEqualTo("SHORT_TEXT");
     assertThat(cell.get("showWhen").get("fieldId").asString()).isEqualTo(id(on, "MIDDLE_GROUP"));
