@@ -72,6 +72,7 @@ public class MealCountService {
     ArrivalSource.Loaded loaded = source.load(spaceId, eventId, zone);
     List<ArrivalSource.Person> people = loaded.people();
     long checkedIn = people.stream().filter(ArrivalSource.Person::arrived).count();
+    long allergy = people.stream().filter(person -> person.allergy() != null).count();
     if (loaded.days().isEmpty()) {
       return new MealCounts(
           eventStatus,
@@ -79,6 +80,7 @@ public class MealCountService {
           null,
           people.size(),
           checkedIn,
+          allergy,
           new MealCounts.Unknown(0, 0),
           List.of());
     }
@@ -95,6 +97,7 @@ public class MealCountService {
         result.nextSlotId(),
         people.size(),
         checkedIn,
+        allergy,
         result.unknown(),
         result.days());
   }

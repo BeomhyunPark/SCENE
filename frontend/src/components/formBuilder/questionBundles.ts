@@ -36,6 +36,15 @@ const EMERGENCY_CONTACT = question("비상 연락처", {
   config: { maxLength: 50, format: "PHONE", placeholder: null },
 });
 
+/**
+ * Consent for a child under 14 and for health information (#1301). 개인정보 보호법 제22조의2 asks the
+ * legal representative's consent for a child under 만 14세, and 제23조 asks 민감정보 such as health
+ * information to be agreed separately from the rest. So these are two questions of their own, never
+ * folded into the general 개인정보 consent the form already has.
+ */
+const consent = (label: string, required: boolean): FieldInput =>
+  question(label, { answerType: "YES_NO", required, config: { style: "CONSENT", yesLabel: null, noLabel: null } });
+
 /** 유치부 by age, then school grades (#1298). */
 const AGES_AND_GRADES = ["4세", "5세", "6세", "7세", "초1", "초2", "초3", "초4", "초5", "초6", "중1", "중2", "중3"];
 
@@ -49,6 +58,7 @@ export const QUESTION_BUNDLES: readonly QuestionBundle[] = [
     questions: [
       question("보호자 이름", { answerType: "SHORT_TEXT", required: true, config: { format: "NONE", placeholder: null } }),
       question("보호자 관계", { answerType: "DROPDOWN", required: true, config: dropdown(["부", "모", "조부모", "기타"]) }),
+      consent("보호자로서 아이의 개인정보 수집·이용에 동의해요", true),
     ],
     // The guardian's phone is the form's own 전화: asked once, not again as 비상 연락처.
     base: { systemKey: "PHONE", from: "전화", to: "보호자 전화" },
@@ -59,6 +69,7 @@ export const QUESTION_BUNDLES: readonly QuestionBundle[] = [
     questions: [
       question("나이·학년", { answerType: "DROPDOWN", required: true, config: dropdown(AGES_AND_GRADES) }),
       question("알레르기·복용약", { answerType: "LONG_TEXT", required: false, config: { placeholder: null } }),
+      consent("건강 정보 수집·이용에 동의해요", false),
       question("사진 촬영·게시 동의", {
         answerType: "YES_NO",
         required: true,

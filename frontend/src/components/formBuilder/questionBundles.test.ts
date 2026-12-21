@@ -36,9 +36,9 @@ describe("question bundles (DEC-129)", () => {
   it("skips questions whose title is already on the form, hidden ones included", () => {
     const missing = missingQuestions(byKey("OVERSEAS"), [field("비상연락처", true), field("여권 영문 이름")]);
     expect(missing.map((input) => input.label)).toEqual(["여권 만료일"]);
-    expect(missingQuestions(byKey("GUARDIAN"), [])).toHaveLength(2);
+    expect(missingQuestions(byKey("GUARDIAN"), [])).toHaveLength(3);
     // A form that has the old 학년 question does not get 나이·학년 next to it.
-    expect(missingQuestions(byKey("CHILD"), [field("학년")]).map((input) => input.label)).toEqual(["알레르기·복용약", "사진 촬영·게시 동의"]);
+    expect(missingQuestions(byKey("CHILD"), [field("학년")]).map((input) => input.label)).toEqual(["알레르기·복용약", "건강 정보 수집·이용에 동의해요", "사진 촬영·게시 동의"]);
   });
 
   it("never asks the passport number", () => {
@@ -52,6 +52,17 @@ describe("question bundles (DEC-129)", () => {
     for (const input of phones) expect(input.config).toMatchObject({ format: "PHONE" });
   });
 
+  it("asks the guardian's consent and a separate health consent for children (#1301)", () => {
+    const guardian = byKey("GUARDIAN").questions.find((input) => input.label === "보호자로서 아이의 개인정보 수집·이용에 동의해요");
+    expect(guardian).toMatchObject({ answerType: "YES_NO", required: true, config: { style: "CONSENT" } });
+    const health = byKey("CHILD").questions.find((input) => input.label === "건강 정보 수집·이용에 동의해요");
+    expect(health).toMatchObject({ answerType: "YES_NO", config: { style: "CONSENT" } });
+    // Only asked of those who wrote an allergy or medicine, so it never blocks an application.
+    expect(health?.required).toBe(false);
+    // Neither is part of the overseas bundle or the general consent.
+    expect(byKey("OVERSEAS").questions.some((input) => input.label.includes("동의"))).toBe(false);
+  });
+
   it("uses the bundle's grades and relations in order", () => {
     const grade = byKey("CHILD").questions[0];
     expect(grade.label).toBe("나이·학년");
@@ -62,7 +73,7 @@ describe("question bundles (DEC-129)", () => {
   });
 
   it("asks the guardian's phone once, as the form's own 전화 (#1298)", () => {
-    expect(byKey("GUARDIAN").questions.map((input) => input.label)).toEqual(["보호자 이름", "보호자 관계"]);
+    expect(byKey("GUARDIAN").questions.map((input) => input.label)).toEqual(["보호자 이름", "보호자 관계", "보호자로서 아이의 개인정보 수집·이용에 동의해요"]);
     const name = { ...field("이름"), fieldId: "name", kind: "SYSTEM" as const, systemKey: "NAME" };
     const phone = { ...field("전화"), fieldId: "phone", kind: "SYSTEM" as const, systemKey: "PHONE" };
     expect(baseRewording(byKey("GUARDIAN"), [name, phone])).toEqual({ fieldId: "phone", label: "보호자 전화" });
@@ -70,8 +81,8 @@ describe("question bundles (DEC-129)", () => {
     // The operator's own wording stays.
     expect(baseRewording(byKey("GUARDIAN"), [{ ...phone, label: "엄마 번호" }])).toBeNull();
     expect(baseRewording(byKey("OVERSEAS"), [name, phone])).toBeNull();
-    const added = [name, { ...phone, label: "보호자 전화" }, field("보호자 이름"), field("보호자 관계")];
+    const added = [name, { ...phone, label: "보호자 전화" }, field("보호자 이름"), field("보호자 관계"), field("보호자로서 아이의 개인정보 수집·이용에 동의해요")];
     expect(bundleDone(byKey("GUARDIAN"), added)).toBe(true);
-    expect(bundleDone(byKey("GUARDIAN"), [name, phone, field("보호자 이름"), field("보호자 관계")])).toBe(false);
+    expect(bundleDone(byKey("GUARDIAN"), [name, phone, field("보호자 이름"), field("보호자 관계"), field("보호자로서 아이의 개인정보 수집·이용에 동의해요")])).toBe(false);
   });
 });

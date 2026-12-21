@@ -6,7 +6,8 @@ import java.util.List;
 /**
  * Meal counts for the operator 식수 현황 screen (#454, DEC-089). Numbers only: no name, phone or id.
  * {@code days} is empty when there is no setup or no meal slot. {@code nextSlotId} is the next meal
- * by the schedule times, or null when every slot has passed.
+ * by the schedule times, or null when every slot has passed. {@code allergy} is how many submitted
+ * applicants wrote an allergy answer (a number only; the names are on the check-in roster).
  */
 public record MealCounts(
     String eventStatus,
@@ -14,6 +15,7 @@ public record MealCounts(
     String nextSlotId,
     long submitted,
     long checkedIn,
+    long allergy,
     Unknown unknown,
     List<Day> days) {
 
