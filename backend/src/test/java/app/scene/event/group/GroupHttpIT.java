@@ -149,7 +149,8 @@ class GroupHttpIT {
             "publishedGroupId",
             "publishedLeader",
             "publishedDeputy",
-            "slotIds");
+            "slotIds",
+            "staff");
     assertThat(first.get("slotIds").isNull()).isTrue();
     assertThat(first.get("cohort").asString()).isEqualTo("94");
     assertThat(first.get("gender").get("optionId").asString()).isEqualTo("opt_female");
