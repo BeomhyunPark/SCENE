@@ -16,6 +16,7 @@ import { anyTransport, asksLodging, asksRoles, asksTransport, initialSetup, type
 import { presetWording, type PresetWording } from "./presetWording";
 import { useWords } from "../eventWordsContext";
 import { cohortQuestion, josa, sayMeeting } from "../../api/eventWords";
+import { eventDays } from "../eventDays";
 
 const DAYS_MAX = 10;
 /** Most columns a day table has, as the server allows (#1320). */
@@ -47,19 +48,25 @@ function daysBetween(start: string, end: string): number {
   return Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000) + 1;
 }
 
-/** Example: `1월 22일 (금)`, the server's wording for a day. */
-function dateLabel(start: string, index: number): string {
-  const date = new Date(Date.parse(`${start}T00:00:00Z`) + index * 86_400_000);
+/**
+ * Example: `1월 22일 (금)`, the server's wording for a day. `days` are the event days, so on days
+ * apart (#1324) the third day of 1월 9·10·17일 is 17일.
+ */
+function dateLabel(days: readonly string[], index: number): string {
+  const last = days[days.length - 1];
+  const at = days[index] ?? last;
+  const extra = days[index] ? 0 : index - (days.length - 1);
+  const date = new Date(Date.parse(`${at}T00:00:00Z`) + extra * 86_400_000);
   return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${WEEKDAYS[date.getUTCDay()]})`;
 }
 
-function dayLabel(start: string, index: number): string {
-  return `${index + 1}일차 · ${dateLabel(start, index)}`;
+function dayLabel(days: readonly string[], index: number): string {
+  return `${index + 1}일차 · ${dateLabel(days, index)}`;
 }
 
 /** The slots on the schedule in order, with whether each is a worship service. */
 function slotKeys(
-  start: string,
+  start: readonly string[],
   schedule: SetupDay[],
   columns: readonly SetupColumn[],
   meeting: string,
@@ -72,7 +79,7 @@ function slotKeys(
 }
 
 /** The slots on the schedule in order, worded like the generated options (`1월 22일 (금) 저녁`). */
-function slotLabels(start: string, schedule: SetupDay[], columns: readonly SetupColumn[], meeting: string): string[] {
+function slotLabels(start: readonly string[], schedule: SetupDay[], columns: readonly SetupColumn[], meeting: string): string[] {
   return slotKeys(start, schedule, columns, meeting).map((slot) => slot.label);
 }
 
@@ -109,6 +116,7 @@ const MODES: { mode: AttendanceMode; label: string; hint: string }[] = [
 export function SetupCard({
   startDate,
   endDate,
+  dates,
   eventType,
   features,
   saved,
@@ -121,6 +129,8 @@ export function SetupCard({
 }: {
   startDate: string | null;
   endDate: string | null;
+  /** 띄엄띄엄 날짜 (#1324): the event's dates when a day is left out; null or absent is every day. */
+  dates?: string[] | null;
   eventType: EventType | null;
   /** The event's features that are on: 숙소 and 차량 decide which sections a kind shows (#1297). */
   features: ReadonlySet<EventFeature>;
@@ -134,7 +144,8 @@ export function SetupCard({
 }) {
   const w = useWords();
   const m = (text: string) => sayMeeting(text, w.meeting);
-  const days = startDate && endDate ? daysBetween(startDate, endDate) : 0;
+  const eventDayList = startDate && endDate ? eventDays({ startDate, endDate, dates }) : [];
+  const days = startDate && endDate ? (dates?.length ?? daysBetween(startDate, endDate)) : 0;
   const usable = days >= 1 && days <= DAYS_MAX;
   const wording = presetWording(eventType);
   const scope: SetupScope = { eventType, features };
@@ -177,7 +188,9 @@ export function SetupCard({
 
   const stale =
     saved?.generatedFor !== undefined &&
-    (saved.generatedFor.startDate !== startDate || saved.generatedFor.endDate !== endDate);
+    (saved.generatedFor.startDate !== startDate ||
+      saved.generatedFor.endDate !== endDate ||
+      (saved.generatedFor.dates ?? []).join() !== (dates ?? []).join());
   // Once an application is in, the server refuses another mode (DEC-074 §6). A form that never
   // saved a setup has no answers that depend on it.
   const modeFixed = locked && saved !== null;
@@ -287,7 +300,7 @@ export function SetupCard({
         {draft.attendance.partial ? (
           <ModePicker
             mode={draft.attendance.mode}
-            slots={slotLabels(startDate!, draft.schedule, columns, w.meeting)}
+            slots={slotLabels(eventDayList, draft.schedule, columns, w.meeting)}
             wording={wording}
             fixed={modeFixed}
             onChange={(mode) => change({ ...draft, attendance: { ...draft.attendance, mode } })}
@@ -353,7 +366,7 @@ export function SetupCard({
           <tbody>
             {draft.schedule.map((day, index) => (
               <tr key={index}>
-                <th scope="row">{dayLabel(startDate!, index)}</th>
+                <th scope="row">{dayLabel(eventDayList, index)}</th>
                 {columns.map((column) => (
                   <td key={column.key}>
                     <input
@@ -415,7 +428,7 @@ export function SetupCard({
           </div>
           <VehicleTiming
             setup={draft}
-            slots={slotKeys(startDate!, draft.schedule, columns, w.meeting)}
+            slots={slotKeys(eventDayList, draft.schedule, columns, w.meeting)}
             fixed={modeFixed}
             onChange={(partialByTime) => change({ ...draft, transport: { ...draft.transport, partialByTime } })}
           />

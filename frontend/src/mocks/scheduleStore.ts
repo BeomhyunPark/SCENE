@@ -1,3 +1,4 @@
+import { eventDays } from "../components/eventDays";
 import { localUsers } from "./fixtures/seed";
 import { requireEventRead } from "./formStore";
 import { boardSlotsOf, groupPeople, readParticipantGroup } from "./groupStore";
@@ -174,19 +175,24 @@ export function scheduleItemIds(eventId: string): string[] {
 function daysOf(eventId: string): { day: number; date: string; dayLabel: string }[] {
   const event = eventById(eventId);
   if (!event?.startDate) return [];
-  const start = new Date(`${event.startDate}T00:00:00Z`);
-  const end = event.endDate ? new Date(`${event.endDate}T00:00:00Z`) : start;
-  const days = [];
-  for (let at = start, day = 1; at <= end && day <= 10; at = new Date(at.getTime() + DAY_MS), day += 1) {
-    days.push({ day, date: at.toISOString().slice(0, 10), dayLabel: `${at.getUTCMonth() + 1}월 ${at.getUTCDate()}일 (${WEEKDAYS[at.getUTCDay()]})` });
-  }
-  return days;
+  // 띄엄띄엄 날짜 (#1324): day n is the nth event day.
+  return eventDays(event)
+    .slice(0, 10)
+    .map((date, index) => {
+      const at = new Date(`${date}T00:00:00Z`);
+      return { day: index + 1, date, dayLabel: `${at.getUTCMonth() + 1}월 ${at.getUTCDate()}일 (${WEEKDAYS[at.getUTCDay()]})` };
+    });
 }
 
 function dateOf(eventId: string, day: number): string | null {
   const event = eventById(eventId);
   if (!event?.startDate) return null;
-  return new Date(Date.parse(`${event.startDate}T00:00:00Z`) + (day - 1) * DAY_MS).toISOString().slice(0, 10);
+  const days = eventDays(event);
+  const last = days[days.length - 1] ?? event.startDate;
+  if (day >= 1 && day <= days.length) return days[day - 1];
+  return new Date(Date.parse(`${day < 1 ? event.startDate : last}T00:00:00Z`) + (day < 1 ? day - 1 : day - days.length) * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
 }
 
 function times(eventId: string, content: Pick<Content, "day" | "startTime" | "endTime">) {

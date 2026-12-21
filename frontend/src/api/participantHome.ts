@@ -60,6 +60,8 @@ export type ParticipantHome = {
     timeZone: string;
     /** 또래·집회·조 words (#1302). */
     words: EventWordKeys;
+    /** 띄엄띄엄 날짜 (#1324): every event date when a day is left out; else null. */
+    dates: string[] | null;
   };
   participant: { name: string; applicationStatus: "SUBMITTED" | "NONE" };
   /** The form's completion notice now, plain text, or null. */
@@ -110,6 +112,7 @@ export function parseHome(value: unknown): ParticipantHome {
       place: stringOrNull(event.place),
       timeZone: typeof event.timeZone === "string" && event.timeZone ? event.timeZone : "Asia/Seoul",
       words: parseWordKeys(event.words),
+      dates: Array.isArray(event.dates) && event.dates.every((day) => typeof day === "string") ? (event.dates as string[]) : null,
     },
     participant: {
       name: typeof participant.name === "string" ? participant.name : "",

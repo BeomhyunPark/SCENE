@@ -38,6 +38,8 @@ import {
   meetingWordLabel,
   type EventWordKeys,
 } from "../api/eventWords";
+import { EventDaysPicker } from "./EventDaysPicker";
+import { apartPeriod, periodOf, rangeDays } from "./eventDays";
 import "./EventCreate.css";
 import "./EventInfoForm.css";
 
@@ -85,6 +87,8 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   const [name, setName] = useState(event.name);
   const [start, setStart] = useState(event.startDate ?? "");
   const [end, setEnd] = useState(event.endDate ?? "");
+  // 띄엄띄엄 날짜 (#1324): the picked days when one is left out between start and end, else null.
+  const [apart, setApart] = useState<string[] | null>(event.dates ?? null);
   const [place, setPlace] = useState(event.place ?? "");
   const savedZone = eventTimeZone(event);
   const [zone, setZone] = useState(savedZone);
@@ -162,7 +166,8 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   const [serverCheckedIn, setServerCheckedIn] = useState<number | null>(null);
   const checkedIn = serverCheckedIn ?? checkIns.data?.checkedIn ?? 0;
 
-  const periodChanged = start !== (event.startDate ?? "") || end !== (event.endDate ?? "");
+  const periodChanged =
+    start !== (event.startDate ?? "") || end !== (event.endDate ?? "") || (apart ?? []).join() !== (event.dates ?? []).join();
   const nameChanged = name.trim() !== event.name;
   const placeChanged = place.trim() !== (event.place ?? "");
   const zoneChanged = zone !== savedZone;
@@ -177,6 +182,9 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
       setResetCount(null);
       queryClient.setQueryData(queryKeys.event(event.eventId), saved);
       setName(saved.name);
+      setStart(saved.startDate ?? "");
+      setEnd(saved.endDate ?? "");
+      setApart(saved.dates ?? null);
       setPlace(saved.place ?? "");
       setZone(eventTimeZone(saved));
       setDaily(Boolean(saved.checkInDaily));
@@ -203,9 +211,10 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
         if (formId) void queryClient.invalidateQueries({ queryKey: queryKeys.form(event.eventId, formId) });
         setStart(event.startDate ?? "");
         setEnd(event.endDate ?? "");
+        setApart(event.dates ?? null);
       } else if (isApiError(error, "VALIDATION_FAILED")) {
         const field = error.errors?.[0]?.field;
-        if (field === "endDate" && start && end && days(start, end) > 10) {
+        if (field === "endDate" && start && end && (apart?.length ?? days(start, end)) > 10) {
           setMessage({ text: "행사 기간이 10일을 넘으면 신청서 설정을 쓸 수 없어요.", error: true });
         } else if (field === "name") {
           setMessage({ text: "행사명을 확인해 주세요.", error: true });
@@ -270,6 +279,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
     if (periodChanged && !shiftOnly) {
       input.startDate = start;
       input.endDate = end;
+      if (apart) input.dates = apart;
     }
     if (placeChanged) input.place = place.trim() || null;
     if (zoneChanged) input.timeZone = zone;
@@ -300,14 +310,23 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             <dt>행사명</dt>
             <dd>{event.name}</dd>
           </div>
-          <div>
-            <dt>시작일</dt>
-            <dd>{event.startDate ? formatKoreanDate(event.startDate) : "-"}</dd>
-          </div>
-          <div>
-            <dt>종료일</dt>
-            <dd>{event.endDate ? formatKoreanDate(event.endDate) : "-"}</dd>
-          </div>
+          {event.dates ? (
+            <div>
+              <dt>날짜</dt>
+              <dd>{apartPeriod(event.dates)}</dd>
+            </div>
+          ) : (
+            <>
+              <div>
+                <dt>시작일</dt>
+                <dd>{event.startDate ? formatKoreanDate(event.startDate) : "-"}</dd>
+              </div>
+              <div>
+                <dt>종료일</dt>
+                <dd>{event.endDate ? formatKoreanDate(event.endDate) : "-"}</dd>
+              </div>
+            </>
+          )}
           <div>
             <dt>장소</dt>
             <dd>{event.place || "-"}</dd>
@@ -421,6 +440,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
                 // Moving the start past the end moves the whole period and keeps its length.
                 if (end && value > end) setEnd(addDays(value, start ? days(start, end) - 1 : 0));
                 setStart(value);
+                setApart(null);
               }}
             />
             <DateField
@@ -431,10 +451,25 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
               onChange={(value) => {
                 setMessage(null);
                 setEnd(value);
+                setApart(null);
               }}
             />
           </div>
         )}
+        {!shiftOnly && start && end ? (
+          <EventDaysPicker
+            id="event-info-days"
+            days={apart ?? rangeDays(start, end)}
+            onChange={(picked) => {
+              const period = periodOf(picked);
+              if (!period) return;
+              setMessage(null);
+              setStart(period.startDate);
+              setEnd(period.endDate);
+              setApart(period.dates);
+            }}
+          />
+        ) : null}
         <div className="event-create__field">
           <label className="event-create__label" htmlFor="event-info-place">
             장소

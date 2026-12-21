@@ -8,7 +8,7 @@ import "./ApplyFrame.css";
 
 /** The apply page: the event's name, days, and place on top, then the cards. */
 export function ApplyFrame({ event, children }: { event: PublicFormEvent | null; children: ReactNode }) {
-  const period = event ? eventPeriod(event.startDate, event.endDate) : null;
+  const period = event ? eventPeriod(event.startDate, event.endDate, event.dates) : null;
   return (
     <div className="participant-gate apply">
       <header className="participant-gate__header">

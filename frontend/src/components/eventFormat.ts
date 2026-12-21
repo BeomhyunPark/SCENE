@@ -1,3 +1,5 @@
+import { apartDateRange, apartKoreanDates } from "./eventDays";
+
 export function formatSceneDate(iso: string): string {
   const [year, month, day] = iso.split("-");
   if (!year || !month || !day) return "";
@@ -14,11 +16,13 @@ export function eventContext(event: {
   startDate?: string | null;
   endDate?: string | null;
   place?: string | null;
+  /** 띄엄띄엄 날짜 (#1324). */
+  dates?: string[] | null;
 }): string {
   const dates = [event.startDate, event.endDate]
     .filter((iso): iso is string => Boolean(iso))
     .map(formatKoreanDate);
-  const when = [...new Set(dates)].join(" – ");
+  const when = event.dates?.length ? apartKoreanDates(event.dates) : [...new Set(dates)].join(" – ");
   return [when, event.place ?? ""].filter((part) => part.length > 0).join(" · ");
 }
 
@@ -26,7 +30,8 @@ export function eventContext(event: {
  * Short date range for list rows, as Figma S13 writes it: "2026. 11. 7–8", "2027. 1. 30 – 2. 2",
  * "2026. 12. 30 – 2027. 1. 2". One date alone is "2026. 12. 24". Empty without dates.
  */
-export function eventDateRange(event: { startDate?: string | null; endDate?: string | null }): string {
+export function eventDateRange(event: { startDate?: string | null; endDate?: string | null; dates?: string[] | null }): string {
+  if (event.dates?.length) return apartDateRange(event.dates);
   const start = event.startDate ? event.startDate.split("-").map(Number) : null;
   const end = event.endDate ? event.endDate.split("-").map(Number) : null;
   const full = (parts: number[]) => (parts.length === 3 && parts.every(Number.isFinite) ? `${parts[0]}. ${parts[1]}. ${parts[2]}` : "");

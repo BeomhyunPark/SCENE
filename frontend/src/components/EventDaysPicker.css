@@ -1,0 +1,49 @@
+.event-days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: -4px;
+}
+
+.event-days .scene-chips {
+  display: contents;
+}
+
+.event-days__add {
+  position: relative;
+  display: inline-flex;
+}
+
+.event-days__add-button {
+  min-height: var(--scene-control-height-s);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--color-text-brand);
+  font: var(--scene-label-m);
+  cursor: pointer;
+}
+
+.event-days__add-button:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.event-days__add-button:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Stays out of sight; the button opens the browser's own date picker from it. */
+.event-days__picker {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
