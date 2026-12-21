@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import type { EventDetail } from "../api/events";
 import { enabledFeatures } from "../api/eventFeatures";
 import { listTeams } from "../api/teams";
@@ -29,6 +29,7 @@ import { TaskSuggestionPanel } from "./TaskSuggestionPanel";
 import { taskStatusLabel } from "./taskCopy";
 import type { TaskStatus } from "../api/tasks";
 import { TaskCreateDrawer } from "./TaskCreateDrawer";
+import { TaskDrawer } from "./TaskDetail";
 import { TaskMonth } from "./TaskMonth";
 import { byDateTime, leadTime, myTaskGroups, periodText, type MyTaskGroupKey } from "./taskMonth";
 import { localDate } from "./participant/scheduleNow";
@@ -87,7 +88,6 @@ function TaskList({
   spaceName?: string;
   suggester: TaskSuggester;
 }) {
-  const navigate = useNavigate();
   const eventId = event.eventId;
   const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
   const permissions = useQuery({
@@ -165,7 +165,8 @@ function TaskList({
     }
   }
   const star = canStar ? { busy: starring, onToggle: (task: TaskListItem, next: boolean) => void toggleStar(task, next) } : undefined;
-  const openTask = (taskId: string) => navigate(`/events/${eventId}/tasks/${taskId}`, { state: { back: location.search } });
+  // 달력에서 누른 업무는 옆 서랍으로 연다. 목록·내 할 일은 상세 화면으로 간다.
+  const [drawerTaskId, setDrawerTaskId] = useState<string | null>(null);
 
   return (
     <OperatorShell
@@ -253,7 +254,7 @@ function TaskList({
               month={shownMonth}
               onMonthChange={setMonth}
               operatorIds={operators.data?.items.map((operator) => operator.userId)}
-              onOpen={openTask}
+              onOpen={setDrawerTaskId}
               onPick={
                 canWrite
                   ? (range) => setCreating({ startDate: range.startDate === range.dueDate ? "" : range.startDate, dueDate: range.dueDate })
@@ -291,6 +292,7 @@ function TaskList({
           </Button>
         )}
         {/* 서랍은 이 안에 둔다: 넓은 화면의 framed 본문은 직계 자식마다 좌우 여백을 주기 때문이다. */}
+        {drawerTaskId ? <TaskDrawer event={event} taskId={drawerTaskId} onClose={() => setDrawerTaskId(null)} /> : null}
         {creating ? (
           <TaskCreateDrawer
             eventId={eventId}

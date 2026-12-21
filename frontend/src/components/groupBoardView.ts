@@ -1,3 +1,4 @@
+import type { EventType } from "../api/events";
 import type { Attendance, AttendanceSlot, BoardParticipant, Group, SlotMeal } from "../api/groups";
 import { cohortYear, compareCohort } from "./cohort";
 
@@ -78,6 +79,20 @@ function matchValue(value: string | null, wanted: string): boolean {
   if (wanted === ANY) return true;
   if (wanted === NO_ANSWER) return value === null;
   return value === wanted;
+}
+
+export type AskedFilters = { middleGroup: boolean; cell: boolean; newcomer: boolean };
+
+/**
+ * Which 소속 filters the board shows. A 수련회 and an event without a type keep all three; any other kind shows
+ * only what its form asks (the form setup's 중그룹·셀; 새가족 comes from either). Without a setup it keeps all three.
+ */
+export function askedFilters(
+  type: EventType | null | undefined,
+  setup: { middleGroup: boolean; cell: boolean } | null | undefined,
+): AskedFilters {
+  if (!type || type === "RETREAT" || !setup) return { middleGroup: true, cell: true, newcomer: true };
+  return { middleGroup: setup.middleGroup, cell: setup.cell, newcomer: setup.middleGroup || setup.cell };
 }
 
 /** Options present in the data, with "응답 없음" last when someone has no answer. 또래 sorts by birth year (cohort.ts). */

@@ -77,6 +77,11 @@ export function FieldRosterRow({
       )}
       <FieldRoomLine room={item.room} lodging={item.lodging} />
       {meta ? <span className="event-field__meta">{meta}</span> : null}
+      {item.allergy ? (
+        <span className="event-field__meta event-field__allergy">
+          {item.allergy.includes("알레르기") ? item.allergy : `알레르기 ${item.allergy}`}
+        </span>
+      ) : null}
       {record ? <span className="event-field__meta event-field__record">{record}</span> : null}
     </>
   );

@@ -54,6 +54,7 @@ export function CopyButton({ label, copy, emphasis = "quiet", "aria-label": aria
 
   const shown = state.kind === "copied" ? state.label : state.kind === "failed" ? FAILED.label : label;
   const announced = state.kind === "copied" ? state.message : state.kind === "failed" ? FAILED.message : "";
+  const icon = state.kind === "copied" ? <CheckIcon /> : state.kind === "failed" ? <AlertIcon /> : <CopyIcon />;
   const labels = [label, COPIED.label, FAILED.label, ...(state.kind === "copied" ? [state.label] : [])];
 
   return (
@@ -67,11 +68,15 @@ export function CopyButton({ label, copy, emphasis = "quiet", "aria-label": aria
         disabled={disabled}
         onClick={() => void run()}
       >
-        {state.kind === "copied" ? <CheckIcon /> : state.kind === "failed" ? <AlertIcon /> : <CopyIcon />}
-        {/* Every label sits in one grid cell so the button is as wide as the longest and does not jump. */}
+        {/*
+          Every label, with its icon, sits in one grid cell so the button is as wide as the longest
+          and does not jump. The shown one is centred, so a shorter result (복사됨) does not leave a
+          gap on one side.
+        */}
         <span className="scene-copy__labels" aria-hidden="true">
           {[...new Set(labels)].map((text) => (
-            <span key={text} className={text === shown ? undefined : "scene-copy__spacer"}>
+            <span key={text} className={text === shown ? "scene-copy__label" : "scene-copy__label scene-copy__spacer"}>
+              {text === shown ? icon : <CopyIcon />}
               {text}
             </span>
           ))}

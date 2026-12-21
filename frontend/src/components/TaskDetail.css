@@ -377,3 +377,39 @@ input.task-detail__title:focus-visible {
   align-items: center;
   gap: 16px;
 }
+
+/* 달력에서 여는 옆 서랍: 상세 내용을 한 열로 쌓는다. */
+.task-detail-drawer__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.task-detail-drawer .task-detail--drawer {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.task-detail--drawer .task-detail__main {
+  padding: 20px 24px 8px;
+}
+
+.task-detail--drawer .task-detail__panel {
+  padding: 16px 24px 24px;
+  border-top: 1px solid var(--color-border-default);
+  border-left: 0;
+}
+
+.task-detail__drawer-note {
+  margin: 0;
+  padding: 24px;
+}
+
+@media (max-width: 640px) {
+  .task-detail--drawer .task-detail__main {
+    padding: 20px 16px 8px;
+  }
+
+  .task-detail--drawer .task-detail__panel {
+    padding: 16px 16px 24px;
+  }
+}

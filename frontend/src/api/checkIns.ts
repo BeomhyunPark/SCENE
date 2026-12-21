@@ -98,6 +98,8 @@ export type RosterItem = {
   arrival: RosterArrival | null;
   /** Null when not checked in or nothing to say about leaving (or an older server). */
   departure: RosterDeparture | null;
+  /** The 알레르기 answer; only with CHECKIN_WRITE, null without one (or from an older server). */
+  allergy: string | null;
 };
 
 export type CheckIn = {
@@ -553,6 +555,7 @@ function parseRosterItem(value: unknown): RosterItem {
     checkIn: value.checkIn === null || value.checkIn === undefined ? null : parseRosterCheckIn(value.checkIn),
     arrival: value.arrival === null || value.arrival === undefined ? null : parseRosterArrival(value.arrival),
     departure: parseRosterDeparture(value.departure),
+    allergy: typeof value.allergy === "string" ? value.allergy : null,
   };
 }
 

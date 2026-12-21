@@ -108,6 +108,7 @@ function MealsContent({ eventId, data }: { eventId: string; data: MealCounts }) 
     null;
   return (
     <>
+      {data.allergy > 0 ? <p className="meals__allergy">알레르기 {count(data.allergy)}명</p> : null}
       {next ? (
         <section className="meals__next" aria-labelledby="meals-next-title">
           <p className="meals__next-kicker" id="meals-next-title">
