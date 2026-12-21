@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { EDITABLE_KEYS, PERMISSION_GROUPS, isAdjusted, isOn, sameOverrides, sourceOf, toggled } from "./operatorPermissions";
+import type { EventFeature } from "../api/eventFeatures";
+import {
+  EDITABLE_KEYS,
+  PERMISSION_GROUPS,
+  isAdjusted,
+  isOn,
+  permissionGroups,
+  roleSummary,
+  sameOverrides,
+  sourceOf,
+  toggled,
+} from "./operatorPermissions";
 
 const STAFF = { roleDefaults: ["CHECKIN_WRITE", "EVENT_READ"], overrides: { grants: [], revokes: [] } };
 
@@ -61,5 +72,34 @@ describe("operator permission editing (DEC-079)", () => {
   it("compares overrides without order", () => {
     expect(sameOverrides({ grants: ["A", "B"], revokes: [] }, { grants: ["B", "A"], revokes: [] })).toBe(true);
     expect(sameOverrides({ grants: ["A"], revokes: [] }, { grants: [], revokes: ["A"] })).toBe(false);
+  });
+});
+
+describe("permissions follow the event's features", () => {
+  const keysOf = (features: string[]) =>
+    permissionGroups(new Set(features) as ReadonlySet<EventFeature>).flatMap((group) => group.items.map((item) => item.key));
+
+  it("lists only the keys of features the event has on", () => {
+    const keys = keysOf(["tasks"]);
+    expect(keys).toContain("TASK_WRITE");
+    expect(keys).toContain("NOTICE_WRITE");
+    for (const key of ["GROUP_WRITE", "GROUP_SEPARATION_MANAGE", "ROOM_WRITE", "RIDE_WRITE", "CHECKIN_WRITE", "FINANCE_READ"])
+      expect(keys).not.toContain(key);
+    expect(keysOf(["groups", "fees"])).toEqual(expect.arrayContaining(["GROUP_WRITE", "GROUP_SEPARATION_MANAGE", "FINANCE_READ"]));
+  });
+
+  it("names 같은 조 피하기 and 체크인 in the role lines only when their feature is on", () => {
+    const none = new Set<EventFeature>();
+    expect(roleSummary("MANAGER", none)).toBe("행사 시작·종료와 운영 멤버 관리만 빼고 모두 할 수 있어요");
+    expect(roleSummary("STAFF", none)).toBe("보기만 할 수 있어요");
+    const on = new Set<EventFeature>(["groups", "checkin"]);
+    expect(roleSummary("MANAGER", on)).toContain("같은 조 피하기");
+    expect(roleSummary("STAFF", on)).toBe("체크인과 보기만 할 수 있어요");
+  });
+
+  it("does not read a hidden key's override as 조정됨", () => {
+    const staff = { ...STAFF, overrides: { grants: ["ROOM_WRITE"], revokes: [] } };
+    expect(isAdjusted(staff)).toBe(true);
+    expect(isAdjusted(staff, new Set<EventFeature>(["checkin"]))).toBe(false);
   });
 });
