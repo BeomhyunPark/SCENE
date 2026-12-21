@@ -1,4 +1,5 @@
 import type { CheckInSummary, RosterArrival, RosterItem } from "../api/checkIns";
+import { eventKind } from "../api/eventKinds";
 import type { EventType } from "../api/events";
 
 /**
@@ -17,7 +18,7 @@ export type DeskMode = "arrival" | "departure";
  * guardian picks a child up. The server takes the value on any event (DEC-003); only the screen asks by type.
  */
 export function asksPickup(type: EventType | null | undefined): boolean {
-  return type === "BIBLE_SCHOOL" || type === "CAMP";
+  return eventKind(type).pickup;
 }
 
 export function fieldState(item: RosterItem): FieldState {

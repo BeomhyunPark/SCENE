@@ -1,9 +1,10 @@
 import { useId, useState, type ReactNode } from "react";
+import type { EventFeature } from "../../api/eventFeatures";
 import type { EventType } from "../../api/events";
 import type { AttendanceMode, FormSetup, SetupDay } from "../../api/forms";
 import { Button } from "../Button";
 import { sentenceLines } from "../sentenceLines";
-import { fitSchedule } from "./fitSchedule";
+import { anyTransport, asksLodging, asksTransport, initialSetup, type SetupScope } from "./setupStart";
 import { presetWording, type PresetWording } from "./presetWording";
 
 const DAYS_MAX = 10;
@@ -80,41 +81,6 @@ const MODES: { mode: AttendanceMode; label: string; hint: string }[] = [
   },
 ];
 
-/** The saved setup fitted to the event's days, or the suggested starting point. */
-function initialSetup(saved: FormSetup | null, days: number): FormSetup {
-  const schedule = fitSchedule(saved?.schedule, days);
-  // A setup saved before the middle group and cell lists existed has none: free answers stay.
-  // A setup saved before DEC-074 has no mode: it keeps asking slot by slot.
-  if (saved) {
-    // A setup saved before #324 has no partialByTime: it keeps showing vehicles as before.
-    const attendance = {
-      ...saved.attendance,
-      mode: saved.attendance.mode ?? "SLOTS",
-      // A setup saved before the commuter switch has none: keep it off there.
-      noLodging: saved.attendance.noLodging ?? false,
-    };
-    const transport = { ...saved.transport, partialByTime: saved.transport.partialByTime ?? false };
-    return {
-      ...saved,
-      middleGroups: saved.middleGroups ?? [],
-      cells: saved.cells ?? [],
-      attendance,
-      schedule,
-      transport,
-    };
-  }
-  return {
-    gender: true,
-    middleGroup: false,
-    cell: false,
-    middleGroups: [],
-    cells: [],
-    attendance: { partial: true, worshipOnly: false, mode: "RANGE", noLodging: true },
-    schedule,
-    transport: { groupBus: true, worshipShuttle: false, car: true, publicTransit: true, support: false, partialByTime: true },
-  };
-}
-
 /**
  * The setup card (DEC-070). The operator answers what the retreat needs and the server builds
  * the questions, options, and conditions. 또래 is a base question, so its switch saves at once.
@@ -123,6 +89,7 @@ export function SetupCard({
   startDate,
   endDate,
   eventType,
+  features,
   saved,
   cohortOn,
   locked,
@@ -134,6 +101,8 @@ export function SetupCard({
   startDate: string | null;
   endDate: string | null;
   eventType: EventType | null;
+  /** The event's features that are on: 숙소 and 차량 decide which sections a kind shows (#1297). */
+  features: ReadonlySet<EventFeature>;
   saved: FormSetup | null;
   cohortOn: boolean;
   locked: boolean;
@@ -145,7 +114,8 @@ export function SetupCard({
   const days = startDate && endDate ? daysBetween(startDate, endDate) : 0;
   const usable = days >= 1 && days <= DAYS_MAX;
   const wording = presetWording(eventType);
-  const [draft, setDraft] = useState<FormSetup>(() => initialSetup(saved, usable ? days : 0));
+  const scope: SetupScope = { eventType, features };
+  const [draft, setDraft] = useState<FormSetup>(() => initialSetup(saved, usable ? days : 0, scope));
   const [touched, setTouched] = useState(false);
   // A saved setup from the server replaces the draft unless the operator is mid-edit.
   // Every server response carries a new setup object, so compare by content. Saving 또래 or a
@@ -154,9 +124,13 @@ export function SetupCard({
   const [seen, setSeen] = useState(savedKey);
   if (savedKey !== seen) {
     setSeen(savedKey);
-    setDraft(initialSetup(saved, usable ? days : 0));
+    setDraft(initialSetup(saved, usable ? days : 0, scope));
     setTouched(false);
   }
+  // A section the kind does not ask stays out, unless this form already has it on: then the
+  // operator must still be able to see it and turn it off.
+  const lodgingShown = asksLodging(scope) || (draft.attendance.noLodging ?? false);
+  const transportShown = asksTransport(scope) || anyTransport(draft.transport);
 
   if (!usable) {
     return (
@@ -266,7 +240,8 @@ export function SetupCard({
         {!draft.attendance.partial && !draft.attendance.worshipOnly ? (
           <p className="registration-setup__note">둘 다 끄면 참석 방식을 묻지 않고 모두 전체 참석으로 받아요.</p>
         ) : null}
-        {draft.schedule.length > 1 &&
+        {lodgingShown &&
+        draft.schedule.length > 1 &&
         (draft.attendance.mode === "RANGE" || (!draft.attendance.partial && !draft.attendance.worshipOnly)) ? (
           <div className="setup-card__checks">
             {check(
@@ -322,30 +297,32 @@ export function SetupCard({
         </table>
       </fieldset>
 
-      <fieldset className="setup-card__group">
-        <legend>운영하는 이동 수단</legend>
-        <GroupHelp label="운영하는 이동 수단">
-          {sentenceLines("가는 길과 오는 길을 따로 물어요. 자차로 가는 사람에게는 오는 길을 묻지 않아요. 출발 장소와 시간은 자동으로 만든 질문의 설명에 적어 주세요.")}
-        </GroupHelp>
-        <div className="setup-card__checks">
-          {TRANSPORTS.map((item) => (
-            <span key={item.key}>
-              {check(
-                item.label,
-                draft.transport[item.key],
-                (on) => change({ ...draft, transport: { ...draft.transport, [item.key]: on } }),
-                item.hint,
-              )}
-            </span>
-          ))}
-        </div>
-        <VehicleTiming
-          setup={draft}
-          slots={slotKeys(startDate!, draft.schedule)}
-          fixed={modeFixed}
-          onChange={(partialByTime) => change({ ...draft, transport: { ...draft.transport, partialByTime } })}
-        />
-      </fieldset>
+      {transportShown ? (
+        <fieldset className="setup-card__group">
+          <legend>운영하는 이동 수단</legend>
+          <GroupHelp label="운영하는 이동 수단">
+            {sentenceLines("가는 길과 오는 길을 따로 물어요. 자차로 가는 사람에게는 오는 길을 묻지 않아요. 출발 장소와 시간은 자동으로 만든 질문의 설명에 적어 주세요.")}
+          </GroupHelp>
+          <div className="setup-card__checks">
+            {TRANSPORTS.map((item) => (
+              <span key={item.key}>
+                {check(
+                  item.label,
+                  draft.transport[item.key],
+                  (on) => change({ ...draft, transport: { ...draft.transport, [item.key]: on } }),
+                  item.hint,
+                )}
+              </span>
+            ))}
+          </div>
+          <VehicleTiming
+            setup={draft}
+            slots={slotKeys(startDate!, draft.schedule)}
+            fixed={modeFixed}
+            onChange={(partialByTime) => change({ ...draft, transport: { ...draft.transport, partialByTime } })}
+          />
+        </fieldset>
+      ) : null}
 
       {error ? (
         <p className="registration-setup__alert" role="alert">

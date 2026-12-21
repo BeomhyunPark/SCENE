@@ -1,19 +1,19 @@
+import { eventKind, type BundleKey } from "../../api/eventKinds";
 import type { EventType } from "../../api/events";
 import type { FieldInput, FormField } from "../../api/forms";
 
 /**
  * Ready-made question bundles (DEC-129, #1225). One click adds a bundle's questions through the
- * ordinary add-question call, so afterwards they are custom questions like any other. Event types
- * only order the list (DEC-003): every bundle can be added to any event.
+ * ordinary add-question call, so afterwards they are custom questions like any other. Event kinds
+ * only order the list (DEC-003, `eventKinds.ts`): every bundle can be added to any event.
  *
  * Privacy follows what the app already does by label and format: phone answers use `format: PHONE`
  * (hidden without contact permission, #332), and the labels carry 보호자·연락처·알레르기·복용약·여권 so
  * the sheet AI never sees their values (SheetContext.PRIVATE_LABELS). 여권번호 is not asked.
  */
 export type QuestionBundle = {
-  key: "GUARDIAN" | "CHILD" | "OVERSEAS";
+  key: BundleKey;
   name: string;
-  fits: readonly EventType[];
   questions: readonly FieldInput[];
 };
 
@@ -37,7 +37,6 @@ export const QUESTION_BUNDLES: readonly QuestionBundle[] = [
   {
     key: "GUARDIAN",
     name: "보호자",
-    fits: ["BIBLE_SCHOOL", "CAMP"],
     questions: [
       question("보호자 이름", { answerType: "SHORT_TEXT", required: true, config: { format: "NONE", placeholder: null } }),
       question("보호자 관계", { answerType: "DROPDOWN", required: true, config: dropdown(["부", "모", "조부모", "기타"]) }),
@@ -47,7 +46,6 @@ export const QUESTION_BUNDLES: readonly QuestionBundle[] = [
   {
     key: "CHILD",
     name: "아이 정보",
-    fits: ["BIBLE_SCHOOL", "CAMP"],
     questions: [
       question("학년", { answerType: "DROPDOWN", required: true, config: dropdown(GRADES) }),
       question("알레르기·복용약", { answerType: "LONG_TEXT", required: false, config: { placeholder: null } }),
@@ -61,7 +59,6 @@ export const QUESTION_BUNDLES: readonly QuestionBundle[] = [
   {
     key: "OVERSEAS",
     name: "해외",
-    fits: ["VISION_TRIP", "SHORT_TERM_MISSION"],
     questions: [
       question("여권 영문 이름", {
         answerType: "SHORT_TEXT",
@@ -76,7 +73,8 @@ export const QUESTION_BUNDLES: readonly QuestionBundle[] = [
 
 /** Bundles that fit the event type first, then the rest, each group in the fixed order. */
 export function bundlesFor(eventType: EventType | null): { fitting: QuestionBundle[]; others: QuestionBundle[] } {
-  const fitting = QUESTION_BUNDLES.filter((bundle) => eventType !== null && bundle.fits.includes(eventType));
+  const keys = eventKind(eventType).bundles;
+  const fitting = QUESTION_BUNDLES.filter((bundle) => keys.includes(bundle.key));
   return { fitting, others: QUESTION_BUNDLES.filter((bundle) => !fitting.includes(bundle)) };
 }
 

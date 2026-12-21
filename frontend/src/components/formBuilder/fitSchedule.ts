@@ -1,7 +1,14 @@
+import type { DayShape } from "../../api/eventKinds";
 import type { SetupDay } from "../../api/forms";
 
-/** A usual retreat: arrive for dinner and worship, full days in between, leave after lunch. */
-export function suggestedDay(index: number, days: number): SetupDay {
+/**
+ * A day the operator has not set yet, in the kind's shape (#1297). `STAY` is a usual retreat: arrive
+ * for dinner and worship, full days in between, leave after lunch. `DAYTIME` has lunch each day and
+ * `FULL` three meals each day.
+ */
+export function suggestedDay(index: number, days: number, shape: DayShape = "STAY"): SetupDay {
+  if (shape === "DAYTIME") return { breakfast: false, lunch: true, dinner: false, worship: false };
+  if (shape === "FULL") return { breakfast: true, lunch: true, dinner: true, worship: false };
   if (days === 1) return { breakfast: false, lunch: true, dinner: true, worship: true };
   if (index === 0) return { breakfast: false, lunch: false, dinner: true, worship: true };
   if (index === days - 1) return { breakfast: true, lunch: true, dinner: false, worship: false };
@@ -10,14 +17,14 @@ export function suggestedDay(index: number, days: number): SetupDay {
 
 /**
  * A saved day table fitted to a new day count (DEC-092, same as `FormSetup.fitSchedule` on the
- * server). The first day stays first and the last day last; middle days keep their place and a new
+ * server for `STAY`). The first day stays first and the last day last; middle days keep their place and a new
  * middle day copies the last saved middle day, or is a full day. A one-day table starts over.
  */
-export function fitSchedule(saved: SetupDay[] | undefined, days: number): SetupDay[] {
+export function fitSchedule(saved: SetupDay[] | undefined, days: number, shape: DayShape = "STAY"): SetupDay[] {
   const before = saved?.length ?? 0;
   return Array.from({ length: days }, (_, index) => {
     const source = saved === undefined ? undefined : fittedSource(saved, before, index, days);
-    return source ? { ...source } : suggestedDay(index, days);
+    return source ? { ...source } : suggestedDay(index, days, shape);
   });
 }
 

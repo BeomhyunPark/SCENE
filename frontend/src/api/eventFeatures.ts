@@ -1,4 +1,5 @@
 import { apiRequest } from "./client";
+import { eventKind } from "./eventKinds";
 import type { EventDetail, EventType } from "./events";
 
 /**
@@ -33,27 +34,15 @@ export function enabledFeatures(event: Pick<EventDetail, "features"> | undefined
 }
 
 /**
- * Features worth suggesting for an event type (#1007, #1209). A suggestion only: a new event starts with
- * only 준비 업무 on, and the event OWNER turns on what it needs in 기능 더하기. The server never turns
- * anything on by type (DEC-003), so the table lives here alone. 숙소 is left out for a one-day event.
- * 회비 (DEC-132) goes with the types that usually collect money; 성경학교·아웃리치 are often free.
+ * Features worth suggesting for an event type (#1007, #1209), from the kind table (#1297). A suggestion
+ * only: a new event starts with only 준비 업무 on, and the event OWNER turns on what it needs in 기능
+ * 더하기. The server never turns anything on by type (DEC-003). 숙소 is left out for a one-day event.
  */
-const RECOMMENDED: Record<EventType, readonly EventFeature[]> = {
-  RETREAT: ["groups", "rooms", "meals", "checkin", "fees"],
-  CAMP: ["groups", "rooms", "meals", "checkin", "fees"],
-  BIBLE_SCHOOL: ["groups", "meals", "checkin"],
-  VISION_TRIP: ["groups", "rooms", "rides", "wrapup", "fees"],
-  SHORT_TERM_MISSION: ["groups", "rooms", "wrapup", "fees"],
-  OUTREACH: ["groups", "rides", "checkin"],
-  WORKSHOP: ["checkin", "wrapup", "fees"],
-  OTHER: [],
-};
-
 export function recommendedFeatures(
   type: EventType | null | undefined,
   dates?: { startDate: string | null; endDate: string | null },
 ): readonly EventFeature[] {
-  const list = type ? RECOMMENDED[type] : [];
+  const list = eventKind(type).features;
   const oneDay = Boolean(dates?.startDate && dates.endDate && dates.startDate === dates.endDate);
   return oneDay ? list.filter((feature) => feature !== "rooms") : list;
 }
