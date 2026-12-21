@@ -48,7 +48,8 @@ import { isInvitableEmail } from "./inviteEmail";
 import { EventScreen } from "./EventScreen";
 import { formatSubmittedAt, operatorRoleLabel } from "./eventFormat";
 import { OperatorPermissionDialog, PermissionSummary } from "./OperatorPermissionEditor";
-import { ROLE_SUMMARY } from "./operatorPermissions";
+import { useEventFeatures } from "./useEventFeatures";
+import { roleSummary } from "./operatorPermissions";
 import { OperatorShell } from "./OperatorShell";
 import { RowMenu, type RowMenuItem } from "./RowMenu";
 import { Select } from "./Select";
@@ -251,6 +252,7 @@ function OperatorRows({
   onDone: (message: string) => void;
 }) {
   const t = useSay();
+  const features = useEventFeatures(eventId);
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
   const [action, setAction] = useState<ManageAction | null>(null);
@@ -446,7 +448,7 @@ function OperatorRows({
             )}
           </p>
           <p>
-            {withJosa(operatorRoleLabel(action.role), "은/는")} {t(ROLE_SUMMARY[action.role])}.
+            {withJosa(operatorRoleLabel(action.role), "은/는")} {t(roleSummary(action.role, features))}.
           </p>
         </ConfirmDialog>
       ) : null}
@@ -755,7 +757,7 @@ function AddOperatorDialog({
               ]}
               onChange={(value) => setRole(value === "MANAGER" ? "MANAGER" : "STAFF")}
             />
-            <RoleSummary id="operator-add-role-summary" />
+            <RoleSummary id="operator-add-role-summary" eventId={eventId} />
           </>
         ) : null}
         {alert ? (
@@ -937,12 +939,14 @@ export function IssuedInvitationNotice({ issued }: { issued: IssuedNotice | null
 }
 
 /** One line on what MANAGER and STAFF do by default, under the role picker (DEC-079 Follow-up). */
-function RoleSummary({ id }: { id: string }) {
+function RoleSummary({ id, eventId }: { id: string; eventId: string }) {
+  const t = useSay();
+  const features = useEventFeatures(eventId);
   return (
     <p id={id} className="event-home__role-summary">
-      {operatorRoleLabel("MANAGER")}: {ROLE_SUMMARY.MANAGER}
+      {operatorRoleLabel("MANAGER")}: {t(roleSummary("MANAGER", features))}
       <br />
-      {operatorRoleLabel("STAFF")}: {ROLE_SUMMARY.STAFF}
+      {operatorRoleLabel("STAFF")}: {t(roleSummary("STAFF", features))}
     </p>
   );
 }

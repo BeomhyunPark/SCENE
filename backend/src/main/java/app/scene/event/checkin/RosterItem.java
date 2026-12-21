@@ -13,7 +13,8 @@ import java.util.UUID;
  * has no slot. {@code applicationId} is the latest SUBMITTED application, so every screen opens the
  * same 신청 상세 (I6 #348). {@code departure} (#964) is {@link RosterDeparture}, null for a person not
  * checked in or with nothing to say about leaving. {@code allergy} is the 알레르기 answer (cut to 100
- * characters), null without one or without {@code CHECKIN_WRITE}, like the phone.
+ * characters), null without one or without {@code CHECKIN_WRITE}, like the phone. {@code guardian}
+ * is the 보호자 이름 answer for the 귀가 desk (#1229), null the same way; the guardian's phone is not.
  */
 public record RosterItem(
     UUID participantId,
@@ -26,7 +27,8 @@ public record RosterItem(
     Lodging lodging,
     ArrivalRoster.Arrival arrival,
     RosterDeparture departure,
-    String allergy) {
+    String allergy,
+    String guardian) {
 
   public record Brief(
       UUID checkInId,

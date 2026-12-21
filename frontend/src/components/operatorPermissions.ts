@@ -1,10 +1,13 @@
 /**
- * Permission keys the event OWNER can turn on or off for one operator (DEC-079). Only the keys the
- * retreat uses are shown, in plain words. Other keys keep their stored overrides untouched.
+ * Permission keys the event OWNER can turn on or off for one operator (DEC-079). Only the keys of the
+ * features this event has on are shown, in plain words. Other keys keep their stored overrides untouched.
  * EVENT_READ (never removable) and the owner-only EVENT_LIFECYCLE and EVENT_USER_MANAGE are not
  * in the list; the server rejects them with 422 (DEC-029, DEC-031).
  */
-export type PermissionItem = { key: string; label: string; hint: string };
+import type { EventFeature } from "../api/eventFeatures";
+
+/** `feature`: shown only while the event has that feature on, like 회비 (DEC-132). */
+export type PermissionItem = { key: string; label: string; hint: string; feature?: EventFeature };
 export type PermissionGroup = { title: string; items: PermissionItem[] };
 
 export const PERMISSION_GROUPS: PermissionGroup[] = [
@@ -21,13 +24,13 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
   {
     title: "현장 운영",
     items: [
-      { key: "GROUP_WRITE", label: `조 편성`, hint: `편성판에서 조를 짜고 공개해요` },
+      { key: "GROUP_WRITE", label: `조 편성`, hint: `편성판에서 조를 짜고 공개해요`, feature: "groups" },
       // DEC-125: OWNER only by default; another operator gets it only when the OWNER turns it on here.
-      { key: "GROUP_SEPARATION_MANAGE", label: `같은 조 피하기`, hint: `자동 편성 때 서로 다른 조에 배정할 두 사람을 정해요` },
-      { key: "ROOM_WRITE", label: "숙소 배정", hint: "숙소 화면에서 방을 만들고 배정·공개해요" },
-      { key: "RIDE_WRITE", label: "차량 배정", hint: "차량 화면에서 차량을 만들고 배정·공개해요" },
-      { key: "CHECKIN_WRITE", label: "체크인", hint: "현장에서 도착을 확인해요" },
-      { key: "TASK_WRITE", label: "준비 업무", hint: "준비 업무를 만들고 고쳐요" },
+      { key: "GROUP_SEPARATION_MANAGE", label: `같은 조 피하기`, hint: `자동 편성 때 서로 다른 조에 배정할 두 사람을 정해요`, feature: "groups" },
+      { key: "ROOM_WRITE", label: "숙소 배정", hint: "숙소 화면에서 방을 만들고 배정·공개해요", feature: "rooms" },
+      { key: "RIDE_WRITE", label: "차량 배정", hint: "차량 화면에서 차량을 만들고 배정·공개해요", feature: "rides" },
+      { key: "CHECKIN_WRITE", label: "체크인", hint: "현장에서 도착을 확인해요", feature: "checkin" },
+      { key: "TASK_WRITE", label: "준비 업무", hint: "준비 업무를 만들고 고쳐요", feature: "tasks" },
     ],
   },
   {
@@ -47,14 +50,25 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
 ];
 
 /**
- * What each role does by default, in one line (DEC-079 Follow-up 2026-11-20). MANAGER has every key
- * but the OWNER-only ones and the grant-only 같은 조 피하기 (DEC-125); STAFF checks in and reads. The editor itself draws from the server's
- * roleDefaults, so this text is only the summary shown where a role is picked.
+ * What each role does by default, in one line (DEC-079 Follow-up 2026-11-20), naming only features the
+ * event has on. MANAGER has every key but the OWNER-only ones and the grant-only 같은 조 피하기 (DEC-125);
+ * STAFF checks in and reads. The editor itself draws from the server's roleDefaults, so this text is
+ * only the summary shown where a role is picked. Pass it through useSay(): 조 reads as the event's word.
  */
-export const ROLE_SUMMARY: Record<"MANAGER" | "STAFF", string> = {
-  MANAGER: `행사 시작·종료, 운영 멤버 관리, 같은 조 피하기만 빼고 모두 할 수 있어요`,
-  STAFF: "체크인과 보기만 할 수 있어요",
-};
+export function roleSummary(role: "MANAGER" | "STAFF", features: ReadonlySet<EventFeature>): string {
+  if (role === "STAFF") return features.has("checkin") ? "체크인과 보기만 할 수 있어요" : "보기만 할 수 있어요";
+  return features.has("groups")
+    ? "행사 시작·종료, 운영 멤버 관리, 같은 조 피하기만 빼고 모두 할 수 있어요"
+    : "행사 시작·종료와 운영 멤버 관리만 빼고 모두 할 수 있어요";
+}
+
+/** The editor's groups for this event: items of features that are off left out, 회비 only with 회비 on. */
+export function permissionGroups(features: ReadonlySet<EventFeature>): PermissionGroup[] {
+  const all = features.has("fees") ? [...PERMISSION_GROUPS, FEE_PERMISSION_GROUP] : PERMISSION_GROUPS;
+  return all
+    .map((group) => ({ ...group, items: group.items.filter((item) => !item.feature || features.has(item.feature)) }))
+    .filter((group) => group.items.length > 0);
+}
 
 /**
  * 회비 (DEC-132): shown in the editor only while the event has the 회비 feature on. MANAGER has both by default,
@@ -125,9 +139,15 @@ export const ROLE_PERMISSION_LABEL: Record<"OWNER" | "MANAGER" | "STAFF", string
 export const TEAM_OVERRIDES: PermissionState["overrides"] = { grants: ["TASK_WRITE"], revokes: ["CHECKIN_WRITE"] };
 export const TEAM_PERMISSION_LABEL = "업무·보기";
 
-/** Whether the person has a personal grant or revoke on a listed key (shown as "· 조정됨"). */
-export function isAdjusted(state: PermissionState): boolean {
-  return EDITABLE_KEYS.some((key) => {
+/**
+ * Whether the person has a personal grant or revoke on a listed key (shown as "· 조정됨"). With
+ * `features`, only keys the editor shows for this event count, so a hidden key never reads as 조정됨.
+ */
+export function isAdjusted(state: PermissionState, features?: ReadonlySet<EventFeature>): boolean {
+  const keys = features
+    ? permissionGroups(features).flatMap((group) => group.items.map((item) => item.key)).filter((key) => EDITABLE_KEYS.includes(key))
+    : EDITABLE_KEYS;
+  return keys.some((key) => {
     const source = sourceOf(state, key);
     return source === "granted" || source === "revoked";
   });
