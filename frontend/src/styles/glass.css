@@ -8,7 +8,7 @@
  */
 :root {
   --glass-backdrop: blur(18px) saturate(160%);
-  /* 창·서랍처럼 크고 안에서 굴리는 면: 굴절 필터는 프레임마다 CPU로 다시 그려 버벅인다(조장 정하기). 블러만 쓴다. */
+  /* 창·서랍처럼 크고 안에서 굴리는 면 (조장 정하기). */
   --glass-backdrop-large: blur(18px) saturate(160%);
   --glass-alpha: 78%;
 }
@@ -16,6 +16,8 @@
 @media (hover: hover) and (pointer: fine) {
   :root[data-glass="refract"] {
     --glass-backdrop: url(#scene-glass) saturate(170%) brightness(1.05);
+    /* 큰 면은 색 나눔 없는 굴절: 변위 세 번은 프레임마다 CPU로 다시 그려 버벅인다. */
+    --glass-backdrop-large: url(#scene-glass-large) saturate(170%) brightness(1.05);
     --glass-alpha: 74%;
   }
 }
