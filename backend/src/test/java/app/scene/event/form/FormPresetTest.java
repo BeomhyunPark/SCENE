@@ -640,6 +640,14 @@ class FormPresetTest {
             false);
     assertThat(FormPreset.optionsFit(generate(full, FRIDAY, FRIDAY.plusDays(59)))).isTrue();
 
+    // From the tenth night the label counts in digits (#1336).
+    assertThat(FormPreset.nightLabel(9, FRIDAY)).startsWith("아홉째 밤");
+    assertThat(FormPreset.nightLabel(10, FRIDAY)).startsWith("10번째 밤");
+    FormSetup slots = longSetup(FormSetup.Mode.SLOTS, days(12, false));
+    assertThat(
+            find(generate(slots, FRIDAY, FRIDAY.plusDays(11)), "LODGING").config().get("options"))
+        .hasSize(11);
+
     // 60 days are more days than one question lists.
     FormSetup tooMany = longSetup(FormSetup.Mode.DAYS, days(60, true));
     assertThat(FormPreset.optionsFit(generate(tooMany, FRIDAY, FRIDAY.plusDays(59)))).isFalse();

@@ -757,9 +757,13 @@ public final class FormPreset {
     return out;
   }
 
-  /** Example: {@code 첫째 밤 (1월 22일 (금))}. {@code date} is the evening of that night. */
+  /**
+   * Example: {@code 첫째 밤 (1월 22일 (금))}, and from the tenth night {@code 10번째 밤} (#1336). {@code
+   * date} is the evening of that night.
+   */
   public static String nightLabel(int night, LocalDate date) {
-    return ORDINALS[night - 1] + " 밤 (" + dayLabel(date) + ")";
+    String ordinal = night <= ORDINALS.length ? ORDINALS[night - 1] : night + "번째";
+    return ordinal + " 밤 (" + dayLabel(date) + ")";
   }
 
   /** Example: {@code 1월 22일 (금)}. */
