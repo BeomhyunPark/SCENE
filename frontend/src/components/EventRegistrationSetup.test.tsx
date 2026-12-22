@@ -151,6 +151,16 @@ describe("event registration setup", () => {
       required: true,
       config: { options: [{ label: "전체" }, { label: "부분" }], allowOther: false, display: "LIST" },
     });
+
+    // An own question moves up past 직접 추가 into 기본 정보 (#1330), and the base questions stay in theirs.
+    expect(list.getByRole("button", { name: "또래 아래로" })).toBeDisabled();
+    fireEvent.click(list.getByRole("button", { name: "주민번호 뒷자리 위로" }));
+    await waitFor(() =>
+      expect(within(list.getByRole("region", { name: "기본 정보" })).getAllByRole("listitem")[2]).toHaveTextContent("주민번호 뒷자리"),
+    );
+    expect(within(list.getByRole("region", { name: "직접 추가" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(list.getByRole("button", { name: "또래 아래로" })).toBeDisabled();
+    expect(list.getByRole("button", { name: "주민번호 뒷자리 아래로" })).toBeEnabled();
   });
 
   it("checks a choice question needs an option before saving", async () => {

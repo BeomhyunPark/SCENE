@@ -52,7 +52,7 @@ import {
   participantsOnly,
   type QuestionBundle,
 } from "./formBuilder/questionBundles";
-import { groupFields, type QuestionGroupKey } from "./formBuilder/questionGroups";
+import { groupFields, moveTargets, type QuestionGroupKey } from "./formBuilder/questionGroups";
 import {
   TYPE_LABELS,
   conditionSummary,
@@ -136,6 +136,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const allFields = [...(form.data?.fields ?? [])].sort((left, right) => left.position - right.position);
   // A generated question the setup turned off stays stored but is not listed (DEC-070).
   const fields = allFields.filter((field) => field.presetActive !== false);
+  const groups = groupFields(fields);
   const cohort = allFields.find((field) => field.systemKey === "COHORT");
   const locked = form.data?.locked ?? false;
   const [editing, setEditing] = useState<string | null>(null);
@@ -377,7 +378,10 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     }
   }
 
-  /** Every question moves within its group, base questions included. Turned-off generated questions keep their place. */
+  /**
+   * One step up or down the list (#1330): an operator's own question also into the next group, a base or
+   * generated question within its group. Turned-off generated questions keep their place.
+   */
   async function move(field: FormField, neighbor: FormField | undefined) {
     if (!form.data) return;
     if (!neighbor) return;
@@ -578,11 +582,11 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
               <h3 id="registration-fields-title" className="registration-setup__sr-only">
                 받을 정보
               </h3>
-              {groupFields(fields).map((group) => {
+              {groups.map((group, groupIndex) => {
                 const closed = collapsed.has(group.key);
-                const headingId = `registration-group-${group.key}`;
+                const headingId = `registration-group-${group.key}-${groupIndex}`;
                 return (
-                  <section key={group.key} className="registration-setup__group" aria-labelledby={headingId}>
+                  <section key={`${group.key}-${groupIndex}`} className="registration-setup__group" aria-labelledby={headingId}>
                     <div className="registration-setup__group-head">
                       <button
                         type="button"
@@ -616,7 +620,9 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                     </div>
                     {closed ? null : (
                       <ul className="registration-setup__fields">
-                        {group.fields.map((field, index) => (
+                        {group.fields.map((field) => {
+                          const target = moveTargets(groups, field);
+                          return (
                           <li
                             key={field.fieldId}
                             className={[
@@ -664,16 +670,16 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                                     size={32}
                                     label={`${field.label} 위로`}
                                     icon={<ChevronUpIcon />}
-                                    disabled={pending || index === 0}
-                                    onClick={() => void move(field, group.fields[index - 1])}
+                                    disabled={pending || !target.up}
+                                    onClick={() => void move(field, target.up)}
                                   />
                                   <IconButton
                                     variant="tertiary"
                                     size={32}
                                     label={`${field.label} 아래로`}
                                     icon={<ChevronDownIcon />}
-                                    disabled={pending || index === group.fields.length - 1}
-                                    onClick={() => void move(field, group.fields[index + 1])}
+                                    disabled={pending || !target.down}
+                                    onClick={() => void move(field, target.down)}
                                   />
                                 </IconButtonGroup>
                                 {/* 이름·전화 are always asked, and a question with no answers yet is deleted rather than hidden. */}
@@ -688,7 +694,8 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                               </span>
                             ) : null}
                           </li>
-                        ))}
+                          );
+                        })}
                       </ul>
                     )}
                   </section>
