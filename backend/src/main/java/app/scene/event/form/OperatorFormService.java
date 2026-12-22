@@ -7,6 +7,7 @@ import app.scene.common.permission.PermissionEvaluator;
 import app.scene.common.web.ItemPage;
 import app.scene.common.web.PageRequest;
 import app.scene.common.web.Sorts;
+import app.scene.event.feature.EventFeatureRepository;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.form.param.FieldValues;
@@ -66,6 +67,7 @@ public class OperatorFormService {
   private final FormRepository forms;
   private final EventUserPermissionRepository permissions;
   private final EventRepository events;
+  private final EventFeatureRepository features;
   private final JsonMapper json;
   private final ParticipantFeedVersions feedVersions;
   private final ScheduleSlotFill slotFill;
@@ -76,6 +78,7 @@ public class OperatorFormService {
       FormRepository forms,
       EventUserPermissionRepository permissions,
       EventRepository events,
+      EventFeatureRepository features,
       JsonMapper json,
       ParticipantFeedVersions feedVersions,
       ScheduleSlotFill slotFill,
@@ -83,6 +86,7 @@ public class OperatorFormService {
     this.gate = gate;
     this.forms = forms;
     this.events = events;
+    this.features = features;
     this.permissions = permissions;
     this.json = json;
     this.feedVersions = feedVersions;
@@ -698,8 +702,8 @@ public class OperatorFormService {
   }
 
   /**
-   * The generated questions say the event's new 집회 word (#1302), in the caller's transaction. Only
-   * wording moves, as on a date shift: the form may hold applications.
+   * The generated questions say the event's new 집회 or 조 word (#1302, DEC-146), in the caller's
+   * transaction. Only wording moves, as on a date shift: the form may hold applications.
    */
   public void followWords(UUID spaceId, UUID eventId, UUID actorId, EventDays days) {
     FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
@@ -751,8 +755,16 @@ public class OperatorFormService {
       }
     }
     Function<String, UUID> idOf = key -> ids.computeIfAbsent(key, missing -> UUID.randomUUID());
+    String eventType = events.findProfile(eventId).map(EventProfile::eventType).orElse(null);
+    EventWords words = events.findWords(spaceId, eventId);
     List<FormPreset.Question> questions =
-        FormPreset.generate(setup, days, wording(eventId), meeting(spaceId, eventId), idOf);
+        FormPreset.generate(
+            setup,
+            days,
+            PresetWording.of(eventType),
+            words.meeting().word,
+            ConsentWording.of(eventType, setup, features.find(spaceId, eventId), words.group()),
+            idOf);
     if (!FormPreset.optionsFit(questions)) {
       // #1336: more slots, days or worship days than one question lists.
       throw FieldRules.invalid("slots");

@@ -14,9 +14,10 @@ import {
   type FormSetup,
   type ShowWhen,
 } from "../api/forms";
+import { enabledFeatures } from "../api/eventFeatures";
 import type { LifecycleResult } from "../api/lifecycle";
 import { cohortQuestion, eventWords, parseWordKeys } from "../api/eventWords";
-import { PRESET_ORDER, eventDays, generatePreset, type PresetQuestion } from "./formPreset";
+import { PRESET_ORDER, consentWording, eventDays, generatePreset, type PresetQuestion } from "./formPreset";
 import { eventById, eventZoneOf, setLifecycle, spacesFor } from "./operatorStore";
 import { isoOffset, offsetMinutes } from "../components/eventTimeZone";
 import { permissionsFor } from "./taskStore";
@@ -499,7 +500,16 @@ function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetai
     if (!ids.has(key)) ids.set(key, crypto.randomUUID());
     return ids.get(key)!;
   };
-  const ideal = generatePreset(setup, event.startDate, event.endDate, idOf, presetWording(event.eventType), eventWords(event.words).meeting);
+  const words = eventWords(event.words);
+  const ideal = generatePreset(
+    setup,
+    event.startDate,
+    event.endDate,
+    idOf,
+    presetWording(event.eventType),
+    words.meeting,
+    consentWording(event.eventType, setup, enabledFeatures(event), words.group),
+  );
   // #1336: no generated question lists more than 50 options; the period itself has no day limit.
   if (ideal.some((question) => ((question.config as { options?: unknown[] }).options?.length ?? 0) > 50)) return invalid("slots");
   const wanted = new Map(ideal.map((question) => [question.key, question]));

@@ -187,6 +187,17 @@ public final class FormPreset {
       PresetWording wording,
       String meeting,
       Function<String, UUID> ids) {
+    return generate(setup, period, wording, meeting, ConsentWording.RETREAT, ids);
+  }
+
+  /** As above, with what the 개인정보 동의 question says the answers are for (DEC-146). */
+  public static List<Question> generate(
+      FormSetup setup,
+      EventDays period,
+      PresetWording wording,
+      String meeting,
+      String consentUse,
+      Function<String, UUID> ids) {
     List<Question> out = new ArrayList<>();
     LocalDate start = period.start();
     LocalDate end = period.end();
@@ -399,13 +410,7 @@ public final class FormPreset {
     consent.putNull("noLabel");
     out.add(
         new Question(
-            "CONSENT",
-            "개인정보 수집·이용에 동의해요",
-            "적은 정보는 신청 접수와 행사 운영(조 배정, 숙박·식사·이동 준비, 현장 확인)에만 써요.",
-            AnswerType.YES_NO,
-            true,
-            consent,
-            null));
+            "CONSENT", "개인정보 수집·이용에 동의해요", consentUse, AnswerType.YES_NO, true, consent, null));
     return out;
   }
 

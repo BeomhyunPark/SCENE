@@ -320,8 +320,9 @@ public class OperatorEventCommandService {
     }
     if (periodChanged) {
       forms.followPeriod(spaceId, eventId, actorId, days);
-    } else if (words.meeting() != wordsBefore.meeting()) {
-      // The generated questions name the slot (집회만 참석, 집회 차량): they follow the new word.
+    } else if (words.meeting() != wordsBefore.meeting() || words.group() != wordsBefore.group()) {
+      // The generated questions name the slot (집회만 참석, 집회 차량) and the 개인정보 동의 names the
+      // group (반 배정): they follow the new word.
       forms.followWords(spaceId, eventId, actorId, days);
     }
     if (periodChanged || zoneChanged) {
