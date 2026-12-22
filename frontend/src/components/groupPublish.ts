@@ -25,7 +25,7 @@ export function useGroupPublish({ eventId, board, saving }: { eventId: string; b
           if (result.result === "ALREADY_PUBLISHED") {
             return { tone: "info", text: t`참가자에게 보이는 조 편성과 같아서 새로 공개하지 않았어요.` };
           }
-          return `참가자에게 공개했어요. 조가 바뀐 사람 ${result.changedParticipantCount.toLocaleString("ko-KR")}명${
+          return t`참가자에게 공개했어요. 조가 바뀐 사람 ${result.changedParticipantCount.toLocaleString("ko-KR")}명${
             result.unassignedCount > 0 ? ` · 미배정 ${result.unassignedCount.toLocaleString("ko-KR")}명` : ""
           }`;
         } catch (error) {

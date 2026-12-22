@@ -430,7 +430,7 @@ export function OperationDrawer({
             <ul>
               {groupChanged ? (
                 <li>
-                  조 배정: {groupName(currentGroup)} → {groupName(targetGroup)} (공개 전까지 참가자에게는 보이지 않아요)
+                  {t`조 배정`}: {groupName(currentGroup)} → {groupName(targetGroup)} (공개 전까지 참가자에게는 보이지 않아요)
                   {targetGroup !== UNASSIGNED ? t` · 새 조의 맨 뒤에 들어가요` : ""}
                 </li>
               ) : null}

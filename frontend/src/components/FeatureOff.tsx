@@ -40,9 +40,7 @@ export function FeatureOff({ eventId, feature }: { eventId: string; feature: Eve
     <div className="menu-pending">
       <section className="menu-pending__card">
         <h2 className="menu-pending__title">{label} 기능은 꺼져 있어요</h2>
-        <p className="menu-pending__body">
-          {owner.isOwner ? "켜면 전에 입력한 내용이 그대로 돌아와요." : "행사 Owner가 켤 수 있어요."}
-        </p>
+        {owner.isOwner ? null : <p className="menu-pending__body">행사 Owner가 켤 수 있어요.</p>}
         {owner.isOwner ? (
           <Button variant="primary" size={40} onClick={turnOn} loading={busy}>
             켜기

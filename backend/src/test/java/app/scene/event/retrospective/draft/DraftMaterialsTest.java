@@ -2,6 +2,8 @@ package app.scene.event.retrospective.draft;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.scene.event.lifecycle.EventDays;
+import app.scene.event.lifecycle.EventWords;
 import app.scene.event.lifecycle.EventZone;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -115,5 +117,41 @@ class DraftMaterialsTest {
         .contains("가".repeat(60) + "…\"")
         .contains("할 일: 없음");
     assertThat(text.lines().filter(l -> l.contains("바뀐 항목 없음")).count()).isEqualTo(20);
+  }
+
+  @Test
+  void saysTheEventsOwnWords() {
+    String item = "11111111-1111-1111-1111-111111111111";
+    DraftMaterials.Facts facts =
+        new DraftMaterials.Facts(
+            "여름 성경학교",
+            "BIBLE_SCHOOL",
+            LocalDate.parse("2026-12-26"),
+            LocalDate.parse("2026-12-27"),
+            new DraftCounts(10, 0, 8, 2, 10, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0),
+            false,
+            List.of(
+                new DraftPublicationRow(
+                    Instant.parse("2026-12-20T03:00:00Z"),
+                    snapshot(item, "10:00", "WORSHIP"),
+                    "{}"),
+                new DraftPublicationRow(
+                    Instant.parse("2026-12-21T03:00:00Z"),
+                    snapshot(item, "11:00", "WORSHIP"),
+                    """
+                    {"added":[],"changed":[{"itemId":"%s","fields":["startTime"]}],"removed":[]}
+                    """
+                        .formatted(item))),
+            List.of(),
+            EventZone.DEFAULT,
+            EventDays.range(LocalDate.parse("2026-12-26"), LocalDate.parse("2026-12-27")),
+            EventWords.of("AGE", "WORSHIP", "CLASS"));
+
+    assertThat(DraftMaterials.render(facts, json))
+        .contains("반 편성: 반 2개")
+        .contains("교사 2명")
+        .contains("11:00 예배의 시작 시각")
+        .doesNotContain("조장")
+        .doesNotContain("집회");
   }
 }

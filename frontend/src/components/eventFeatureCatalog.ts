@@ -17,7 +17,7 @@ export const EVENT_FEATURE_CATALOG: {
   { key: "fees", does: "회비와 입금 안내를 정하고 입금을 확인해요.", path: "fees" },
   { key: "meals", does: "식사 인원을 집계해요.", path: "meals" },
   { key: "checkin", does: "현장에서 체크인하고 귀가를 확인해요.", path: "field" },
-  { key: "teams", does: "팀을 만들고 팀마다 할 일을 나눠요.", path: "operators" },
+  { key: "teams", does: "팀마다 할 일을 나눠요.", path: "operators" },
   { key: "wrapup", does: "행사 뒤 설문을 받고 회고를 남겨요.", path: "survey" },
 ];
 

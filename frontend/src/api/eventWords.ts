@@ -138,6 +138,11 @@ export function cohortQuestion(key: CohortWord): {
   }
 }
 
+/** The hint in a board's name search, with the answer this event's 또래 question takes: "예: 김하늘, 초3". */
+export function nameSearchExample(words: Pick<EventWords, "keys">): string {
+  return `예: 김하늘, ${cohortQuestion(words.keys.cohort).config.placeholder.replace("예: ", "")}`;
+}
+
 /**
  * `text` with 집회 said as the event's word, particles fitted: sayMeeting("집회가 있는 날", "세션") is
  * "세션이 있는 날". For long fixed sentences where 집회 sits in the middle.

@@ -178,7 +178,7 @@ function Detail({
             </p>
             <p className="withdrawn__reason">사유: {application.data.withdrawal?.reason ?? "사유 없음"}</p>
             <p className="withdrawn__lead">
-              {sentenceLines('집계·조 편성·체크인·엑셀 내려받기에서 빠져 있어요. 참가 현황의 "취소 이력"에서 되돌릴 수 있어요.')}
+              {sentenceLines(t('집계·조 편성·체크인·엑셀 내려받기에서 빠져 있어요. 참가 현황의 "취소 이력"에서 되돌릴 수 있어요.'))}
             </p>
           </section>
         ) : null}

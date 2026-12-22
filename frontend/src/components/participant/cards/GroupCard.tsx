@@ -47,7 +47,7 @@ export function GroupCard() {
         </p>
         {data.leaderView ? (
           <Link className="participant-card__link" to={to}>
-            조원 현황{data.leaderView ? ` · 미도착 ${data.leaderView.activeCount - data.leaderView.checkedInCount}명` : ""}
+            {t`조원 현황`}{data.leaderView ? ` · 미도착 ${data.leaderView.activeCount - data.leaderView.checkedInCount}명` : ""}
           </Link>
         ) : null}
       </>
