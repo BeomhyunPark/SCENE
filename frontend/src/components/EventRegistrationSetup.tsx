@@ -619,21 +619,29 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                         }}
                       >
                         <span className="registration-setup__label">{field.label}</span>
+                        {field.hidden ? <span className="registration-setup__chip registration-setup__chip--state">{isToggle(field) ? "꺼짐" : "숨김"}</span> : null}
                       </button>
                     ) : (
                       <span className="registration-setup__open">
                         <span className="registration-setup__label">{field.label}</span>
+                        {field.hidden ? <span className="registration-setup__chip registration-setup__chip--state">{isToggle(field) ? "꺼짐" : "숨김"}</span> : null}
                       </span>
                     )}
+                    {/* Fixed columns (필수 · 종류 · 조건) so the marks line up from row to row; an empty cell keeps its place. */}
                     <span className="registration-setup__chips">
-                      {field.required ? <span className="registration-setup__chip registration-setup__chip--required">필수</span> : null}
-                      {field.kind === "SYSTEM" ? null : <span className="registration-setup__chip">{TYPE_LABELS[field.answerType]}</span>}
-                      {field.showWhen ? (
-                        <span className="registration-setup__chip" title={`${conditionSummary(field.showWhen, allFields)} 보여요`}>
-                          조건
-                        </span>
-                      ) : null}
-                      {field.hidden ? <span className="registration-setup__chip">{isToggle(field) ? "꺼짐" : "숨김"}</span> : null}
+                      <span className="registration-setup__cell">
+                        {field.required ? <span className="registration-setup__chip registration-setup__chip--required">필수</span> : null}
+                      </span>
+                      <span className="registration-setup__cell registration-setup__cell--type">
+                        {field.kind === "SYSTEM" ? null : <span className="registration-setup__chip">{TYPE_LABELS[field.answerType]}</span>}
+                      </span>
+                      <span className="registration-setup__cell">
+                        {field.showWhen ? (
+                          <span className="registration-setup__chip" title={`${conditionSummary(field.showWhen, allFields)} 보여요`}>
+                            조건
+                          </span>
+                        ) : null}
+                      </span>
                     </span>
                     {canEdit ? (
                       <span className="registration-setup__row-tools">

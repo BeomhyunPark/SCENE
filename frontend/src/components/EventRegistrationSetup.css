@@ -675,9 +675,29 @@ span.registration-setup__open {
 }
 
 .registration-setup__chips {
-  display: inline-flex;
+  display: grid;
   flex: none;
-  gap: 4px;
+  grid-template-columns: 2.25rem 4.5rem 2.5rem;
+  align-items: center;
+  column-gap: 4px;
+}
+
+.registration-setup__cell {
+  display: flex;
+  justify-content: center;
+}
+
+.registration-setup__cell--type > .registration-setup__chip {
+  flex: 1;
+  text-align: center;
+}
+
+.registration-setup__open {
+  gap: 8px;
+}
+
+.registration-setup__chip--state {
+  flex: none;
 }
 
 .registration-setup__chip--required {
