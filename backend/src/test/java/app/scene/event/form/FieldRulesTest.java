@@ -177,6 +177,22 @@ class FieldRulesTest {
   }
 
   @Test
+  void endIsKeptOnlyWhenTrueAndItsChangeCounts() {
+    ObjectNode ending =
+        config(
+            AnswerType.SINGLE_CHOICE,
+            "{\"options\":[{\"label\":\"A\",\"end\":true},{\"label\":\"B\",\"end\":false}]}");
+    assertThat(ending.get("options").get(0).get("end").booleanValue()).isTrue();
+    assertThat(ending.get("options").get(1).has("end")).isFalse();
+    FieldDefinition field = field(AnswerType.SINGLE_CHOICE, ending, 1, null);
+    ObjectNode plain = ending.deepCopy();
+    ((ObjectNode) plain.get("options").get(0)).remove("end");
+    assertThat(FieldRules.changesOptionCondition(field, plain)).isTrue();
+    assertThat(FieldRules.changesOptionCondition(field, ending.deepCopy())).isFalse();
+    assertThat(FieldRules.sameStructure(ending, plain)).isFalse();
+  }
+
+  @Test
   void conditionMustPointAtAnEarlierChoiceOrYesNo() {
     ObjectNode choice = config(AnswerType.SINGLE_CHOICE, "{\"options\":[{\"label\":\"A\"}]}");
     FieldDefinition target = field(AnswerType.SINGLE_CHOICE, choice, 2, null);

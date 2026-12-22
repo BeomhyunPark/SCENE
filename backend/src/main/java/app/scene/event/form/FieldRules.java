@@ -261,6 +261,21 @@ public final class FieldRules {
     return copy;
   }
 
+  /** Ids of the options that end the form when picked (#1341). Empty when there are none. */
+  public static Set<String> endingOptions(JsonNode config) {
+    Set<String> out = new HashSet<>();
+    JsonNode list = config == null ? null : config.get("options");
+    if (list != null && list.isArray()) {
+      for (JsonNode option : list) {
+        JsonNode end = option.get("end");
+        if (end != null && end.isBoolean() && end.booleanValue()) {
+          out.add(option.get("optionId").asString());
+        }
+      }
+    }
+    return out;
+  }
+
   /** Most clauses in one {@code anyOf} or {@code allOf} condition. */
   public static final int ANY_OF_MAX = 5;
 
@@ -467,6 +482,9 @@ public final class FieldRules {
 
   /** True when an option that already existed has a different condition. */
   public static boolean changesOptionCondition(FieldDefinition before, ObjectNode after) {
+    if (!endingOptions(before.config()).equals(endingOptions(after))) {
+      return true;
+    }
     Map<String, JsonNode> previous = new HashMap<>();
     for (FieldDefinition.Option option : before.options()) {
       previous.put(option.optionId(), option.showWhen());
@@ -560,7 +578,7 @@ public final class FieldRules {
       if (option == null || !option.isObject()) {
         throw invalid("config");
       }
-      allowOnly(option, "optionId", "label", "group", "hidden", "showWhen");
+      allowOnly(option, "optionId", "label", "group", "hidden", "showWhen", "end");
       String id;
       JsonNode idNode = option.get("optionId");
       if (idNode == null || idNode.isNull()) {
@@ -587,6 +605,10 @@ public final class FieldRules {
         next.putNull("showWhen");
       } else {
         next.set("showWhen", condition);
+      }
+      // #1341: picking this option ends the form; only true is stored.
+      if (flag(option.get("end"))) {
+        next.put("end", true);
       }
       out.add(next);
     }

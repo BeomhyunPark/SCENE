@@ -92,10 +92,15 @@ public final class AnswerEvaluator {
     // The answers as the edit screen had them: no stored picks of hidden options, no consent for
     // an operator, nothing behind those. A question shown only through them was not on screen.
     Map<UUID, ObjectNode> onScreen = new LinkedHashMap<>();
+    // #1341: an answer that ends the form skips the questions after it, but not the name, the phone
+    // and the other basic questions, nor a consent.
+    boolean ended = false;
     for (FieldDefinition field : fields) {
       JsonNode raw = submitted.remove(field.fieldId());
       ObjectNode before = stored(previous.get(field.fieldId()));
-      if (field.hidden() || !holds(field.showWhen(), kept)) {
+      if (field.hidden()
+          || !holds(field.showWhen(), kept)
+          || (ended && !field.isSystem() && !isConsent(field))) {
         continue;
       }
       boolean offScreen = !holds(field.showWhen(), onScreen);
@@ -122,6 +127,7 @@ public final class AnswerEvaluator {
       }
       kept.put(field.fieldId(), value);
       answers.add(new Answer(field.fieldId(), field.systemKey(), value));
+      ended = ended || ends(field, value);
       if (!offScreen) {
         onScreen.put(field.fieldId(), withoutRetired(field, value));
       }
@@ -131,6 +137,27 @@ public final class AnswerEvaluator {
     }
     checkRange(fields, kept);
     return answers;
+  }
+
+  /** True when the answer picks an option that ends the form (#1341). */
+  static boolean ends(FieldDefinition field, ObjectNode value) {
+    Set<String> ending = FieldRules.endingOptions(field.config());
+    if (ending.isEmpty()) {
+      return false;
+    }
+    JsonNode single = value.get("optionId");
+    if (single != null && ending.contains(single.asString())) {
+      return true;
+    }
+    JsonNode many = value.get("optionIds");
+    if (many != null) {
+      for (JsonNode id : many) {
+        if (ending.contains(id.asString())) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /** The name and the phone: an operator must still give them (DEC-088 §2). */

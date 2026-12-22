@@ -52,6 +52,7 @@ export type OptionDraft = {
   group: string;
   hidden: boolean;
   showWhen: ShowWhen | null;
+  end: boolean;
 };
 
 /** Text inputs stay strings so the operator can type freely; `toInput` converts them. */
@@ -83,7 +84,7 @@ let keySeed = 0;
 
 export function newOption(label = ""): OptionDraft {
   keySeed += 1;
-  return { key: `new-${keySeed}`, label, group: "", hidden: false, showWhen: null };
+  return { key: `new-${keySeed}`, label, group: "", hidden: false, showWhen: null, end: false };
 }
 
 /** Date questions start inside the event period when the event has one. */
@@ -133,6 +134,7 @@ export function draftFromField(field: FormField): QuestionDraft {
       group: option.group ?? "",
       hidden: option.hidden,
       showWhen: option.showWhen,
+      end: option.end === true,
     })),
     allowOther: config.allowOther ?? false,
     display: config.display ?? "LIST",
@@ -271,6 +273,7 @@ function options(draft: QuestionDraft) {
       group: option.group.trim() || null,
       hidden: option.hidden,
       showWhen: option.showWhen,
+      ...(option.end ? { end: true } : {}),
     }));
 }
 

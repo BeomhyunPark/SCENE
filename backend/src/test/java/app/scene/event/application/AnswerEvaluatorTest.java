@@ -259,6 +259,36 @@ class AnswerEvaluatorTest {
   }
 
   @Test
+  void anEndingAnswerSkipsLaterQuestionsButNotBasicsOrConsent() {
+    FieldDefinition coming =
+        custom(
+            AnswerType.SINGLE_CHOICE,
+            "{\"options\":[{\"label\":\"가요\"},{\"label\":\"못 가요\",\"end\":true}]}",
+            true,
+            null);
+    FieldDefinition room = custom(AnswerType.SHORT_TEXT, "{}", true, null);
+    FieldDefinition phone = system("PHONE");
+    FieldDefinition consent = custom(AnswerType.YES_NO, "{\"style\":\"CONSENT\"}", true, null);
+    String yes = coming.options().get(0).optionId();
+    String no = coming.options().get(1).optionId();
+
+    List<AnswerEvaluator.Answer> answers =
+        evaluate(
+            answer(coming, "{\"optionId\":\"" + no + "\"}"),
+            text(room, "A"),
+            text(phone, "010-1234-5678"),
+            answer(consent, "{\"value\":true}"));
+    assertThat(answers)
+        .extracting(AnswerEvaluator.Answer::fieldId)
+        .containsExactly(coming.fieldId(), phone.fieldId(), consent.fieldId());
+    rejected(answer(coming, "{\"optionId\":\"" + no + "\"}"), text(phone, "010-1234-5678"));
+    rejected(
+        answer(coming, "{\"optionId\":\"" + yes + "\"}"),
+        text(phone, "010-1234-5678"),
+        answer(consent, "{\"value\":true}"));
+  }
+
+  @Test
   void allOfNeedsEveryClause() {
     FieldDefinition role =
         custom(

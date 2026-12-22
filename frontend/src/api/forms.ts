@@ -58,7 +58,23 @@ export type FieldOption = {
   group: string | null;
   hidden: boolean;
   showWhen: ShowWhen | null;
+  /** Picking it ends the form (#1341): later questions are skipped, the basic ones and consents stay. */
+  end?: boolean;
 };
+
+/** True when the stored answer picks an option that ends the form (#1341). */
+export function answerEnds(field: FormField, answer: Record<string, unknown> | null | undefined): boolean {
+  if (!answer) return false;
+  const ending = new Set((field.config.options ?? []).filter((option) => option.end).map((option) => option.optionId));
+  if (ending.size === 0) return false;
+  const ids = [answer.optionId, ...(Array.isArray(answer.optionIds) ? answer.optionIds : [])];
+  return ids.some((id) => typeof id === "string" && ending.has(id));
+}
+
+/** Questions still asked after an ending answer: the basic ones and consents (#1341). */
+export function askedAfterEnd(field: FormField): boolean {
+  return field.kind === "SYSTEM" || (field.answerType === "YES_NO" && field.config.style === "CONSENT");
+}
 
 /** The server returns every key with defaults filled in. Keys depend on the answer type. */
 export type FieldConfig = {
@@ -248,6 +264,7 @@ export type OptionInput = {
   group?: string | null;
   hidden?: boolean;
   showWhen?: ShowWhen | null;
+  end?: boolean;
 };
 
 export type FieldConfigInput = Omit<FieldConfig, "options"> & { options?: OptionInput[] };

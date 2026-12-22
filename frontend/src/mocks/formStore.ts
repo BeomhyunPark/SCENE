@@ -382,9 +382,12 @@ export function updateField(
     const kept = new Set((next.options ?? []).map((option) => option.optionId));
     const before = new Map((field.config.options ?? []).map((option) => [option.optionId, option.showWhen]));
     const removes = [...before.keys()].some((id) => !kept.has(id));
-    const changes = (next.options ?? []).some(
-      (option) => before.has(option.optionId) && !sameCondition(before.get(option.optionId) ?? null, option.showWhen),
-    );
+    const endsBefore = new Set((field.config.options ?? []).filter((option) => option.end).map((option) => option.optionId));
+    const changes =
+      (next.options ?? []).some(
+        (option) => before.has(option.optionId) && !sameCondition(before.get(option.optionId) ?? null, option.showWhen),
+      ) ||
+      (next.options ?? []).filter((option) => option.end).map((option) => option.optionId).sort().join() !== [...endsBefore].sort().join();
     if (locked && (removes || changes)) return { status: 409, code: "FIELD_LOCKED" };
     config = next;
   }
@@ -1119,6 +1122,7 @@ function readConfig(type: AnswerType, raw: unknown, previous: StoredField | null
         group: typeof option.group === "string" && option.group.trim() ? option.group.trim() : null,
         hidden: option.hidden === true,
         showWhen: readShowWhen(option.showWhen),
+        ...(option.end === true ? { end: true } : {}),
       });
     }
     merged.options = next;
