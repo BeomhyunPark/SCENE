@@ -206,7 +206,7 @@ describe("task month (#475)", () => {
     expect(screen.getByRole("grid", { name: "2027년 1월" })).toBeInTheDocument();
   });
 
-  it("opens on the month, lists the tabs as 월 / 목록 / 내 할 일, and keeps the list in the address (#832)", async () => {
+  it("opens on the month, lists the tabs as 월 / 목록 / 나의 할 일, and keeps the list in the address (#832)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2027-01-05T03:00:00Z"));
     wideScreen();
@@ -214,7 +214,7 @@ describe("task month (#475)", () => {
     renderTasks();
     expect(await screen.findByRole("grid", { name: "2027년 1월" }, { timeout: 4000 })).toBeInTheDocument();
     const tabs = within(screen.getByRole("group", { name: "보기" })).getAllByRole("button");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["월", "목록", "내 할 일"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["월", "목록", "나의 할 일"]);
     expect(tabs[0]).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "목록" }));
     expect(screen.queryByRole("grid")).not.toBeInTheDocument();
@@ -488,7 +488,7 @@ describe("my tasks (#1139)", () => {
     expect(within(late).getByRole("link", { name: /지난 내 일/ })).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "이번 주" })).getByRole("link", { name: /이번 주 내 일/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /남의 일/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "내 할 일", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "나의 할 일", pressed: true })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "월" }));
     expect(screen.queryByRole("heading", { name: "마감 지남" })).not.toBeInTheDocument();
   });

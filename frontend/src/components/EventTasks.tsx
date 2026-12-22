@@ -44,7 +44,7 @@ type View = "list" | "month" | "mine";
 const VIEW_TABS: { value: View; label: string }[] = [
   { value: "month", label: "월" },
   { value: "list", label: "목록" },
-  { value: "mine", label: "내 할 일" },
+  { value: "mine", label: "나의 할 일" },
 ];
 /** 목록 보기의 상태 묶음 (Figma P07-01 Grouped Work List): 묶음마다 점 색이 다르다. */
 const STATUS_GROUPS: { status: TaskStatus; title: string }[] = [

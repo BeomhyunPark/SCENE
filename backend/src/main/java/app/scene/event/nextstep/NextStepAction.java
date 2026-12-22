@@ -13,8 +13,8 @@ import app.scene.event.feature.EventFeature;
 public enum NextStepAction {
   START_EVENT(null, Permission.EVENT_LIFECYCLE, "행사 운영 시작(행사 첫날부터 누를 수 있음)"),
   EVENT_INFO(null, Permission.EVENT_UPDATE, "행사 날짜·장소 정하기"),
-  TASKS_OVERDUE(EventFeature.TASKS, null, "마감이 지난 할 일 처리(내 할 일과 담당자 없는 할 일)"),
-  TASKS_DUE(EventFeature.TASKS, null, "3일 안에 마감인 할 일 처리(내 할 일과 담당자 없는 할 일)"),
+  TASKS_OVERDUE(EventFeature.TASKS, null, "마감이 지난 할 일 처리(나의 할 일과 담당자 없는 할 일)"),
+  TASKS_DUE(EventFeature.TASKS, null, "3일 안에 마감인 할 일 처리(나의 할 일과 담당자 없는 할 일)"),
   SET_UP_FORM(null, Permission.FORM_WRITE, "신청서 만들기"),
   OPEN_REGISTRATION(null, Permission.FORM_WRITE, "신청 받기 켜기"),
   ADD_SCHEDULE(null, Permission.SCHEDULE_WRITE, "일정표에 일정 넣기"),
