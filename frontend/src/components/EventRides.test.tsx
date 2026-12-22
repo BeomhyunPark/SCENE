@@ -313,8 +313,8 @@ describe("차량 (DEC-118)", () => {
   it("adds an outbound and a return flight on a vision trip and puts people on each (DEC-134)", async () => {
     await open("VISION_TRIP");
     expect(screen.getByRole("heading", { name: "아직 차량이 없어요" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "항공편·차량 추가" }));
-    let form = screen.getByRole("form", { name: "항공편·차량 추가" });
+    fireEvent.click(screen.getByRole("button", { name: "차량·항공편 추가" }));
+    let form = screen.getByRole("form", { name: "차량·항공편 추가" });
     // A trip that flies starts the form on 항공편.
     expect(within(within(form).getByRole("group", { name: "종류" })).getByRole("button", { name: "항공편" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.change(within(form).getByLabelText("편명"), { target: { value: "KE689" } });
@@ -341,8 +341,8 @@ describe("차량 (DEC-118)", () => {
     expect(others.get("p-가람|OUTBOUND:FLIGHT")).toBe("v1");
     await settled();
 
-    fireEvent.click(screen.getByRole("button", { name: "항공편·차량 추가" }));
-    form = screen.getByRole("form", { name: "항공편·차량 추가" });
+    fireEvent.click(screen.getByRole("button", { name: "차량·항공편 추가" }));
+    form = screen.getByRole("form", { name: "차량·항공편 추가" });
     fireEvent.click(within(within(form).getByRole("group", { name: "방향" })).getByRole("button", { name: "올 때" }));
     fireEvent.change(within(form).getByLabelText("편명"), { target: { value: "KE690" } });
     fireEvent.click(within(form).getByRole("button", { name: "추가" }));

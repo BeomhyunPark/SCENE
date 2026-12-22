@@ -484,12 +484,12 @@ function Board({
             {editable ? (
               <LeadingIconButton
                 icon={<PlusIcon />}
-                aria-label={flightTrip ? "항공편·차량 추가" : "차량 추가"}
+                aria-label={flightTrip ? "차량·항공편 추가" : "차량 추가"}
                 disabled={busy}
                 aria-expanded={adding}
                 onClick={() => setAdding((open) => !open)}
               >
-                {flightTrip ? "항공편·차량 추가" : "차량 추가"}
+                {flightTrip ? "차량·항공편 추가" : "차량 추가"}
               </LeadingIconButton>
             ) : null}
           </div>
@@ -497,7 +497,7 @@ function Board({
         {editable && adding ? (
           <RideForm
             idPrefix="ride-new"
-            label={flightTrip ? "항공편·차량 추가" : "차량 추가"}
+            label={flightTrip ? "차량·항공편 추가" : "차량 추가"}
             initial={null}
             lane={addLane}
             choose={flightTrip}
@@ -510,7 +510,7 @@ function Board({
           />
         ) : null}
         {board.rides.length === 0 ? (
-          editable && !adding ? <p className="event-groups__muted">{flightTrip ? "+ 항공편·차량 추가로 만들어 주세요." : "+ 차량 추가로 차량을 만들어 주세요."}</p> : null
+          editable && !adding ? <p className="event-groups__muted">{flightTrip ? "+ 차량·항공편 추가로 만들어 주세요." : "+ 차량 추가로 차량을 만들어 주세요."}</p> : null
         ) : (
           <ol className="event-rooms__grid">
             {board.rides.map((ride, index) => (
