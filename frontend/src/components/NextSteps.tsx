@@ -112,7 +112,7 @@ export function NextSteps({ event }: { event: EventDetail }) {
         {steps.map((step, index) => {
           const copy = NEXT_STEP_COPY[step.action];
           const words = (step.feature ? OFF_TEXT[step.action] : undefined) ?? copy.text;
-          const text = t(words(step.count, { today, startDate: event.startDate }));
+          const text = t(words(step.count, { today, startDate: event.startDate, place: event.place }));
           const variant = index === 0 ? "primary" : "secondary";
           return (
             <li key={step.action} className="next-steps__row">

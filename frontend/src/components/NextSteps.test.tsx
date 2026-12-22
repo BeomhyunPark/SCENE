@@ -47,7 +47,7 @@ describe("지금 할 일 words (DEC-122)", () => {
       expect(copy.button.length).toBeGreaterThan(0);
       if (action !== "START_EVENT") expect(copy.path).toMatch(/^[a-z]/);
       for (const count of [null, 3]) {
-        const text = copy.text(count, { today: "2027-01-10", startDate: "2027-01-10" });
+        const text = copy.text(count, { today: "2027-01-10", startDate: "2027-01-10", place: null });
         // One short sentence, the number once at most, never half-made around a missing number.
         expect(text).not.toMatch(/[.?!]\s|null|undefined|\s{2}|^\s|\s$/);
         expect(text.split("3").length - 1).toBeLessThanOrEqual(1);
@@ -55,6 +55,16 @@ describe("지금 할 일 words (DEC-122)", () => {
         if (off) expect(off).not.toMatch(/null|undefined|\s{2}/);
       }
     }
+  });
+});
+
+describe("the 행사 설정 step", () => {
+  const say = (startDate: string | null, place: string | null) => NEXT_STEP_COPY.EVENT_INFO.text(null, { today: "2027-01-10", startDate, place });
+
+  it("names only what is missing", () => {
+    expect(say(null, null)).toBe("행사 날짜와 장소를 정하세요");
+    expect(say("2027-02-25", null)).toBe("행사 장소를 정하세요");
+    expect(say(null, "수양관")).toBe("행사 날짜를 정하세요");
   });
 });
 
@@ -190,7 +200,7 @@ describe("AI에게 물어보기 (DEC-122 §4)", () => {
     fireEvent.click(within(region).getByRole("button", { name: "AI에게 물어보기" }));
     await waitFor(() => expect(rows(region)[0]).toHaveTextContent("일정표에 일정을 넣으세요"));
     expect(rows(region)[0]).toHaveTextContent(MOCK_REASONS[0]);
-    expect(rows(region)[1]).toHaveTextContent("행사 날짜와 장소를 정하세요");
+    expect(rows(region)[1]).toHaveTextContent("행사 장소를 정하세요");
     expect(rows(region)[1]).toHaveTextContent(MOCK_REASONS[1]);
     expect(asked).toBe(1);
   });
@@ -204,7 +214,7 @@ describe("AI에게 물어보기 (DEC-122 §4)", () => {
     fireEvent.click(within(region).getByRole("button", { name: "AI에게 물어보기" }));
     expect(await within(region).findByRole("alert")).toHaveTextContent("AI 답을 받지 못했어요.");
     expect(rows(region)).toHaveLength(1);
-    expect(rows(region)[0]).toHaveTextContent("행사 날짜와 장소를 정하세요");
+    expect(rows(region)[0]).toHaveTextContent("행사 장소를 정하세요");
   });
 
   it("says the credits are used up", async () => {

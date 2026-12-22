@@ -19,7 +19,8 @@ import {
   type RoomAssignmentFilter,
   type RoomFilters,
 } from "./roomBoardView";
-import { useSay } from "./eventWordsContext";
+import { useSay, useWords } from "./eventWordsContext";
+import { nameSearchExample } from "../api/eventWords";
 
 export function Filters({
   filters,
@@ -31,6 +32,7 @@ export function Filters({
   onChange: (filters: RoomFilters) => void;
 }) {
   const t = useSay();
+  const words = useWords();
   const set = (patch: Partial<RoomFilters>) => onChange({ ...filters, ...patch });
   const active = hasAnswerFilter(filters) || filters.assignment !== "unassigned";
   return (
@@ -41,7 +43,7 @@ export function Filters({
           className="event-groups__input"
           type="search"
           value={filters.q}
-          placeholder="예: 김하늘, 94"
+          placeholder={nameSearchExample(words)}
           autoComplete="off"
           onChange={(change) => set({ q: change.target.value })}
         />

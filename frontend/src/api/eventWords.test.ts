@@ -4,6 +4,7 @@ import {
   DEFAULT_WORD_KEYS,
   eventWords,
   josa,
+  nameSearchExample,
   parseWordKeys,
   plain,
   say,
@@ -89,5 +90,12 @@ describe("event words (#1302)", () => {
       meeting: "WORSHIP",
       group: "CLASS",
     });
+  });
+});
+
+describe("name search hint", () => {
+  it("shows the kind of answer the event's 또래 question takes", () => {
+    expect(nameSearchExample(eventWords(DEFAULT_WORD_KEYS))).toBe("예: 김하늘, 94");
+    expect(nameSearchExample(school)).toBe("예: 김하늘, 6");
   });
 });

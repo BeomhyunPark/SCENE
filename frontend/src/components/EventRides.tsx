@@ -72,7 +72,8 @@ import "./EventRides.css";
 import { sentenceLines } from "./sentenceLines";
 import { FilterSelect, Grip, PageHead } from "./BoardParts";
 import { blockedReason, commonFailure, count, poolTitle, publicationHint, type BoardWords, type Notice } from "./boardText";
-import { useSay } from "./eventWordsContext";
+import { useSay, useWords } from "./eventWordsContext";
+import { nameSearchExample } from "../api/eventWords";
 
 type Publishing = { unassigned: number | null; stale: boolean; notify: boolean };
 
@@ -1204,6 +1205,7 @@ function PublishDialog({
 
 function Filters({ filters, board, flight, onChange }: { filters: RideFilters; board: RideBoard; flight: boolean; onChange: (filters: RideFilters) => void }) {
   const t = useSay();
+  const words = useWords();
   const set = (patch: Partial<RideFilters>) => onChange({ ...filters, ...patch });
   const active =
     filters.q !== "" || (!flight && filters.transport !== EMPTY_RIDE_FILTERS.transport) || filters.group !== ANY || filters.assignment !== "unassigned";
@@ -1211,7 +1213,7 @@ function Filters({ filters, board, flight, onChange }: { filters: RideFilters; b
     <div className="event-groups__filters" role="group" aria-label="참가자 거르기">
       <label className="event-groups__field event-groups__field--search">
         <span className="event-groups__field-label">이름 검색</span>
-        <input className="event-groups__input" type="search" value={filters.q} placeholder="예: 김하늘, 94" autoComplete="off" onChange={(change) => set({ q: change.target.value })} />
+        <input className="event-groups__input" type="search" value={filters.q} placeholder={nameSearchExample(words)} autoComplete="off" onChange={(change) => set({ q: change.target.value })} />
       </label>
       <FilterSelect
         label="배정 상태"

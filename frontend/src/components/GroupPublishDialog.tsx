@@ -60,7 +60,7 @@ export function PublishDialog({
       <div className="event-groups__publish-box">
         <p className="event-groups__publish-box-title">{first ? "처음 공개" : unchanged ? "바뀐 내용 없음" : "이번에 바뀌는 내용"}</p>
         <ul className="event-groups__publish-list" aria-label="공개되는 내용">
-          <li>조가 바뀌는 사람 {count(publication.changedParticipantCount)}명</li>
+          <li>{t`조가 바뀌는 사람`} {count(publication.changedParticipantCount)}명</li>
           <li>{t`바뀐 조`} {count(publication.groupChanges)}개</li>
           <li>미배정 {count(unassigned)}명</li>
         </ul>

@@ -459,11 +459,9 @@
   gap: 8px;
 }
 
-/* 칩 네 개가 휴대폰 390 폭에서 한 줄에 들어간다. */
+/* 말투 칩 다섯 개는 휴대폰 폭에서 두 줄로 접힌다. */
 .notice-polish__tones {
-  flex-wrap: nowrap;
-  gap: 6px;
-  max-width: 100%;
+  gap: 8px 6px;
 }
 
 .notice-polish__tones .scene-chips__chip {

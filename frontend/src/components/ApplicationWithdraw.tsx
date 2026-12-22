@@ -231,7 +231,7 @@ export function WithdrawnList({
                   {withdrawnByText(item.withdrawal)}
                 </span>
                 <span className="withdrawn__reason">사유: {item.withdrawal.reason ?? "사유 없음"}</span>
-                {item.previousGroup ? <span className="withdrawn__meta">이전 조: {item.previousGroup.name}</span> : null}
+                {item.previousGroup ? <span className="withdrawn__meta">{t`이전 조`}: {item.previousGroup.name}</span> : null}
                 {item.withdrawal.reapplyBlocked ? <span className="withdrawn__meta">다시 신청 막음</span> : null}
               </div>
               <Button

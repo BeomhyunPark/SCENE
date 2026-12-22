@@ -1,7 +1,8 @@
 import { ANY, EMPTY_FILTERS, filterOptions, type AskedFilters, type AssignmentFilter, type GroupFilters } from "./groupBoardView";
 import { AnswerSelect, FilterSelect } from "./BoardParts";
 import { Button } from "./Button";
-import { useSay } from "./eventWordsContext";
+import { useSay, useWords } from "./eventWordsContext";
+import { nameSearchExample } from "../api/eventWords";
 
 export function Filters({
   filters,
@@ -15,6 +16,7 @@ export function Filters({
   onChange: (filters: GroupFilters) => void;
 }) {
   const t = useSay();
+  const words = useWords();
   const set = (patch: Partial<GroupFilters>) => onChange({ ...filters, ...patch });
   const active =
     filters.q.trim().length > 0 ||
@@ -30,7 +32,7 @@ export function Filters({
           className="event-groups__input"
           type="search"
           value={filters.q}
-          placeholder="예: 김하늘, 94"
+          placeholder={nameSearchExample(words)}
           autoComplete="off"
           onChange={(change) => set({ q: change.target.value })}
         />

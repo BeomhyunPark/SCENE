@@ -3,6 +3,7 @@
  * (`NameTagTemplateSchema`): mm from the card's top left corner, two sides, five element types, and text with
  * known variables only. One renderer (`NameTagCard`) draws it for the editor, the preview and the print.
  */
+import { DEFAULT_WORDS, cohortQuestion, groupPositionName, type EventWords } from "../api/eventWords";
 import type { NameTag } from "../api/nameTags";
 
 export type FontKey = "gothic" | "myeongjo" | "display";
@@ -74,12 +75,15 @@ export type Variable = (typeof VARIABLES)[number];
 
 export type TagValues = Record<Variable, string>;
 
-const ROLE_LABEL: Record<string, string> = { LEADER: "조장", DEPUTY: "부조장" };
-
 /** What the variables say for one participant (or a made-up one in the editor). */
-export function valuesOf(tag: Pick<NameTag, "name" | "cohort" | "group" | "role">, eventName: string, spaceName: string): TagValues {
+export function valuesOf(
+  tag: Pick<NameTag, "name" | "cohort" | "group" | "role">,
+  eventName: string,
+  spaceName: string,
+  words: Pick<EventWords, "leader" | "deputy"> = DEFAULT_WORDS,
+): TagValues {
   const group = tag.group?.name ?? "";
-  const role = tag.role ? (ROLE_LABEL[tag.role] ?? "") : "";
+  const role = tag.role === "LEADER" ? words.leader : tag.role === "DEPUTY" ? words.deputy : "";
   return {
     이름: tag.name,
     조: group,
@@ -260,3 +264,12 @@ export const SAMPLE_TAG: Pick<NameTag, "name" | "cohort" | "group" | "role"> = {
   group: { groupId: "sample", name: "1조" },
   role: "LEADER",
 };
+
+/** The made-up participant in the event's words (#1302): "1반" and an age where the form asks one. */
+export function sampleTag(words: Pick<EventWords, "keys" | "group">): typeof SAMPLE_TAG {
+  return {
+    ...SAMPLE_TAG,
+    cohort: words.keys.cohort === "COHORT" ? SAMPLE_TAG.cohort : cohortQuestion(words.keys.cohort).config.placeholder.replace("예: ", ""),
+    group: { groupId: "sample", name: groupPositionName(0, words) },
+  };
+}

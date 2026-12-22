@@ -28,6 +28,8 @@ public class NoticePolish {
   static final int SHARE_MAX = 1000;
 
   private static final Logger log = LoggerFactory.getLogger(NoticePolish.class);
+
+  /** LEADERS reads as the event's own word (#1302): 조장, 교사, 팀장. */
   private static final Map<String, String> AUDIENCES =
       Map.of("ALL", "참가자 전체", "LEADERS", "조장", "STAFF", "운영진");
 
@@ -87,6 +89,9 @@ public class NoticePolish {
     Tone tone =
         toneName.isEmpty() ? Tone.DEFAULT : Tone.parse(toneName).orElseThrow(() -> invalid("tone"));
     String eventName = events.findProfile(eventId).map(EventProfile::name).orElse("");
+    if (audience.equals("LEADERS")) {
+      audienceLabel = events.findWords(spaceId, eventId).group().leader;
+    }
     daily.take(FEATURE, spaceId, eventId);
 
     ContactMask mask = new ContactMask();

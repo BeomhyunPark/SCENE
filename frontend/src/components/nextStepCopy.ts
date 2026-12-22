@@ -8,7 +8,7 @@ import type { NextStepAction } from "../api/nextSteps";
  * START_EVENT has no path: its button is 행사 운영 시작 itself (EventStartButton).
  */
 export type NextStepCopy = {
-  text: (count: number | null, context: { today: string; startDate: string | null }) => string;
+  text: (count: number | null, context: { today: string; startDate: string | null; place: string | null }) => string;
   button: string;
   /** Under /events/{id}; null for START_EVENT. */
   path: string | null;
@@ -25,7 +25,13 @@ export const NEXT_STEP_COPY: Record<NextStepAction, NextStepCopy> = {
     path: null,
   },
   END_EVENT: { text: () => "행사 기간이 끝났어요", button: "행사 종료", path: "end" },
-  EVENT_INFO: { text: () => "행사 날짜와 장소를 정하세요", button: "행사 설정", path: "settings" },
+  EVENT_INFO: {
+    // Says only what is missing.
+    text: (_, { startDate, place }) =>
+      startDate && !place ? "행사 장소를 정하세요" : !startDate && place ? "행사 날짜를 정하세요" : "행사 날짜와 장소를 정하세요",
+    button: "행사 설정",
+    path: "settings",
+  },
   TASKS_OVERDUE: {
     text: (count) => (count === null ? "마감이 지난 할 일이 있어요" : `마감이 지난 할 일이 ${count}개 있어요`),
     button: "할 일",

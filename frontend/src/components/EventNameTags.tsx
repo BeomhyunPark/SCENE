@@ -13,7 +13,7 @@ import { NameTagCard } from "../nameTag/NameTagCard";
 import { NameTagEditor } from "../nameTag/NameTagEditor";
 import { NameTagPrintSheets, type PrintTag } from "../nameTag/NameTagPrintSheets";
 import { gridFor } from "../nameTag/printLayout";
-import { SAMPLE_TAG, emptyTemplate, valuesOf, type SideKey, type Template } from "../nameTag/template";
+import { emptyTemplate, sampleTag, valuesOf, type SideKey, type Template } from "../nameTag/template";
 import { timetableFrom } from "../nameTag/timetableLayout";
 import { useTemplateHistory } from "../nameTag/useTemplateHistory";
 import "../nameTag/fonts";
@@ -29,7 +29,7 @@ import { Select } from "./Select";
 import "./EventHome.css";
 import "./EventNameTags.css";
 import { sentenceLines } from "./sentenceLines";
-import { useSay } from "./eventWordsContext";
+import { useSay, useWords } from "./eventWordsContext";
 
 /** Editing needs room for three columns; below this width the screen offers the preview and the print only. */
 const DESKTOP_QUERY = "(min-width: 1024px)";
@@ -117,7 +117,8 @@ function Workspace({
 
   const [index, setIndex] = useState(0);
   const current = tags[Math.min(index, tags.length - 1)] ?? null;
-  const values = valuesOf(current ?? SAMPLE_TAG, event.name, spaceName);
+  const words = useWords();
+  const values = valuesOf(current ?? sampleTag(words), event.name, spaceName, words);
 
   useEffect(() => {
     if (!dirty) return;
@@ -288,6 +289,7 @@ function PrintView({
   values: ReturnType<typeof valuesOf>;
 }) {
   const t = useSay();
+  const words = useWords();
   const [duplex, setDuplex] = useState<"front" | "both">("both");
   const [groupId, setGroupId] = useState("");
   const [order, setOrder] = useState<Order>("group");
@@ -295,8 +297,8 @@ function PrintView({
   const shown = useMemo<PrintTag[]>(() => {
     const list = groupId ? tags.filter((tag) => tag.group?.groupId === groupId) : [...tags];
     if (order === "name") list.sort((a, b) => a.name.localeCompare(b.name, "ko") || a.participantId.localeCompare(b.participantId));
-    return list.map((tag) => ({ key: tag.participantId, values: valuesOf(tag, event.name, spaceName) }));
-  }, [tags, groupId, order, event.name, spaceName]);
+    return list.map((tag) => ({ key: tag.participantId, values: valuesOf(tag, event.name, spaceName, words) }));
+  }, [tags, groupId, order, event.name, spaceName, words]);
   const perPage = gridFor(template.card).perPage;
   const sheets = Math.ceil(shown.length / perPage);
   return (
