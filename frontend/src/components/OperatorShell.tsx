@@ -12,6 +12,7 @@ import { useOrgNotifications } from "./useOrgNotifications";
 import { FeatureOff } from "./FeatureOff";
 import { enabledFeatures, featureOfPath } from "../api/eventFeatures";
 import { getEvent } from "../api/events";
+import { ridesName } from "../api/eventKinds";
 import { queryKeys } from "../api/queryKeys";
 import "./OperatorShell.css";
 
@@ -92,7 +93,17 @@ export function OperatorShell({
   const showOff = offFeature !== null && features !== undefined && !features.has(offFeature);
   const teamOnly = Boolean(eventId && eventQuery.data?.myTeamId);
   const unassigned = Boolean(eventId && eventQuery.data?.myUnassigned);
-  const menu = { eventName, eventHref, spaceName, notificationsBadge, orgNotifications, features, teamOnly, unassigned };
+  const menu = {
+    eventName,
+    eventHref,
+    spaceName,
+    notificationsBadge,
+    orgNotifications,
+    features,
+    teamOnly,
+    unassigned,
+    ridesName: ridesName(eventQuery.data?.eventType),
+  };
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const boot = useBootEntrance();
   const drawerId = useId();
@@ -173,7 +184,7 @@ export function OperatorShell({
           </div>
           {showOff ? null : action}
         </header>
-        {showOff && eventId && offFeature ? <FeatureOff eventId={eventId} feature={offFeature} /> : children}
+        {showOff && eventId && offFeature ? <FeatureOff eventId={eventId} feature={offFeature} eventType={eventQuery.data?.eventType} /> : children}
       </main>
       <OperatorBottomNav menu={menu} drawerId={drawerId} menuOpen={menuOpen} onOpenMenu={openMenu} />
       <OperatorMenuDrawer id={drawerId} open={menuOpen} onClose={() => setMenuOpen(false)} menu={menu} />

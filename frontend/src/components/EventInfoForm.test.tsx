@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App } from "../App";
@@ -171,5 +171,50 @@ describe("행사 정보: 날마다 도착·귀가 (#1305)", () => {
     await screen.findByRole("combobox", { name: "시간대" }, { timeout: 4000 });
     expect(screen.queryByRole("combobox", { name: "도착·귀가" })).toBeNull();
     expect(eventById(event.eventId)?.checkInDaily).toBe(false);
+  });
+});
+
+describe("행사 정보: 행사 종류 (#1343)", () => {
+  it("changes a kind picked by mistake, with the words and 도착·귀가 the new kind starts with", async () => {
+    await login({ userId: localUsers[0].userId });
+    const event = await createEvent(localSpace.spaceId, {
+      name: "잘못 고른 행사",
+      eventType: "RETREAT",
+      startDate: "2027-07-20",
+      endDate: "2027-07-22",
+    });
+    render(
+      <MemoryRouter initialEntries={[`/events/${event.eventId}/settings`]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    const kind = await screen.findByRole("combobox", { name: "행사 종류" }, { timeout: 4000 });
+    expect(kind).toHaveTextContent("수련회");
+    chooseOption(kind, "BIBLE_SCHOOL");
+    expect(screen.getByRole("combobox", { name: "묶음 이름" })).toHaveTextContent("반·교사");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("저장했어요.");
+    expect(eventById(event.eventId)).toMatchObject({
+      eventType: "BIBLE_SCHOOL",
+      checkInDaily: true,
+      words: { cohort: "AGE", meeting: "WORSHIP", group: "CLASS" },
+    });
+  });
+
+  it("keeps the kind once an application is in", async () => {
+    await login({ userId: localUsers[0].userId });
+    const event = await createEvent(localSpace.spaceId, { name: "신청 받은 행사", eventType: "CAMP" });
+    const form = await createForm(event.eventId);
+    markSubmitted(event.eventId, form.formId);
+    render(
+      <MemoryRouter initialEntries={[`/events/${event.eventId}/settings`]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    const kind = await screen.findByRole("combobox", { name: "행사 종류" }, { timeout: 4000 });
+    await waitFor(() => expect(kind).toBeDisabled());
+    expect(kind).toHaveTextContent("캠프");
   });
 });

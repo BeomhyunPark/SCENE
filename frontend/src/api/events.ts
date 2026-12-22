@@ -73,6 +73,8 @@ export type CreateEventInput = {
   checkInDaily?: boolean;
   /** The kind's first words (#1302); left out, the event reads 또래·집회·조. */
   words?: EventWordKeys;
+  /** IANA zone (DEC-131), asked of a trip abroad (#1343); left out, Asia/Seoul. */
+  timeZone?: string;
 };
 
 export function listEvents(
@@ -106,6 +108,7 @@ export function createEvent(spaceId: string, input: CreateEventInput): Promise<E
   if (input.eventType) body.eventType = input.eventType;
   if (input.checkInDaily) body.checkInDaily = true;
   if (input.words) body.words = input.words;
+  if (input.timeZone) body.timeZone = input.timeZone;
   return apiRequest<EventDetail>(`/api/v1/operator/spaces/${spaceId}/events`, {
     method: "POST",
     body,
@@ -159,6 +162,8 @@ export type UpdateEventInput = {
   /** 띄엄띄엄 날짜 (#1324): with the period, every event date when a day is left out; left out, every day. */
   dates?: string[];
   place?: string | null;
+  /** #1343: a kind picked by mistake; `409 FIELD_LOCKED` once an application is in. */
+  eventType?: EventType;
   /** IANA zone (DEC-131). */
   timeZone?: string;
   /** 날마다 도착·귀가 (#1305). */

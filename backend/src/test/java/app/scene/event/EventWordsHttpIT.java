@@ -183,6 +183,41 @@ class EventWordsHttpIT {
     assertThat(columns(w)).containsExactly(null, "WORSHIP", "CLASS");
   }
 
+  /**
+   * A kind picked by mistake (#1343): it changes until the first application and the generated
+   * questions name the new kind's place; then it is locked as the 또래 word is.
+   */
+  @Test
+  void theKindChangesUntilTheFirstApplication() throws Exception {
+    World w = world(null);
+    String formId = openForm(w);
+    ok(write(put(w.path("/forms/" + formId + "/setup")), w.owner, SETUP));
+    assertThat(form(w, formId).get("fields").toString()).contains("수련회장");
+
+    JsonNode patched =
+        json.readTree(ok(write(patch(w.path("")), w.owner, "{\"eventType\":\"CAMP\"}")));
+    assertThat(patched.get("eventType").asString()).isEqualTo("CAMP");
+    assertThat(storedType(w)).isEqualTo("CAMP");
+    assertThat(form(w, formId).get("fields").toString()).contains("캠프장").doesNotContain("수련회장");
+
+    ok(write(patch(w.path("")), w.owner, "{\"eventType\":\"BIBLE_SCHOOL\"}"));
+    assertThat(form(w, formId).get("fields").toString()).doesNotContain("캠프장");
+
+    for (String bad : List.of("null", "\"bible_school\"", "\"\"", "3")) {
+      mvc.perform(write(patch(w.path("")), w.owner, "{\"eventType\":" + bad + "}"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors[0].field").value("eventType"));
+    }
+
+    submitted(w, formId);
+    mvc.perform(write(patch(w.path("")), w.owner, "{\"eventType\":\"RETREAT\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("FIELD_LOCKED"));
+    assertThat(storedType(w)).isEqualTo("BIBLE_SCHOOL");
+    // The same kind again changes nothing and is no conflict.
+    ok(write(patch(w.path("")), w.owner, "{\"eventType\":\"BIBLE_SCHOOL\",\"name\":\"새 이름\"}"));
+  }
+
   @Test
   void unknownWordsAreRejected() throws Exception {
     World w = world(null);
@@ -237,6 +272,11 @@ class EventWordsHttpIT {
   }
 
   // ------------------------------------------------------------------ helpers
+
+  private String storedType(World w) {
+    return jdbc.queryForObject(
+        "SELECT event_type FROM events WHERE id = ?", String.class, w.eventId);
+  }
 
   private List<String> columns(World w) {
     return jdbc.queryForObject(

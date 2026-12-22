@@ -91,6 +91,8 @@ export type OperatorMenu = {
   teamOnly?: boolean;
   /** 미배정 (#1273): the reader is not placed yet, so the event shows 홈 and 알림 only. */
   unassigned?: boolean;
+  /** 차량's menu name: 차량·항공편 on a trip abroad (#1343). Absent is 차량. */
+  ridesName?: string;
 };
 
 /** Stable keys let the phone bottom bar (#368) pick its shortcuts out of the same menu. */
@@ -183,7 +185,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string, t: Sa
         ...optional("meals", item("meals", "식수 현황", forkKnife, `${eventHref}/meals`)),
         ...optional("groups", item("groups", t`조 편성`, people, `${eventHref}/groups`)),
         ...optional("rooms", item("rooms", "숙소", bed, `${eventHref}/rooms`)),
-        ...optional("rides", item("rides", "차량", bus, `${eventHref}/rides`)),
+        ...optional("rides", item("rides", menu.ridesName ?? "차량", bus, `${eventHref}/rides`)),
         // 회비 (DEC-132): after the vehicles.
         ...optional("fees", item("fees", "회비", wallet, `${eventHref}/fees`)),
         item("operators", "운영 멤버", userGear, `${eventHref}/operators`),

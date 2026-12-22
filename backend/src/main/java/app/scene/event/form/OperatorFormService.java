@@ -660,9 +660,16 @@ public class OperatorFormService {
    * then asks and checks something else, and stored answers were given to the old one.
    */
   public void requireCohortOpen(UUID spaceId, UUID eventId) {
+    requireUnanswered(spaceId, eventId, "words.cohort");
+  }
+
+  /**
+   * {@code FIELD_LOCKED} naming {@code field} once the event's form has a submitted application.
+   */
+  public void requireUnanswered(UUID spaceId, UUID eventId, String field) {
     FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
     if (form != null && forms.countSubmitted(spaceId, eventId, form.id()) > 0) {
-      throw new SceneException(ErrorCode.FIELD_LOCKED, Map.of("field", "words.cohort"));
+      throw new SceneException(ErrorCode.FIELD_LOCKED, Map.of("field", field));
     }
   }
 

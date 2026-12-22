@@ -14,6 +14,10 @@ function draft(title: string, daysBefore: number, checklist: string[]): TaskDraf
   return { title, checklist, daysBefore };
 }
 
+/** Who hears the final count; an event nobody sleeps at tells the meals alone (#1343). */
+const FINAL_COUNT_TELL = "식사·숙소 쪽에 인원 알리기";
+const FINAL_COUNT_TELL_DAY = "식사 쪽에 인원 알리기";
+
 /**
  * The spine every event shares, in the order it happens: place, people, sign-up, the notice before,
  * the final count and the day before. A type adds its own tasks between these.
@@ -23,10 +27,14 @@ export const COMMON_TASKS: TaskDraft[] = [
   draft("역할 나누기", 45, ["필요한 역할 적기", "맡을 사람 정하기", "운영 멤버로 초대"]),
   draft("신청 받기 시작", 30, ["신청서 만들기", "신청 링크 알리기", "마감일 정하기"]),
   draft("준비물·모이는 곳 공지", 7, ["준비물", "모이는 시간과 장소", "공지 올리기"]),
-  draft("최종 인원 확인", 3, ["신청 마감", "식사·숙소 쪽에 인원 알리기"]),
+  draft("최종 인원 확인", 3, ["신청 마감", FINAL_COUNT_TELL]),
   draft("전날 점검", 1, ["물품 챙기기", "담당자에게 연락", "명단 인쇄"]),
 ];
 
+/**
+ * Each kind's own tasks. 조·조장·조원·집회 are said in the event's words on screen (#1343, useSay), so a
+ * 성경학교 reads 교사 모집 and 반 편성 as its menus do.
+ */
 export const TASK_TEMPLATES: Record<EventType, TaskDraft[]> = {
   RETREAT: [
     draft("프로그램 순서표", 21, ["세션 목록", "진행 담당"]),
@@ -55,18 +63,18 @@ export const TASK_TEMPLATES: Record<EventType, TaskDraft[]> = {
     draft("안전 안내", 10, ["비상 연락", "주의 사항"]),
   ],
   BIBLE_SCHOOL: [
-    draft("교사 모집", 30, ["필요한 교사 수", "맡을 반"]),
+    draft("조장 모집", 30, ["필요한 조장 수", "맡을 조"]),
     draft("교재 준비", 21, ["부수", "배부 방법"]),
-    draft("순서표 정리", 14, ["찬양", "말씀", "모둠"]),
+    draft("순서표 정리", 14, ["찬양", "말씀", "조 활동"]),
     draft("보호자 동의 받기", 14, ["동의서", "비상 연락처"]),
-    draft("모둠 안내", 10, ["모둠 수", "인도자"]),
+    draft("조 편성", 10, ["조 수", "조원 명단"]),
     draft("간식 준비", 5, ["수량", "배부 시간"]),
   ],
   CAMP: [
     draft("프로그램 순서표", 21, ["활동", "진행 담당"]),
     draft("회비 안내", 21, ["금액", "내는 방법", "마감"]),
     draft("보호자 동의 받기", 14, ["동의서", "비상 연락처"]),
-    draft("조 편성 초안", 10, ["조 수", "인도자"]),
+    draft("조 편성 초안", 10, ["조 수", "조장"]),
     draft("안전 안내", 10, ["비상 연락", "주의 장소"]),
     draft("간식 준비", 5, ["수량", "배부 시간"]),
   ],
@@ -99,9 +107,13 @@ export function draftsFor(eventType: EventType | null, bucket: DurationBucket): 
   const overnight = (bucket === "TWO_TO_THREE_DAYS" || bucket === "FOUR_PLUS_DAYS") && stay !== "DAY";
   const lodging = overnight && stay === "LODGING" ? LODGING : undefined;
   const own = eventType ? TASK_TEMPLATES[eventType] : [];
-  const spine = COMMON_TASKS.map((item) =>
-    overnight && item.title === "장소 확정" ? { ...item, daysBefore: OVERNIGHT_PLACE_DAYS } : item,
-  );
+  const spine = COMMON_TASKS.map((item) => {
+    if (overnight && item.title === "장소 확정") return { ...item, daysBefore: OVERNIGHT_PLACE_DAYS };
+    if (!lodging && item.checklist.includes(FINAL_COUNT_TELL)) {
+      return { ...item, checklist: item.checklist.map((line) => (line === FINAL_COUNT_TELL ? FINAL_COUNT_TELL_DAY : line)) };
+    }
+    return item;
+  });
   const all = [...spine, ...own, ...(lodging ? [lodging] : [])];
   // Stable: tasks due the same day keep the spine first, then the type's order.
   return all

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { enabledFeatures } from "../api/eventFeatures";
+import { ridesName } from "../api/eventKinds";
 import type { EventDetail } from "../api/events";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
@@ -23,7 +24,7 @@ export function HomeShortcuts({ event }: { event: EventDetail }) {
 
 function ShortcutRow({ event, userId }: { event: EventDetail; userId: string }) {
   const eventHref = `/events/${event.eventId}`;
-  const choices = shortcutChoices({ eventName: event.name, eventHref, features: enabledFeatures(event) }, eventHref);
+  const choices = shortcutChoices({ eventName: event.name, eventHref, features: enabledFeatures(event), ridesName: ridesName(event.eventType) }, eventHref);
   const [saved, save] = useHomeShortcuts(userId);
   const [editing, setEditing] = useState(false);
   // Menu order, whatever order they were ticked in; picks the menu no longer offers drop out.

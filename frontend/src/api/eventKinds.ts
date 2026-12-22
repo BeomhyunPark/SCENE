@@ -88,6 +88,11 @@ export type EventKind = {
    * 행사 정보 after that. 수련회 and an event without a kind keep 또래·집회·조.
    */
   words: EventWordKeys;
+  /**
+   * A trip abroad (#1343): 만들기 asks its time zone, and 차량 is called 차량·항공편, as its board and
+   * the participant card say, because 항공편 live there (DEC-134).
+   */
+  abroad: boolean;
 };
 
 const COMMON_TEAMS = ["찬양팀", "방송팀", "진행팀", "식사팀", "차량팀", "기도팀"];
@@ -106,6 +111,7 @@ const KINDS: Record<EventType, EventKind> = {
     pickup: false,
     stay: "LODGING",
     words: DEFAULT_WORD_KEYS,
+    abroad: false,
   },
   CAMP: {
     features: ["groups", "rooms", "meals", "checkin", "fees"],
@@ -117,6 +123,7 @@ const KINDS: Record<EventType, EventKind> = {
     pickup: true,
     stay: "LODGING",
     words: { cohort: "GRADE", meeting: "MEETING", group: "GROUP" },
+    abroad: false,
   },
   BIBLE_SCHOOL: {
     features: ["groups", "meals", "checkin"],
@@ -143,6 +150,7 @@ const KINDS: Record<EventType, EventKind> = {
     pickup: true,
     stay: "DAY",
     words: { cohort: "AGE", meeting: "WORSHIP", group: "CLASS" },
+    abroad: false,
   },
   VISION_TRIP: {
     features: ["groups", "rooms", "rides", "wrapup", "fees"],
@@ -154,9 +162,11 @@ const KINDS: Record<EventType, EventKind> = {
     pickup: false,
     stay: "LODGING",
     words: { cohort: "COHORT", meeting: "MEETING", group: "TEAM" },
+    abroad: true,
   },
   SHORT_TERM_MISSION: {
-    features: ["groups", "rooms", "wrapup", "fees"],
+    // 항공편 is in 차량 (DEC-134): a mission flies, so it is suggested here as on a 비전트립.
+    features: ["groups", "rooms", "rides", "wrapup", "fees"],
     form: { gender: true, partial: false, attendance: "NONE", lodging: "WITH_ROOMS", transport: "NEVER", days: "FULL", roles: false },
     place: "NEUTRAL",
     bundles: ["OVERSEAS"],
@@ -165,6 +175,7 @@ const KINDS: Record<EventType, EventKind> = {
     pickup: false,
     stay: "LODGING",
     words: { cohort: "COHORT", meeting: "MEETING", group: "TEAM" },
+    abroad: true,
   },
   OUTREACH: {
     features: ["groups", "rides", "checkin"],
@@ -176,6 +187,7 @@ const KINDS: Record<EventType, EventKind> = {
     pickup: false,
     stay: "PLACE",
     words: { cohort: "COHORT", meeting: "MEETING", group: "TEAM" },
+    abroad: false,
   },
   WORKSHOP: {
     features: ["checkin", "wrapup", "fees"],
@@ -187,6 +199,7 @@ const KINDS: Record<EventType, EventKind> = {
     pickup: false,
     stay: "PLACE",
     words: { cohort: "AFFILIATION", meeting: "SESSION", group: "GROUP" },
+    abroad: false,
   },
   OTHER: {
     features: [],
@@ -198,6 +211,7 @@ const KINDS: Record<EventType, EventKind> = {
     pickup: false,
     stay: "PLACE",
     words: DEFAULT_WORD_KEYS,
+    abroad: false,
   },
 };
 
@@ -212,8 +226,14 @@ const LEGACY: EventKind = {
   pickup: false,
   stay: "PLACE",
   words: DEFAULT_WORD_KEYS,
+  abroad: false,
 };
 
 export function eventKind(type: EventType | null | undefined): EventKind {
   return type ? KINDS[type] : LEGACY;
+}
+
+/** What the 차량 feature is called in this kind of event (#1343). */
+export function ridesName(type: EventType | null | undefined): "차량" | "차량·항공편" {
+  return eventKind(type).abroad ? "차량·항공편" : "차량";
 }

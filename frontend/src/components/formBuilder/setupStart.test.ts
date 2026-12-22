@@ -62,6 +62,12 @@ describe("event kinds (#1297)", () => {
     const tasks = draftsFor("BIBLE_SCHOOL", "TWO_TO_THREE_DAYS");
     expect(tasks.map((task) => task.title)).not.toContain("숙소 확정");
     expect(tasks.find((task) => task.title === "장소 확정")?.daysBefore).toBe(60);
+    // #1343: 조·조장 in the event's words on screen, and no 숙소 where nobody sleeps.
+    expect(tasks.map((task) => task.title)).toEqual(expect.arrayContaining(["조장 모집", "조 편성"]));
+    expect(tasks.flatMap((task) => task.checklist)).toContain("식사 쪽에 인원 알리기");
+    expect(tasks.flatMap((task) => [task.title, ...task.checklist]).join()).not.toMatch(/모둠|인도자|숙소/);
+    expect(draftsFor("RETREAT", "TWO_TO_THREE_DAYS").flatMap((task) => task.checklist)).toContain("식사·숙소 쪽에 인원 알리기");
+    expect(draftsFor("CAMP", "ONE_DAY").flatMap((task) => task.checklist)).toContain("식사 쪽에 인원 알리기");
   });
 
   it("asks 숙박 once the event turns 숙소 on, and never asks children how they travel", () => {
