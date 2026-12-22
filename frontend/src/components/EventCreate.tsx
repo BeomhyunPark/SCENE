@@ -43,6 +43,7 @@ import { EventOverviewFields } from "./EventOverviewFields";
 import { EventDaysPicker } from "./EventDaysPicker";
 import { periodOf, rangeDays } from "./eventDays";
 import { startsDaily } from "./fieldState";
+import { DEFAULT_TIME_ZONE, timeZoneOptions } from "./eventTimeZone";
 import "./EventCreate.css";
 import { useSay } from "./eventWordsContext";
 
@@ -51,6 +52,7 @@ const fieldMessage: Record<string, string> = {
   startDate: "시작일을 확인해 주세요.",
   endDate: "종료일을 확인해 주세요.",
   place: "장소를 확인해 주세요.",
+  timeZone: "시간대를 확인해 주세요.",
   eventType: "행사 유형을 다시 골라 주세요.",
 };
 
@@ -66,6 +68,9 @@ export function EventCreate() {
   const [apart, setApart] = useState<string[] | null>(null);
   const [place, setPlace] = useState("");
   const [kind, setKind] = useState("");
+  // 시간대 (#1343): asked of a trip abroad only; everyone else is in 한국 and never sees it.
+  const [zone, setZone] = useState(DEFAULT_TIME_ZONE);
+  const [openedAt] = useState(() => Date.now());
   // 목적·대상·예산 (#1208): optional, saved right after the event and read by the AI 준비 일정.
   const [overview, setOverview] = useState<OverviewDraft>(EMPTY_DRAFT);
   const [budgetWrong, setBudgetWrong] = useState(false);
@@ -131,6 +136,10 @@ export function EventCreate() {
     );
   }
   const space = spaces.space;
+  // A copy keeps its source's zone, so only a new trip abroad asks.
+  const asksZone = !sourceId && eventKind(kind ? (kind as EventType) : null).abroad;
+  // Offsets as on the first day, so summer time abroad reads right.
+  const zoneAt = start ? Date.parse(`${start}T12:00:00Z`) : openedAt;
 
   /** Step 2's checks: a name and both days (#1185). True when it may go on. */
   function basicsReady(): boolean {
@@ -206,6 +215,7 @@ export function EventCreate() {
             eventType: kind ? (kind as EventType) : undefined,
             checkInDaily: startsDaily(kind as EventType) || undefined,
             words: kind ? kindWords(kind as EventType) : undefined,
+            timeZone: asksZone && zone !== DEFAULT_TIME_ZONE ? zone : undefined,
           });
       queryClient.setQueryData(queryKeys.event(created.eventId), created);
       const filled = {
@@ -412,6 +422,28 @@ export function EventCreate() {
                   </p>
                 ) : null}
               </div>
+              {asksZone ? (
+                <div className="event-create__field">
+                  <label className="event-create__label" id="event-zone-label" htmlFor="event-zone">
+                    시간대
+                  </label>
+                  <span className="event-create__control">
+                    <Select
+                      id="event-zone"
+                      aria-labelledby="event-zone-label"
+                      className="event-create__select"
+                      value={zone}
+                      options={timeZoneOptions(zone, zoneAt)}
+                      onChange={setZone}
+                    />
+                  </span>
+                  {fieldError === "timeZone" ? (
+                    <p className="event-create__error" role="alert">
+                      {fieldMessage.timeZone}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
               <EventOverviewFields
                 idPrefix="event-overview"
                 optional
