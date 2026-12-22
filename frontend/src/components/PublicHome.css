@@ -90,9 +90,9 @@
   letter-spacing: -0.03em;
 }
 
-/* 마지막 줄 "SCENE"은 넓은 화면에서 한 줄을 따로 쓰고 청록으로 빛난다. */
+/* 마지막 줄 "SCENE"은 넓은 화면에서 한 줄을 따로 쓰고 청록에서 민트를 지나 연보라로 물든다. */
 .public-home__word--accent {
-  background: linear-gradient(100deg, var(--color-text-brand), #b6eef6);
+  background: linear-gradient(100deg, #4fc0d0 0%, #93e6cf 50%, #bdb4f6 100%);
   background-clip: text;
   color: transparent;
 }
@@ -100,6 +100,7 @@
 @media (min-width: 960px) {
   .public-home__word.public-home__word--accent {
     display: block;
+    width: fit-content;
   }
 }
 
@@ -229,8 +230,7 @@ html {
 }
 
 .public-home__list,
-.public-home__steps,
-.public-home__sizes {
+.public-home__steps {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -265,38 +265,30 @@ html {
   margin: 0;
 }
 
-.public-home__sizes {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 32px;
-}
-
-.public-home__size {
-  padding-top: 24px;
-  border-top: 2px solid var(--color-border-default);
-}
-
-.public-home__size:last-child {
-  border-top-color: var(--color-text-brand);
-}
-
-.public-home__uses {
+.public-home__kinds {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
+  align-items: baseline;
+  gap: 10px 16px;
+  margin: 0;
+  padding-top: 28px;
+  border-top: 2px solid var(--color-text-brand);
+  color: var(--color-text-primary);
+  font-family: "Noto Sans KR", sans-serif;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
-.public-home__tag {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--color-bg-brand-subtle);
-  color: var(--color-text-brand);
-  font: var(--scene-label-s);
-  letter-spacing: 0;
+/* 구분점과 끝의 "…"은 앞 이름에 붙여, 줄이 바뀌어도 줄 맨 앞에 오지 않게 한다. */
+.public-home__kind {
+  white-space: nowrap;
+}
+
+.public-home__kind-mark {
+  margin-left: 16px;
+  color: var(--color-text-tertiary);
+  font-weight: 400;
 }
 
 .public-home__steps {
@@ -502,9 +494,14 @@ html {
     padding: 20px 0;
   }
 
-  .public-home__sizes {
-    grid-template-columns: 1fr;
-    gap: 24px;
+  .public-home__kinds {
+    gap: 8px 10px;
+    padding-top: 20px;
+    font-size: 20px;
+  }
+
+  .public-home__kind-mark {
+    margin-left: 10px;
   }
 
   .public-home__steps {
@@ -557,10 +554,6 @@ html {
   .public-home__steps::before,
   .public-home__step-dot {
     display: none;
-  }
-
-  .public-home__sizes {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -699,10 +692,6 @@ html {
 }
 
 /* 카드가 자리를 잡은 뒤 안쪽 태그와 번호가 한 번 더 튀어나온다. */
-.public-home--reveal [data-reveal].is-in .public-home__tag {
-  animation: public-home-tag 520ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--d) + 380ms + var(--t, 0) * 80ms) both;
-}
-
 .public-home--reveal [data-reveal].is-in .public-home__step-dot {
   animation:
     public-home-badge 700ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--d) + 260ms) both,
@@ -750,13 +739,6 @@ html {
     opacity: 0;
     filter: blur(6px);
     transform: perspective(900px) translateY(36px) rotateX(-40deg);
-  }
-}
-
-@keyframes public-home-tag {
-  from {
-    opacity: 0;
-    transform: scale(0.4);
   }
 }
 
