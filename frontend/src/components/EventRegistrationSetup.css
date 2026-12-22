@@ -595,46 +595,24 @@
   white-space: nowrap;
 }
 
-.registration-setup__group + .registration-setup__group {
-  border-top: 1px solid var(--color-border-default);
-}
-
 .registration-setup__group-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px 6px 8px;
+  padding: 6px 12px 6px 16px;
 }
 
-.registration-setup__group-toggle {
-  display: inline-flex;
+.registration-setup__group-title {
   flex: 1;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 8px;
-  border: 0;
-  background: none;
+  margin: 0;
   color: var(--color-text-primary);
   font: var(--scene-label-l);
-  text-align: left;
   letter-spacing: 0;
-  cursor: pointer;
 }
 
 .registration-setup__group-count {
   color: var(--color-text-tertiary);
   font: var(--scene-body-m);
-}
-
-.registration-setup__chevron {
-  display: inline-flex;
-  color: var(--color-text-tertiary);
-  transition: transform 120ms ease;
-}
-
-.registration-setup__chevron--closed {
-  transform: rotate(-90deg);
 }
 
 .registration-setup__group-setup {

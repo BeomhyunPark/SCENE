@@ -33,17 +33,17 @@ function renderSetup(eventId: string = localEvent.eventId) {
 
 /** The question list. The preview beside it repeats the same labels, so label checks look here. */
 async function questionList() {
-  return within(await screen.findByRole("region", { name: "받을 정보" }, { timeout: 4000 }));
+  return within(await screen.findByRole("region", { name: "질문" }, { timeout: 4000 }));
 }
 
-/** The setup sits behind a group's 설정 in the right panel (#1253). */
+/** The setup sits behind the list's 설정 in the right panel (#1253, #1330). */
 function openSetup() {
-  fireEvent.click(screen.getByRole("button", { name: "기본 정보 설정" }));
+  fireEvent.click(screen.getByRole("button", { name: "신청서 설정" }));
 }
 
 /** Opens the setup panel unless it is open already (a form not set up yet opens on it). */
 async function ensureSetup() {
-  const open = await screen.findByRole("button", { name: "기본 정보 설정" }, { timeout: 4000 });
+  const open = await screen.findByRole("button", { name: "신청서 설정" }, { timeout: 4000 });
   if (!screen.queryByRole("button", { name: /^(질문 만들기|설정 저장)$/ })) fireEvent.click(open);
 }
 
@@ -90,10 +90,9 @@ describe("event registration setup", () => {
     expect(await list.findByText("이름")).toBeInTheDocument();
     expect(list.getByText("전화")).toBeInTheDocument();
     expect(list.getByText("또래")).toBeInTheDocument();
-    // One line per question in groups (#1253): the three base questions under 기본 정보.
-    const basic = within(list.getByRole("region", { name: "기본 정보" }));
-    expect(basic.getAllByRole("listitem")).toHaveLength(3);
-    expect(basic.getAllByText("필수")).toHaveLength(3);
+    // One line per question in one list (#1253, #1330).
+    expect(list.getAllByRole("listitem")).toHaveLength(3);
+    expect(list.getAllByText("필수")).toHaveLength(3);
     // A form not set up yet opens on its setup. The event has no dates here, so the card explains why it cannot generate questions.
     expect(screen.getByText(/이 행사에는 날짜가 없어서 자동 설정을 쓸 수 없어요/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "미리보기" }));
@@ -138,10 +137,8 @@ describe("event registration setup", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "보기 2" }), { target: { value: "부분" } });
     fireEvent.click(screen.getByRole("button", { name: "질문 추가" }));
     expect(await list.findByText("참석 방식")).toBeInTheDocument();
-    const own = within(list.getByRole("region", { name: "직접 추가" }));
-    expect(own.getByText("단수선택")).toBeInTheDocument();
-    expect(own.getByText("필수")).toBeInTheDocument();
-    expect(own.getAllByRole("listitem")).toHaveLength(2);
+    expect(list.getByText("단수선택")).toBeInTheDocument();
+    expect(list.getAllByRole("listitem")).toHaveLength(5);
     // The preview shows the new question the way a participant gets it.
     expect(within(screen.getByRole("region", { name: "참가자 화면 미리보기" })).getByText("부분")).toBeInTheDocument();
     const second = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/fields"));
@@ -152,15 +149,12 @@ describe("event registration setup", () => {
       config: { options: [{ label: "전체" }, { label: "부분" }], allowOther: false, display: "LIST" },
     });
 
-    // An own question moves up past 직접 추가 into 기본 정보 (#1330), and the base questions stay in theirs.
-    expect(list.getByRole("button", { name: "또래 아래로" })).toBeDisabled();
+    // Any question moves past any other in the one list (#1330): an own question up among the base ones, a base one down past it.
     fireEvent.click(list.getByRole("button", { name: "주민번호 뒷자리 위로" }));
-    await waitFor(() =>
-      expect(within(list.getByRole("region", { name: "기본 정보" })).getAllByRole("listitem")[2]).toHaveTextContent("주민번호 뒷자리"),
-    );
-    expect(within(list.getByRole("region", { name: "직접 추가" })).getAllByRole("listitem")).toHaveLength(1);
-    expect(list.getByRole("button", { name: "또래 아래로" })).toBeDisabled();
-    expect(list.getByRole("button", { name: "주민번호 뒷자리 아래로" })).toBeEnabled();
+    await waitFor(() => expect(list.getAllByRole("listitem")[2]).toHaveTextContent("주민번호 뒷자리"));
+    await waitFor(() => expect(list.getByRole("button", { name: "또래 아래로" })).toBeEnabled());
+    fireEvent.click(list.getByRole("button", { name: "또래 아래로" }));
+    await waitFor(() => expect(list.getAllByRole("listitem")[4]).toHaveTextContent("또래"));
   });
 
   it("checks a choice question needs an option before saving", async () => {
@@ -891,7 +885,7 @@ describe("event registration setup", () => {
       expect(order).toHaveLength(1);
     });
     await waitFor(() =>
-      expect(within(list.getByRole("region", { name: "기본 정보" })).getAllByRole("listitem")[1]).toHaveTextContent("또래"),
+      expect(list.getAllByRole("listitem")[1]).toHaveTextContent("또래"),
     );
 
     const cohortSwitch = list.getByRole("switch", { name: "또래 사용" });
