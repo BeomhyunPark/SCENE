@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
+import { eventKind, ridesName } from "../api/eventKinds";
 import { getMyPermissions } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
@@ -101,12 +102,11 @@ function openingLane(board: RideBoard | undefined): RideLane {
   return LANE_ORDER.find((item) => board.lanes.some((used) => sameLane(used, item) && used.rideCount > 0)) ?? DEFAULT_LANE;
 }
 
-/** Event types that fly (DEC-003: wording and suggestions only; the server does not look at the type). */
-const FLIGHT_TYPES = new Set(["VISION_TRIP", "SHORT_TERM_MISSION"]);
-
 function RidesBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
   const eventId = event.eventId;
-  const flightTrip = event.eventType !== null && FLIGHT_TYPES.has(event.eventType);
+  // A trip abroad (#1343): the kind names the feature 차량·항공편 and the board starts with flights in view.
+  const title = ridesName(event.eventType);
+  const flightTrip = eventKind(event.eventType).abroad;
   // `null` until chosen: a trip with flights only opens on its first lane with a ride instead of an empty 갈 때 차량.
   const [chosenLane, setLane] = useState<RideLane | null>(null);
   const opening = useQuery({
@@ -137,7 +137,7 @@ function RidesBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const context = eventContext(event);
 
   return (
-    <OperatorShell title="차량" spaceName={spaceName} eventName={event.name} eventHref={`/events/${eventId}`} framed>
+    <OperatorShell title={title} spaceName={spaceName} eventName={event.name} eventHref={`/events/${eventId}`} framed>
       <div className="event-groups event-rooms event-rides">
         {board.data ? (
           <Board

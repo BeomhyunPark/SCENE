@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { FEATURE_LABEL, turnOnFeature, type EventFeature } from "../api/eventFeatures";
-import type { EventDetail } from "../api/events";
+import { turnOnFeature, type EventFeature } from "../api/eventFeatures";
+import type { EventDetail, EventType } from "../api/events";
+import { featureLabel } from "./eventFeatureCatalog";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
 import { sentenceLines } from "./sentenceLines";
@@ -14,13 +15,13 @@ import { useSay } from "./eventWordsContext";
  * A feature that is off, reached by a typed or saved address (#1005). Its data is kept, so the event
  * Owner can turn it on right here and the page comes back as it was; other operators are told who can.
  */
-export function FeatureOff({ eventId, feature }: { eventId: string; feature: EventFeature }) {
+export function FeatureOff({ eventId, feature, eventType }: { eventId: string; feature: EventFeature; eventType?: EventType | null }) {
   const t = useSay();
   const owner = useEventOwner(eventId);
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const label = t(FEATURE_LABEL[feature]);
+  const label = t(featureLabel(feature, eventType));
 
   async function turnOn() {
     setBusy(true);
