@@ -41,6 +41,8 @@ import { CompletionNoticeEditor } from "./formBuilder/CompletionNoticeEditor";
 import { FormPreview } from "./formBuilder/FormPreview";
 import { QuestionEditor } from "./formBuilder/QuestionEditor";
 import { SetupCard } from "./formBuilder/SetupCard";
+import { initialSetup } from "./formBuilder/setupStart";
+import { applyBundle, applySetup, asksConsent, startQuestions } from "./formBuilder/startForm";
 import { WordingEditor } from "./formBuilder/WordingEditor";
 import { enabledFeatures } from "../api/eventFeatures";
 import {
@@ -48,8 +50,6 @@ import {
   bundlesFor,
   type QuestionBundle,
 } from "./formBuilder/questionBundles";
-import { initialSetup } from "./formBuilder/setupStart";
-import { applyBundle, applySetup, asksConsent, startQuestions } from "./formBuilder/startForm";
 import { groupFields, type QuestionGroupKey } from "./formBuilder/questionGroups";
 import {
   TYPE_LABELS,

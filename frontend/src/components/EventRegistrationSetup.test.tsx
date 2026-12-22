@@ -134,6 +134,8 @@ describe("event registration setup", () => {
   });
 
   it("adds several typed questions, with a privacy warning on the label", async () => {
+    // Without dates the form starts with the base questions alone.
+    Object.assign(eventById(localEvent.eventId)!, { startDate: null, endDate: null });
     await login({ userId: localUsers[0].userId });
     renderSetup();
     fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
@@ -148,13 +150,13 @@ describe("event registration setup", () => {
     expect(first.at(-1)?.body).toMatchObject({ label: "주민번호 뒷자리", answerType: "SHORT_TEXT", required: false });
 
     fireEvent.click(screen.getByRole("button", { name: "직접 질문 추가" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "질문" }), { target: { value: "오는 방법" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "질문" }), { target: { value: "참석 방식" } });
     chooseOption(screen.getByRole("combobox", { name: "답변 유형" }), "SINGLE_CHOICE");
     fireEvent.click(screen.getByRole("checkbox", { name: "필수" }));
     fireEvent.change(screen.getByRole("textbox", { name: "보기 1" }), { target: { value: "전체" } });
     fireEvent.change(screen.getByRole("textbox", { name: "보기 2" }), { target: { value: "부분" } });
     fireEvent.click(screen.getByRole("button", { name: "질문 추가" }));
-    expect(await list.findByText("오는 방법")).toBeInTheDocument();
+    expect(await list.findByText("참석 방식")).toBeInTheDocument();
     const own = within(list.getByRole("region", { name: "직접 추가" }));
     expect(own.getByText("단수선택")).toBeInTheDocument();
     expect(own.getByText("필수")).toBeInTheDocument();
@@ -163,7 +165,7 @@ describe("event registration setup", () => {
     expect(within(screen.getByRole("region", { name: "참가자 화면 미리보기" })).getByText("부분")).toBeInTheDocument();
     const second = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/fields"));
     expect(second.at(-1)?.body).toMatchObject({
-      label: "오는 방법",
+      label: "참석 방식",
       answerType: "SINGLE_CHOICE",
       required: true,
       config: { options: [{ label: "전체" }, { label: "부분" }], allowOther: false, display: "LIST" },
@@ -1265,6 +1267,7 @@ describe("신청 기간 (DEC-095, #574)", () => {
       eventType: "BIBLE_SCHOOL",
       words: { cohort: "AGE", meeting: "WORSHIP", group: "CLASS" },
     });
+    await turnOnFeature(school.eventId, "groups");
     renderSetup(school.eventId);
     fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
     // The setup stays open to adjust them, with nothing to save yet.
@@ -1288,8 +1291,7 @@ describe("신청 기간 (DEC-095, #574)", () => {
     ]);
     const role = fields.find((field) => field.presetKey === "ROLE")!;
     expect(fields.find((field) => field.label === "보호자 이름")?.showWhen).toEqual({ fieldId: role.fieldId, optionIds: ["opt_participant"] });
-    expect(fields.at(-1)?.description).toContain("반 배정");
-    expect(fields.at(-1)?.description).not.toContain("조 배정");
+    expect(fields.at(-1)?.description).toBe("적은 정보는 신청 접수와 행사 운영(반 배정, 현장 확인 등)에만 써요.");
   });
 
   it("asks to make the questions before opening a form that has none (DEC-146)", async () => {

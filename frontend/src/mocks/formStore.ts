@@ -15,6 +15,7 @@ import {
   type ShowWhen,
 } from "../api/forms";
 import { enabledFeatures } from "../api/eventFeatures";
+import { featuresOf } from "./handlers/events";
 import type { LifecycleResult } from "../api/lifecycle";
 import { cohortQuestion, eventWords, parseWordKeys } from "../api/eventWords";
 import { PRESET_ORDER, consentWording, eventDays, generatePreset, type PresetQuestion } from "./formPreset";
@@ -508,7 +509,7 @@ function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetai
     idOf,
     presetWording(event.eventType),
     words.meeting,
-    consentWording(event.eventType, setup, enabledFeatures(event), words.group),
+    consentWording(event.eventType, setup, enabledFeatures({ features: featuresOf(eventId) }), words.group),
   );
   // #1336: no generated question lists more than 50 options; the period itself has no day limit.
   if (ideal.some((question) => ((question.config as { options?: unknown[] }).options?.length ?? 0) > 50)) return invalid("slots");
