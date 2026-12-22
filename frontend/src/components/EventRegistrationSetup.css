@@ -1012,3 +1012,41 @@ span.registration-setup__open {
 .setup-card__unit-way {
   margin-top: 8px;
 }
+
+/* A phone has no room for the label and three mark columns on one line: the marks go under the label,
+ * still in their columns, and the order arrows and switch stay at the right of both lines. */
+@media (max-width: 599px) {
+  .registration-setup__list .registration-setup__question {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "open tools"
+      "chips tools";
+    row-gap: 0;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .registration-setup__list .registration-setup__open {
+    grid-area: open;
+    min-height: 28px;
+  }
+
+  .registration-setup__list .registration-setup__chips {
+    grid-area: chips;
+    justify-self: start;
+    grid-template-columns: 2rem 4.5rem 2.5rem;
+  }
+
+  .registration-setup__list .registration-setup__chips:not(:has(.registration-setup__chip)) {
+    display: none;
+  }
+
+  .registration-setup__list .registration-setup__cell {
+    justify-content: flex-start;
+  }
+
+  .registration-setup__list .registration-setup__row-tools {
+    grid-area: tools;
+  }
+}
