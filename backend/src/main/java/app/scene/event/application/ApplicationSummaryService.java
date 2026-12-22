@@ -279,13 +279,15 @@ public class ApplicationSummaryService {
   }
 
   /**
-   * The event sleeps there (full audit 12/22, 4): 숙소 is on, or the form asks who sleeps which night
-   * or who does not sleep there. A 성경학교 of three days with neither goes home every night.
+   * The event sleeps there (full audit 12/22, 4): 숙소 is on, or the form asks who sleeps which
+   * night, who does not sleep there, or an arrival and departure slot (RANGE mode, whose nights
+   * follow the range). A 성경학교 of three days with none of them goes home every night.
    */
   private static boolean asksLodging(Answers answers, Set<EventFeature> on) {
     return on.contains(EventFeature.ROOMS)
         || answers.visible("LODGING") != null
-        || answers.visible("NO_LODGING") != null;
+        || answers.visible("NO_LODGING") != null
+        || answers.visible("ARRIVAL_SLOT") != null;
   }
 
   /**
