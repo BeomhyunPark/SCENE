@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { BackLink } from "./BackLink";
 import calendarCheck from "../assets/event-home/calendar-check.svg";
+import { eventDays } from "./eventDays";
 import type { EventDetail } from "../api/events";
 import { isApiError } from "../api/errors";
 import type { FieldInput, FormDetail, FormField, FormSetup } from "../api/forms";
@@ -12,7 +13,6 @@ import {
   deleteField,
   getForm,
   listForms,
-  putSetup,
   reorderFields,
   setAccepting,
   setPeriod,
@@ -44,14 +44,12 @@ import { SetupCard } from "./formBuilder/SetupCard";
 import { WordingEditor } from "./formBuilder/WordingEditor";
 import { enabledFeatures } from "../api/eventFeatures";
 import {
-  baseRewording,
   bundleDone,
-  bundleInputs,
   bundlesFor,
-  childQuestionsToNarrow,
-  participantsOnly,
   type QuestionBundle,
 } from "./formBuilder/questionBundles";
+import { initialSetup } from "./formBuilder/setupStart";
+import { applyBundle, applySetup, asksConsent, startQuestions } from "./formBuilder/startForm";
 import { groupFields, type QuestionGroupKey } from "./formBuilder/questionGroups";
 import {
   TYPE_LABELS,
@@ -230,13 +228,29 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     if (isMissing(caught)) await reloadQuery(forms);
   }
 
+  /**
+   * 신청서 만들기 makes the questions of the event's kind too (DEC-146), so no form can take
+   * applications without the 개인정보 동의. The setup stays open beside the list to adjust them; on a
+   * phone, where it covers the list, the list shows. Without dates there is no setup to save yet.
+   */
   async function makeForm() {
     setBanner("");
     setFieldError("");
     setPending(true);
+    let made: FormDetail | null = null;
     try {
-      remember(await createForm(eventId));
+      made = await createForm(eventId);
+      const days = eventDays(event).length;
+      if (days > 0) {
+        const setup = initialSetup(null, days, { eventType: event.eventType, features: enabledFeatures(event) });
+        await startQuestions(eventId, made.formId, event.eventType, setup, (detail) => {
+          made = detail;
+        });
+        if (!narrow) openPanel("setup");
+      }
+      remember(made);
     } catch (caught) {
+      if (made) remember(made);
       if (isApiError(caught, "CONFLICT")) {
         await reloadQuery(forms);
         return;
@@ -270,15 +284,12 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   /** A question bundle (DEC-129): its questions the form lacks, added one by one as custom questions. */
   async function addBundle(bundle: QuestionBundle) {
     if (!form.data) return;
-    const missing = bundleInputs(bundle, allFields);
-    const base = baseRewording(bundle, allFields);
-    if (missing.length === 0 && !base) return;
+    if (bundleDone(bundle, allFields)) return;
     setBanner("");
     setFieldError("");
     setPending(true);
     try {
-      for (const input of missing) remember(await addField(eventId, form.data.formId, input));
-      if (base) remember(await updateField(eventId, form.data.formId, base.fieldId, { label: base.label }));
+      await applyBundle(eventId, form.data, bundle, remember);
     } catch (caught) {
       await afterFailure(caught);
     } finally {
@@ -292,17 +303,8 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     setSetupError("");
     setPending(true);
     try {
-      let detail = await putSetup(eventId, form.data.formId, setup);
-      remember(detail);
-      // 구분 just turned on (#1303): the 보호자·아이 questions already here are for 참가자 only. A form
-      // with applications keeps its conditions, so those stay asked of everyone.
-      const when = participantsOnly(detail.fields);
-      if (when && !detail.locked) {
-        for (const field of childQuestionsToNarrow(detail.fields)) {
-          detail = await updateField(eventId, detail.formId, field.fieldId, { showWhen: when });
-          remember(detail);
-        }
-      }
+      if (form.data.setup === null) await startQuestions(eventId, form.data.formId, event.eventType, setup, remember);
+      else await applySetup(eventId, form.data.formId, setup, remember);
       // The made questions show in the list and the preview at once (#1253).
       setPanel(null);
     } catch (caught) {
@@ -439,8 +441,21 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     }
   }
 
+  /**
+   * A form whose questions were never made has no 개인정보 동의 (DEC-146), so opening leads to the
+   * setup first. One the operator wrote by hand, consent included, or one that took applications
+   * already opens as it is.
+   */
+  function questionsFirst(): boolean {
+    if (!form.data || form.data.setup !== null || form.data.locked || asksConsent(form.data.fields)) return false;
+    setBanner("질문을 먼저 만들어 주세요.");
+    openPanel("setup");
+    return true;
+  }
+
   async function savePeriod(opensAt: string | null, closesAt: string | null): Promise<boolean> {
     if (opensAt === null && closesAt === null) return clearPeriod();
+    if (questionsFirst()) return false;
     if (event.lifecycleStatus === "DRAFT") {
       setPendingPeriod({ opensAt, closesAt });
       setDialog("open");
@@ -531,6 +546,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                   loading={pending}
                   disabled={needsDates}
                   onClick={() => {
+                    if (questionsFirst()) return;
                     if (event.lifecycleStatus === "DRAFT") setDialog("open");
                     else void openApplications();
                   }}

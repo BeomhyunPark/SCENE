@@ -161,6 +161,8 @@ export function SetupCard({
   // #1328: everyone in full without 식수 reads no cell, so the table stays out (values kept).
   const dayTableShown = asksDayTable(scope, draft);
   const units = unitWords(draft);
+  // Stays on the card after it is turned off, until that is saved.
+  const unitsSaved = saved !== null && (saved.middleGroup || saved.cell);
   const tooMany = overflow(draft);
   const columns = setupColumns(draft);
   const [editing, setEditing] = useState<string | null>(null);
@@ -237,7 +239,10 @@ export function SetupCard({
               )
             : null}
           {check("성별", draft.gender, (gender) => change({ ...draft, gender }))}
-          {check("소속", draft.middleGroup || draft.cell, (on) => change({ ...draft, middleGroup: on, cell: on && draft.cell }))}
+          {/* Where 또래 already asks 소속 (워크숍), a second 소속 would ask it twice (DEC-146). A form that has it on can turn it off. */}
+          {w.keys.cohort === "AFFILIATION" && !unitsSaved && !draft.middleGroup && !draft.cell
+            ? null
+            : check(w.keys.cohort === "AFFILIATION" ? "소속 단위" : "소속", draft.middleGroup || draft.cell, (on) => change({ ...draft, middleGroup: on, cell: on && draft.cell }))}
         </div>
         {draft.middleGroup ? (
           <UnitList
@@ -422,12 +427,15 @@ export function SetupCard({
               </span>
             ))}
           </div>
-          <VehicleTiming
-            setup={draft}
-            slots={slotKeys(eventDayList, draft.schedule, columns, w.meeting)}
-            fixed={modeFixed}
-            onChange={(partialByTime) => change({ ...draft, transport: { ...draft.transport, partialByTime } })}
-          />
+          {/* It sorts vehicles for partial attendees, so a kind that takes none has no use for it (DEC-146). */}
+          {attendanceShown ? (
+            <VehicleTiming
+              setup={draft}
+              slots={slotKeys(eventDayList, draft.schedule, columns, w.meeting)}
+              fixed={modeFixed}
+              onChange={(partialByTime) => change({ ...draft, transport: { ...draft.transport, partialByTime } })}
+            />
+          ) : null}
         </fieldset>
       ) : null}
 
