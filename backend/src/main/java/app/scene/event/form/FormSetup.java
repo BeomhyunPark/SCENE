@@ -49,9 +49,6 @@ public record FormSetup(
     List<Column> columns,
     boolean newcomerOption) {
 
-  /** Events longer than this cannot use the setup. Meals fit in one question's 50 options. */
-  public static final int DAYS_MAX = 10;
-
   /**
    * Most entries in the middle group or cell list. One more option, {@code 새가족}, may join them, and
    * a question holds at most 50 options.
@@ -66,9 +63,6 @@ public record FormSetup(
 
   /** Most columns a day table has. */
   public static final int COLUMNS_MAX = 6;
-
-  /** Most checked slots: they are the options of one {@code MEALS} question. */
-  public static final int SLOTS_MAX = 50;
 
   /** The columns every setup had before #1320, and still has unless the operator changes them. */
   public static final List<Column> DEFAULT_COLUMNS =
@@ -314,6 +308,24 @@ public record FormSetup(
   }
 
   /**
+   * Makes a request body ask partial attendees for their days ({@link Mode#DAYS}, #1336), the way
+   * that fits a long event: arrival and departure slots, or slots chosen one by one, list every
+   * slot. A day-by-day form has no worship-only attendee (#1328). False, and nothing changed, when
+   * the body takes no partial attendee or asks by day already.
+   */
+  public static boolean askByDay(ObjectNode body) {
+    JsonNode attendance = body.get("attendance");
+    if (!(attendance instanceof ObjectNode node)
+        || !node.path("partial").asBoolean(false)
+        || Mode.DAYS.name().equals(node.path("mode").asString(""))) {
+      return false;
+    }
+    node.put("mode", Mode.DAYS.name());
+    node.put("worshipOnly", false);
+    return true;
+  }
+
+  /**
    * A stored setup as a request body for a new day count (#252, DEC-092). Every choice stays. The
    * day table keeps its first day first and its last day last, since those are the arrival and
    * leaving days. Middle days keep their place; a new middle day copies the last stored middle day,
@@ -532,7 +544,6 @@ public record FormSetup(
         columnsNode == null || columnsNode.isNull() ? DEFAULT_COLUMNS : readColumns(columnsNode);
     String[] keys = columns.stream().map(Column::key).toArray(String[]::new);
     List<Day> list = new ArrayList<>();
-    int checked = 0;
     for (JsonNode day : schedule) {
       JsonNode entry = object(day, "schedule");
       only(entry, "schedule", keys);
@@ -543,11 +554,7 @@ public record FormSetup(
           on.add(key);
         }
       }
-      checked += on.size();
       list.add(new Day(on));
-    }
-    if (checked > SLOTS_MAX) {
-      throw FieldRules.invalid("schedule");
     }
     return new FormSetup(
         flag(body, "gender", "gender"),

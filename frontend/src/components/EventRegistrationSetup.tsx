@@ -921,6 +921,7 @@ function setupFailureCopy(caught: unknown, reason: LockReason, t: Say = plain): 
       return "행사 날짜가 바뀌었어요. 화면을 새로 고친 뒤 다시 저장해 주세요.";
     }
     if (field === "fields") return "질문은 100개까지 만들 수 있어요.";
+    if (field === "slots") return "부분 참석으로 고를 칸은 50개까지예요.";
   }
   return "설정을 저장하지 못했어요. 다시 시도해 주세요.";
 }

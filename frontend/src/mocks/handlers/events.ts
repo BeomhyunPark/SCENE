@@ -25,7 +25,7 @@ import {
   type StoredEvent,
 } from "../operatorStore";
 import { addOperator, eventRoleOf, eventsOperatedBy, isUnassigned, permissionsFor, teamOfOperator } from "../taskStore";
-import { eventHasSetup, eventPeriodLocked, followCohortWord, followEventPeriod } from "../formStore";
+import { eventPeriodLocked, followCohortWord, followEventPeriod } from "../formStore";
 import { followGroupWord } from "../groupStore";
 import { eventDays } from "../formPreset";
 import { fillScheduleSlots } from "../scheduleStore";
@@ -332,7 +332,6 @@ export const eventHandlers = [
       startDate !== event.startDate || endDate !== event.endDate || (dates ?? []).join() !== (event.dates ?? []).join();
     if (periodChanged) {
       if (eventPeriodLocked(event.eventId)) return problem(409, "EVENT_PERIOD_LOCKED");
-      if (eventHasSetup(event.eventId) && (dates?.length ?? eventDays(startDate!, endDate!)) > 10) return fieldError("endDate");
     }
     // DEC-111 §7, like DraftReturn: an ACTIVE event whose start moves past today goes back to DRAFT and its
     // check-ins are cancelled, after a confirmation while there are any.

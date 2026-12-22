@@ -13,7 +13,6 @@ import app.scene.event.OperatorEventCommandService;
 import app.scene.event.copy.mapper.EventCopyMapper;
 import app.scene.event.feature.EventFeatureRepository;
 import app.scene.event.fee.mapper.FeeMapper;
-import app.scene.event.form.FormSetup;
 import app.scene.event.form.OperatorFormService;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventDays;
@@ -132,10 +131,6 @@ public class EventCopyService {
             ? request.days()
             : EventDays.range(request.startDate(), request.endDate());
     int days = period.count();
-    if (sourceForm != null && sourceForm.setup() != null && days > FormSetup.DAYS_MAX) {
-      // The setup card holds at most DAYS_MAX days (DEC-070), as on a period change.
-      throw field("endDate");
-    }
     plans.ensureCanCreateEvent(spaceId);
 
     UUID eventId = UUID.randomUUID();

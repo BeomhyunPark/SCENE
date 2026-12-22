@@ -248,7 +248,7 @@ export function generatePreset(
     add("DEPARTURE_AT", wording.departureAt, null, "DATE", true, { ...dates }, whenPartial);
     if (days > 1) {
       const nights = Array.from({ length: days - 1 }, (_, index) =>
-        option(`opt_n${index + 1}`, `${ORDINALS[index]} 밤 (${dayLabel(start, index)})`),
+        option(`opt_n${index + 1}`, `${ORDINALS[index] ?? `${index + 1}번째`} 밤 (${dayLabel(start, index)})`),
       );
       add("LODGING", "숙박하는 밤을 모두 골라 주세요", "숙박하지 않으면 비워 두세요.", "MULTI_CHOICE", false, multi(nights), whenPartial);
     }
