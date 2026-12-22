@@ -48,7 +48,7 @@ const VIEW_TABS: { value: View; label: string }[] = [
 ];
 /** 목록 보기의 상태 묶음 (Figma P07-01 Grouped Work List): 묶음마다 점 색이 다르다. */
 const STATUS_GROUPS: { status: TaskStatus; title: string }[] = [
-  { status: "TODO", title: "해야 할 일" },
+  { status: "TODO", title: "시작 전" },
   { status: "DOING", title: "진행 중" },
   { status: "DONE", title: "완료" },
   { status: "CANCELLED", title: "취소됨" },
@@ -170,7 +170,7 @@ function TaskList({
 
   return (
     <OperatorShell
-      title="준비 업무"
+      title="할 일"
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}
@@ -183,7 +183,7 @@ function TaskList({
             다시 시도
           </RetryButton>
         ) : null}
-        {tasks.data && tasks.data.page.totalItems === 0 ? <p>아직 준비 업무가 없어요</p> : null}
+        {tasks.data && tasks.data.page.totalItems === 0 ? <p>아직 할 일이 없어요</p> : null}
         {starFailed ? (
           <p className="event-tasks__alert" role="alert">
             {sentenceLines("중요 표시를 바꾸지 못했어요. 다시 시도해 주세요.")}
@@ -217,8 +217,8 @@ function TaskList({
                   <input
                     type="search"
                     value={query}
-                    placeholder="업무 검색"
-                    aria-label="업무 검색"
+                    placeholder="할 일 검색"
+                    aria-label="할 일 검색"
                     onChange={(event) => setQuery(event.target.value)}
                   />
                 </label>
@@ -226,7 +226,7 @@ function TaskList({
               {canWrite ? (
                 <Button type="button" variant="primary" size={40} className="event-tasks__add" onClick={() => setCreating({ startDate: "", dueDate: "" })}>
                   <PlusIcon />
-                  업무 추가
+                  할 일 추가
                 </Button>
               ) : null}
             </div>
@@ -239,7 +239,7 @@ function TaskList({
             renderTasks={(items) => <TaskRows tasks={starredFirst(byDateTime(items))} eventId={eventId} back={location.search} />}
           />
         ) : null}
-        {needle && tasks.data && tasks.data.page.totalItems > 0 && shown.length === 0 ? <p>찾는 업무가 없어요.</p> : null}
+        {needle && tasks.data && tasks.data.page.totalItems > 0 && shown.length === 0 ? <p>찾는 할 일이 없어요.</p> : null}
         {tasks.data && tasks.data.page.totalItems > 0 && view === "mine" ? (
           <MyTasks tasks={shown} userId={me.data?.userId} today={today} eventId={eventId} back={location.search} star={star} />
         ) : null}
@@ -262,8 +262,8 @@ function TaskList({
               }
             />
             {shown.some((task) => task.dueDate === null) ? (
-              <section className="event-tasks__undated" aria-label="날짜 없는 업무">
-                <h3>날짜 없는 업무</h3>
+              <section className="event-tasks__undated" aria-label="날짜 없는 할 일">
+                <h3>날짜 없는 할 일</h3>
                 <TaskRows
                   tasks={starredFirst(shown.filter((task) => task.dueDate === null))}
                   eventId={eventId}
@@ -288,7 +288,7 @@ function TaskList({
           />
         ) : (
           <Button type="button" variant="tertiary" size={40} onClick={() => setPanelOpen(true)}>
-            추천 업무 보기
+            추천 할 일 보기
           </Button>
         )}
         {/* 서랍은 이 안에 둔다: 넓은 화면의 framed 본문은 직계 자식마다 좌우 여백을 주기 때문이다. */}
@@ -328,7 +328,7 @@ function MyTasks({
 }) {
   if (!userId) return null;
   const groups = myTaskGroups(tasks, userId, today);
-  if (groups.length === 0) return <p>맡은 업무 중 진행 중인 것이 없어요.</p>;
+  if (groups.length === 0) return <p>맡은 할 일 중 진행 중인 것이 없어요.</p>;
   return (
     <>
       {groups.map((group) => (
@@ -363,7 +363,7 @@ function StatusGroups({
             <h3 className="event-tasks__group-title">
               <span className={`event-tasks__group-dot event-tasks__group-dot--${status.toLowerCase()}`} aria-hidden="true" />
               {title}
-              <span className="event-tasks__group-count">{items.length}개 업무</span>
+              <span className="event-tasks__group-count">{items.length}개</span>
             </h3>
             <TaskRows tasks={starredFirst(byDateTime(items))} eventId={eventId} back={back} star={star} grouped />
           </section>

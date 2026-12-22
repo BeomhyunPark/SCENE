@@ -625,7 +625,7 @@ export function EventCreate() {
                     disabled={!drafts || drafts.length === unpicked.length}
                     onClick={() => void addPlan()}
                   >
-                    업무 넣기 ({(drafts?.length ?? 0) - unpicked.length})
+                    할 일 넣기 ({(drafts?.length ?? 0) - unpicked.length})
                   </Button>
                 )}
               </>

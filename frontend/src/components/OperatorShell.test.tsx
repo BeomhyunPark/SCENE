@@ -62,7 +62,7 @@ const pendingOrgMenus = [
 ] as const;
 
 /** Event operation menus live only inside an event (#376). */
-const eventOnlyMenus = ["행사 운영", "준비 업무", "현장 운영", "참가 현황", "운영 멤버", "조 편성"] as const;
+const eventOnlyMenus = ["행사 운영", "할 일", "현장 운영", "참가 현황", "운영 멤버", "조 편성"] as const;
 
 /** The sidebar menu; the phone bottom bar repeats a few links, and jsdom shows both. */
 function sidebar() {
@@ -107,7 +107,7 @@ describe("operator shell", () => {
     expect(sidebar().getByRole("link", { name: "Local event 홈" })).toHaveAttribute("aria-current", "page");
     cleanup();
     renderAt("/events/e1/tasks/task-1");
-    expect(sidebar().getByRole("link", { name: "준비 업무" })).toHaveAttribute("aria-current", "page");
+    expect(sidebar().getByRole("link", { name: "할 일" })).toHaveAttribute("aria-current", "page");
   });
 
   it("links every organization menu to its own address", () => {
@@ -367,7 +367,7 @@ describe("phone menu drawer (#368)", () => {
     renderDrawerAt("/events/e1", true);
     const dialog = openDrawer();
     expect(within(dialog).getByRole("link", { name: "Local event 홈" })).toHaveAttribute("aria-current", "page");
-    for (const label of ["준비 업무", "참가 현황", "현장 운영", "조 편성", "운영 멤버", "설정"]) {
+    for (const label of ["할 일", "참가 현황", "현장 운영", "조 편성", "운영 멤버", "설정"]) {
       expect(within(dialog).getByRole("link", { name: label })).toBeInTheDocument();
     }
     expect(within(dialog).queryByRole("link", { name: "다른 기능 시작" })).not.toBeInTheDocument();
@@ -558,7 +558,7 @@ describe("event features (#1005)", () => {
     for (const label of ["Local event 홈", "알림", "참가 현황", "일정표", "공지", "운영 멤버", "기록", "설정"]) {
       expect(sidebar().getByRole("link", { name: label })).toBeInTheDocument();
     }
-    for (const label of ["준비 업무", "현장 운영", "식수 현황", "조 편성", "숙소", "차량"]) {
+    for (const label of ["할 일", "현장 운영", "식수 현황", "조 편성", "숙소", "차량"]) {
       expect(sidebar().queryByRole("link", { name: label })).not.toBeInTheDocument();
     }
   });
@@ -569,7 +569,7 @@ describe("event features (#1005)", () => {
     cleanup();
     renderAt("/events/e1");
     expect(menuLabels()).toEqual(all);
-    expect(all).toEqual(expect.arrayContaining(["준비 업무", "현장 운영", "식수 현황", "조 편성", "숙소", "차량"]));
+    expect(all).toEqual(expect.arrayContaining(["할 일", "현장 운영", "식수 현황", "조 편성", "숙소", "차량"]));
   });
 
   it("shows a menu once its feature is on", () => {

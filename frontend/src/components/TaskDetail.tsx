@@ -161,7 +161,7 @@ function Detail({ event, spaceName, taskId, onClose }: { event: EventDetail; spa
     const trimmed = title.trim();
     if (trimmed === serverTitle) return;
     if (!trimmed) {
-      setField("업무 제목을 입력해 주세요.");
+      setField("할 일 제목을 입력해 주세요.");
       return;
     }
     void run(() => patchTask(eventId, taskId, { title: trimmed }));
@@ -268,7 +268,7 @@ function Detail({ event, spaceName, taskId, onClose }: { event: EventDetail; spa
 
   function fail(caught: unknown): boolean {
     if (isApiError(caught, "RESOURCE_NOT_FOUND")) {
-      setAlert("업무를 찾을 수 없어요.");
+      setAlert("할 일을 찾을 수 없어요.");
       void queryClient.invalidateQueries({ queryKey: ["events", eventId, "tasks"] });
       return true;
     }
@@ -277,14 +277,14 @@ function Detail({ event, spaceName, taskId, onClose }: { event: EventDetail; spa
       return true;
     }
     if (isApiError(caught, "FORBIDDEN")) {
-      setAlert("이 업무를 바꿀 권한이 없어요.");
+      setAlert("이 할 일을 바꿀 권한이 없어요.");
       void reloadQuery(task);
       return true;
     }
     if (isApiError(caught, "TASK_VERSION_CONFLICT")) {
       const next = caught.extensions.task;
       if (isProgress(next)) merge(next);
-      setAlert("다른 사람이 먼저 이 업무를 바꿨어요. 최신 상태를 확인하고 다시 시도해 주세요.");
+      setAlert("다른 사람이 먼저 이 할 일을 바꿨어요. 최신 상태를 확인하고 다시 시도해 주세요.");
       return true;
     }
     if (isApiError(caught, "INVALID_TASK_STATE")) {
@@ -292,8 +292,8 @@ function Detail({ event, spaceName, taskId, onClose }: { event: EventDetail; spa
       if (isProgress(next)) merge(next);
       const reasonCode = caught.extensions.reason;
       if (reasonCode === "CHECKLIST_INCOMPLETE") setAlert("체크 항목을 모두 확인해야 완료할 수 있어요.");
-      else if (reasonCode === "TASK_CANCELLED") setAlert("취소된 업무예요.");
-      else if (reasonCode === "TASK_DONE") setAlert("끝난 업무예요. 다시 진행으로 돌리면 바꿀 수 있어요.");
+      else if (reasonCode === "TASK_CANCELLED") setAlert("취소된 할 일이에요.");
+      else if (reasonCode === "TASK_DONE") setAlert("끝난 할 일이에요. 다시 진행으로 돌리면 바꿀 수 있어요.");
       else setAlert("저장하지 못했어요. 다시 시도해 주세요.");
       return true;
     }
@@ -326,7 +326,7 @@ function Detail({ event, spaceName, taskId, onClose }: { event: EventDetail; spa
         } else if (result.outcome) {
           merge(result);
         }
-        if (result.outcome === "ALREADY_DONE") setNotice("이미 끝난 업무예요.");
+        if (result.outcome === "ALREADY_DONE") setNotice("이미 끝난 할 일이에요.");
         if (result.outcome === "ALREADY_OPEN") setNotice("이미 진행 중이에요.");
       }
       if (quiet) setNotice(quiet);
@@ -344,28 +344,28 @@ function Detail({ event, spaceName, taskId, onClose }: { event: EventDetail; spa
         <p className="task-detail__drawer-note">불러오는 중이에요.</p>
       </TaskDrawerFrame>
     ) : (
-      <OperatorStatus title="준비 업무" busy message="불러오는 중이에요." spaceName={spaceName} />
+      <OperatorStatus title="할 일" busy message="불러오는 중이에요." spaceName={spaceName} />
     );
   }
-  if (alert === "업무를 찾을 수 없어요." || isApiError(task.error, "RESOURCE_NOT_FOUND")) {
+  if (alert === "할 일을 찾을 수 없어요." || isApiError(task.error, "RESOURCE_NOT_FOUND")) {
     if (onClose) {
       return (
         <TaskDrawerFrame onClose={onClose}>
           <p className="task-detail__drawer-note" role="alert">
-            업무를 찾을 수 없어요.
+            할 일을 찾을 수 없어요.
           </p>
         </TaskDrawerFrame>
       );
     }
     return (
       <OperatorShell
-        title="준비 업무"
+        title="할 일"
         spaceName={spaceName}
         eventName={event.name}
-        leading={<BackLink to={`/events/${eventId}/tasks${backSearch}`} label="업무 목록" />}
+        leading={<BackLink to={`/events/${eventId}/tasks${backSearch}`} label="할 일 목록" />}
       >
         <div className="operator-status">
-          <p role="alert">업무를 찾을 수 없어요.</p>
+          <p role="alert">할 일을 찾을 수 없어요.</p>
         </div>
       </OperatorShell>
     );
@@ -381,7 +381,7 @@ function Detail({ event, spaceName, taskId, onClose }: { event: EventDetail; spa
     }
     return (
       <OperatorStatus
-        title="준비 업무"
+        title="할 일"
         message="불러오지 못했어요."
         spaceName={spaceName}
         action={
@@ -409,12 +409,12 @@ function Detail({ event, spaceName, taskId, onClose }: { event: EventDetail; spa
       <TaskDrawerFrame onClose={onClose}>{children}</TaskDrawerFrame>
     ) : (
       <OperatorShell
-        title="준비 업무"
+        title="할 일"
         spaceName={spaceName}
         eventName={event.name}
         eventHref={`/events/${eventId}`}
         framed
-        leading={<BackLink to={`/events/${eventId}/tasks${backSearch}`} label="업무 목록" />}
+        leading={<BackLink to={`/events/${eventId}/tasks${backSearch}`} label="할 일 목록" />}
       >
         {children}
       </OperatorShell>
@@ -439,7 +439,7 @@ function Detail({ event, spaceName, taskId, onClose }: { event: EventDetail; spa
           {canWrite ? (
             <input
               className="task-detail__title"
-              aria-label="업무 제목"
+              aria-label="할 일 제목"
               value={title}
               onChange={(change) => setTitle(change.target.value)}
               onBlur={saveTitle}
@@ -461,7 +461,7 @@ function Detail({ event, spaceName, taskId, onClose }: { event: EventDetail; spa
               aria-label="내용"
               value={description}
               maxLength={TASK_DESCRIPTION_MAX}
-              placeholder="업무의 목적과 필요한 내용을 입력해 주세요."
+              placeholder="할 일의 목적과 필요한 내용을 입력해 주세요."
               onChange={(change) => setDescription(change.target.value)}
               onBlur={saveDescription}
             />
@@ -808,18 +808,18 @@ function Detail({ event, spaceName, taskId, onClose }: { event: EventDetail; spa
                   aria-describedby={reasonText ? "task-detail-blocked" : undefined}
                   onClick={() => void run(() => completeTask(eventId, taskId, body.version))}
                 >
-                  업무 완료
+                  할 일 완료
                 </Button>
               )}
               {mayWrite ? (
                 <div className="task-detail__quiet">
                   {cancelled ? null : (
                     <Button type="button" variant="danger-text" size={40} onClick={() => setConfirm("cancel")}>
-                      업무 취소
+                      할 일 취소
                     </Button>
                   )}
                   <Button type="button" variant="danger-text" size={40} onClick={() => setConfirm("delete")}>
-                    업무 삭제
+                    할 일 삭제
                   </Button>
                 </div>
               ) : null}
@@ -831,7 +831,7 @@ function Detail({ event, spaceName, taskId, onClose }: { event: EventDetail; spa
       </div>
       {confirm ? (
         <ConfirmDialog
-          title={confirm === "delete" ? "업무를 삭제할까요?" : "업무를 취소할까요?"}
+          title={confirm === "delete" ? "할 일을 삭제할까요?" : "할 일을 취소할까요?"}
           onClose={() => setConfirm(null)}
           dismiss="닫기"
           actions={
@@ -852,12 +852,12 @@ function Detail({ event, spaceName, taskId, onClose }: { event: EventDetail; spa
                   void run(() => patchTask(eventId, taskId, { status: "CANCELLED" }));
                 }}
               >
-                {confirm === "delete" ? "삭제" : "업무 취소"}
+                {confirm === "delete" ? "삭제" : "할 일 취소"}
               </DialogAction>
             </>
           }
         >
-          {confirm === "delete" ? "삭제한 업무는 목록에서 빠져요." : "취소한 업무는 다시 진행으로 돌릴 수 없어요."}
+          {confirm === "delete" ? "삭제한 할 일은 목록에서 빠져요." : "취소한 할 일은 다시 진행으로 돌릴 수 없어요."}
         </ConfirmDialog>
       ) : null}
     </>,
@@ -911,7 +911,7 @@ function TaskDrawerFrame({ onClose, children }: { onClose: () => void; children:
       <div ref={panel} className="operation-drawer__panel task-detail-drawer" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <header className="task-create__head">
           <h2 id={titleId} className="task-create__title">
-            준비 업무
+            할 일
           </h2>
           <button type="button" className="task-create__close scene-press scene-press--quiet" aria-label="닫기" onClick={onClose}>
             <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false">

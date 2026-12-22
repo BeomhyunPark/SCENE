@@ -80,7 +80,7 @@ describe("apiRequest", () => {
             type: "urn:scene:problem:task-version-conflict",
             title: "Task version conflict",
             status: 409,
-            detail: "다른 사람이 먼저 이 업무를 바꿨어요.",
+            detail: "다른 사람이 먼저 이 할 일을 바꿨어요.",
             code: "TASK_VERSION_CONFLICT",
             traceId: "trace-409",
             task: { id: "task-1", version: 4 },

@@ -10,8 +10,8 @@ describe("ConfirmDialog footer", () => {
   it("puts the quiet dismiss button first and sizes every footer button 40 on operator screens", () => {
     const onClose = vi.fn();
     render(
-      <ConfirmDialog title="업무를 삭제할까요?" dismiss="닫기" onClose={onClose} actions={<DialogAction variant="danger">삭제</DialogAction>}>
-        삭제한 업무는 목록에서 빠져요.
+      <ConfirmDialog title="할 일을 삭제할까요?" dismiss="닫기" onClose={onClose} actions={<DialogAction variant="danger">삭제</DialogAction>}>
+        삭제한 할 일은 목록에서 빠져요.
       </ConfirmDialog>,
     );
     const [dismiss, confirm] = screen.getAllByRole("button");

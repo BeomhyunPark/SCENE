@@ -15,7 +15,7 @@ function open(path = `/events/${localEvent.eventId}/features`) {
   );
 }
 
-const ORDER = ["준비 업무", "조 편성", "숙소", "차량", "회비", "식수 현황", "현장 운영", "설문·회고"];
+const ORDER = ["할 일", "조 편성", "숙소", "차량", "회비", "식수 현황", "현장 운영", "설문·회고"];
 const card = (name: string) => screen.getByRole("heading", { level: 3, name }).closest("li") as HTMLElement;
 
 describe("기능 더하기 (#1006)", () => {
@@ -23,7 +23,7 @@ describe("기능 더하기 (#1006)", () => {
     await login({ userId: localUsers[0].userId });
     open();
     expect(await screen.findByRole("heading", { name: "쓰고 있는 기능" })).toBeInTheDocument();
-    for (const name of ["준비 업무", "조 편성", "숙소", "차량", "식수 현황", "현장 운영", "설문·회고"]) {
+    for (const name of ["할 일", "조 편성", "숙소", "차량", "식수 현황", "현장 운영", "설문·회고"]) {
       expect(within(card(name)).getByRole("switch")).toHaveAttribute("aria-checked", "true");
     }
     const more = screen.getByRole("heading", { name: "추가할 수 있는 기능" }).closest("section") as HTMLElement;
@@ -75,7 +75,7 @@ describe("기능 더하기 (#1006)", () => {
   });
 });
 
-describe("새 행사는 준비 업무만 켠 채 시작하고 유형별로 추천한다 (#1007, DEC-127)", () => {
+describe("새 행사는 할 일만 켠 채 시작하고 유형별로 추천한다 (#1007, DEC-127)", () => {
   it("suggests a retreat's usual features, all off, and turns them on together", async () => {
     await login({ userId: localUsers[0].userId });
     const created = await createEvent(localSpace.spaceId, { name: "겨울 수련회", eventType: "RETREAT" });
@@ -128,13 +128,13 @@ describe("새 행사는 준비 업무만 켠 채 시작하고 유형별로 추�
     expect(within(suggested).getByRole("heading", { level: 3, name: "조 편성" })).toBeInTheDocument();
   });
 
-  it("suggests nothing for 기타 and leaves every feature but 준비 업무 to add", async () => {
+  it("suggests nothing for 기타 and leaves every feature but 할 일 to add", async () => {
     await login({ userId: localUsers[0].userId });
     const created = await createEvent(localSpace.spaceId, { name: "모임", eventType: "OTHER" });
     open(`/events/${created.eventId}/features`);
     expect(await screen.findByRole("heading", { name: "추가할 수 있는 기능" })).toBeInTheDocument();
     expect(screen.queryByText("추천")).not.toBeInTheDocument();
     expect(screen.getAllByRole("switch", { checked: true })).toHaveLength(1);
-    expect(within(card("준비 업무")).getByRole("switch")).toHaveAttribute("aria-checked", "true");
+    expect(within(card("할 일")).getByRole("switch")).toHaveAttribute("aria-checked", "true");
   });
 });

@@ -41,8 +41,8 @@ describe("loading title", () => {
   );
 
   it("uses the title the page passes", () => {
-    renderAt("/events/event-1/tasks/task-1", "준비 업무");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("준비 업무");
+    renderAt("/events/event-1/tasks/task-1", "할 일");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("할 일");
   });
 
   it("matches only the exact organization address", () => {

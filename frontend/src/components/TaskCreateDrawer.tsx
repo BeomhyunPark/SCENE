@@ -138,7 +138,7 @@ export function TaskCreateDrawer({
     setFieldError("");
     setFormError("");
     if (!trimmed) {
-      setFieldError("업무 제목을 입력해 주세요.");
+      setFieldError("할 일 제목을 입력해 주세요.");
       nameInput.current?.focus();
       return;
     }
@@ -181,7 +181,7 @@ export function TaskCreateDrawer({
       <div ref={panel} className="operation-drawer__panel task-create" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <header className="task-create__head">
           <h2 id={titleId} className="task-create__title">
-            새 업무 만들기
+            새 할 일 만들기
           </h2>
           <button type="button" className="task-create__close scene-press scene-press--quiet" aria-label="닫기" disabled={pending} onClick={onClose}>
             <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false">
@@ -192,7 +192,7 @@ export function TaskCreateDrawer({
         <form className="task-create__form" noValidate={false} onSubmit={(form) => void submit(form)}>
           <div className="task-create__body">
             <div className="task-create__field">
-              <label htmlFor={nameId}>업무 제목</label>
+              <label htmlFor={nameId}>할 일 제목</label>
               <div className="task-create__title-row">
                 <TaskStarButton starred={starred} onToggle={setStarred} disabled={pending} />
                 <input
@@ -284,7 +284,7 @@ export function TaskCreateDrawer({
                 id={descriptionId}
                 value={description}
                 maxLength={TASK_DESCRIPTION_MAX}
-                placeholder="업무의 목적과 필요한 내용을 입력해 주세요."
+                placeholder="할 일의 목적과 필요한 내용을 입력해 주세요."
                 onChange={(change) => setDescription(change.target.value)}
               />
             </div>
@@ -350,7 +350,7 @@ export function TaskCreateDrawer({
               취소
             </Button>
             <Button type="submit" variant="primary" size={40} loading={pending}>
-              업무 만들기
+              할 일 만들기
             </Button>
           </footer>
         </form>

@@ -7,7 +7,7 @@ const OWNER = localUsers[0].userId;
 const STAFF = localUsers[2].userId;
 
 function cancelled(): string {
-  const created = createTask(EVENT, OWNER, { title: "취소할 업무", primaryAssigneeUserId: OWNER });
+  const created = createTask(EVENT, OWNER, { title: "취소할 할 일", primaryAssigneeUserId: OWNER });
   if ("code" in created) throw new Error(created.code);
   const result = patchTask(EVENT, created.taskId, OWNER, { status: "CANCELLED" });
   if ("code" in result) throw new Error(result.code);
@@ -34,7 +34,7 @@ describe("mock patchTask on a cancelled task (#740)", () => {
   it("still accepts the same cancel again and an unchanged title (no-op, like the server)", () => {
     const taskId = cancelled();
     expect(patchTask(EVENT, taskId, OWNER, { status: "CANCELLED" })).toMatchObject({ taskId });
-    expect(patchTask(EVENT, taskId, OWNER, { title: "취소할 업무" })).toMatchObject({ taskId });
+    expect(patchTask(EVENT, taskId, OWNER, { title: "취소할 할 일" })).toMatchObject({ taskId });
   });
 
   it("judges validation before the cancelled state, like the server", () => {

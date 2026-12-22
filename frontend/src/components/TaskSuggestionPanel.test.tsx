@@ -54,7 +54,7 @@ const sample: TaskSuggestion[] = [
 ];
 
 async function openPanel() {
-  fireEvent.click(await screen.findByRole("button", { name: "추천 업무 보기" }));
+  fireEvent.click(await screen.findByRole("button", { name: "추천 할 일 보기" }));
 }
 
 describe("task suggestions", () => {
@@ -92,7 +92,7 @@ describe("task suggestions", () => {
     const spy = spySuggester(sample);
     renderTasks(spy.suggester);
     await openPanel();
-    expect(await screen.findByRole("button", { name: "선택한 업무 추가 (0)" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "선택한 할 일 추가 (0)" })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: /안내문 출력/ })).toBeDisabled();
     expect(screen.getByText("이미 있어요")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "다른 추천도 보기" }));
@@ -107,8 +107,8 @@ describe("task suggestions", () => {
     await openPanel();
     fireEvent.click(await screen.findByRole("checkbox", { name: /차량 배차/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /회비 안내/ }));
-    fireEvent.click(screen.getByRole("button", { name: "선택한 업무 추가 (2)" }));
-    expect(await screen.findByText("업무 2개를 추가했어요.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "선택한 할 일 추가 (2)" }));
+    expect(await screen.findByText("할 일 2개를 추가했어요.")).toBeInTheDocument();
     const posts = operatorRequests.filter(
       (request) => request.method === "POST" && request.url.endsWith("/tasks"),
     );
@@ -149,7 +149,7 @@ describe("task suggestions", () => {
     await openPanel();
     fireEvent.click(await screen.findByRole("checkbox", { name: /차량 배차/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /회비 안내/ }));
-    fireEvent.click(screen.getByRole("button", { name: "선택한 업무 추가 (2)" }));
+    fireEvent.click(screen.getByRole("button", { name: "선택한 할 일 추가 (2)" }));
     expect(await screen.findByText("1개는 추가하지 못했어요. 다시 시도해 주세요.")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /회비 안내/ })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: /차량 배차/ })).not.toBeChecked();
@@ -165,8 +165,8 @@ describe("task suggestions", () => {
     await openPanel();
     expect(await screen.findByText("추천을 불러오지 못했어요. 직접 추가해 주세요.")).toBeInTheDocument();
     // Manual entry stays one press away: "+ 업무 추가" opens the create drawer (#493).
-    fireEvent.click(screen.getByRole("button", { name: "업무 추가" }));
-    expect(screen.getByRole("textbox", { name: "업무 제목" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "할 일 추가" }));
+    expect(screen.getByRole("textbox", { name: "할 일 제목" })).toBeInTheDocument();
   });
 
   it("shows the failure copy when the suggester times out", async () => {
@@ -176,7 +176,7 @@ describe("task suggestions", () => {
         return new Promise(() => undefined);
       },
     });
-    const open = await screen.findByRole("button", { name: "추천 업무 보기" });
+    const open = await screen.findByRole("button", { name: "추천 할 일 보기" });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       fireEvent.click(open);
@@ -194,7 +194,7 @@ describe("task suggestions", () => {
   it("keeps the loaded list after the timeout and across the create drawer (#521)", async () => {
     await login({ userId: localUsers[0].userId });
     renderTasks(spySuggester(sample).suggester);
-    const open = await screen.findByRole("button", { name: "추천 업무 보기" });
+    const open = await screen.findByRole("button", { name: "추천 할 일 보기" });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       fireEvent.click(open);
@@ -211,13 +211,13 @@ describe("task suggestions", () => {
     }
     expect(screen.queryByText("추천을 불러오지 못했어요. 직접 추가해 주세요.")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("checkbox", { name: /회비 안내/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "업무 추가" }));
+    fireEvent.click(await screen.findByRole("button", { name: "할 일 추가" }));
     fireEvent.click(screen.getByRole("button", { name: "닫기" }));
     expect(screen.queryByText("추천을 불러오지 못했어요. 직접 추가해 주세요.")).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /차량 배차/ })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: /회비 안내/ })).toBeChecked();
-    fireEvent.click(screen.getByRole("button", { name: "선택한 업무 추가 (2)" }));
-    expect(await screen.findByText("업무 2개를 추가했어요.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "선택한 할 일 추가 (2)" }));
+    expect(await screen.findByText("할 일 2개를 추가했어요.")).toBeInTheDocument();
   });
 });
 
@@ -252,8 +252,8 @@ describe("AI에게 추천받기 (DEC-100)", () => {
     expect(screen.getByRole("checkbox", { name: /안내문 출력/ })).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox", { name: /숙소 예약 확인/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /구급약 챙기기/ }));
-    fireEvent.click(screen.getByRole("button", { name: "선택한 업무 추가 (2)" }));
-    expect(await screen.findByText("업무 2개를 추가했어요.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "선택한 할 일 추가 (2)" }));
+    expect(await screen.findByText("할 일 2개를 추가했어요.")).toBeInTheDocument();
     const posts = operatorRequests.filter(
       (request) => request.method === "POST" && request.url.endsWith("/tasks"),
     );
@@ -294,6 +294,6 @@ describe("AI에게 추천받기 (DEC-100)", () => {
     expect(screen.getByRole("checkbox", { name: /전날 점검/ })).toBeChecked();
     expect(screen.getByText(/6월 21일쯤/)).toBeInTheDocument();
     expect(screen.getByText(/8월 19일쯤/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "선택한 업무 추가 (2)" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "선택한 할 일 추가 (2)" })).toBeEnabled();
   });
 });

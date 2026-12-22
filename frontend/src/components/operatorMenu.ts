@@ -161,7 +161,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string, t: Sa
     // 기록 (I7 #280, DEC-094): this event's change history. The organization 기록 stays hidden. Not for a team.
     if (!menu.teamOnly) top.push(item("history", "기록", clockCounter, `${eventHref}/history`));
     top.push(
-      ...optional("tasks", item("tasks", "준비 업무", clipboard, `${eventHref}/tasks`)),
+      ...optional("tasks", item("tasks", "할 일", clipboard, `${eventHref}/tasks`)),
       item("notices", "공지", megaphone, `${eventHref}/notices`),
       item("schedule", "일정표", calendar, `${eventHref}/schedule`),
     );

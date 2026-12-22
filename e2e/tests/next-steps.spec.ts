@@ -10,7 +10,7 @@ import { api, desktop, SEED_STAFF, seoulDay, signInOperator } from "./support";
  */
 type Field = { fieldId: string; label: string; presetKey: string | null };
 
-test("준비 업무만 켠 새 행사를 홈의 지금 할 일만 눌러 회고까지 간다", async ({ browser, baseURL }) => {
+test("할 일만 켠 새 행사를 홈의 지금 할 일만 눌러 회고까지 간다", async ({ browser, baseURL }) => {
   const base = baseURL!;
   const operator = await browser.newContext(desktop);
   await signInOperator(operator, base);

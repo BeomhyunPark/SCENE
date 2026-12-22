@@ -366,7 +366,7 @@ function EventRows({
               <>
                 <h3 className="event-list__empty-title">아직 만든 행사가 없어요</h3>
                 <p className="event-list__empty-copy">
-                  행사부터 만들어 두고, 참가자·준비 업무·일정은 필요할 때 시작하세요.
+                  행사부터 만들어 두고, 참가자·할 일·일정은 필요할 때 시작하세요.
                 </p>
                 <ButtonLink variant="primary" size={40} to="/events/new">
                   첫 행사 만들기

@@ -133,7 +133,7 @@ describe("event owner changes operator roles and removes operators (#371)", () =
     expect(within(region).getByText("3명")).toBeInTheDocument();
     await choose(region, "Local staff", "빼기");
     const dialog = await screen.findByRole("dialog", { name: "Local staff님을 행사에서 뺄까요?" });
-    expect(dialog).toHaveTextContent("맡던 업무는 담당자 없이 남고");
+    expect(dialog).toHaveTextContent("맡던 할 일은 담당자 없이 남고");
 
     fireEvent.click(within(dialog).getByRole("button", { name: "빼기" }));
 

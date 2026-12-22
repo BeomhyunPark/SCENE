@@ -202,8 +202,8 @@ function SummaryCards({ event }: { event: EventDetail }) {
     const doing = live.filter((task) => task.status === "DOING").length;
     work =
       live.length === 0
-        ? { value: "0", detail: "아직 업무가 없어요" }
-        : { value: `${done} / ${live.length}`, detail: doing > 0 ? `진행 중 ${doing}` : `남은 업무 ${live.length - done}` };
+        ? { value: "0", detail: "아직 할 일이 없어요" }
+        : { value: `${done} / ${live.length}`, detail: doing > 0 ? `진행 중 ${doing}` : `남은 할 일 ${live.length - done}` };
   }
 
   let plan = { value: EMPTY, detail: LOADING };
@@ -268,7 +268,7 @@ function SummaryCards({ event }: { event: EventDetail }) {
         </Link>
       </div>
       {active ? <SummaryLink to={`/events/${eventId}/field`} label="현장 운영" {...field} /> : null}
-      {features.has("tasks") ? <SummaryLink to={`/events/${eventId}/tasks`} label="준비 업무" {...work} /> : null}
+      {features.has("tasks") ? <SummaryLink to={`/events/${eventId}/tasks`} label="할 일" {...work} /> : null}
       <SummaryLink to={`/events/${eventId}/schedule`} label="일정표" {...plan} />
       <SummaryLink to={`/events/${eventId}/notifications`} label="변경 요청" {...changes} />
     </section>
@@ -321,13 +321,13 @@ function NowTasks({ eventId }: { eventId: string }) {
     <section className="event-home__section" aria-labelledby="event-home-now">
       <div className="event-home__section-head">
         <h2 id="event-home-now" className="event-home__section-title">
-          준비 업무
+          할 일
         </h2>
       </div>
       {tasks.isPending ? <p className="event-home__empty">불러오는 중이에요.</p> : null}
-      {tasks.isError ? <p className="event-home__empty">준비 업무를 불러오지 못했어요.</p> : null}
+      {tasks.isError ? <p className="event-home__empty">할 일을 불러오지 못했어요.</p> : null}
       {tasks.isSuccess && open.length === 0 ? (
-        <p className="event-home__empty">{hasTasks ? "남은 준비 업무가 없어요." : "아직 준비 업무가 없어요."}</p>
+        <p className="event-home__empty">{hasTasks ? "남은 할 일이 없어요." : "아직 할 일이 없어요."}</p>
       ) : null}
       {/* DEC-127: the first way into the plan, for whoever has never prepared an event. */}
       {tasks.isSuccess && !hasTasks && canWrite ? (
