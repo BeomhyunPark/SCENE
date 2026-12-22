@@ -73,9 +73,10 @@ public final class MealSlots {
   /**
    * The setup's days that have a slot. Empty when the setup is null, or has no start date or no
    * schedule, or no day has a slot. {@code labels} gives the current {@code MEALS} option label for
-   * a slot id, or null to use the column's word.
+   * a slot id, or null to use the column's word. {@code meeting} is the event's word for the
+   * worship column ({@code EventWords.Meeting}), the word a form without {@code MEALS} shows.
    */
-  public static List<Day> days(JsonNode setup, Function<String, String> labels) {
+  public static List<Day> days(JsonNode setup, Function<String, String> labels, String meeting) {
     if (setup == null) {
       return List.of();
     }
@@ -100,7 +101,7 @@ public final class MealSlots {
             new Slot(
                 id,
                 column.kind(),
-                label == null ? column.word("집회") : label,
+                label == null ? column.word(meeting) : label,
                 column.start(),
                 day * STRIDE + index));
       }

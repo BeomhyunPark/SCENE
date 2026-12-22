@@ -156,11 +156,16 @@ describe("attendance slots (#318)", () => {
 describe("askedFilters", () => {
   const words = { middle: "중그룹", cell: "셀" };
   const all = { middleGroup: true, cell: true, newcomer: true, words };
-  it("keeps every 소속 filter for 수련회, a missing type and a missing setup", () => {
+  it("keeps every 소속 filter for 수련회 and a missing type", () => {
     const none = { middleGroup: false, cell: false };
     expect(askedFilters("RETREAT", none)).toEqual(all);
     expect(askedFilters(null, none)).toEqual(all);
-    expect(askedFilters("BIBLE_SCHOOL", null)).toEqual(all);
+    expect(askedFilters("RETREAT", null)).toEqual(all);
+  });
+
+  it("shows no 소속 filter for another kind before its form has a setup", () => {
+    expect(askedFilters("BIBLE_SCHOOL", null)).toEqual({ middleGroup: false, cell: false, newcomer: false, words });
+    expect(askedFilters("WORKSHOP", undefined)).toEqual({ middleGroup: false, cell: false, newcomer: false, words });
   });
 
   it("shows only what another kind's form asks, with 새가족 following either answer", () => {

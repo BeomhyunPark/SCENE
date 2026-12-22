@@ -1,6 +1,6 @@
 import type { ArrivalSlot, ArrivalStatus, RosterArrival } from "../api/checkIns";
 import type { MealCounts, MealCountSlot } from "../api/mealCounts";
-import { attendedSlotIds, formSlots, type MockSlot } from "./attendedSlots";
+import { attendedSlotIds, eventMeeting, formSlots, type MockSlot } from "./attendedSlots";
 import { checkedInAtOf } from "./checkInStore";
 import { eventFormDetail } from "./formStore";
 import { eventById } from "./operatorStore";
@@ -67,7 +67,7 @@ export function arrivalStandings(eventId: string): ArrivalStandings {
   const asOf = new Date(Math.floor(now.getTime() / 1000) * 1000).toISOString().replace(".000Z", "Z");
   const counts: Record<ArrivalStatus, number> = { ARRIVED: 0, OVERDUE: 0, COMING: 0, PASSED: 0, UNKNOWN: 0 };
   const form = eventFormDetail(eventId);
-  const slots = form ? formSlots(form) : null;
+  const slots = form ? formSlots(form, eventMeeting(eventId)) : null;
   if (!form || !slots) return { slotted: false, asOf, nextMeal: null, byParticipant: new Map(), counts };
   const { index, cursor } = slotClock(slots, scheduleSlotStartTimes(eventId), now);
   const slotOf = (id: string | null): ArrivalSlot | null => {
@@ -160,7 +160,7 @@ export function mealCounts(eventId: string): MealCounts {
     allergy: allergyAnswers(eventId).size,
   };
   const form = eventFormDetail(eventId);
-  const slots = form ? formSlots(form) : null;
+  const slots = form ? formSlots(form, eventMeeting(eventId)) : null;
   if (!form || !slots) return { ...base, nextSlotId: null, unknown: { count: 0, arrived: 0 }, days: [] };
 
   const scheduled = scheduleSlotStartTimes(eventId);

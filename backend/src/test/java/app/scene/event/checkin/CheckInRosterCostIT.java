@@ -160,9 +160,11 @@ class CheckInRosterCostIT {
     // Session and 309 rows (was 459, with every room read). The arrival standing still reads the
     // whole event (200 rows) since its filter and counts need everyone. The summary: 12 statements.
     // 팀 (#1273) adds the team guard's one indexed read on routes a team cannot open: 17 and 13.
-    assertThat(product(page)).hasSizeLessThanOrEqualTo(17);
+    // The event's 예배 word (#1346) adds one read by primary key for the arrival slots' labels to
+    // both: 18 and 14.
+    assertThat(product(page)).hasSizeLessThanOrEqualTo(18);
     assertThat(page.stream().mapToInt(r -> r.rows().get()).sum()).isLessThan(2 * PEOPLE);
-    assertThat(product(counts)).hasSizeLessThanOrEqualTo(13);
+    assertThat(product(counts)).hasSizeLessThanOrEqualTo(14);
   }
 
   private UUID participant(UUID spaceId, UUID eventId, UUID formId, String name, int i) {

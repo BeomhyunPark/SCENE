@@ -1,6 +1,8 @@
 import type { MealKind } from "../api/applicationSummary";
 import { columnWord, setupColumns, type FormDetail, type FormField } from "../api/forms";
+import { eventWords } from "../api/eventWords";
 import { dayLabel } from "./formPreset";
+import { eventById } from "./operatorStore";
 
 /**
  * Mock of the server's `MealSlots`/`AttendedSlots` (DEC-074 §7): the one place the mocks decide
@@ -40,8 +42,13 @@ export function attendanceMode(form: FormDetail): "RANGE" | "SLOTS" | "DAYS" {
   return form.setup?.attendance.mode ?? "SLOTS";
 }
 
+/** The event's word for the worship column (#1302), as the server reads it for a form without MEALS. */
+export function eventMeeting(eventId: string): string {
+  return eventWords(eventById(eventId)?.words).meeting;
+}
+
 /** Slots in order (day, then the setup's columns, #1320). Null without a setup or without any slot. */
-export function formSlots(form: FormDetail): MockSlot[] | null {
+export function formSlots(form: FormDetail, meeting = "집회"): MockSlot[] | null {
   const setup = form.setup;
   const start = setup?.generatedFor?.startDate;
   if (!setup || !start) return null;
@@ -52,7 +59,7 @@ export function formSlots(form: FormDetail): MockSlot[] | null {
     for (const column of columns) {
       if (!entry[column.key]) continue;
       const slotId = `opt_d${index + 1}_${column.key}`;
-      const label = meals?.config.options?.find((option) => option.optionId === slotId)?.label ?? columnWord(column, "집회");
+      const label = meals?.config.options?.find((option) => option.optionId === slotId)?.label ?? columnWord(column, meeting);
       slots.push({
         slotId,
         day: index + 1,

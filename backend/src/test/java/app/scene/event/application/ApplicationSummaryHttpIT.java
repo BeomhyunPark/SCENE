@@ -338,9 +338,13 @@ class ApplicationSummaryHttpIT {
     assertThat(hidden.get("carpool").get("offers").get(0).get("note").isNull()).isTrue();
     assertThat(hidden.get("carpool").get("offers").get(0).get("area").asString()).isEqualTo("분당");
 
-    // Meals off: the partial attendee is unanswered; lodging off: unanswered too.
+    // Meals off: the partial attendee is unanswered. Lodging off with 숙소 off: nobody sleeps
+    // there, so no lodging section (full audit 12/22, 4).
     form.hide("MEALS");
     form.hide("LODGING");
+    assertThat(summary(event.owner, event.eventId).get("lodging").isNull()).isTrue();
+    // With 숙소 on the nights stay, and the partial attendee is unanswered.
+    rooms(event);
     JsonNode noMeals = summary(event.owner, event.eventId);
     assertThat(noMeals.get("meals").get("unanswered").asLong()).isEqualTo(1);
     assertThat(slots(noMeals.get("meals")).get(0)).isEqualTo(entry("opt_d1_dinner", 1));
@@ -781,6 +785,15 @@ class ApplicationSummaryHttpIT {
                 "{\"name\":\"겨울 수련회\"}"));
     return new Held(
         spaceId, UUID.fromString(json.readTree(created).get("eventId").asString()), owner);
+  }
+
+  /** Turns 숙소 on, as the feature switch does. */
+  private void rooms(Held event) {
+    jdbc.update(
+        "INSERT INTO event_features (space_id, event_id, feature, enabled_by, enabled_at)"
+            + " VALUES (?, ?, 'rooms', NULL, now())",
+        event.spaceId,
+        event.eventId);
   }
 
   private UUID user(String name) {
