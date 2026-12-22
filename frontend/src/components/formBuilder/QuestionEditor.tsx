@@ -148,6 +148,16 @@ export function QuestionEditor({
                   value={option.group}
                   onChange={(change) => updateOption(option.key, { group: change.target.value })}
                 />
+                <label className="question-editor__check">
+                  <input
+                    type="checkbox"
+                    checked={option.end}
+                    disabled={locked && stored}
+                    title={locked && stored ? lockedSetting : undefined}
+                    onChange={(change) => updateOption(option.key, { end: change.target.checked })}
+                  />
+                  여기서 끝
+                </label>
                 {stored ? (
                   <label className="question-editor__check">
                     <input

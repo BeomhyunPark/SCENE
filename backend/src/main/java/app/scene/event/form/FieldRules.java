@@ -261,13 +261,33 @@ public final class FieldRules {
     return copy;
   }
 
-  /** Most clauses in one {@code anyOf} condition. */
+  /** Ids of the options that end the form when picked (#1341). Empty when there are none. */
+  public static Set<String> endingOptions(JsonNode config) {
+    Set<String> out = new HashSet<>();
+    JsonNode list = config == null ? null : config.get("options");
+    if (list != null && list.isArray()) {
+      for (JsonNode option : list) {
+        JsonNode end = option.get("end");
+        if (end != null && end.isBoolean() && end.booleanValue()) {
+          out.add(option.get("optionId").asString());
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Most clauses in one {@code anyOf} or {@code allOf} condition. */
   public static final int ANY_OF_MAX = 5;
+
+  private static final List<String> COMBINERS = List.of("anyOf", "allOf");
 
   /**
    * Shape of a question or option condition. Null means always shown. Either one clause ({@code
-   * fieldId} with {@code optionIds} or {@code equals}) or {@code {"anyOf": [clause, ...]}}, true
-   * when any clause holds. {@code anyOf} has 2–{@link #ANY_OF_MAX} clauses and does not nest.
+   * fieldId} with {@code optionIds} or {@code equals}), {@code {"anyOf": [clause, ...]}}, true when
+   * any clause holds, or {@code {"allOf": [clause, ...]}}, true when every clause holds. A list has
+   * 2–{@link #ANY_OF_MAX} clauses and does not nest. A clause with {@code optionIds} may carry
+   * {@code "not": true}: it holds when none of those options is picked, unanswered included, so the
+   * question hides when one is (#1341).
    */
   public static JsonNode showWhen(JsonNode raw, String name) {
     if (raw == null || raw.isNull()) {
@@ -276,13 +296,14 @@ public final class FieldRules {
     if (!raw.isObject()) {
       throw invalid(name);
     }
-    if (raw.has("anyOf")) {
-      JsonNode list = raw.get("anyOf");
+    String combiner = COMBINERS.stream().filter(raw::has).findFirst().orElse(null);
+    if (combiner != null) {
+      JsonNode list = raw.get(combiner);
       if (raw.size() != 1 || !list.isArray() || list.size() < 2 || list.size() > ANY_OF_MAX) {
         throw invalid(name);
       }
       ObjectNode out = NODES.objectNode();
-      ArrayNode clauses = out.putArray("anyOf");
+      ArrayNode clauses = out.putArray(combiner);
       for (JsonNode item : list) {
         clauses.add(clause(item, name));
       }
@@ -291,13 +312,13 @@ public final class FieldRules {
     return clause(raw, name);
   }
 
-  /** The clauses of a condition: itself, or the {@code anyOf} entries. Empty for null. */
+  /** The clauses of a condition: itself, or the list entries. Empty for null. */
   public static List<JsonNode> clauses(JsonNode condition) {
     List<JsonNode> out = new ArrayList<>();
     if (condition == null || condition.isNull()) {
       return out;
     }
-    JsonNode list = condition.get("anyOf");
+    JsonNode list = condition.has("allOf") ? condition.get("allOf") : condition.get("anyOf");
     if (list == null) {
       out.add(condition);
     } else {
@@ -318,12 +339,14 @@ public final class FieldRules {
     out.put("fieldId", uuid(fieldId.asString()).toString());
     JsonNode optionIds = raw.get("optionIds");
     JsonNode equals = raw.get("equals");
+    JsonNode not = raw.get("not");
     for (String key : raw.propertyNames()) {
-      if (!Set.of("fieldId", "optionIds", "equals").contains(key)) {
+      if (!Set.of("fieldId", "optionIds", "equals", "not").contains(key)) {
         throw invalid(name);
       }
     }
-    if ((optionIds == null) == (equals == null)) {
+    if ((optionIds == null) == (equals == null)
+        || (not != null && (!not.isBoolean() || optionIds == null))) {
       throw invalid(name);
     }
     if (optionIds != null) {
@@ -339,6 +362,9 @@ public final class FieldRules {
         ids.add(id.asString());
       }
       out.set("optionIds", ids);
+      if (not != null && not.booleanValue()) {
+        out.put("not", true);
+      }
     } else {
       if (!equals.isBoolean()) {
         throw invalid(name);
@@ -456,6 +482,9 @@ public final class FieldRules {
 
   /** True when an option that already existed has a different condition. */
   public static boolean changesOptionCondition(FieldDefinition before, ObjectNode after) {
+    if (!endingOptions(before.config()).equals(endingOptions(after))) {
+      return true;
+    }
     Map<String, JsonNode> previous = new HashMap<>();
     for (FieldDefinition.Option option : before.options()) {
       previous.put(option.optionId(), option.showWhen());
@@ -549,7 +578,7 @@ public final class FieldRules {
       if (option == null || !option.isObject()) {
         throw invalid("config");
       }
-      allowOnly(option, "optionId", "label", "group", "hidden", "showWhen");
+      allowOnly(option, "optionId", "label", "group", "hidden", "showWhen", "end");
       String id;
       JsonNode idNode = option.get("optionId");
       if (idNode == null || idNode.isNull()) {
@@ -576,6 +605,10 @@ public final class FieldRules {
         next.putNull("showWhen");
       } else {
         next.set("showWhen", condition);
+      }
+      // #1341: picking this option ends the form; only true is stored.
+      if (flag(option.get("end"))) {
+        next.put("end", true);
       }
       out.add(next);
     }

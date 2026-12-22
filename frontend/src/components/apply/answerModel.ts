@@ -1,5 +1,5 @@
 import type { AnswerItem } from "../../api/applications";
-import { conditionHolds, type FieldOption, type FormField, type ShowWhen } from "../../api/forms";
+import { answerEnds, askedAfterEnd, conditionHolds, type FieldOption, type FormField, type ShowWhen } from "../../api/forms";
 
 /**
  * What the participant has typed or picked for one question. Inputs stay strings until
@@ -32,11 +32,13 @@ type Stored = Record<string, unknown> | null;
 export function visibleFields(fields: FormField[], raw: RawAnswers): FormField[] {
   const kept = new Map<string, Stored>();
   const visible: FormField[] = [];
+  let ended = false;
   for (const field of fields) {
-    if (field.hidden || !holds(field.showWhen, kept)) continue;
+    if (field.hidden || !holds(field.showWhen, kept) || (ended && !askedAfterEnd(field))) continue;
     visible.push(field);
     const stored = storedValue(field, raw[field.fieldId]);
     if (stored) kept.set(field.fieldId, stored);
+    ended = ended || answerEnds(field, stored);
   }
   // The privacy consent closes the questions (#527): questions the operator adds later get later
   // positions than the generated consent, but the participant still agrees after reading them all.
@@ -253,11 +255,13 @@ function storedValue(field: FormField, answer: RawAnswer | undefined): Stored | 
 
 function keptBefore(field: FormField, fields: FormField[], raw: RawAnswers): Map<string, Stored> {
   const kept = new Map<string, Stored>();
+  let ended = false;
   for (const item of fields) {
     if (item.fieldId === field.fieldId) break;
-    if (item.hidden || !holds(item.showWhen, kept)) continue;
+    if (item.hidden || !holds(item.showWhen, kept) || (ended && !askedAfterEnd(item))) continue;
     const stored = storedValue(item, raw[item.fieldId]);
     if (stored) kept.set(item.fieldId, stored);
+    ended = ended || answerEnds(item, stored);
   }
   return kept;
 }
