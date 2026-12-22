@@ -197,7 +197,7 @@ export function applicationSummary(eventId: string, peopleVisible = true): Appli
         optionId: id,
         night: index + 1,
         date: dateAt(from, index),
-        label: optionLabel(labels, id) ?? `${ORDINALS[index]} 밤 (${dayLabel(from, index)})`,
+        label: optionLabel(labels, id) ?? `${ORDINALS[index] ?? `${index + 1}번째`} 밤 (${dayLabel(from, index)})`,
         count: groups.full.filter((person) => !home(person)).length + (chosen.get(id) ?? 0),
       };
     });
