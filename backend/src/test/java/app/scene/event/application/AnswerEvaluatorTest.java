@@ -229,6 +229,65 @@ class AnswerEvaluatorTest {
   }
 
   @Test
+  void hideWhenSkipsARequiredQuestionOnlyForThatAnswer() {
+    // 성경학교: 구분에서 교사를 고르면 아이 정보를 묻지 않는다 (#1341).
+    FieldDefinition role =
+        custom(
+            AnswerType.SINGLE_CHOICE,
+            "{\"options\":[{\"label\":\"참가자\"},{\"label\":\"교사\"}]}",
+            true,
+            null);
+    String child = role.options().get(0).optionId();
+    String teacher = role.options().get(1).optionId();
+    FieldDefinition grade =
+        custom(
+            AnswerType.SHORT_TEXT,
+            "{}",
+            true,
+            "{\"fieldId\":\""
+                + role.fieldId()
+                + "\",\"optionIds\":[\""
+                + teacher
+                + "\"],\"not\":true}");
+
+    assertThat(evaluate(answer(role, "{\"optionId\":\"" + teacher + "\"}"), text(grade, "3학년")))
+        .extracting(AnswerEvaluator.Answer::fieldId)
+        .containsExactly(role.fieldId());
+    rejected(answer(role, "{\"optionId\":\"" + child + "\"}"));
+    assertThat(evaluate(answer(role, "{\"optionId\":\"" + child + "\"}"), text(grade, "3학년")))
+        .hasSize(2);
+  }
+
+  @Test
+  void allOfNeedsEveryClause() {
+    FieldDefinition role =
+        custom(
+            AnswerType.SINGLE_CHOICE,
+            "{\"options\":[{\"label\":\"참가자\"},{\"label\":\"교사\"}]}",
+            true,
+            null);
+    FieldDefinition stay = custom(AnswerType.YES_NO, "{}", true, null);
+    String child = role.options().get(0).optionId();
+    FieldDefinition room =
+        custom(
+            AnswerType.SHORT_TEXT,
+            "{}",
+            true,
+            "{\"allOf\":[{\"fieldId\":\""
+                + role.fieldId()
+                + "\",\"optionIds\":[\""
+                + child
+                + "\"]},{\"fieldId\":\""
+                + stay.fieldId()
+                + "\",\"equals\":true}]}");
+    String asChild = answer(role, "{\"optionId\":\"" + child + "\"}");
+
+    assertThat(evaluate(asChild, answer(stay, "{\"value\":false}"), text(room, "A"))).hasSize(2);
+    rejected(asChild, answer(stay, "{\"value\":true}"));
+    assertThat(evaluate(asChild, answer(stay, "{\"value\":true}"), text(room, "A"))).hasSize(3);
+  }
+
+  @Test
   void hiddenOrConditionalOptionIsDropped() {
     FieldDefinition attendance =
         custom(

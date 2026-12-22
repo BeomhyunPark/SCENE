@@ -151,6 +151,32 @@ class FieldRulesTest {
   }
 
   @Test
+  void allOfAndNotAreKeptAndNotNeedsOptionIds() {
+    String target = UUID.randomUUID().toString();
+    String onA = "{\"fieldId\":\"" + target + "\",\"optionIds\":[\"a\"],\"not\":true}";
+    String onYes = "{\"fieldId\":\"" + target + "\",\"equals\":true}";
+
+    JsonNode both =
+        FieldRules.showWhen(json.readTree("{\"allOf\":[" + onA + "," + onYes + "]}"), "showWhen");
+    assertThat(both.get("allOf")).hasSize(2);
+    assertThat(FieldRules.clauses(both).get(0).get("not").booleanValue()).isTrue();
+    // `not: false` is the plain clause.
+    assertThat(
+            FieldRules.showWhen(
+                    json.readTree(
+                        "{\"fieldId\":\"" + target + "\",\"optionIds\":[\"a\"],\"not\":false}"),
+                    "showWhen")
+                .has("not"))
+        .isFalse();
+
+    String notOnYesNo = "{\"fieldId\":\"" + target + "\",\"equals\":true,\"not\":true}";
+    String both2 = "{\"allOf\":[" + onA + "," + onYes + "],\"anyOf\":[" + onA + "," + onYes + "]}";
+    for (String raw : List.of(notOnYesNo, both2)) {
+      invalid(() -> FieldRules.showWhen(json.readTree(raw), "showWhen"));
+    }
+  }
+
+  @Test
   void conditionMustPointAtAnEarlierChoiceOrYesNo() {
     ObjectNode choice = config(AnswerType.SINGLE_CHOICE, "{\"options\":[{\"label\":\"A\"}]}");
     FieldDefinition target = field(AnswerType.SINGLE_CHOICE, choice, 2, null);

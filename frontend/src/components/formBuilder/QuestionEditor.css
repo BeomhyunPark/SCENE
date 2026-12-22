@@ -117,3 +117,40 @@
   align-items: center;
   gap: 6px;
 }
+
+/* #1341: one row per condition, all of them must hold. */
+.question-editor__condition-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.question-editor__condition-row + .question-editor__condition-row {
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border-default);
+}
+
+.question-editor__condition-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.question-editor__condition-line .scene-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.question-editor__condition-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.question-editor__condition-mode .scene-select__trigger {
+  width: 104px;
+}
+
+.question-editor__condition .question-editor__inline:has(.question-editor__condition-mode) {
+  align-items: center;
+}

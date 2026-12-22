@@ -177,7 +177,7 @@ public final class FormSetupPlan {
       return rest.get(0);
     }
     ObjectNode out = JsonNodeFactory.instance.objectNode();
-    ArrayNode list = out.putArray("anyOf");
+    ArrayNode list = out.putArray(condition.has("allOf") ? "allOf" : "anyOf");
     rest.forEach(list::add);
     return out;
   }

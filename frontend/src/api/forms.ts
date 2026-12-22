@@ -15,18 +15,23 @@ export type AnswerType =
   | "NUMBER"
   | "YES_NO";
 
-/** `optionIds` for a choice target, `equals` for a yes/no target. */
-export type Condition = { fieldId: string; optionIds: string[] } | { fieldId: string; equals: boolean };
+/**
+ * `optionIds` for a choice target, `equals` for a yes/no target. `not` (choice only) turns it
+ * around: it holds when none of those options is picked, unanswered included (#1341).
+ */
+export type Condition = { fieldId: string; optionIds: string[]; not?: boolean } | { fieldId: string; equals: boolean };
 
 /**
- * One condition, or `anyOf` 2–5 of them (true when any is true, no nesting). The server makes
- * `anyOf` only on generated transport options when `partialByTime` is on (#324). The question
- * editor shows it read-only.
+ * One condition, `anyOf` 2–5 of them (true when any is true) or `allOf` 2–5 (true when all are),
+ * no nesting. The server makes `anyOf` only on generated transport options when `partialByTime` is
+ * on (#324). The question editor shows it read-only; it builds one condition or `allOf`.
  */
-export type ShowWhen = Condition | { anyOf: Condition[] };
+export type ShowWhen = Condition | { anyOf: Condition[] } | { allOf: Condition[] };
 
 export function conditionClauses(when: ShowWhen): Condition[] {
-  return "anyOf" in when ? when.anyOf : [when];
+  if ("anyOf" in when) return when.anyOf;
+  if ("allOf" in when) return when.allOf;
+  return [when];
 }
 
 /** True when the condition is absent or holds against the stored answer `answerOf` returns. */
@@ -35,13 +40,16 @@ export function conditionHolds(
   answerOf: (fieldId: string) => Record<string, unknown> | null | undefined,
 ): boolean {
   if (!when) return true;
-  return conditionClauses(when).some((clause) => {
-    const answer = answerOf(clause.fieldId);
-    if (!answer) return false;
-    if ("equals" in clause) return answer.value === clause.equals;
-    const ids = [answer.optionId, ...(Array.isArray(answer.optionIds) ? answer.optionIds : [])];
-    return ids.some((id) => typeof id === "string" && clause.optionIds.includes(id));
-  });
+  const clauses = conditionClauses(when);
+  return "allOf" in when ? clauses.every((clause) => clauseHolds(clause, answerOf)) : clauses.some((clause) => clauseHolds(clause, answerOf));
+}
+
+function clauseHolds(clause: Condition, answerOf: (fieldId: string) => Record<string, unknown> | null | undefined): boolean {
+  const answer = answerOf(clause.fieldId);
+  if ("equals" in clause) return !!answer && answer.value === clause.equals;
+  const ids = answer ? [answer.optionId, ...(Array.isArray(answer.optionIds) ? answer.optionIds : [])] : [];
+  const picked = ids.some((id) => typeof id === "string" && clause.optionIds.includes(id));
+  return clause.not ? !picked : picked;
 }
 
 export type FieldOption = {

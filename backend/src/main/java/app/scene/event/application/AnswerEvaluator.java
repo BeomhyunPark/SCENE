@@ -495,20 +495,30 @@ public final class AnswerEvaluator {
     return !option.hidden() && holds(option.showWhen(), kept);
   }
 
-  /** A target that is hidden or unanswered is not in {@code kept}, so the condition is false. */
+  /**
+   * A target that is hidden or unanswered is not in {@code kept}, so a clause on it is false, and a
+   * {@code not} clause on it is true.
+   */
   static boolean holds(JsonNode condition, Map<UUID, ObjectNode> kept) {
     if (condition == null) {
       return true;
     }
+    boolean all = condition.has("allOf");
     for (JsonNode clause : FieldRules.clauses(condition)) {
-      if (clauseHolds(clause, kept)) {
-        return true;
+      if (clauseHolds(clause, kept) != all) {
+        return !all;
       }
     }
-    return false;
+    return all;
   }
 
   private static boolean clauseHolds(JsonNode condition, Map<UUID, ObjectNode> kept) {
+    boolean picked = picked(condition, kept);
+    JsonNode not = condition.get("not");
+    return not != null && not.booleanValue() ? !picked : picked;
+  }
+
+  private static boolean picked(JsonNode condition, Map<UUID, ObjectNode> kept) {
     ObjectNode answer = kept.get(UUID.fromString(condition.get("fieldId").asString()));
     if (answer == null) {
       return false;

@@ -508,7 +508,8 @@ function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetai
     if (!field.presetKey) {
       if (!wanted.has("ROLE") && onRole(field)) {
         const rest = conditionClauses(field.showWhen!).filter((clause) => clause.fieldId !== roleId);
-        kept.push({ ...field, showWhen: rest.length === 0 ? null : rest.length === 1 ? rest[0] : { anyOf: rest } });
+        const list = "allOf" in field.showWhen! ? { allOf: rest } : { anyOf: rest };
+        kept.push({ ...field, showWhen: rest.length === 0 ? null : rest.length === 1 ? rest[0] : list });
       } else {
         kept.push(field);
       }
@@ -1126,12 +1127,19 @@ function readConfig(type: AnswerType, raw: unknown, previous: StoredField | null
 }
 
 function readShowWhen(value: unknown): ShowWhen | null {
-  if (isRecord(value) && Array.isArray(value.anyOf)) {
-    const clauses = value.anyOf.map(readShowWhen).filter((clause): clause is Condition => !!clause && !("anyOf" in clause));
-    return clauses.length > 0 ? { anyOf: clauses } : null;
+  for (const key of ["anyOf", "allOf"] as const) {
+    if (isRecord(value) && Array.isArray(value[key])) {
+      const clauses = (value[key] as unknown[])
+        .map(readShowWhen)
+        .filter((clause): clause is Condition => !!clause && !("anyOf" in clause) && !("allOf" in clause));
+      if (clauses.length === 0) return null;
+      return key === "anyOf" ? { anyOf: clauses } : { allOf: clauses };
+    }
   }
   if (!isRecord(value) || typeof value.fieldId !== "string") return null;
-  if (Array.isArray(value.optionIds)) return { fieldId: value.fieldId, optionIds: value.optionIds.map(String) };
+  if (Array.isArray(value.optionIds)) {
+    return { fieldId: value.fieldId, optionIds: value.optionIds.map(String), ...(value.not === true ? { not: true } : {}) };
+  }
   if (typeof value.equals === "boolean") return { fieldId: value.fieldId, equals: value.equals };
   return null;
 }
@@ -1152,7 +1160,10 @@ function checkConditions(fields: StoredField[]): FormFailure | null {
     for (const option of field.config.options ?? []) checks.push([option.showWhen, "config"]);
     for (const [when, name] of checks) {
       if (!when) continue;
-      if ("anyOf" in when && (when.anyOf.length < 2 || when.anyOf.length > 5)) return invalid(name);
+      if ("anyOf" in when || "allOf" in when) {
+        const count = conditionClauses(when).length;
+        if (count < 2 || count > 5) return invalid(name);
+      }
       for (const condition of conditionClauses(when)) {
       const target = byId.get(condition.fieldId);
       if (!target || target.kind === "SYSTEM" || target.position >= field.position) return invalid(name);
