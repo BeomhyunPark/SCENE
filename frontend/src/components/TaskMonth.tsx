@@ -220,7 +220,7 @@ export function TaskMonth({
                       key={date}
                       role="gridcell"
                       data-date={date}
-                      aria-label={`${dayLabel(date)}${dayTasks.length > 0 ? ` 업무 ${dayTasks.length}개` : ""}`}
+                      aria-label={`${dayLabel(date)}${dayTasks.length > 0 ? ` 할 일 ${dayTasks.length}개` : ""}`}
                       className={classes.join(" ")}
                       onPointerDown={
                         onPick
@@ -344,7 +344,7 @@ function MonthList({
   if (shown.length === 0)
     return (
       <p className="task-month__empty">
-        이번 달에는 날짜를 정한 업무가 없어요.
+        이번 달에는 날짜를 정한 할 일이 없어요.
       </p>
     );
   return (
@@ -375,7 +375,7 @@ function MonthList({
                   className="task-month__add scene-press scene-press--quiet"
                   onClick={() => onPick({ startDate: date, dueDate: date })}
                 >
-                  + 업무
+                  + 할 일
                 </button>
               ) : null}
             </div>

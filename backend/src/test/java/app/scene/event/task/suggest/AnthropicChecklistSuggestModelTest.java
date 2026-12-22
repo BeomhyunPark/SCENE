@@ -22,7 +22,7 @@ class AnthropicChecklistSuggestModelTest {
     assertThat(params.messages()).hasSize(1);
     assertThat(params.messages().getFirst().toString())
         .contains("수련회")
-        .contains("업무 제목: 차량 배차")
+        .contains("할 일 제목: 차량 배차")
         .contains("[연락처1]")
         .contains("- 버스 예약");
   }

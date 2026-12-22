@@ -15,7 +15,6 @@ import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
-import app.scene.event.form.FormSetup;
 import app.scene.event.form.OperatorFormService;
 import app.scene.event.group.GroupService;
 import app.scene.event.lifecycle.DraftReturn;
@@ -80,6 +79,7 @@ public class OperatorEventCommandService {
           "endDate",
           "dates",
           "place",
+          "eventType",
           "timeZone",
           "checkInDaily",
           "words",
@@ -244,17 +244,20 @@ public class OperatorEventCommandService {
   }
 
   /**
-   * Changes the name, the period, the place, or the time zone (#252, DEC-092, DEC-131). The keys
-   * left out keep their value. Effective {@code EVENT_UPDATE}, no version, no audit, as the name
-   * patch was. A period change is {@code EVENT_PERIOD_LOCKED} once the event's form has a submitted
-   * application (the DEC-068 lock), because partial attendance answers hold real dates. Otherwise
-   * the form setup, its questions, and the schedule's meal and worship items follow the new period
-   * in the same transaction. An ACTIVE event whose start date moves past today goes back to DRAFT
-   * and its check-ins are cancelled ({@link DraftReturn}, DEC-111 §7); with check-ins the body
-   * needs {@code "confirmCheckInReset": true}. A new 또래 word is {@code FIELD_LOCKED} once the form
-   * has a submitted application and otherwise rewrites the 또래 question; a new 집회 word rewords the
-   * generated questions, and a new 조 word renames the groups that still have their default name
-   * (#1302).
+   * Changes the name, the period, the place, the kind, or the time zone (#252, DEC-092, DEC-131,
+   * #1343). The keys left out keep their value. Effective {@code EVENT_UPDATE}, no version, no
+   * audit, as the name patch was. A period change is {@code EVENT_PERIOD_LOCKED} once the event's
+   * form has a submitted application (the DEC-068 lock), because partial attendance answers hold
+   * real dates. Otherwise the form setup, its questions, and the schedule's meal and worship items
+   * follow the new period in the same transaction. An ACTIVE event whose start date moves past
+   * today goes back to DRAFT and its check-ins are cancelled ({@link DraftReturn}, DEC-111 §7);
+   * with check-ins the body needs {@code "confirmCheckInReset": true}. A new 또래 word is {@code
+   * FIELD_LOCKED} once the form has a submitted application and otherwise rewrites the 또래 question;
+   * a new 집회 word rewords the generated questions, and a new 조 word renames the groups that still
+   * have their default name (#1302). A new kind is {@code FIELD_LOCKED} once the form has a
+   * submitted application and otherwise rewords the generated questions; the screen sends the
+   * kind's words and 도착·귀가 with it, as on create, and the server never reads the type for anything
+   * else (DEC-003).
    */
   @Transactional
   public EventDetail patch(UUID actorId, UUID eventId, JsonNode body) {
@@ -291,6 +294,13 @@ public class OperatorEventCommandService {
     if (returning) {
       draftReturn.requireConfirmed(spaceId, eventId, parsed.confirmCheckInReset());
     }
+    boolean typeChanged =
+        parsed.eventType() != null && !parsed.eventType().name().equals(current.eventType());
+    if (typeChanged) {
+      // #1343: a kind picked by mistake changes until the first application, as the 또래 word does;
+      // the generated questions name the kind's place (DEC-128), and answers were given to them.
+      forms.requireUnanswered(spaceId, eventId, "eventType");
+    }
     if (words.cohort() != wordsBefore.cohort()) {
       // #1302: the 또래 question asks and checks what the word says, so it changes only before the
       // first application, as the period does (DEC-068).
@@ -299,6 +309,9 @@ public class OperatorEventCommandService {
     if (events.updateDetails(spaceId, eventId, name, start, end, days.stored(), place, timeZone)
         != 1) {
       throw new IllegalStateException("event details were not stored");
+    }
+    if (typeChanged && events.updateEventType(spaceId, eventId, parsed.eventType().name()) != 1) {
+      throw new IllegalStateException("event type was not stored");
     }
     if (parsed.checkInDaily() != null && parsed.checkInDaily() != current.checkInDaily()) {
       events.updateCheckInDaily(spaceId, eventId, parsed.checkInDaily());
@@ -321,8 +334,12 @@ public class OperatorEventCommandService {
     }
     if (periodChanged) {
       forms.followPeriod(spaceId, eventId, actorId, days);
-    } else if (words.meeting() != wordsBefore.meeting()) {
-      // The generated questions name the slot (집회만 참석, 집회 차량): they follow the new word.
+    } else if (words.meeting() != wordsBefore.meeting()
+        || words.group() != wordsBefore.group()
+        || typeChanged) {
+      // The generated questions name the slot (집회만 참석, 집회 차량), the 개인정보 동의 names the
+      // group (반 배정) and the kind's place (수련회장, 캠프장, DEC-128): they follow the new word and
+      // the new kind.
       forms.followWords(spaceId, eventId, actorId, days);
     }
     if (periodChanged || zoneChanged) {
@@ -345,11 +362,12 @@ public class OperatorEventCommandService {
   }
 
   /**
-   * A new period needs no submitted application, and fits the form setup when there is one
-   * (DEC-070: at most {@link FormSetup#DAYS_MAX} days). The first period of an event that has none
-   * is the exception (#907, DEC-092 §5): applications taken without dates hold no answer that
-   * depends on a period, so it is stored whatever the form has. Both dates must be empty and the
-   * form must have no setup; a period with one date, or a setup that exists anyway, stays locked.
+   * A new period needs no submitted application; the form setup follows it in {@link
+   * OperatorFormService#followPeriod}, which refuses a period its questions cannot list (#1336).
+   * The first period of an event that has none is the exception (#907, DEC-092 §5): applications
+   * taken without dates hold no answer that depends on a period, so it is stored whatever the form
+   * has. Both dates must be empty and the form must have no setup; a period with one date, or a
+   * setup that exists anyway, stays locked.
    */
   private void requirePeriodOpen(UUID spaceId, UUID eventId, EventProfile current, EventDays days) {
     FormRow form = formRows.findByEvent(spaceId, eventId).orElse(null);
@@ -360,9 +378,6 @@ public class OperatorEventCommandService {
         current.startDate() == null && current.endDate() == null && form.setup() == null;
     if (!firstPeriod && formRows.countSubmitted(spaceId, eventId, form.id()) > 0) {
       throw new SceneException(ErrorCode.EVENT_PERIOD_LOCKED);
-    }
-    if (form.setup() != null && days.count() > FormSetup.DAYS_MAX) {
-      throw field("endDate");
     }
   }
 
@@ -634,11 +649,12 @@ public class OperatorEventCommandService {
   }
 
   /**
-   * Patch body: at least one of {@code name}, {@code place}, {@code timeZone} (an IANA region id,
-   * DEC-131), {@code words} (#1302), and the period. {@code startDate} and {@code endDate} come
-   * together as dates, the end not before the start; a period is not cleared. {@code place} {@code
-   * null} or blank clears it. {@code confirmCheckInReset} is an optional boolean (DEC-111 §7). Any
-   * other key, including {@code eventType} and {@code lifecycleStatus}, is rejected.
+   * Patch body: at least one of {@code name}, {@code place}, {@code eventType} (#1343, not null),
+   * {@code timeZone} (an IANA region id, DEC-131), {@code words} (#1302), and the period. {@code
+   * startDate} and {@code endDate} come together as dates, the end not before the start; a period
+   * is not cleared. {@code place} {@code null} or blank clears it. {@code confirmCheckInReset} is
+   * an optional boolean (DEC-111 §7). Any other key, including {@code lifecycleStatus}, is
+   * rejected.
    */
   private static ParsedPatch parsePatch(JsonNode body) {
     if (body == null || !body.isObject() || body.isEmpty()) {
@@ -659,6 +675,7 @@ public class OperatorEventCommandService {
         && !body.has("endDate")
         && !body.has("dates")
         && !body.has("place")
+        && !body.has("eventType")
         && !body.has("timeZone")
         && !body.has("checkInDaily")
         && !body.has("words")) {
@@ -682,6 +699,13 @@ public class OperatorEventCommandService {
     EventDays days = parseDays(body.get("dates"), startDate, endDate);
     boolean hasPlace = body.has("place");
     String place = hasPlace ? parsePlace(body.get("place")) : null;
+    EventType eventType = null;
+    if (body.has("eventType")) {
+      eventType = parseEventType(body.get("eventType"));
+      if (eventType == null) {
+        throw field("eventType");
+      }
+    }
     String timeZone = body.has("timeZone") ? parseTimeZone(body.get("timeZone")) : null;
     Boolean checkInDaily = parseCheckInDaily(body.get("checkInDaily"));
     WordsPatch words = body.has("words") ? parseWords(body.get("words")) : null;
@@ -692,6 +716,7 @@ public class OperatorEventCommandService {
         days,
         hasPlace,
         place,
+        eventType,
         timeZone,
         checkInDaily,
         words,
@@ -705,6 +730,7 @@ public class OperatorEventCommandService {
       EventDays days,
       boolean hasPlace,
       String place,
+      EventType eventType,
       String timeZone,
       Boolean checkInDaily,
       WordsPatch words,

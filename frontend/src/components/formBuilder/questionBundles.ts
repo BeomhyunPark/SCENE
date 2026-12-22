@@ -48,8 +48,8 @@ const consent = (label: string, required: boolean): FieldInput =>
 /** 유치부 by age, then school grades (#1298). */
 const AGES_AND_GRADES = ["4세", "5세", "6세", "7세", "초1", "초2", "초3", "초4", "초5", "초6", "중1", "중2", "중3"];
 
-/** Titles a bundle question had before, so a form that has the old one does not get it twice. */
-const FORMER_TITLES: Readonly<Record<string, readonly string[]>> = { "나이·학년": ["학년"] };
+/** Titles that ask the same thing, a former title or the base 나이·학년 question, so it is not asked twice. */
+const SAME_TITLES: Readonly<Record<string, readonly string[]>> = { "나이·학년": ["학년", "나이"] };
 
 export const QUESTION_BUNDLES: readonly QuestionBundle[] = [
   {
@@ -110,7 +110,7 @@ export function missingQuestions(bundle: QuestionBundle, fields: readonly FormFi
   const titles = new Set(fields.map((field) => titleKey(field.label)));
   return bundle.questions.filter((input) => {
     const label = input.label ?? "";
-    return ![label, ...(FORMER_TITLES[label] ?? [])].some((title) => titles.has(titleKey(title)));
+    return ![label, ...(SAME_TITLES[label] ?? [])].some((title) => titles.has(titleKey(title)));
   });
 }
 

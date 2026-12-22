@@ -42,6 +42,37 @@ export function kindMode({ eventType }: SetupScope): FormSetup["attendance"]["mo
   return eventKind(eventType).form.attendance === "DAYS" ? "DAYS" : "RANGE";
 }
 
+/** Most options one question lists, as the server allows. */
+export const OPTIONS_MAX = 50;
+
+/** The checked cells of the day table: the slots a partial attendee is asked about one by one. */
+export function slotCount(setup: Pick<FormSetup, "schedule" | "columns">): number {
+  const keys = setupColumns(setup).map((column) => column.key);
+  return setup.schedule.reduce((sum, day) => sum + keys.filter((key) => day[key] === true).length, 0);
+}
+
+/**
+ * The mode 부분 참석 takes when turned on (#1336): the kind's way, or the days when arrival and
+ * departure would list more slots than a question holds.
+ */
+export function partialMode(scope: SetupScope, setup: Pick<FormSetup, "schedule" | "columns">): FormSetup["attendance"]["mode"] {
+  const mode = kindMode(scope);
+  return mode !== "DAYS" && slotCount(setup) > OPTIONS_MAX ? "DAYS" : mode;
+}
+
+/**
+ * What would make the setup list more options than a question holds (#1336), or null when it fits:
+ * the slots of arrival and departure or of slot by slot, or the days of a day-by-day form.
+ */
+export function overflow(setup: FormSetup): "slots" | "days" | null {
+  const { partial, worshipOnly, mode } = setup.attendance;
+  if (partial && mode === "DAYS") {
+    const keys = setupColumns(setup).map((column) => column.key);
+    return setup.schedule.filter((day) => keys.some((key) => day[key] === true)).length > OPTIONS_MAX ? "days" : null;
+  }
+  return (partial || worshipOnly) && slotCount(setup) > OPTIONS_MAX ? "slots" : null;
+}
+
 /** The kind asks how people travel: always, only while 차량 is on, or never. */
 export function asksTransport({ eventType, features }: SetupScope): boolean {
   const transport = eventKind(eventType).form.transport;
@@ -84,6 +115,9 @@ export function initialSetup(saved: FormSetup | null, days: number, scope: Setup
   const schedule = columns
     ? Array.from({ length: days }, () => Object.fromEntries(columns.map((column) => [column.key, true])))
     : fitSchedule(undefined, days, start.days);
+  const partialWay = partialMode(scope, { schedule, columns: columns ? [...columns] : undefined });
+  // #1336: an event of more than 50 days starts without partial attendance; no question lists its days.
+  const fewDays = schedule.length <= OPTIONS_MAX;
   const travels = asksTransport(scope);
   // Children come with a parent: only the event's own bus is worth asking.
   const own = travels && start.transport !== "BUS_WITH_RIDES";
@@ -94,9 +128,9 @@ export function initialSetup(saved: FormSetup | null, days: number, scope: Setup
     middleGroups: [],
     cells: [],
     attendance: {
-      partial: start.attendance !== "NONE" && start.partial,
+      partial: start.attendance !== "NONE" && start.partial && fewDays,
       worshipOnly: false,
-      mode: kindMode(scope),
+      mode: partialWay,
       noLodging: asksLodging(scope),
     },
     schedule,

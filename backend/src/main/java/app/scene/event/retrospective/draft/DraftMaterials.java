@@ -3,6 +3,7 @@ package app.scene.event.retrospective.draft;
 import app.scene.event.lifecycle.EventDays;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
+import app.scene.event.lifecycle.EventWords;
 import app.scene.event.notice.polish.ContactMask;
 import app.scene.event.retrospective.draft.mapper.RetroDraftQueryMapper;
 import java.time.Clock;
@@ -48,10 +49,8 @@ public class DraftMaterials {
           "OTHER", "기타");
   static final Map<String, String> CATEGORIES =
       Map.of(
-          "WORSHIP", "집회",
           "MEAL", "식사",
           "PROGRAM", "프로그램",
-          "GROUP", "조 모임",
           "FREE", "자유 시간",
           "MOVE", "이동",
           "OTHER", "기타");
@@ -96,7 +95,8 @@ public class DraftMaterials {
       List<DraftPublicationRow> publications,
       List<DraftNoticeRow> notices,
       ZoneId zone,
-      EventDays days) {
+      EventDays days,
+      EventWords words) {
 
     public Facts(
         String eventName,
@@ -118,7 +118,8 @@ public class DraftMaterials {
           publications,
           notices,
           zone,
-          EventDays.range(startDate, endDate));
+          EventDays.range(startDate, endDate),
+          EventWords.DEFAULT);
     }
   }
 
@@ -138,7 +139,8 @@ public class DraftMaterials {
             queries.publications(spaceId, eventId),
             queries.notices(spaceId, eventId, NOTICES_MAX),
             zone,
-            profile.days());
+            profile.days(),
+            events.findWords(spaceId, eventId));
     return render(facts, json);
   }
 
@@ -171,9 +173,13 @@ public class DraftMaterials {
     if (f.peopleCleared()) {
       // Applications, check-ins and group members are deleted; zeroes would read as facts.
       out.append("인원: 개인정보 삭제 후라 인원 수 없음\n");
-      out.append("조 편성: ").append(c.groups() == 0 ? "없음" : "조 " + c.groups() + "개").append('\n');
+      String group = f.words().group().word;
+      out.append(group)
+          .append(" 편성: ")
+          .append(c.groups() == 0 ? "없음" : group + " " + c.groups() + "개")
+          .append('\n');
     } else {
-      people(out, c);
+      people(out, c, f.words().group());
     }
 
     schedule(out, f, json);
@@ -196,9 +202,9 @@ public class DraftMaterials {
     }
 
     if (c.tasksTotal() == 0) {
-      out.append("준비 업무: 없음\n");
+      out.append("할 일: 없음\n");
     } else {
-      out.append("준비 업무: ")
+      out.append("할 일: ")
           .append(c.tasksTotal())
           .append("개 중 완료 ")
           .append(c.tasksDone())
@@ -221,7 +227,7 @@ public class DraftMaterials {
     return out.toString().strip();
   }
 
-  private static void people(StringBuilder out, DraftCounts c) {
+  private static void people(StringBuilder out, DraftCounts c, EventWords.Group group) {
     out.append("신청: ").append(c.submitted()).append("명");
     if (c.withdrawn() > 0) {
       out.append(" (신청 취소 ").append(c.withdrawn()).append("명)");
@@ -235,13 +241,18 @@ public class DraftMaterials {
     }
     out.append('\n');
     if (c.groups() == 0) {
-      out.append("조 편성: 없음\n");
+      out.append(group.word).append(" 편성: 없음\n");
     } else {
-      out.append("조 편성: 조 ")
+      out.append(group.word)
+          .append(" 편성: ")
+          .append(group.word)
+          .append(" ")
           .append(c.groups())
           .append("개, 배정 ")
           .append(c.assigned())
-          .append("명, 조장 ")
+          .append("명, ")
+          .append(group.leader)
+          .append(" ")
           .append(c.leaders())
           .append("명, 참가자에게 공개 ")
           .append(c.groupPublications())
@@ -267,7 +278,7 @@ public class DraftMaterials {
       DraftPublicationRow row = rows.get(i);
       JsonNode snapshot = json.readTree(row.snapshot());
       for (JsonNode item : snapshot.path("items")) {
-        items.put(item.path("itemId").asString(""), itemLabel(item));
+        items.put(item.path("itemId").asString(""), itemLabel(item, f.words()));
       }
       if (i == 0) {
         continue;
@@ -316,12 +327,18 @@ public class DraftMaterials {
   }
 
   /** "2일차 18:00 식사". No title, place or description. */
-  private static String itemLabel(JsonNode item) {
+  private static String itemLabel(JsonNode item, EventWords words) {
     String start = item.path("startTime").asString("");
     if (start.length() > 5) {
       start = start.substring(0, 5);
     }
-    String category = CATEGORIES.getOrDefault(item.path("category").asString(""), "기타");
+    String code = item.path("category").asString("");
+    String category =
+        switch (code) {
+          case "WORSHIP" -> words.meeting().word;
+          case "GROUP" -> words.group().word + " 모임";
+          default -> CATEGORIES.getOrDefault(code, "기타");
+        };
     return item.path("day").asInt() + "일차 " + start + " " + category;
   }
 

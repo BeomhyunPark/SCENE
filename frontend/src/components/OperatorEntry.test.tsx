@@ -11,6 +11,7 @@ import { server } from "../mocks/server";
 import { operatorRequests } from "../mocks/operatorStore";
 import { taskSuggestState } from "../mocks/handlers/taskSuggest";
 import { makeNewEvent } from "../test/newEvent";
+import { chooseOption } from "../test/select";
 
 function renderAt(path: string) {
   return render(
@@ -167,7 +168,7 @@ describe("operator entry", () => {
     expect(plan).toBeInTheDocument();
     expect(operatorRequests.filter((request) => request.method === "POST" && /\/events$/.test(request.url))).toHaveLength(1);
     fireEvent.click(screen.getByRole("checkbox", { name: /회비 안내/ }));
-    fireEvent.click(screen.getByRole("button", { name: "업무 넣기 (4)" }));
+    fireEvent.click(screen.getByRole("button", { name: "할 일 넣기 (4)" }));
     expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
     const titles = operatorRequests
       .filter((request) => request.method === "POST" && /\/tasks$/.test(request.url))
@@ -267,6 +268,26 @@ describe("operator entry", () => {
     await makeNewEvent({ name: "다시" });
     expect(await screen.findByText("행사 유형을 다시 골라 주세요.")).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "어떤 행사인가요?" })).toBeInTheDocument();
+  });
+
+  it("asks a trip abroad its time zone and no one else (#1343)", async () => {
+    await signIn();
+    fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
+    fireEvent.click(await screen.findByRole("button", { name: "수련회" }));
+    await screen.findByRole("textbox", { name: "행사명" });
+    expect(screen.queryByRole("combobox", { name: "시간대" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "이전" }));
+    fireEvent.click(await screen.findByRole("button", { name: "비전트립" }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), { target: { value: "캄보디아 비전트립" } });
+    fireEvent.change(document.getElementById("event-start-picker")!, { target: { value: "2027-01-20" } });
+    fireEvent.change(document.getElementById("event-end-picker")!, { target: { value: "2027-01-27" } });
+    const zone = screen.getByRole("combobox", { name: "시간대" });
+    expect(zone).toHaveTextContent("한국 (서울)");
+    chooseOption(zone, "Asia/Phnom_Penh");
+    fireEvent.click(screen.getByRole("button", { name: "추천 없이 만들기" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
+    const created = operatorRequests.find((request) => request.method === "POST");
+    expect(created?.body).toMatchObject({ eventType: "VISION_TRIP", timeZone: "Asia/Phnom_Penh" });
   });
 
   it("gives a space MEMBER no create entry and a notice on /events/new (DEC-077)", async () => {

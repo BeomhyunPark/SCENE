@@ -102,7 +102,7 @@ function GroupBody({ eventId, data, name, now }: { eventId: string; data: GroupS
   return (
     <>
       <div className={`participant-group__summary${data.leaderView ? " participant-group__summary--compact" : ""}`}>
-        {name ? <p className="participant-group__owner">{name}님의 조</p> : null}
+        {name ? <p className="participant-group__owner">{name}{t`님의 조`}</p> : null}
         <p className="participant-group__name">{data.group.name}</p>
         <p className="participant-group__leaders">
           {leaders.length > 0 ? (

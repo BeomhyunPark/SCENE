@@ -52,6 +52,7 @@ export type OptionDraft = {
   group: string;
   hidden: boolean;
   showWhen: ShowWhen | null;
+  end: boolean;
 };
 
 /** Text inputs stay strings so the operator can type freely; `toInput` converts them. */
@@ -83,7 +84,7 @@ let keySeed = 0;
 
 export function newOption(label = ""): OptionDraft {
   keySeed += 1;
-  return { key: `new-${keySeed}`, label, group: "", hidden: false, showWhen: null };
+  return { key: `new-${keySeed}`, label, group: "", hidden: false, showWhen: null, end: false };
 }
 
 /** Date questions start inside the event period when the event has one. */
@@ -133,6 +134,7 @@ export function draftFromField(field: FormField): QuestionDraft {
       group: option.group ?? "",
       hidden: option.hidden,
       showWhen: option.showWhen,
+      end: option.end === true,
     })),
     allowOther: config.allowOther ?? false,
     display: config.display ?? "LIST",
@@ -207,7 +209,8 @@ export function draftProblem(draft: QuestionDraft): string | null {
   if ((draft.answerType === "DATE" || draft.answerType === "DATE_RANGE") && draft.min && draft.max) {
     if (draft.min > draft.max) return "시작 날짜가 끝 날짜보다 늦을 수 없어요.";
   }
-  if (draft.showWhen && "optionIds" in draft.showWhen && draft.showWhen.optionIds.length === 0) {
+  const conditions = [draft.showWhen, ...draft.options.map((option) => option.showWhen)];
+  if (conditions.some((when) => when && conditionClauses(when).some((clause) => "optionIds" in clause && clause.optionIds.length === 0))) {
     return "표시 조건의 보기를 하나 이상 골라 주세요.";
   }
   return null;
@@ -270,6 +273,7 @@ function options(draft: QuestionDraft) {
       group: option.group.trim() || null,
       hidden: option.hidden,
       showWhen: option.showWhen,
+      ...(option.end ? { end: true } : {}),
     }));
 }
 
@@ -281,21 +285,31 @@ function optionalInt(value: string): number | null | undefined {
   return Number(trimmed);
 }
 
-/** One line for the list: type, then the condition in words. `anyOf` reads "A일 때 또는 B일 때". */
+/**
+ * The condition in words, to be followed by "보여요". `anyOf` reads "A일 때 또는 B일 때", `allOf`
+ * reads "A이고 B일 때", a hiding clause "'구분'이 교사가 아닐 때" (#1341).
+ */
 export function conditionSummary(condition: ShowWhen | null, fields: FormField[]): string | null {
   if (!condition) return null;
-  return conditionClauses(condition)
-    .map((clause) => clauseSummary(clause, fields))
-    .join(" 또는 ");
+  const clauses = conditionClauses(condition);
+  if ("allOf" in condition) {
+    return clauses.map((clause, index) => clauseSummary(clause, fields, index === clauses.length - 1)).join(" ");
+  }
+  return clauses.map((clause) => clauseSummary(clause, fields, true)).join(" 또는 ");
 }
 
-function clauseSummary(condition: Condition, fields: FormField[]): string {
+function clauseSummary(condition: Condition, fields: FormField[], last: boolean): string {
   const target = fields.find((field) => field.fieldId === condition.fieldId);
   // The question the condition points at was deleted (#656: said plainly, inside "… 보여요").
-  if (!target) return "지운 질문의 답이 맞을 때";
-  if ("equals" in condition) return `'${target.label}'에 ${condition.equals ? "예" : "아니요"}일 때`;
+  if (!target) return last ? "지운 질문의 답이 맞을 때" : "지운 질문의 답이 맞고";
+  if ("equals" in condition) return `'${target.label}'에 ${condition.equals ? "예" : "아니요"}${last ? "일 때" : "이고"}`;
   const labels = condition.optionIds
     .map((id) => target.config.options?.find((option) => option.optionId === id)?.label)
-    .filter(Boolean);
-  return `'${target.label}'${pickJosa(target.label, "이/가")} ${labels.join(", ")}일 때`;
+    .filter((label): label is string => !!label);
+  const subject = `'${target.label}'${pickJosa(target.label, "이/가")} ${labels.join(", ")}`;
+  if (condition.not) {
+    const lastLabel = labels[labels.length - 1] ?? "";
+    return `${subject}${pickJosa(lastLabel, "이/가")} ${last ? "아닐 때" : "아니고"}`;
+  }
+  return `${subject}${last ? "일 때" : "이고"}`;
 }

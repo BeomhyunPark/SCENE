@@ -132,7 +132,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export const NOTIFICATION_TOPICS = [
   { topic: "APPLICATION_CHANGE", label: "신청 수정" },
   { topic: "APPLICATION_CANCEL", label: "신청 취소" },
-  { topic: "TASK", label: "업무 배정" },
+  { topic: "TASK", label: "할 일 배정" },
   { topic: "STAFF_NOTICE", label: "운영진 공지" },
 ] as const;
 

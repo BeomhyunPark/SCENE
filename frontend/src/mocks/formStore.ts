@@ -14,9 +14,11 @@ import {
   type FormSetup,
   type ShowWhen,
 } from "../api/forms";
+import { enabledFeatures } from "../api/eventFeatures";
+import { featuresOf } from "./handlers/events";
 import type { LifecycleResult } from "../api/lifecycle";
 import { cohortQuestion, eventWords, parseWordKeys } from "../api/eventWords";
-import { PRESET_ORDER, eventDays, generatePreset, type PresetQuestion } from "./formPreset";
+import { PRESET_ORDER, consentWording, eventDays, generatePreset, type PresetQuestion } from "./formPreset";
 import { eventById, eventZoneOf, setLifecycle, spacesFor } from "./operatorStore";
 import { isoOffset, offsetMinutes } from "../components/eventTimeZone";
 import { permissionsFor } from "./taskStore";
@@ -382,9 +384,12 @@ export function updateField(
     const kept = new Set((next.options ?? []).map((option) => option.optionId));
     const before = new Map((field.config.options ?? []).map((option) => [option.optionId, option.showWhen]));
     const removes = [...before.keys()].some((id) => !kept.has(id));
-    const changes = (next.options ?? []).some(
-      (option) => before.has(option.optionId) && !sameCondition(before.get(option.optionId) ?? null, option.showWhen),
-    );
+    const endsBefore = new Set((field.config.options ?? []).filter((option) => option.end).map((option) => option.optionId));
+    const changes =
+      (next.options ?? []).some(
+        (option) => before.has(option.optionId) && !sameCondition(before.get(option.optionId) ?? null, option.showWhen),
+      ) ||
+      (next.options ?? []).filter((option) => option.end).map((option) => option.optionId).sort().join() !== [...endsBefore].sort().join();
     if (locked && (removes || changes)) return { status: 409, code: "FIELD_LOCKED" };
     config = next;
   }
@@ -443,10 +448,15 @@ export function followEventPeriod(eventId: string): void {
   if (!found?.setup || !event?.startDate || !event.endDate) return;
   const stored: Partial<FormSetup> = { ...found.setup };
   delete stored.generatedFor;
-  saveSetup(found, eventId, {
+  const body = {
     ...stored,
     schedule: fitSchedule(found.setup.schedule, eventDays(event.startDate, event.endDate), "STAY", setupColumns(found.setup)),
-  });
+  };
+  const saved = saveSetup(found, eventId, body);
+  // #1336: a period with more slots than arrival and departure list asks partial attendees their days.
+  if (isFormFailure(saved) && body.attendance?.partial && body.attendance.mode !== "DAYS") {
+    saveSetup(found, eventId, { ...body, attendance: { ...body.attendance, mode: "DAYS", worshipOnly: false } });
+  }
 }
 
 /** Whether the event's form has an application, which locks its period (DEC-068, DEC-092). */
@@ -457,14 +467,14 @@ export function eventPeriodLocked(eventId: string): boolean {
   return forms.some((form) => form.eventId === eventId && form.submitted > 0);
 }
 
-/** Whether the event's form has a setup, which needs a period of at most 10 days. */
+/** Whether the event's form has a setup. */
 export function eventHasSetup(eventId: string): boolean {
   return forms.some((form) => form.eventId === eventId && form.setup !== null);
 }
 
 function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetail | FormFailure {
   const event = eventById(eventId);
-  if (!event?.startDate || !event.endDate || eventDays(event.startDate, event.endDate) > 10) return invalid("eventPeriod");
+  if (!event?.startDate || !event.endDate) return invalid("eventPeriod");
   const setup = readSetup(body, eventDays(event.startDate, event.endDate));
   if (isFormFailure(setup)) return setup;
   const locked = found.submitted > 0;
@@ -494,7 +504,18 @@ function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetai
     if (!ids.has(key)) ids.set(key, crypto.randomUUID());
     return ids.get(key)!;
   };
-  const ideal = generatePreset(setup, event.startDate, event.endDate, idOf, presetWording(event.eventType), eventWords(event.words).meeting);
+  const words = eventWords(event.words);
+  const ideal = generatePreset(
+    setup,
+    event.startDate,
+    event.endDate,
+    idOf,
+    presetWording(event.eventType),
+    words.meeting,
+    consentWording(event.eventType, setup, enabledFeatures({ features: featuresOf(eventId) }), words.group),
+  );
+  // #1336: no generated question lists more than 50 options; the period itself has no day limit.
+  if (ideal.some((question) => ((question.config as { options?: unknown[] }).options?.length ?? 0) > 50)) return invalid("slots");
   const wanted = new Map(ideal.map((question) => [question.key, question]));
   // #1303: 구분 turned off asks everyone the questions that were for 참가자; locked, it stays on.
   const roleId = ids.get("ROLE");
@@ -508,7 +529,8 @@ function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetai
     if (!field.presetKey) {
       if (!wanted.has("ROLE") && onRole(field)) {
         const rest = conditionClauses(field.showWhen!).filter((clause) => clause.fieldId !== roleId);
-        kept.push({ ...field, showWhen: rest.length === 0 ? null : rest.length === 1 ? rest[0] : { anyOf: rest } });
+        const list = "allOf" in field.showWhen! ? { allOf: rest } : { anyOf: rest };
+        kept.push({ ...field, showWhen: rest.length === 0 ? null : rest.length === 1 ? rest[0] : list });
       } else {
         kept.push(field);
       }
@@ -1118,6 +1140,7 @@ function readConfig(type: AnswerType, raw: unknown, previous: StoredField | null
         group: typeof option.group === "string" && option.group.trim() ? option.group.trim() : null,
         hidden: option.hidden === true,
         showWhen: readShowWhen(option.showWhen),
+        ...(option.end === true ? { end: true } : {}),
       });
     }
     merged.options = next;
@@ -1126,12 +1149,19 @@ function readConfig(type: AnswerType, raw: unknown, previous: StoredField | null
 }
 
 function readShowWhen(value: unknown): ShowWhen | null {
-  if (isRecord(value) && Array.isArray(value.anyOf)) {
-    const clauses = value.anyOf.map(readShowWhen).filter((clause): clause is Condition => !!clause && !("anyOf" in clause));
-    return clauses.length > 0 ? { anyOf: clauses } : null;
+  for (const key of ["anyOf", "allOf"] as const) {
+    if (isRecord(value) && Array.isArray(value[key])) {
+      const clauses = (value[key] as unknown[])
+        .map(readShowWhen)
+        .filter((clause): clause is Condition => !!clause && !("anyOf" in clause) && !("allOf" in clause));
+      if (clauses.length === 0) return null;
+      return key === "anyOf" ? { anyOf: clauses } : { allOf: clauses };
+    }
   }
   if (!isRecord(value) || typeof value.fieldId !== "string") return null;
-  if (Array.isArray(value.optionIds)) return { fieldId: value.fieldId, optionIds: value.optionIds.map(String) };
+  if (Array.isArray(value.optionIds)) {
+    return { fieldId: value.fieldId, optionIds: value.optionIds.map(String), ...(value.not === true ? { not: true } : {}) };
+  }
   if (typeof value.equals === "boolean") return { fieldId: value.fieldId, equals: value.equals };
   return null;
 }
@@ -1152,7 +1182,10 @@ function checkConditions(fields: StoredField[]): FormFailure | null {
     for (const option of field.config.options ?? []) checks.push([option.showWhen, "config"]);
     for (const [when, name] of checks) {
       if (!when) continue;
-      if ("anyOf" in when && (when.anyOf.length < 2 || when.anyOf.length > 5)) return invalid(name);
+      if ("anyOf" in when || "allOf" in when) {
+        const count = conditionClauses(when).length;
+        if (count < 2 || count > 5) return invalid(name);
+      }
       for (const condition of conditionClauses(when)) {
       const target = byId.get(condition.fieldId);
       if (!target || target.kind === "SYSTEM" || target.position >= field.position) return invalid(name);

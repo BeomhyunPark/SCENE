@@ -7,7 +7,7 @@ import { eventTypeLabel } from "../api/eventTypes";
 import type { EventDetail } from "../api/events";
 import { queryKeys } from "../api/queryKeys";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
-import { EVENT_FEATURE_CATALOG, featureLabel } from "./eventFeatureCatalog";
+import { EVENT_FEATURE_CATALOG, featureDoes, featureLabel } from "./eventFeatureCatalog";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { Switch } from "./Switch";
@@ -96,9 +96,9 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
         <div className="event-features__copy">
           {!enabled && recommended.has(feature.key) ? <span className="event-features__tag">추천</span> : null}
           <h3 id={titleId} className="event-features__name">
-            {t(featureLabel(feature.key))}
+            {t(featureLabel(feature.key, event.eventType))}
           </h3>
-          <p className="event-features__does">{t(feature.does)}</p>
+          <p className="event-features__does">{t(featureDoes(feature, event.eventType))}</p>
         </div>
         <div className="event-features__side">
           {canChange ? (
@@ -181,7 +181,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
       </div>
       {confirmOff ? (
         <ConfirmDialog
-          title={`${t(featureLabel(confirmOff.key))}${josa(t(featureLabel(confirmOff.key)).slice(-1))} 끌까요?`}
+          title={`${t(featureLabel(confirmOff.key, event.eventType))}${josa(t(featureLabel(confirmOff.key, event.eventType)).slice(-1))} 끌까요?`}
           dismiss="취소"
           dismissDisabled={pending !== null}
           onClose={() => setConfirmOff(null)}

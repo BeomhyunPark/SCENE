@@ -1,4 +1,6 @@
 import { FEATURE_LABEL, type EventFeature } from "../api/eventFeatures";
+import { ridesName } from "../api/eventKinds";
+import type { EventType } from "../api/events";
 
 /**
  * What each feature adds, in the order 기능 더하기 shows them (#1006): what operators can do with it and
@@ -17,8 +19,16 @@ export const EVENT_FEATURE_CATALOG: {
   { key: "fees", does: "회비와 입금 안내를 정하고 입금을 확인해요.", path: "fees" },
   { key: "meals", does: "식사 인원을 집계해요.", path: "meals" },
   { key: "checkin", does: "현장에서 체크인하고 귀가를 확인해요.", path: "field" },
-  { key: "teams", does: "팀을 만들고 팀마다 업무를 나눠요.", path: "operators" },
+  { key: "teams", does: "팀마다 할 일을 나눠요.", path: "operators" },
   { key: "wrapup", does: "행사 뒤 설문을 받고 회고를 남겨요.", path: "survey" },
 ];
 
-export const featureLabel = (key: EventFeature) => FEATURE_LABEL[key];
+/** The menu's name of a feature. 차량 is 차량·항공편 on a trip abroad (#1343). */
+export function featureLabel(key: EventFeature, type?: EventType | null): string {
+  return key === "rides" ? ridesName(type) : FEATURE_LABEL[key];
+}
+
+/** What the card says a feature does, with the event's name for 차량 (#1343). */
+export function featureDoes(feature: { key: EventFeature; does: string }, type?: EventType | null): string {
+  return feature.key === "rides" ? feature.does.replace("차량", ridesName(type)) : feature.does;
+}

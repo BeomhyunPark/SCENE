@@ -30,7 +30,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: "ROOM_WRITE", label: "숙소 배정", hint: "숙소 화면에서 방을 만들고 배정·공개해요", feature: "rooms" },
       { key: "RIDE_WRITE", label: "차량 배정", hint: "차량 화면에서 차량을 만들고 배정·공개해요", feature: "rides" },
       { key: "CHECKIN_WRITE", label: "체크인", hint: "현장에서 도착을 확인해요", feature: "checkin" },
-      { key: "TASK_WRITE", label: "준비 업무", hint: "준비 업무를 만들고 고쳐요", feature: "tasks" },
+      { key: "TASK_WRITE", label: "할 일", hint: "할 일을 만들고 고쳐요", feature: "tasks" },
     ],
   },
   {
@@ -137,7 +137,7 @@ export const ROLE_PERMISSION_LABEL: Record<"OWNER" | "MANAGER" | "STAFF", string
 
 /** 팀 (#1273): a team STAFF starts with these overrides, so they are the team's default, not an adjustment. */
 export const TEAM_OVERRIDES: PermissionState["overrides"] = { grants: ["TASK_WRITE"], revokes: ["CHECKIN_WRITE"] };
-export const TEAM_PERMISSION_LABEL = "업무·보기";
+export const TEAM_PERMISSION_LABEL = "할 일·보기";
 
 /**
  * Whether the person has a personal grant or revoke on a listed key (shown as "· 조정됨"). With

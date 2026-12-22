@@ -44,8 +44,12 @@ final class AttendedSlots {
     this.departure = departure;
   }
 
-  /** {@code setup} is the stored form setup text, or null. */
-  static AttendedSlots of(String setup, List<FormFieldRow> fields, JsonMapper json) {
+  /**
+   * {@code setup} is the stored form setup text, or null. {@code meeting} is the event's word for
+   * the worship column.
+   */
+  static AttendedSlots of(
+      String setup, List<FormFieldRow> fields, String meeting, JsonMapper json) {
     JsonNode tree = setup == null ? null : json.readTree(setup);
     JsonNode mealsConfig = null;
     UUID attendance = null;
@@ -71,7 +75,7 @@ final class AttendedSlots {
     }
     return new AttendedSlots(
         tree,
-        MealSlots.days(tree, MealSlots.labels(mealsConfig)),
+        MealSlots.days(tree, MealSlots.labels(mealsConfig), meeting),
         attendance,
         meals,
         arrival,

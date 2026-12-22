@@ -129,15 +129,15 @@ describe("운영자 알림 (#436)", () => {
     expect(await screen.findByDisplayValue("명찰 인쇄", {}, WAIT)).toBeInTheDocument();
   });
 
-  it("turns 업무 배정 off in 알림 설정, and a new assignment then gives nothing (#1212)", async () => {
+  it("turns 할 일 배정 off in 알림 설정, and a new assignment then gives nothing (#1212)", async () => {
     const MANAGER = localUsers[1].userId;
     await login({ userId: MANAGER });
     openApp(`/events/${EVENT}/notifications`);
     fireEvent.click(await screen.findByRole("button", { name: "알림 설정" }, WAIT));
-    const task = await screen.findByRole("switch", { name: "업무 배정" }, WAIT);
+    const task = await screen.findByRole("switch", { name: "할 일 배정" }, WAIT);
     expect(task).toHaveAttribute("aria-checked", "true");
     fireEvent.click(task);
-    await waitFor(() => expect(screen.getByRole("switch", { name: "업무 배정" })).toHaveAttribute("aria-checked", "false"), WAIT);
+    await waitFor(() => expect(screen.getByRole("switch", { name: "할 일 배정" })).toHaveAttribute("aria-checked", "false"), WAIT);
     expect(screen.getByRole("switch", { name: "신청 수정" })).toHaveAttribute("aria-checked", "true");
 
     const created = createTask(EVENT, OWNER, { title: "현수막", primaryAssigneeUserId: MANAGER });
@@ -150,7 +150,7 @@ describe("운영자 알림 (#436)", () => {
     await waitFor(() => expect(screen.getByRole("switch", { name: "전체" })).toHaveAttribute("aria-checked", "false"), WAIT);
     expect(screen.getByRole("switch", { name: "신청 수정" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("switch", { name: "신청 수정" })).toBeDisabled();
-    expect(screen.getByRole("switch", { name: "업무 배정" })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("switch", { name: "할 일 배정" })).toHaveAttribute("aria-checked", "false");
     notifyOperators(EVENT, [MANAGER], { kind: "STAFF_NOTICE_PUBLISHED", target: { type: "NOTICE", id: "n1" }, title: "공지", body: null });
     expect(unreadCount(EVENT, MANAGER)).toBe(0);
     fireEvent.click(screen.getByRole("switch", { name: "전체" }));

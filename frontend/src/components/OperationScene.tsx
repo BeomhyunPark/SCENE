@@ -86,7 +86,7 @@ export function OperationScene() {
       <div className="op-scene__grid">
         <section className="op-scene__panel">
           <header className="op-scene__head">
-            <span>준비 할 일</span>
+            <span>할 일</span>
             <span className="op-scene__meta">
               {done}/{TASKS.length}
             </span>

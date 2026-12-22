@@ -264,7 +264,7 @@ describe("space leave", () => {
     );
     renderLeave();
     await openChoices();
-    expect(screen.getByText("맡은 업무 2건이 있어 계속 봐야 해요.")).toBeInTheDocument();
+    expect(screen.getByText("맡은 할 일 2건이 있어 계속 봐야 해요.")).toBeInTheDocument();
     const [stay, drop] = [
       screen.getAllByRole("radio", { name: "계속 보기" })[0],
       screen.getAllByRole("radio", { name: "그만 보기" })[0],
@@ -287,7 +287,7 @@ describe("space leave", () => {
     renderLeave();
     await openChoices();
     fireEvent.click(screen.getByRole("button", { name: "모두 나가기" }));
-    expect(await screen.findByRole("heading", { name: "맡은 업무가 남아 있어요" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "맡은 할 일이 남아 있어요" })).toBeInTheDocument();
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
   });
 
@@ -319,7 +319,7 @@ describe("space leave", () => {
     expect(screen.getByText("가을 수련회")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "모두 나가기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Owner 넘기기" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "업무 넘기기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "할 일 넘기기" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("link", { name: "조직 정보" }));
     expect(await screen.findByText("조직 정보 화면")).toBeInTheDocument();
   });
@@ -338,7 +338,7 @@ describe("space leave", () => {
     expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Owner 넘기기" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "업무 넘기기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "할 일 넘기기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "모두 나가기" })).not.toBeInTheDocument();
   });
 
@@ -364,10 +364,10 @@ describe("space leave", () => {
       }),
     );
     renderLeave();
-    expect(await screen.findByRole("heading", { name: "맡은 업무가 남아 있어요" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "맡은 할 일이 남아 있어요" })).toBeInTheDocument();
     expect(screen.getByText("가을 수련회 · 2건")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "조직 정보" })).toHaveAttribute("href", "/organization");
-    expect(screen.queryByRole("button", { name: "업무 넘기기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "할 일 넘기기" })).not.toBeInTheDocument();
   });
 
   it("uses the many-tasks title at four open tasks", async () => {
@@ -378,7 +378,7 @@ describe("space leave", () => {
       }),
     );
     renderLeave();
-    expect(await screen.findByRole("heading", { name: "맡은 업무가 4건 이상이에요" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "맡은 할 일이 4건 이상이에요" })).toBeInTheDocument();
   });
 
   it("shows the block returned by submit and hides the server detail", async () => {

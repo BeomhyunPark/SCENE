@@ -7,6 +7,7 @@ import app.scene.common.permission.PermissionEvaluator;
 import app.scene.common.web.ItemPage;
 import app.scene.common.web.PageRequest;
 import app.scene.common.web.Sorts;
+import app.scene.event.feature.EventFeatureRepository;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.form.param.FieldValues;
@@ -66,6 +67,7 @@ public class OperatorFormService {
   private final FormRepository forms;
   private final EventUserPermissionRepository permissions;
   private final EventRepository events;
+  private final EventFeatureRepository features;
   private final JsonMapper json;
   private final ParticipantFeedVersions feedVersions;
   private final ScheduleSlotFill slotFill;
@@ -76,6 +78,7 @@ public class OperatorFormService {
       FormRepository forms,
       EventUserPermissionRepository permissions,
       EventRepository events,
+      EventFeatureRepository features,
       JsonMapper json,
       ParticipantFeedVersions feedVersions,
       ScheduleSlotFill slotFill,
@@ -83,6 +86,7 @@ public class OperatorFormService {
     this.gate = gate;
     this.forms = forms;
     this.events = events;
+    this.features = features;
     this.permissions = permissions;
     this.json = json;
     this.feedVersions = feedVersions;
@@ -565,9 +569,10 @@ public class OperatorFormService {
   }
 
   /**
-   * Saves the form setup and fits the generated questions to it (DEC-070). The event needs a period
-   * of at most {@link FormSetup#DAYS_MAX} days. On a locked form a change that would alter a stored
-   * condition is {@code FIELD_LOCKED} and nothing is saved.
+   * Saves the form setup and fits the generated questions to it (DEC-070). The event needs a
+   * period; its length is free, but no generated question may list more than 50 options (#1336). On
+   * a locked form a change that would alter a stored condition is {@code FIELD_LOCKED} and nothing
+   * is saved.
    */
   @Transactional
   public FormDetail putSetup(UUID actorId, UUID eventId, UUID formId, JsonNode body) {
@@ -585,10 +590,7 @@ public class OperatorFormService {
             .findProfile(eventId)
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
     EventDays days = profile.days();
-    if (profile.startDate() == null
-        || profile.endDate() == null
-        || days.count() < 1
-        || days.count() > FormSetup.DAYS_MAX) {
+    if (profile.startDate() == null || profile.endDate() == null || days.count() < 1) {
       throw FieldRules.invalid("eventPeriod");
     }
     saveSetup(spaceId, eventId, formId, actorId, body, days);
@@ -613,7 +615,44 @@ public class OperatorFormService {
     }
     JsonNode stored = json.readTree(form.setup());
     ObjectNode body = FormSetup.fitSchedule(stored, days.count());
+    if (!optionsFit(spaceId, eventId, body, days)) {
+      // #1336: a longer period can hold more slots than arrival and departure can list, so
+      // partial attendees choose their days instead, as the setup card does for a long event.
+      if (!FormSetup.askByDay(body) || !optionsFit(spaceId, eventId, body, days)) {
+        throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "endDate"));
+      }
+    }
     saveSetup(spaceId, eventId, form.id(), actorId, body, days);
+  }
+
+  /** True when the questions {@code body} makes for {@code days} fit their option limit. */
+  private boolean optionsFit(UUID spaceId, UUID eventId, JsonNode body, EventDays days) {
+    String storedSetup = forms.findByEvent(spaceId, eventId).map(FormRow::setup).orElse(null);
+    JsonNode stored = storedSetup == null ? null : json.readTree(storedSetup);
+    FormSetup setup = parse(body, days, stored);
+    return FormPreset.optionsFit(
+        FormPreset.generate(
+            setup, days, wording(eventId), meeting(spaceId, eventId), key -> UUID.randomUUID()));
+  }
+
+  private static FormSetup parse(JsonNode body, EventDays days, JsonNode stored) {
+    FormSetup.Mode storedMode = stored == null ? null : MealSlots.mode(stored);
+    return FormSetup.parse(
+        body,
+        days.count(),
+        storedMode == null ? FormSetup.Mode.RANGE : storedMode,
+        FormSetup.partialByTime(stored),
+        FormSetup.noLodging(stored),
+        FormSetup.roles(stored));
+  }
+
+  /** DEC-128: the place in the generated wording follows the event type. Wording only (DEC-003). */
+  private PresetWording wording(UUID eventId) {
+    return PresetWording.of(events.findProfile(eventId).map(EventProfile::eventType).orElse(null));
+  }
+
+  private String meeting(UUID spaceId, UUID eventId) {
+    return events.findWords(spaceId, eventId).meeting().word;
   }
 
   /**
@@ -621,9 +660,16 @@ public class OperatorFormService {
    * then asks and checks something else, and stored answers were given to the old one.
    */
   public void requireCohortOpen(UUID spaceId, UUID eventId) {
+    requireUnanswered(spaceId, eventId, "words.cohort");
+  }
+
+  /**
+   * {@code FIELD_LOCKED} naming {@code field} once the event's form has a submitted application.
+   */
+  public void requireUnanswered(UUID spaceId, UUID eventId, String field) {
     FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
     if (form != null && forms.countSubmitted(spaceId, eventId, form.id()) > 0) {
-      throw new SceneException(ErrorCode.FIELD_LOCKED, Map.of("field", "words.cohort"));
+      throw new SceneException(ErrorCode.FIELD_LOCKED, Map.of("field", field));
     }
   }
 
@@ -663,8 +709,8 @@ public class OperatorFormService {
   }
 
   /**
-   * The generated questions say the event's new 집회 word (#1302), in the caller's transaction. Only
-   * wording moves, as on a date shift: the form may hold applications.
+   * The generated questions say the event's new 집회 or 조 word (#1302, DEC-146), in the caller's
+   * transaction. Only wording moves, as on a date shift: the form may hold applications.
    */
   public void followWords(UUID spaceId, UUID eventId, UUID actorId, EventDays days) {
     FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
@@ -702,14 +748,7 @@ public class OperatorFormService {
     String storedSetup = forms.find(spaceId, eventId, formId).map(FormRow::setup).orElse(null);
     JsonNode stored = storedSetup == null ? null : json.readTree(storedSetup);
     FormSetup.Mode storedMode = stored == null ? null : MealSlots.mode(stored);
-    FormSetup setup =
-        FormSetup.parse(
-            body,
-            days.count(),
-            storedMode == null ? FormSetup.Mode.RANGE : storedMode,
-            FormSetup.partialByTime(stored),
-            FormSetup.noLodging(stored),
-            FormSetup.roles(stored));
+    FormSetup setup = parse(body, days, stored);
     boolean locked = forms.countSubmitted(spaceId, eventId, formId) > 0;
     if (locked && storedMode != null && storedMode != setup.mode()) {
       // DEC-074: stored answers were given under one mode, so the mode stays once one arrives.
@@ -723,13 +762,21 @@ public class OperatorFormService {
       }
     }
     Function<String, UUID> idOf = key -> ids.computeIfAbsent(key, missing -> UUID.randomUUID());
-    // DEC-128: the place in the generated wording follows the event type. Wording only (DEC-003).
-    PresetWording wording =
-        PresetWording.of(events.findProfile(eventId).map(EventProfile::eventType).orElse(null));
-    String meeting = events.findWords(spaceId, eventId).meeting().word;
-    FormSetupPlan plan =
-        FormSetupPlan.of(
-            current, FormPreset.generate(setup, days, wording, meeting, idOf), locked, idOf);
+    String eventType = events.findProfile(eventId).map(EventProfile::eventType).orElse(null);
+    EventWords words = events.findWords(spaceId, eventId);
+    List<FormPreset.Question> questions =
+        FormPreset.generate(
+            setup,
+            days,
+            PresetWording.of(eventType),
+            words.meeting().word,
+            ConsentWording.of(eventType, setup, features.find(spaceId, eventId), words.group()),
+            idOf);
+    if (!FormPreset.optionsFit(questions)) {
+      // #1336: more slots, days or worship days than one question lists.
+      throw FieldRules.invalid("slots");
+    }
+    FormSetupPlan plan = FormSetupPlan.of(current, questions, locked, idOf);
     if (plan.fields().size() > FieldRules.FIELDS_MAX) {
       throw FieldRules.invalid("fields");
     }

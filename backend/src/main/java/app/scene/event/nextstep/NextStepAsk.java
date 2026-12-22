@@ -42,7 +42,7 @@ public class NextStepAsk {
           "meals", "식수 현황",
           "rides", "차량",
           "checkin", "현장 체크인",
-          "tasks", "준비 업무",
+          "tasks", "할 일",
           "wrapup", "설문·회고");
 
   /** One ordered step: a candidate from {@link NextSteps} with the model's reason. */

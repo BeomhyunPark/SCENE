@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { BackLink } from "./BackLink";
 import calendarCheck from "../assets/event-home/calendar-check.svg";
+import { eventDays } from "./eventDays";
 import type { EventDetail } from "../api/events";
 import { isApiError } from "../api/errors";
 import type { FieldInput, FormDetail, FormField, FormSetup } from "../api/forms";
@@ -12,7 +13,6 @@ import {
   deleteField,
   getForm,
   listForms,
-  putSetup,
   reorderFields,
   setAccepting,
   setPeriod,
@@ -41,18 +41,15 @@ import { CompletionNoticeEditor } from "./formBuilder/CompletionNoticeEditor";
 import { FormPreview } from "./formBuilder/FormPreview";
 import { QuestionEditor } from "./formBuilder/QuestionEditor";
 import { SetupCard } from "./formBuilder/SetupCard";
+import { initialSetup } from "./formBuilder/setupStart";
+import { applyBundle, applySetup, asksConsent, startQuestions } from "./formBuilder/startForm";
 import { WordingEditor } from "./formBuilder/WordingEditor";
 import { enabledFeatures } from "../api/eventFeatures";
 import {
-  baseRewording,
   bundleDone,
-  bundleInputs,
   bundlesFor,
-  childQuestionsToNarrow,
-  participantsOnly,
   type QuestionBundle,
 } from "./formBuilder/questionBundles";
-import { groupFields, type QuestionGroupKey } from "./formBuilder/questionGroups";
 import {
   TYPE_LABELS,
   conditionSummary,
@@ -154,19 +151,8 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const context = eventContext(event);
   /** The right panel (#1253): a question's editor (`editing`), the setup, the completion notice, or else the preview. */
   const [panel, setPanel] = useState<null | "setup" | "notice">(null);
-  const [collapsed, setCollapsed] = useState<Set<QuestionGroupKey>>(() => new Set());
-  // A group's 설정 opens the setup at that group's part.
-  const [setupFocus, setSetupFocus] = useState<QuestionGroupKey | null>(null);
   const sideRef = useRef<HTMLElement>(null);
   const narrow = useNarrow();
-  useEffect(() => {
-    if (panel !== "setup" || !setupFocus) return;
-    const legend = SETUP_LEGENDS[setupFocus];
-    const side = sideRef.current;
-    const target = [...(side?.querySelectorAll("legend") ?? [])].find((item) => item.textContent === legend);
-    // The panel scrolls on its own, so the page behind it stays where it is.
-    if (side && target) side.scrollTop += target.getBoundingClientRect().top - side.getBoundingClientRect().top - 64;
-  }, [panel, setupFocus]);
   const editingField = editing && editing !== "new" ? (fields.find((field) => field.fieldId === editing) ?? null) : null;
   const sideLabel = editingField
     ? editingField.label
@@ -187,10 +173,9 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     setPanel("setup");
   }
 
-  function openPanel(next: "setup" | "notice", focus: QuestionGroupKey | null = null) {
+  function openPanel(next: "setup" | "notice") {
     setEditing(null);
     setFieldError("");
-    setSetupFocus(focus);
     setPanel(next);
   }
 
@@ -230,13 +215,29 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     if (isMissing(caught)) await reloadQuery(forms);
   }
 
+  /**
+   * 신청서 만들기 makes the questions of the event's kind too (DEC-146), so no form can take
+   * applications without the 개인정보 동의. The setup stays open beside the list to adjust them; on a
+   * phone, where it covers the list, the list shows. Without dates there is no setup to save yet.
+   */
   async function makeForm() {
     setBanner("");
     setFieldError("");
     setPending(true);
+    let made: FormDetail | null = null;
     try {
-      remember(await createForm(eventId));
+      made = await createForm(eventId);
+      const days = eventDays(event).length;
+      if (days > 0) {
+        const setup = initialSetup(null, days, { eventType: event.eventType, features: enabledFeatures(event) });
+        await startQuestions(eventId, made.formId, event.eventType, setup, (detail) => {
+          made = detail;
+        });
+        if (!narrow) openPanel("setup");
+      }
+      remember(made);
     } catch (caught) {
+      if (made) remember(made);
       if (isApiError(caught, "CONFLICT")) {
         await reloadQuery(forms);
         return;
@@ -270,15 +271,12 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   /** A question bundle (DEC-129): its questions the form lacks, added one by one as custom questions. */
   async function addBundle(bundle: QuestionBundle) {
     if (!form.data) return;
-    const missing = bundleInputs(bundle, allFields);
-    const base = baseRewording(bundle, allFields);
-    if (missing.length === 0 && !base) return;
+    if (bundleDone(bundle, allFields)) return;
     setBanner("");
     setFieldError("");
     setPending(true);
     try {
-      for (const input of missing) remember(await addField(eventId, form.data.formId, input));
-      if (base) remember(await updateField(eventId, form.data.formId, base.fieldId, { label: base.label }));
+      await applyBundle(eventId, form.data, bundle, remember);
     } catch (caught) {
       await afterFailure(caught);
     } finally {
@@ -292,17 +290,8 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     setSetupError("");
     setPending(true);
     try {
-      let detail = await putSetup(eventId, form.data.formId, setup);
-      remember(detail);
-      // 구분 just turned on (#1303): the 보호자·아이 questions already here are for 참가자 only. A form
-      // with applications keeps its conditions, so those stay asked of everyone.
-      const when = participantsOnly(detail.fields);
-      if (when && !detail.locked) {
-        for (const field of childQuestionsToNarrow(detail.fields)) {
-          detail = await updateField(eventId, detail.formId, field.fieldId, { showWhen: when });
-          remember(detail);
-        }
-      }
+      if (form.data.setup === null) await startQuestions(eventId, form.data.formId, event.eventType, setup, remember);
+      else await applySetup(eventId, form.data.formId, setup, remember);
       // The made questions show in the list and the preview at once (#1253).
       setPanel(null);
     } catch (caught) {
@@ -377,7 +366,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     }
   }
 
-  /** Every question moves within its group, base questions included. Turned-off generated questions keep their place. */
+  /** One step up or down the list (#1330): any question, past any other. Turned-off generated questions keep their place. */
   async function move(field: FormField, neighbor: FormField | undefined) {
     if (!form.data) return;
     if (!neighbor) return;
@@ -439,8 +428,21 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     }
   }
 
+  /**
+   * A form whose questions were never made has no 개인정보 동의 (DEC-146), so opening leads to the
+   * setup first. One the operator wrote by hand, consent included, or one that took applications
+   * already opens as it is.
+   */
+  function questionsFirst(): boolean {
+    if (!form.data || form.data.setup !== null || form.data.locked || asksConsent(form.data.fields)) return false;
+    setBanner("질문을 먼저 만들어 주세요.");
+    openPanel("setup");
+    return true;
+  }
+
   async function savePeriod(opensAt: string | null, closesAt: string | null): Promise<boolean> {
     if (opensAt === null && closesAt === null) return clearPeriod();
+    if (questionsFirst()) return false;
     if (event.lifecycleStatus === "DRAFT") {
       setPendingPeriod({ opensAt, closesAt });
       setDialog("open");
@@ -531,6 +533,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                   loading={pending}
                   disabled={needsDates}
                   onClick={() => {
+                    if (questionsFirst()) return;
                     if (event.lifecycleStatus === "DRAFT") setDialog("open");
                     else void openApplications();
                   }}
@@ -575,125 +578,106 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         {form.data ? (
           <div className="registration-setup__workspace">
             <section className="registration-setup__list" aria-labelledby="registration-fields-title">
-              <h3 id="registration-fields-title" className="registration-setup__sr-only">
-                받을 정보
-              </h3>
-              {groupFields(fields).map((group) => {
-                const closed = collapsed.has(group.key);
-                const headingId = `registration-group-${group.key}`;
-                return (
-                  <section key={group.key} className="registration-setup__group" aria-labelledby={headingId}>
-                    <div className="registration-setup__group-head">
+              <div className="registration-setup__group-head">
+                <h3 className="registration-setup__group-title">
+                  <span id="registration-fields-title">질문</span> <span className="registration-setup__group-count">{fields.length}</span>
+                </h3>
+                {canEdit ? (
+                  <button
+                    type="button"
+                    className="registration-setup__group-setup scene-press scene-press--text"
+                    aria-label="신청서 설정"
+                    onClick={() => openPanel("setup")}
+                  >
+                    설정
+                  </button>
+                ) : null}
+              </div>
+              <ul className="registration-setup__fields">
+                {fields.map((field, index) => {
+                  return (
+                  <li
+                    key={field.fieldId}
+                    className={[
+                      "registration-setup__question",
+                      editing === field.fieldId ? "registration-setup__question--editing" : "",
+                      field.hidden ? "registration-setup__question--off" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    {canEdit ? (
                       <button
                         type="button"
-                        className="registration-setup__group-toggle scene-press scene-press--text"
-                        aria-expanded={!closed}
-                        onClick={() =>
-                          setCollapsed((current) => {
-                            const next = new Set(current);
-                            if (next.has(group.key)) next.delete(group.key);
-                            else next.add(group.key);
-                            return next;
-                          })
-                        }
+                        className="registration-setup__open"
+                        aria-label={`${field.label} 수정`}
+                        aria-current={editing === field.fieldId ? "true" : undefined}
+                        onClick={() => {
+                          setFieldError("");
+                          setPanel(null);
+                          setEditing(field.fieldId);
+                        }}
                       >
-                        <span className={closed ? "registration-setup__chevron registration-setup__chevron--closed" : "registration-setup__chevron"}>
-                          <ChevronDownIcon size={16} />
-                        </span>
-                        <span id={headingId}>{group.name}</span>
-                        <span className="registration-setup__group-count">{group.fields.length}</span>
+                        <span className="registration-setup__label">{field.label}</span>
+                        {field.hidden ? <span className="registration-setup__chip registration-setup__chip--state">{isToggle(field) ? "꺼짐" : "숨김"}</span> : null}
                       </button>
-                      {group.setup && canEdit ? (
-                        <button
-                          type="button"
-                          className="registration-setup__group-setup scene-press scene-press--text"
-                          aria-label={`${group.name} 설정`}
-                          onClick={() => openPanel("setup", group.key)}
-                        >
-                          설정
-                        </button>
-                      ) : null}
-                    </div>
-                    {closed ? null : (
-                      <ul className="registration-setup__fields">
-                        {group.fields.map((field, index) => (
-                          <li
-                            key={field.fieldId}
-                            className={[
-                              "registration-setup__question",
-                              editing === field.fieldId ? "registration-setup__question--editing" : "",
-                              field.hidden ? "registration-setup__question--off" : "",
-                            ]
-                              .filter(Boolean)
-                              .join(" ")}
-                          >
-                            {canEdit ? (
-                              <button
-                                type="button"
-                                className="registration-setup__open"
-                                aria-label={`${field.label} 수정`}
-                                aria-current={editing === field.fieldId ? "true" : undefined}
-                                onClick={() => {
-                                  setFieldError("");
-                                  setPanel(null);
-                                  setEditing(field.fieldId);
-                                }}
-                              >
-                                <span className="registration-setup__label">{field.label}</span>
-                              </button>
-                            ) : (
-                              <span className="registration-setup__open">
-                                <span className="registration-setup__label">{field.label}</span>
-                              </span>
-                            )}
-                            <span className="registration-setup__chips">
-                              {field.required ? <span className="registration-setup__chip registration-setup__chip--required">필수</span> : null}
-                              {field.kind === "SYSTEM" ? null : <span className="registration-setup__chip">{TYPE_LABELS[field.answerType]}</span>}
-                              {field.showWhen ? (
-                                <span className="registration-setup__chip" title={`${conditionSummary(field.showWhen, allFields)} 보여요`}>
-                                  조건
-                                </span>
-                              ) : null}
-                              {field.hidden ? <span className="registration-setup__chip">{isToggle(field) ? "꺼짐" : "숨김"}</span> : null}
-                            </span>
-                            {canEdit ? (
-                              <span className="registration-setup__row-tools">
-                                <IconButtonGroup label={`${field.label} 순서`}>
-                                  <IconButton
-                                    variant="tertiary"
-                                    size={32}
-                                    label={`${field.label} 위로`}
-                                    icon={<ChevronUpIcon />}
-                                    disabled={pending || index === 0}
-                                    onClick={() => void move(field, group.fields[index - 1])}
-                                  />
-                                  <IconButton
-                                    variant="tertiary"
-                                    size={32}
-                                    label={`${field.label} 아래로`}
-                                    icon={<ChevronDownIcon />}
-                                    disabled={pending || index === group.fields.length - 1}
-                                    onClick={() => void move(field, group.fields[index + 1])}
-                                  />
-                                </IconButtonGroup>
-                                {/* 이름·전화 are always asked, and a question with no answers yet is deleted rather than hidden. */}
-                                <Switch
-                                  size="s"
-                                  aria-label={`${field.label} 사용`}
-                                  checked={!field.hidden}
-                                  pending={saving === field.fieldId}
-                                  disabled={!canHide(field, locked) || (isToggle(field) && pending && saving !== field.fieldId)}
-                                  onChange={(on) => void setHidden(field, !on)}
-                                />
-                              </span>
-                            ) : null}
-                          </li>
-                        ))}
-                      </ul>
+                    ) : (
+                      <span className="registration-setup__open">
+                        <span className="registration-setup__label">{field.label}</span>
+                        {field.hidden ? <span className="registration-setup__chip registration-setup__chip--state">{isToggle(field) ? "꺼짐" : "숨김"}</span> : null}
+                      </span>
                     )}
-                  </section>
-                );
-              })}
+                    {/* Fixed columns (필수 · 종류 · 조건) so the marks line up from row to row; an empty cell keeps its place. */}
+                    <span className="registration-setup__chips">
+                      <span className="registration-setup__cell">
+                        {field.required ? <span className="registration-setup__chip registration-setup__chip--required">필수</span> : null}
+                      </span>
+                      <span className="registration-setup__cell registration-setup__cell--type">
+                        {field.kind === "SYSTEM" ? null : <span className="registration-setup__chip">{TYPE_LABELS[field.answerType]}</span>}
+                      </span>
+                      <span className="registration-setup__cell">
+                        {field.showWhen ? (
+                          <span className="registration-setup__chip" title={`${conditionSummary(field.showWhen, allFields)} 보여요`}>
+                            조건
+                          </span>
+                        ) : null}
+                      </span>
+                    </span>
+                    {canEdit ? (
+                      <span className="registration-setup__row-tools">
+                        <IconButtonGroup label={`${field.label} 순서`}>
+                          <IconButton
+                            variant="tertiary"
+                            size={32}
+                            label={`${field.label} 위로`}
+                            icon={<ChevronUpIcon />}
+                            disabled={pending || index === 0}
+                            onClick={() => void move(field, fields[index - 1])}
+                          />
+                          <IconButton
+                            variant="tertiary"
+                            size={32}
+                            label={`${field.label} 아래로`}
+                            icon={<ChevronDownIcon />}
+                            disabled={pending || index === fields.length - 1}
+                            onClick={() => void move(field, fields[index + 1])}
+                          />
+                        </IconButtonGroup>
+                        {/* 이름·전화 are always asked, and a question with no answers yet is deleted rather than hidden. */}
+                        <Switch
+                          size="s"
+                          aria-label={`${field.label} 사용`}
+                          checked={!field.hidden}
+                          pending={saving === field.fieldId}
+                          disabled={!canHide(field, locked) || (isToggle(field) && pending && saving !== field.fieldId)}
+                          onChange={(on) => void setHidden(field, !on)}
+                        />
+                      </span>
+                    ) : null}
+                  </li>
+                  );
+                })}
+              </ul>
               {canEdit ? (
                 <div className="registration-setup__manual">
                   <Button
@@ -882,13 +866,6 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
 
 type Period = { opensAt: string | null; closesAt: string | null };
 
-/** Where a group's 설정 lands on the setup card. */
-const SETUP_LEGENDS: Partial<Record<QuestionGroupKey, string>> = {
-  basic: "받을 기본정보",
-  attendance: "참석 방식",
-  travel: "운영하는 이동 수단",
-};
-
 const NARROW_QUERY = "(max-width: 1023px)";
 
 /** Below 1024px the panel covers the screen and its button closes it; beside the list it brings the preview back. */
@@ -968,6 +945,7 @@ function setupFailureCopy(caught: unknown, reason: LockReason, t: Say = plain): 
       return "행사 날짜가 바뀌었어요. 화면을 새로 고친 뒤 다시 저장해 주세요.";
     }
     if (field === "fields") return "질문은 100개까지 만들 수 있어요.";
+    if (field === "slots") return "부분 참석으로 고를 칸은 50개까지예요.";
   }
   return "설정을 저장하지 못했어요. 다시 시도해 주세요.";
 }

@@ -25,7 +25,7 @@ import {
   type StoredEvent,
 } from "../operatorStore";
 import { addOperator, eventRoleOf, eventsOperatedBy, isUnassigned, permissionsFor, teamOfOperator } from "../taskStore";
-import { eventHasSetup, eventPeriodLocked, followCohortWord, followEventPeriod } from "../formStore";
+import { eventPeriodLocked, followCohortWord, followEventPeriod } from "../formStore";
 import { followGroupWord } from "../groupStore";
 import { eventDays } from "../formPreset";
 import { fillScheduleSlots } from "../scheduleStore";
@@ -294,7 +294,7 @@ export const eventHandlers = [
     if (!perms.effective.includes("EVENT_UPDATE")) return problem(403, "FORBIDDEN");
     const fieldError = (field: string) => problem(400, "VALIDATION_FAILED", { errors: [{ field }] });
     if (!isRecord(body) || Object.keys(body).length === 0) return fieldError("name");
-    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "dates", "place", "timeZone", "checkInDaily", "words", "confirmCheckInReset"].includes(key));
+    const unknown = Object.keys(body).find((key) => !["name", "startDate", "endDate", "dates", "place", "eventType", "timeZone", "checkInDaily", "words", "confirmCheckInReset"].includes(key));
     if (unknown) return fieldError(unknown);
     if ("confirmCheckInReset" in body && body.confirmCheckInReset !== null && typeof body.confirmCheckInReset !== "boolean") {
       return fieldError("confirmCheckInReset");
@@ -327,12 +327,15 @@ export const eventHandlers = [
     if (words.cohort !== wordsBefore.cohort && eventPeriodLocked(event.eventId)) {
       return problem(409, "FIELD_LOCKED");
     }
+    // #1343: like OperatorEventCommandService, the kind changes until the first application.
+    if ("eventType" in body && !isEventType(body.eventType)) return fieldError("eventType");
+    const typeChanged = isEventType(body.eventType) && body.eventType !== event.eventType;
+    if (typeChanged && eventPeriodLocked(event.eventId)) return problem(409, "FIELD_LOCKED");
     const zoneChanged = timeZone !== eventZoneOf(event.eventId);
     const periodChanged =
       startDate !== event.startDate || endDate !== event.endDate || (dates ?? []).join() !== (event.dates ?? []).join();
     if (periodChanged) {
       if (eventPeriodLocked(event.eventId)) return problem(409, "EVENT_PERIOD_LOCKED");
-      if (eventHasSetup(event.eventId) && (dates?.length ?? eventDays(startDate!, endDate!)) > 10) return fieldError("endDate");
     }
     // DEC-111 §7, like DraftReturn: an ACTIVE event whose start moves past today goes back to DRAFT and its
     // check-ins are cancelled, after a confirmation while there are any.
@@ -352,6 +355,7 @@ export const eventHandlers = [
     event.timeZone = timeZone;
     if (typeof body.checkInDaily === "boolean") event.checkInDaily = body.checkInDaily;
     event.words = words;
+    if (typeChanged && isEventType(body.eventType)) event.eventType = body.eventType;
     if (words.cohort !== wordsBefore.cohort) followCohortWord(event.eventId);
     if (words.group !== wordsBefore.group) followGroupWord(event.eventId, wordsBefore.group, words.group);
     if (returning) {
@@ -361,8 +365,8 @@ export const eventHandlers = [
     if (periodChanged) {
       followEventPeriod(event.eventId);
       fillScheduleSlots(event.eventId, operator.userId);
-    } else if (words.meeting !== wordsBefore.meeting) {
-      // #1302: the generated questions say the new 집회 word.
+    } else if (words.meeting !== wordsBefore.meeting || typeChanged) {
+      // #1302: the generated questions say the new 집회 word, and #1343 the new kind's place.
       followEventPeriod(event.eventId);
     }
     if (periodChanged || zoneChanged) bumpFeed(event.eventId, "schedule");

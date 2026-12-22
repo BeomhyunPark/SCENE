@@ -595,46 +595,24 @@
   white-space: nowrap;
 }
 
-.registration-setup__group + .registration-setup__group {
-  border-top: 1px solid var(--color-border-default);
-}
-
 .registration-setup__group-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px 6px 8px;
+  padding: 6px 12px 6px 16px;
 }
 
-.registration-setup__group-toggle {
-  display: inline-flex;
+.registration-setup__group-title {
   flex: 1;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 8px;
-  border: 0;
-  background: none;
+  margin: 0;
   color: var(--color-text-primary);
   font: var(--scene-label-l);
-  text-align: left;
   letter-spacing: 0;
-  cursor: pointer;
 }
 
 .registration-setup__group-count {
   color: var(--color-text-tertiary);
   font: var(--scene-body-m);
-}
-
-.registration-setup__chevron {
-  display: inline-flex;
-  color: var(--color-text-tertiary);
-  transition: transform 120ms ease;
-}
-
-.registration-setup__chevron--closed {
-  transform: rotate(-90deg);
 }
 
 .registration-setup__group-setup {
@@ -697,9 +675,29 @@ span.registration-setup__open {
 }
 
 .registration-setup__chips {
-  display: inline-flex;
+  display: grid;
   flex: none;
-  gap: 4px;
+  grid-template-columns: 2.25rem 4.5rem 2.5rem;
+  align-items: center;
+  column-gap: 4px;
+}
+
+.registration-setup__cell {
+  display: flex;
+  justify-content: center;
+}
+
+.registration-setup__cell--type > .registration-setup__chip {
+  flex: 1;
+  text-align: center;
+}
+
+.registration-setup__open {
+  gap: 8px;
+}
+
+.registration-setup__chip--state {
+  flex: none;
 }
 
 .registration-setup__chip--required {
@@ -865,29 +863,127 @@ span.registration-setup__open {
   margin-top: 8px;
 }
 
-/* A column name opens its editor: a quiet text button with a dotted line so it reads as one. */
+/*
+ * A column name opens its editor (#1320). It looks like a small dropdown, a bordered name with a
+ * chevron, so it reads as something to press and not as a plain heading.
+ */
+.setup-card__table thead th {
+  padding-inline: 4px;
+}
+
+.setup-card__table th[scope="row"] {
+  white-space: nowrap;
+}
+
+.setup-card__table th[scope="row"] span + span {
+  color: var(--color-text-secondary);
+}
+
+/* On a phone the day's date goes under 1일차, and the cells come closer, so the columns fit. */
+@media (max-width: 599px) {
+  .setup-card__table th,
+  .setup-card__table td {
+    padding: 6px 3px;
+  }
+
+  .setup-card__table th[scope="row"] span {
+    display: block;
+  }
+
+  .setup-card__table th[scope="row"] span + span {
+    font: var(--scene-label-s);
+  }
+
+  .setup-card__table .setup-card__column {
+    gap: 0;
+    padding-left: 6px;
+  }
+
+  .setup-card__table .setup-card__column--add {
+    min-width: 28px;
+    padding-left: 2px;
+  }
+}
+
 .setup-card__column {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   min-height: 32px;
-  padding: 2px 4px;
-  border: 0;
-  border-bottom: 1px dashed var(--color-border-field);
-  background: none;
-  color: inherit;
-  font: inherit;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
   letter-spacing: 0;
+  white-space: nowrap;
   cursor: pointer;
 }
 
+.setup-card__column .scene-icon {
+  color: var(--color-text-secondary);
+  transition: transform 120ms ease;
+}
+
+.setup-card__column:hover {
+  border-color: var(--color-text-secondary);
+}
+
 .setup-card__column[aria-expanded="true"] {
-  border-bottom-style: solid;
-  border-bottom-color: currentColor;
-  color: var(--color-text-primary);
+  border-color: currentColor;
+}
+
+.setup-card__column[aria-expanded="true"] .scene-icon {
+  transform: rotate(180deg);
 }
 
 .setup-card__column--add {
+  justify-content: center;
   min-width: 32px;
-  border-bottom: 0;
+  padding: 2px;
+  border-style: dashed;
+  color: var(--color-text-secondary);
+}
+
+/* The participant preview under the day table: each question, its days on one line each. */
+.setup-card__answers {
+  align-self: stretch;
+  margin-top: 12px;
+}
+
+.setup-card__answer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.setup-card__answer + .setup-card__answer {
+  margin-top: 6px;
+}
+
+.setup-card__answer > p:first-child {
   font: var(--scene-label-m);
+}
+
+.setup-card__answer-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.setup-card__answer-day {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+}
+
+.setup-card__answer-day > span {
+  color: var(--color-text-secondary);
+}
+
+.setup-card__answer-day > .setup-card__sample-chips:only-child {
+  grid-column: 1 / -1;
 }
 
 .setup-card__column-editor {
@@ -915,4 +1011,42 @@ span.registration-setup__open {
 
 .setup-card__unit-way {
   margin-top: 8px;
+}
+
+/* A phone has no room for the label and three mark columns on one line: the marks go under the label,
+ * still in their columns, and the order arrows and switch stay at the right of both lines. */
+@media (max-width: 599px) {
+  .registration-setup__list .registration-setup__question {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "open tools"
+      "chips tools";
+    row-gap: 0;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .registration-setup__list .registration-setup__open {
+    grid-area: open;
+    min-height: 28px;
+  }
+
+  .registration-setup__list .registration-setup__chips {
+    grid-area: chips;
+    justify-self: start;
+    grid-template-columns: 2rem 4.5rem 2.5rem;
+  }
+
+  .registration-setup__list .registration-setup__chips:not(:has(.registration-setup__chip)) {
+    display: none;
+  }
+
+  .registration-setup__list .registration-setup__cell {
+    justify-content: flex-start;
+  }
+
+  .registration-setup__list .registration-setup__row-tools {
+    grid-area: tools;
+  }
 }

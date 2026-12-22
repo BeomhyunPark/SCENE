@@ -18,6 +18,8 @@ import app.scene.event.application.ApplicationSummary.Request;
 import app.scene.event.application.ApplicationSummary.Shuttle;
 import app.scene.event.application.ApplicationSummary.Slot;
 import app.scene.event.application.ApplicationSummary.Transport;
+import app.scene.event.feature.EventFeature;
+import app.scene.event.feature.EventFeatureRepository;
 import app.scene.event.form.FormFieldRow;
 import app.scene.event.form.FormPreset;
 import app.scene.event.form.FormRepository;
@@ -79,6 +81,7 @@ public class ApplicationSummaryService {
   private final FormRepository forms;
   private final ApplicationRepository applications;
   private final OperatorApplicationService reads;
+  private final EventFeatureRepository features;
   private final JsonMapper json;
 
   public ApplicationSummaryService(
@@ -87,12 +90,14 @@ public class ApplicationSummaryService {
       FormRepository forms,
       ApplicationRepository applications,
       OperatorApplicationService reads,
+      EventFeatureRepository features,
       JsonMapper json) {
     this.gate = gate;
     this.events = events;
     this.forms = forms;
     this.applications = applications;
     this.reads = reads;
+    this.features = features;
     this.json = json;
   }
 
@@ -182,8 +187,13 @@ public class ApplicationSummaryService {
         attendance,
         single(answers.visible("GENDER"), people),
         cohorts(visible(cohort), people),
-        setup == null ? null : meals(setup, answers, byAttendance),
-        setup == null ? null : lodging(setup, answers, byAttendance),
+        setup == null
+            ? null
+            : meals(
+                setup, answers, byAttendance, events.findWords(spaceId, eventId).meeting().word),
+        setup == null || !asksLodging(answers, features.find(spaceId, eventId))
+            ? null
+            : lodging(setup, answers, byAttendance),
         transport,
         shuttle(answers, people),
         carpool(answers, people, directory, peopleVisible),
@@ -232,10 +242,10 @@ public class ApplicationSummaryService {
    * and this rule are {@link MealSlots}, shared with the group board.
    */
   private static Meals meals(
-      JsonNode setup, Answers answers, Map<String, List<Applicant>> byAttendance) {
+      JsonNode setup, Answers answers, Map<String, List<Applicant>> byAttendance, String meeting) {
     Question labels = answers.any("MEALS");
     List<MealSlots.Day> days =
-        MealSlots.days(setup, MealSlots.labels(labels == null ? null : labels.config()));
+        MealSlots.days(setup, MealSlots.labels(labels == null ? null : labels.config()), meeting);
     if (days.isEmpty()) {
       return null;
     }
@@ -266,6 +276,18 @@ public class ApplicationSummaryService {
       out.add(new MealDay(day.day(), day.date().toString(), day.label(), slots));
     }
     return new Meals(out, unanswered);
+  }
+
+  /**
+   * The event sleeps there (full audit 12/22, 4): 숙소 is on, or the form asks who sleeps which
+   * night, who does not sleep there, or an arrival and departure slot (RANGE mode, whose nights
+   * follow the range). A 성경학교 of three days with none of them goes home every night.
+   */
+  private static boolean asksLodging(Answers answers, Set<EventFeature> on) {
+    return on.contains(EventFeature.ROOMS)
+        || answers.visible("LODGING") != null
+        || answers.visible("NO_LODGING") != null
+        || answers.visible("ARRIVAL_SLOT") != null;
   }
 
   /**

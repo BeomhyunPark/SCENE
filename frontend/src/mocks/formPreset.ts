@@ -1,3 +1,5 @@
+import type { EventFeature } from "../api/eventFeatures";
+import type { EventType } from "../api/events";
 import { josa } from "../api/eventWords";
 import type { AnswerType, Condition, FieldConfig, FieldOption, FormSetup, ShowWhen } from "../api/forms";
 import { columnWord, setupColumns, unitWords } from "../api/forms";
@@ -154,6 +156,30 @@ function affiliation(
   }
 }
 
+const RETREAT_CONSENT = "적은 정보는 신청 접수와 행사 운영(조 배정, 숙박·식사·이동 준비, 현장 확인)에만 써요.";
+
+/** Mock copy of the server's `ConsentWording` (DEC-146): only what this event does. */
+export function consentWording(
+  eventType: EventType | null,
+  setup: FormSetup,
+  features: ReadonlySet<EventFeature>,
+  group: string,
+): string {
+  if (eventType === null || eventType === "RETREAT") return RETREAT_CONSENT;
+  const { groupBus, worshipShuttle, car, publicTransit, support } = setup.transport;
+  const prepared = [
+    features.has("rooms") || setup.attendance.noLodging ? "숙박" : "",
+    features.has("meals") ? "식사" : "",
+    features.has("rides") || groupBus || worshipShuttle || car || publicTransit || support ? "이동" : "",
+  ].filter(Boolean);
+  const uses = [
+    features.has("groups") ? `${group} 배정` : "",
+    prepared.length > 0 ? `${prepared.join("·")} 준비` : "",
+    "현장 확인",
+  ].filter(Boolean);
+  return `적은 정보는 신청 접수와 행사 운영(${uses.join(", ")} 등)에만 써요.`;
+}
+
 export function generatePreset(
   setup: FormSetup,
   start: string,
@@ -162,6 +188,8 @@ export function generatePreset(
   wording: PresetWording,
   /** The event's 집회 word (#1302). */
   meeting = "집회",
+  /** What the 개인정보 동의 says the answers are for (DEC-146). */
+  consentUse = RETREAT_CONSENT,
 ): PresetQuestion[] {
   const out: PresetQuestion[] = [];
   const days = eventDays(start, end);
@@ -248,7 +276,7 @@ export function generatePreset(
     add("DEPARTURE_AT", wording.departureAt, null, "DATE", true, { ...dates }, whenPartial);
     if (days > 1) {
       const nights = Array.from({ length: days - 1 }, (_, index) =>
-        option(`opt_n${index + 1}`, `${ORDINALS[index]} 밤 (${dayLabel(start, index)})`),
+        option(`opt_n${index + 1}`, `${ORDINALS[index] ?? `${index + 1}번째`} 밤 (${dayLabel(start, index)})`),
       );
       add("LODGING", "숙박하는 밤을 모두 골라 주세요", "숙박하지 않으면 비워 두세요.", "MULTI_CHOICE", false, multi(nights), whenPartial);
     }
@@ -402,7 +430,7 @@ export function generatePreset(
   add(
     "CONSENT",
     "개인정보 수집·이용에 동의해요",
-    "적은 정보는 신청 접수와 행사 운영(조 배정, 숙박·식사·이동 준비, 현장 확인)에만 써요.",
+    consentUse,
     "YES_NO",
     true,
     { style: "CONSENT", yesLabel: null, noLabel: null },

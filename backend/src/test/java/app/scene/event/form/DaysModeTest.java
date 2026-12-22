@@ -59,7 +59,7 @@ class DaysModeTest {
     FormSetup setup = setup(true, false);
     JsonNode stored = setup.toJson(MONDAY, MONDAY.plusDays(2));
     assertThat(MealSlots.mode(stored)).isEqualTo(FormSetup.Mode.DAYS);
-    List<MealSlots.Day> days = MealSlots.days(stored, id -> null);
+    List<MealSlots.Day> days = MealSlots.days(stored, id -> null, "집회");
     MealSlots.Answers third =
         new MealSlots.Answers(JSON.readTree("{\"optionIds\":[\"opt_d3\"]}"), null, null);
 

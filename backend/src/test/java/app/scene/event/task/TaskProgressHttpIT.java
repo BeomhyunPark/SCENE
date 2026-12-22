@@ -221,7 +221,7 @@ class TaskProgressHttpIT {
   @Test
   void staffWithoutTaskWriteCannotCheckAnotherTask() throws Exception {
     Fixture fx = seed("ACTIVE");
-    UUID taskId = task(fx, "남의 업무", "TODO", fx.managerId);
+    UUID taskId = task(fx, "남의 할 일", "TODO", fx.managerId);
     UUID itemId = item(fx, taskId, "확인", 1, false);
     Cookie staff = login(fx.staffId);
 
@@ -242,7 +242,7 @@ class TaskProgressHttpIT {
   @Test
   void grantedStaffCanCheckAnotherPersonsTask() throws Exception {
     Fixture fx = seed("ACTIVE");
-    UUID taskId = task(fx, "매니저 업무", "TODO", fx.managerId);
+    UUID taskId = task(fx, "매니저 할 일", "TODO", fx.managerId);
     UUID itemId = item(fx, taskId, "확인", 1, false);
     Cookie owner = login(fx.ownerId);
     Cookie staff = login(fx.staffId);
@@ -271,9 +271,9 @@ class TaskProgressHttpIT {
   @Test
   void revokedManagerCompletesOnlyAnAssignedTask() throws Exception {
     Fixture fx = seed("ACTIVE");
-    UUID other = task(fx, "스태프 업무", "DOING", fx.staffId);
+    UUID other = task(fx, "스태프 할 일", "DOING", fx.staffId);
     item(fx, other, "확인", 1, true);
-    UUID own = task(fx, "내 업무", "TODO", fx.managerId);
+    UUID own = task(fx, "내 할 일", "TODO", fx.managerId);
     UUID ownItem = item(fx, own, "확인", 1, false);
     Cookie owner = login(fx.ownerId);
     Cookie manager = login(fx.managerId);
@@ -304,7 +304,7 @@ class TaskProgressHttpIT {
   @Test
   void spaceAdminWhoIsNotAnOperatorCannotCheck() throws Exception {
     Fixture fx = seed("ACTIVE");
-    UUID taskId = task(fx, "업무", "TODO", fx.staffId);
+    UUID taskId = task(fx, "할 일", "TODO", fx.staffId);
     UUID itemId = item(fx, taskId, "확인", 1, false);
     UUID adminId = user("Space Admin");
     member(fx.spaceId, adminId, "ADMIN");
@@ -367,15 +367,15 @@ class TaskProgressHttpIT {
   void endedEventAllowsFollowUpAndOtherTasks() throws Exception {
     Fixture fx = seed("ENDED");
     Cookie staff = login(fx.staffId);
-    progressOnEnded(fx, staff, "후속 업무", "follow-up");
-    progressOnEnded(fx, staff, "현장 업무", "onsite");
+    progressOnEnded(fx, staff, "후속 할 일", "follow-up");
+    progressOnEnded(fx, staff, "현장 할 일", "onsite");
   }
 
   /** Rows 23, 24, and 41. A repeated value and an old complete are archived, not already done. */
   @Test
   void archivedEventRejectsEveryWriteIncludingARepeat() throws Exception {
     Fixture fx = seed("ACTIVE");
-    UUID taskId = task(fx, "업무", "TODO", fx.staffId);
+    UUID taskId = task(fx, "할 일", "TODO", fx.staffId);
     UUID openItem = item(fx, taskId, "미체크", 1, false);
     UUID sameItem = item(fx, taskId, "체크", 2, true);
     jdbc.update("UPDATE events SET lifecycle_status = 'ARCHIVED' WHERE id = ?", fx.eventId);
@@ -436,7 +436,7 @@ class TaskProgressHttpIT {
   @Test
   void revokedSessionCannotCheck() throws Exception {
     Fixture fx = seed("ACTIVE");
-    UUID taskId = task(fx, "업무", "TODO", fx.staffId);
+    UUID taskId = task(fx, "할 일", "TODO", fx.staffId);
     UUID itemId = item(fx, taskId, "확인", 1, false);
     Cookie staff = login(fx.staffId);
     mvc.perform(
@@ -458,7 +458,7 @@ class TaskProgressHttpIT {
   @Test
   void missingAndOversizedValuesFailValidation() throws Exception {
     Fixture fx = seed("ACTIVE");
-    UUID taskId = task(fx, "업무", "TODO", fx.ownerId);
+    UUID taskId = task(fx, "할 일", "TODO", fx.ownerId);
     UUID itemId = item(fx, taskId, "확인", 1, false);
     Cookie owner = login(fx.ownerId);
 
@@ -584,7 +584,7 @@ class TaskProgressHttpIT {
   @Test
   void removingTheLastOpenItemDoesNotComplete() throws Exception {
     Fixture fx = seed("ACTIVE");
-    UUID taskId = task(fx, "업무", "DOING", fx.ownerId);
+    UUID taskId = task(fx, "할 일", "DOING", fx.ownerId);
     item(fx, taskId, "끝남", 0, true);
     UUID open = item(fx, taskId, "남음", 1, false);
     Cookie owner = login(fx.ownerId);
@@ -600,7 +600,7 @@ class TaskProgressHttpIT {
   @Test
   void staffWithoutTaskWriteCannotEditAnotherTasksItems() throws Exception {
     Fixture fx = seed("ACTIVE");
-    UUID taskId = task(fx, "남의 업무", "TODO", fx.managerId);
+    UUID taskId = task(fx, "남의 할 일", "TODO", fx.managerId);
     UUID itemId = item(fx, taskId, "확인", 1, false);
     Cookie staff = login(fx.staffId);
 
@@ -681,7 +681,7 @@ class TaskProgressHttpIT {
   @Test
   void itemLabelsAndCountAreValidated() throws Exception {
     Fixture fx = seed("ACTIVE");
-    UUID taskId = task(fx, "업무", "TODO", fx.ownerId);
+    UUID taskId = task(fx, "할 일", "TODO", fx.ownerId);
     UUID itemId = item(fx, taskId, "확인", 0, false);
     Cookie owner = login(fx.ownerId);
 
@@ -726,7 +726,7 @@ class TaskProgressHttpIT {
   @Test
   void removedChecklistItemIsNotFound() throws Exception {
     Fixture fx = seed("ACTIVE");
-    UUID taskId = task(fx, "업무", "TODO", fx.ownerId);
+    UUID taskId = task(fx, "할 일", "TODO", fx.ownerId);
     UUID itemId = item(fx, taskId, "확인", 1, false);
     jdbc.update("DELETE FROM task_checklist_items WHERE id = ?", itemId);
 

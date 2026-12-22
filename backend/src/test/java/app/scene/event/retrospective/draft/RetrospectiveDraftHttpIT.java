@@ -65,7 +65,7 @@ class RetrospectiveDraftHttpIT {
   private static final String MEMO = "운영메모비밀";
   private static final String OPERATOR = "김운영자이름";
   private static final String GROUP = "사랑조이름";
-  private static final String TASK = "버스기사연락업무";
+  private static final String TASK = "버스기사연락할 일";
   private static final String SCHEDULE = "박목사특강제목";
   private static final String PLACE = "본관대강당장소";
   private static final String NOTICE_PHONE = "010-9999-1234";
@@ -104,7 +104,7 @@ class RetrospectiveDraftHttpIT {
     w.assign(a, group, true);
     w.groupPublication();
     w.task(TASK, "DONE");
-    w.task("둘째 업무", "TODO");
+    w.task("둘째 할 일", "TODO");
     w.notice("저녁 시간 변경 문의 " + NOTICE_PHONE, managerId);
     UUID item = UUID.randomUUID();
     w.publication(Instant.parse("2026-12-24T01:00:00Z"), item, "18:00", "{}");
@@ -144,7 +144,7 @@ class RetrospectiveDraftHttpIT {
         .contains("변경 1건(1일차 18:30 식사의 시작 시각)")
         .contains("공지: 발행 1개")
         .contains("저녁 시간 변경 문의 [연락처1]")
-        .contains("준비 업무: 2개 중 완료 1개");
+        .contains("할 일: 2개 중 완료 1개");
     for (String secret :
         List.of(
             PERSON,

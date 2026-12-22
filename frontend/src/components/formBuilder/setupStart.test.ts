@@ -8,7 +8,7 @@ import { EVENT_TYPE_OPTIONS } from "../../api/eventTypes";
 import { asksPickup } from "../fieldState";
 import { presetWording, PRESET_WORDINGS } from "./presetWording";
 import { bundlesFor } from "./questionBundles";
-import { asksAttendance, asksDayTable, initialSetup, kindMode } from "./setupStart";
+import { asksAttendance, asksDayTable, initialSetup, kindMode, overflow, partialMode, slotCount } from "./setupStart";
 
 const on = (...features: EventFeature[]) => new Set<EventFeature>(features);
 
@@ -62,6 +62,12 @@ describe("event kinds (#1297)", () => {
     const tasks = draftsFor("BIBLE_SCHOOL", "TWO_TO_THREE_DAYS");
     expect(tasks.map((task) => task.title)).not.toContain("숙소 확정");
     expect(tasks.find((task) => task.title === "장소 확정")?.daysBefore).toBe(60);
+    // #1343: 조·조장 in the event's words on screen, and no 숙소 where nobody sleeps.
+    expect(tasks.map((task) => task.title)).toEqual(expect.arrayContaining(["조장 모집", "조 편성"]));
+    expect(tasks.flatMap((task) => task.checklist)).toContain("식사 쪽에 인원 알리기");
+    expect(tasks.flatMap((task) => [task.title, ...task.checklist]).join()).not.toMatch(/모둠|인도자|숙소/);
+    expect(draftsFor("RETREAT", "TWO_TO_THREE_DAYS").flatMap((task) => task.checklist)).toContain("식사·숙소 쪽에 인원 알리기");
+    expect(draftsFor("CAMP", "ONE_DAY").flatMap((task) => task.checklist)).toContain("식사 쪽에 인원 알리기");
   });
 
   it("asks 숙박 once the event turns 숙소 on, and never asks children how they travel", () => {
@@ -125,5 +131,34 @@ describe("event kinds (#1297)", () => {
   it("leaves a saved setup alone", () => {
     const saved = { ...RETREAT_START, generatedFor: { startDate: "2027-07-23", endDate: "2027-07-25" } };
     expect(initialSetup(saved as never, 3, { eventType: "BIBLE_SCHOOL", features: on() })).toMatchObject(RETREAT_START);
+  });
+});
+
+describe("long events (#1336)", () => {
+  const retreat = { eventType: "RETREAT" as EventType, features: on() };
+
+  it("starts a 14-day 수련회 asking partial attendees their days, since its slots pass 50", () => {
+    const setup = initialSetup(null, 14, retreat);
+    expect(setup.schedule).toHaveLength(14);
+    expect(slotCount(setup)).toBeGreaterThan(50);
+    expect(setup.attendance).toMatchObject({ partial: true, mode: "DAYS", worshipOnly: false });
+    expect(overflow(setup)).toBeNull();
+  });
+
+  it("keeps arrival and departure while the slots fit, as an 11-day 수련회 does", () => {
+    const setup = initialSetup(null, 11, retreat);
+    expect(slotCount(setup)).toBeLessThanOrEqual(50);
+    expect(setup.attendance.mode).toBe("RANGE");
+    expect(partialMode(retreat, setup)).toBe("RANGE");
+  });
+
+  it("says what does not fit: slots asked one by one, or more than 50 days", () => {
+    const long = initialSetup(null, 14, retreat);
+    expect(overflow({ ...long, attendance: { ...long.attendance, mode: "RANGE" } })).toBe("slots");
+    expect(overflow({ ...long, attendance: { ...long.attendance, partial: false } })).toBeNull();
+    const longer = initialSetup(null, 60, retreat);
+    expect(longer.attendance.partial).toBe(false);
+    expect(overflow(longer)).toBeNull();
+    expect(overflow({ ...longer, attendance: { ...longer.attendance, partial: true, mode: "DAYS" } })).toBe("days");
   });
 });

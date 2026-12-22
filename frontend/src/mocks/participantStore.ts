@@ -1,4 +1,4 @@
-import { conditionHolds, type FormField } from "../api/forms";
+import { answerEnds, askedAfterEnd, conditionHolds, type FormField } from "../api/forms";
 import { reversedRange } from "./attendedSlots";
 import { eventFormDetail, formFields, publicForm } from "./formStore";
 import { notifyOperators, operatorsWith, retargetNotifications } from "./notificationStore";
@@ -327,9 +327,10 @@ function keepShown(fields: FormField[], answers: StoredAnswer[]): StoredAnswer[]
   const given = new Map(answers.map((answer) => [answer.fieldId, answer.value]));
   const kept = new Map<string, Record<string, unknown>>();
   const out: StoredAnswer[] = [];
+  let ended = false;
   for (const field of [...fields].sort((a, b) => a.position - b.position)) {
     const value = given.get(field.fieldId);
-    if (!value || field.hidden || !conditionHolds(field.showWhen, (id) => kept.get(id))) continue;
+    if (!value || field.hidden || !conditionHolds(field.showWhen, (id) => kept.get(id)) || (ended && !askedAfterEnd(field))) continue;
     const shown = new Set(
       (field.config.options ?? [])
         .filter((option) => !option.hidden && conditionHolds(option.showWhen, (id) => kept.get(id)))
@@ -343,6 +344,7 @@ function keepShown(fields: FormField[], answers: StoredAnswer[]): StoredAnswer[]
     }
     if (!next) continue;
     kept.set(field.fieldId, next);
+    ended = ended || answerEnds(field, next);
     out.push({ fieldId: field.fieldId, value: next });
   }
   return out;

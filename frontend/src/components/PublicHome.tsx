@@ -11,43 +11,27 @@ const TITLE = ["추억이 될 한 장면을 위해,", "SCENE"];
 const SERVICE: { title: string; icon: string }[] = [
   { title: "설문 앱 없이 신청받기", icon: "M6.5 9.5a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.9.9M9.5 6.5a3 3 0 0 0-4.2 0L3 8.8A3 3 0 0 0 7.2 13l.9-.9" },
   { title: "조 편성과 숙소 배정까지", icon: "M4 6.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM12 6.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM8 7a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM1.5 12.5c0-2 1.1-3.5 2.5-3.5s2.5 1.5 2.5 3.5M9.5 12.5c0-2 1.1-3.5 2.5-3.5s2.5 1.5 2.5 3.5M5.5 13c0-2.2 1.1-3.8 2.5-3.8s2.5 1.6 2.5 3.8" },
-  { title: "업무와 담당자를 한눈에", icon: "M6 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM1.5 14c0-2.5 2-4.5 4.5-4.5 1 0 1.9.3 2.6.8M9.5 11.5l1.5 1.5 3-3" },
+  { title: "할 일과 담당자를 한눈에", icon: "M6 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM1.5 14c0-2.5 2-4.5 4.5-4.5 1 0 1.9.3 2.6.8M9.5 11.5l1.5 1.5 3-3" },
   { title: "귀찮고 복잡한 일은 AI와 함께", icon: "M2.5 13.5l7-7M8.5 5.5l2 2M11.5 1.5v3M10 3h3M13.5 7v2M12.5 8h2M4 2.5v2M3 3.5h2" },
 ];
 
-const SIZES = [
-  {
-    title: "작은 모임",
-    example: "리더 모임, 하루 행사",
-    uses: ["준비 업무"],
-  },
-  {
-    title: "중간 규모 행사",
-    example: "성경학교, 워크숍",
-    uses: ["준비 업무", "참가자 받기"],
-  },
-  {
-    title: "큰 행사",
-    example: "수련회, 비전트립",
-    uses: ["준비 업무", "참가자 받기", "일정 정리", "운영자 초대"],
-  },
-];
+const KINDS = ["수련회", "성경학교", "비전트립", "단기선교", "워크숍", "캠프", "체육대회", "리더 모임"];
 
 const STEPS = [
   { title: "행사 만들기", body: "행사 종류와 날짜만 정하면 시작할 수 있어요." },
   { title: "필요한 기능 고르기", body: "행사 크기에 맞춰 필요한 것만 골라 시작하고, 나머지는 필요해질 때 더해요." },
-  { title: "추천대로 준비하기", body: "추천받은 업무를 담당자와 나누고, 체크리스트로 빠진 일이 없는지 확인해요." },
+  { title: "추천대로 준비하기", body: "추천받은 할 일을 담당자와 나누고, 체크리스트로 빠진 일이 없는지 확인해요." },
   { title: "회고 남기기", body: "잘된 점과 아쉬운 점을 적어 두고 다음 행사 때 다시 꺼내 봐요." },
 ];
 
 const FAQ = [
   {
     q: "행사를 처음 맡았는데 쓸 수 있을까요?",
-    a: "네. 행사 종류와 기간에 맞는 준비 업무를 추천하고, 지금 해야 할 일부터 차례로 안내해요.",
+    a: "네. 행사 종류와 기간에 맞는 할 일을 추천하고, 지금 해야 할 일부터 차례로 안내해요.",
   },
   {
     q: "작은 모임에도 쓸 만한가요?",
-    a: "네. 작은 행사는 준비 업무만 써도 돼요. 다른 기능은 필요할 때 켜면 돼요.",
+    a: "네. 작은 행사는 할 일만 써도 돼요. 다른 기능은 필요할 때 켜면 돼요.",
   },
   { q: "참가자도 가입해야 하나요?", a: "아니요. 운영자가 공유한 신청 링크에서 카카오로 바로 신청할 수 있어요." },
   { q: "운영자 계정은 어떻게 만드나요?", a: "Google 계정으로 처음 로그인하면 SCENE 계정을 만들어 드려요." },
@@ -202,27 +186,20 @@ export function PublicHome() {
       </section>
 
       <section id="how" className="public-home__section" aria-labelledby="how-title">
-        <h2 id="how-title" className="public-home__section-title" data-reveal="title" aria-label="행사 규모만큼 필요한 기능만">
-          {words("행사 규모만큼 필요한 기능만")}
+        <h2 id="how-title" className="public-home__section-title" data-reveal="title" aria-label="어떤 행사든, SCENE 하나로">
+          {words("어떤 행사든, SCENE 하나로")}
         </h2>
         <p className="public-home__section-lead" data-reveal="lead">
           {sentenceLines("모든 기능을 다 쓰지 않아도 돼요. 행사에 필요한 것만 골라 시작하세요.")}
         </p>
-        <ul className="public-home__sizes">
-          {SIZES.map((size, index) => (
-            <li key={size.title} className="public-home__size" data-reveal="pop" style={order(index)}>
-              <h3 className="public-home__card-title">{size.title}</h3>
-              <p className="public-home__card-body">{size.example}</p>
-              <ul className="public-home__uses" aria-label={`${size.title}에서 쓰는 기능`}>
-                {size.uses.map((use, useIndex) => (
-                  <li key={use} className="public-home__tag" style={{ "--t": useIndex } as CSSProperties}>
-                    {use}
-                  </li>
-                ))}
-              </ul>
-            </li>
+        <p className="public-home__kinds" data-reveal="pop">
+          {KINDS.map((kind, index) => (
+            <span key={kind} className="public-home__kind">
+              {kind}
+              <span className="public-home__kind-mark" aria-hidden="true">{index < KINDS.length - 1 ? "·" : "…"}</span>
+            </span>
           ))}
-        </ul>
+        </p>
       </section>
 
       <section id="steps" className="public-home__section" aria-labelledby="steps-title">

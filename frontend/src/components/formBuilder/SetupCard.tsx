@@ -10,6 +10,7 @@ import {
   type SetupDay,
 } from "../../api/forms";
 import { Button } from "../Button";
+import { ChevronDownIcon } from "../Icon";
 import { sentenceLines } from "../sentenceLines";
 import {
   anyTransport,
@@ -19,15 +20,16 @@ import {
   asksRoles,
   asksTransport,
   initialSetup,
-  kindMode,
+  overflow,
+  partialMode,
   type SetupScope,
 } from "./setupStart";
 import { presetWording } from "./presetWording";
+import { dayTableQuestions, type TableQuestion } from "./dayTableQuestions";
 import { useWords } from "../eventWordsContext";
 import { cohortQuestion, josa, sayMeeting } from "../../api/eventWords";
 import { eventDays } from "../eventDays";
 
-const DAYS_MAX = 10;
 /** Most columns a day table has, as the server allows (#1320). */
 const COLUMNS_MAX = 6;
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -67,10 +69,6 @@ function dateLabel(days: readonly string[], index: number): string {
   const extra = days[index] ? 0 : index - (days.length - 1);
   const date = new Date(Date.parse(`${at}T00:00:00Z`) + extra * 86_400_000);
   return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${WEEKDAYS[date.getUTCDay()]})`;
-}
-
-function dayLabel(days: readonly string[], index: number): string {
-  return `${index + 1}일차 · ${dateLabel(days, index)}`;
 }
 
 /** The slots on the schedule in order, with whether each is a worship service. */
@@ -137,7 +135,7 @@ export function SetupCard({
   const m = (text: string) => sayMeeting(text, w.meeting);
   const eventDayList = startDate && endDate ? eventDays({ startDate, endDate, dates }) : [];
   const days = startDate && endDate ? (dates?.length ?? daysBetween(startDate, endDate)) : 0;
-  const usable = days >= 1 && days <= DAYS_MAX;
+  const usable = days >= 1;
   const wording = presetWording(eventType);
   const scope: SetupScope = { eventType, features };
   const [draft, setDraft] = useState<FormSetup>(() => initialSetup(saved, usable ? days : 0, scope));
@@ -161,6 +159,9 @@ export function SetupCard({
   // #1328: everyone in full without 식수 reads no cell, so the table stays out (values kept).
   const dayTableShown = asksDayTable(scope, draft);
   const units = unitWords(draft);
+  // Stays on the card after it is turned off, until that is saved.
+  const unitsSaved = saved !== null && (saved.middleGroup || saved.cell);
+  const tooMany = overflow(draft);
   const columns = setupColumns(draft);
   const [editing, setEditing] = useState<string | null>(null);
   const setColumns = (next: SetupColumn[]) => change({ ...draft, columns: byTime(next) });
@@ -170,11 +171,7 @@ export function SetupCard({
       <section className="registration-setup__panel" aria-labelledby="setup-card-title">
         <h3 id="setup-card-title">신청서 설정</h3>
         <p className="registration-setup__note">
-          {sentenceLines(
-            days > DAYS_MAX
-              ? `행사 기간이 ${DAYS_MAX}일을 넘으면 자동 설정을 쓸 수 없어요. 아래에서 질문을 직접 추가해 주세요.`
-              : "이 행사에는 날짜가 없어서 자동 설정을 쓸 수 없어요. 위에서 날짜를 넣거나 아래에서 질문을 직접 추가해 주세요.",
-          )}
+          {sentenceLines("이 행사에는 날짜가 없어서 자동 설정을 쓸 수 없어요. 위에서 날짜를 넣거나 아래에서 질문을 직접 추가해 주세요.")}
         </p>
       </section>
     );
@@ -240,7 +237,10 @@ export function SetupCard({
               )
             : null}
           {check("성별", draft.gender, (gender) => change({ ...draft, gender }))}
-          {check("소속", draft.middleGroup || draft.cell, (on) => change({ ...draft, middleGroup: on, cell: on && draft.cell }))}
+          {/* Where 또래 already asks 소속 (워크숍), a second 소속 would ask it twice (DEC-146). A form that has it on can turn it off. */}
+          {w.keys.cohort === "AFFILIATION" && !unitsSaved && !draft.middleGroup && !draft.cell
+            ? null
+            : check(w.keys.cohort === "AFFILIATION" ? "소속 단위" : "소속", draft.middleGroup || draft.cell, (on) => change({ ...draft, middleGroup: on, cell: on && draft.cell }))}
         </div>
         {draft.middleGroup ? (
           <UnitList
@@ -288,11 +288,12 @@ export function SetupCard({
                   change({
                     ...draft,
                     // #1328: turning it on takes the kind's way, unless applications fixed the mode.
+                    // #1336: a long event with more slots than a question lists asks the days.
                     attendance: {
                       ...draft.attendance,
                       partial,
-                      ...(partial && !modeFixed ? { mode: kindMode(scope) } : {}),
-                      ...(partial && !modeFixed && kindMode(scope) === "DAYS" ? { worshipOnly: false } : {}),
+                      ...(partial && !modeFixed ? { mode: partialMode(scope, draft) } : {}),
+                      ...(partial && !modeFixed && partialMode(scope, draft) === "DAYS" ? { worshipOnly: false } : {}),
                     },
                   }),
                 partialHint(draft.attendance.mode, m),
@@ -339,6 +340,7 @@ export function SetupCard({
                       onClick={() => setEditing((current) => (current === column.key ? null : column.key))}
                     >
                       {columnWord(column, w.meeting)}
+                      <ChevronDownIcon size={16} />
                     </button>
                   </th>
                 ))}
@@ -363,7 +365,9 @@ export function SetupCard({
             <tbody>
               {draft.schedule.map((day, index) => (
                 <tr key={index}>
-                  <th scope="row">{dayLabel(eventDayList, index)}</th>
+                  <th scope="row">
+                    <span>{index + 1}일차</span> <span>{dateLabel(eventDayList, index)}</span>
+                  </th>
                   {columns.map((column) => (
                     <td key={column.key}>
                       <input
@@ -403,6 +407,7 @@ export function SetupCard({
               onClose={() => setEditing(null)}
             />
           ) : null}
+          <TableAnswers questions={dayTableQuestions(draft, eventDayList, columns, w.meeting, wording)} />
         </fieldset>
       ) : null}
 
@@ -424,15 +429,23 @@ export function SetupCard({
               </span>
             ))}
           </div>
-          <VehicleTiming
-            setup={draft}
-            slots={slotKeys(eventDayList, draft.schedule, columns, w.meeting)}
-            fixed={modeFixed}
-            onChange={(partialByTime) => change({ ...draft, transport: { ...draft.transport, partialByTime } })}
-          />
+          {/* It sorts vehicles for partial attendees, so a kind that takes none has no use for it (DEC-146). */}
+          {attendanceShown ? (
+            <VehicleTiming
+              setup={draft}
+              slots={slotKeys(eventDayList, draft.schedule, columns, w.meeting)}
+              fixed={modeFixed}
+              onChange={(partialByTime) => change({ ...draft, transport: { ...draft.transport, partialByTime } })}
+            />
+          ) : null}
         </fieldset>
       ) : null}
 
+      {tooMany ? (
+        <p className="registration-setup__alert" role="alert">
+          {tooMany === "days" ? "부분 참석은 50일까지 받을 수 있어요." : "부분 참석으로 고를 칸은 50개까지예요."}
+        </p>
+      ) : null}
       {error ? (
         <p className="registration-setup__alert" role="alert">
           {sentenceLines(error)}
@@ -443,12 +456,52 @@ export function SetupCard({
         variant="primary"
         size={40}
         loading={pending}
-        disabled={Boolean(saved) && !touched && !stale}
+        disabled={(Boolean(saved) && !touched && !stale) || tooMany !== null}
         onClick={() => onSave(draft)}
       >
         {saved ? "설정 저장" : "질문 만들기"}
       </Button>
     </section>
+  );
+}
+
+/** Most days a preview question lists before the rest fold into a count. */
+const PREVIEW_DAYS = 4;
+
+/**
+ * What a participant sees because of the day table (#1331), under it, so checking a cell shows what it
+ * asks. Reuses the vehicle timing's sample box. Null `questions`: no one is asked.
+ */
+function TableAnswers({ questions }: { questions: TableQuestion[] | null }) {
+  return (
+    <div className="setup-card__sample setup-card__answers" aria-label="참가자 화면" aria-live="polite">
+      <p className="setup-card__sample-title">참가자 화면</p>
+      {questions === null ? (
+        <p>묻지 않아요</p>
+      ) : (
+        questions.map((question) => (
+          <div key={question.title} className="setup-card__answer">
+            <p>{question.title}</p>
+            {question.days.length === 0 ? <p className="setup-card__sample-more">체크한 칸이 없어요</p> : null}
+            {question.days.slice(0, PREVIEW_DAYS).map((day) => (
+              <div key={day.day ?? ""} className="setup-card__answer-day">
+                {day.day ? <span>{day.day}</span> : null}
+                <div className="setup-card__sample-chips">
+                  {day.items.map((item) => (
+                    <span key={item} className="setup-card__sample-chip">
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {question.days.length > PREVIEW_DAYS ? (
+              <p className="setup-card__sample-more">외 {question.days.length - PREVIEW_DAYS}일</p>
+            ) : null}
+          </div>
+        ))
+      )}
+    </div>
   );
 }
 

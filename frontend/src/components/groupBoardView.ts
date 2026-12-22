@@ -88,14 +88,16 @@ export type AskedFilters = { middleGroup: boolean; cell: boolean; newcomer: bool
 
 /**
  * Which 소속 filters the board shows. A 수련회 and an event without a type keep all three; any other kind shows
- * only what its form asks (the form setup's 중그룹·셀; 새가족 comes from either). Without a setup it keeps all three.
+ * only what its form asks (the form setup's 중그룹·셀; 새가족 comes from either), and none before the form has a
+ * setup (full audit 12/22, 12).
  */
 export function askedFilters(
   type: EventType | null | undefined,
   setup: Pick<FormSetup, "middleGroup" | "cell" | "middleGroupWord" | "cellWord" | "newcomerOption"> | null | undefined,
 ): AskedFilters {
   const words = unitWords(setup);
-  if (!type || type === "RETREAT" || !setup) return { middleGroup: true, cell: true, newcomer: true, words };
+  if (!type || type === "RETREAT") return { middleGroup: true, cell: true, newcomer: true, words };
+  if (!setup) return { middleGroup: false, cell: false, newcomer: false, words };
   return {
     middleGroup: setup.middleGroup,
     cell: setup.cell,

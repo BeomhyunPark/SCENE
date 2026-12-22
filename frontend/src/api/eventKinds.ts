@@ -71,6 +71,8 @@ export type EventKind = {
   place: PlaceWording;
   /** 질문 묶음 shown first for this kind (DEC-129). */
   bundles: readonly BundleKey[];
+  /** 질문 묶음 a new form already has (DEC-146): children cannot apply without their 보호자. */
+  startBundles: readonly BundleKey[];
   /** Names offered in 팀 추가 (#1273). */
   teams: readonly string[];
   /** The 귀가 desk asks 데려간 사람 (DEC-133). */
@@ -86,6 +88,11 @@ export type EventKind = {
    * 행사 정보 after that. 수련회 and an event without a kind keep 또래·집회·조.
    */
   words: EventWordKeys;
+  /**
+   * A trip abroad (#1343): 만들기 asks its time zone, and 차량 is called 차량·항공편, as its board and
+   * the participant card say, because 항공편 live there (DEC-134).
+   */
+  abroad: boolean;
 };
 
 const COMMON_TEAMS = ["찬양팀", "방송팀", "진행팀", "식사팀", "차량팀", "기도팀"];
@@ -99,20 +106,24 @@ const KINDS: Record<EventType, EventKind> = {
     form: RETREAT_FORM,
     place: "RETREAT",
     bundles: [],
+    startBundles: [],
     teams: COMMON_TEAMS,
     pickup: false,
     stay: "LODGING",
     words: DEFAULT_WORD_KEYS,
+    abroad: false,
   },
   CAMP: {
     features: ["groups", "rooms", "meals", "checkin", "fees"],
     form: { gender: true, partial: true, attendance: "RANGE", lodging: "WITH_ROOMS", transport: "BUS_WITH_RIDES", days: "STAY", roles: true, newcomer: false },
     place: "CAMP",
     bundles: ["GUARDIAN", "CHILD"],
+    startBundles: ["GUARDIAN", "CHILD"],
     teams: ["진행팀", "찬양팀", "방송팀", "식사팀", "안전팀", "차량팀"],
     pickup: true,
     stay: "LODGING",
     words: { cohort: "GRADE", meeting: "MEETING", group: "GROUP" },
+    abroad: false,
   },
   BIBLE_SCHOOL: {
     features: ["groups", "meals", "checkin"],
@@ -134,60 +145,73 @@ const KINDS: Record<EventType, EventKind> = {
     },
     place: "NEUTRAL",
     bundles: ["GUARDIAN", "CHILD"],
+    startBundles: ["GUARDIAN", "CHILD"],
     teams: ["교사팀", "찬양팀", "간식팀", "안전팀", "진행팀", "차량팀"],
     pickup: true,
     stay: "DAY",
     words: { cohort: "AGE", meeting: "WORSHIP", group: "CLASS" },
+    abroad: false,
   },
   VISION_TRIP: {
     features: ["groups", "rooms", "rides", "wrapup", "fees"],
     form: { gender: true, partial: false, attendance: "NONE", lodging: "WITH_ROOMS", transport: "NEVER", days: "FULL", roles: false },
     place: "NEUTRAL",
     bundles: ["OVERSEAS"],
+    startBundles: [],
     teams: TRIP_TEAMS,
     pickup: false,
     stay: "LODGING",
     words: { cohort: "COHORT", meeting: "MEETING", group: "TEAM" },
+    abroad: true,
   },
   SHORT_TERM_MISSION: {
-    features: ["groups", "rooms", "wrapup", "fees"],
+    // 항공편 is in 차량 (DEC-134): a mission flies, so it is suggested here as on a 비전트립.
+    features: ["groups", "rooms", "rides", "wrapup", "fees"],
     form: { gender: true, partial: false, attendance: "NONE", lodging: "WITH_ROOMS", transport: "NEVER", days: "FULL", roles: false },
     place: "NEUTRAL",
     bundles: ["OVERSEAS"],
+    startBundles: [],
     teams: TRIP_TEAMS,
     pickup: false,
     stay: "LODGING",
     words: { cohort: "COHORT", meeting: "MEETING", group: "TEAM" },
+    abroad: true,
   },
   OUTREACH: {
     features: ["groups", "rides", "checkin"],
     form: { gender: true, partial: false, attendance: "NONE", lodging: "WITH_ROOMS", transport: "WITH_RIDES", days: "DAYTIME", roles: false },
     place: "NEUTRAL",
     bundles: [],
+    startBundles: [],
     teams: ["전도팀", "찬양팀", "안내팀", "미디어팀", "기도팀", "간식팀"],
     pickup: false,
     stay: "PLACE",
     words: { cohort: "COHORT", meeting: "MEETING", group: "TEAM" },
+    abroad: false,
   },
   WORKSHOP: {
     features: ["checkin", "wrapup", "fees"],
     form: { gender: false, partial: true, attendance: "DAYS", lodging: "WITH_ROOMS", transport: "NEVER", days: "DAYTIME", roles: false },
     place: "NEUTRAL",
     bundles: [],
+    startBundles: [],
     teams: ["진행팀", "접수팀", "안내팀", "방송팀", "식사팀", "기도팀"],
     pickup: false,
     stay: "PLACE",
     words: { cohort: "AFFILIATION", meeting: "SESSION", group: "GROUP" },
+    abroad: false,
   },
   OTHER: {
     features: [],
     form: { gender: false, partial: false, attendance: "DAYS", lodging: "WITH_ROOMS", transport: "WITH_RIDES", days: "DAYTIME", roles: false },
     place: "NEUTRAL",
     bundles: [],
+    startBundles: [],
     teams: COMMON_TEAMS,
     pickup: false,
     stay: "PLACE",
     words: DEFAULT_WORD_KEYS,
+    abroad: false,
   },
 };
 
@@ -197,12 +221,19 @@ const LEGACY: EventKind = {
   form: RETREAT_FORM,
   place: "RETREAT",
   bundles: [],
+  startBundles: [],
   teams: COMMON_TEAMS,
   pickup: false,
   stay: "PLACE",
   words: DEFAULT_WORD_KEYS,
+  abroad: false,
 };
 
 export function eventKind(type: EventType | null | undefined): EventKind {
   return type ? KINDS[type] : LEGACY;
+}
+
+/** What the 차량 feature is called in this kind of event (#1343). */
+export function ridesName(type: EventType | null | undefined): "차량" | "차량·항공편" {
+  return eventKind(type).abroad ? "차량·항공편" : "차량";
 }

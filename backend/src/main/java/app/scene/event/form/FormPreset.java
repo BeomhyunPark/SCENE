@@ -163,6 +163,21 @@ public final class FormPreset {
   }
 
   /**
+   * True when every generated question holds at most {@link FieldRules#OPTIONS_MAX} options
+   * (#1336). The day table has no day limit of its own: its slots, days and worship days become
+   * options only where a question lists them.
+   */
+  public static boolean optionsFit(List<Question> questions) {
+    for (Question question : questions) {
+      JsonNode options = question.config().get("options");
+      if (options != null && options.size() > FieldRules.OPTIONS_MAX) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
    * The questions for an event's days (#1324): on days apart, day {@code n} is the {@code n}th date
    * and no night is offered before a gap.
    */
@@ -171,6 +186,17 @@ public final class FormPreset {
       EventDays period,
       PresetWording wording,
       String meeting,
+      Function<String, UUID> ids) {
+    return generate(setup, period, wording, meeting, ConsentWording.RETREAT, ids);
+  }
+
+  /** As above, with what the 개인정보 동의 question says the answers are for (DEC-146). */
+  public static List<Question> generate(
+      FormSetup setup,
+      EventDays period,
+      PresetWording wording,
+      String meeting,
+      String consentUse,
       Function<String, UUID> ids) {
     List<Question> out = new ArrayList<>();
     LocalDate start = period.start();
@@ -384,13 +410,7 @@ public final class FormPreset {
     consent.putNull("noLabel");
     out.add(
         new Question(
-            "CONSENT",
-            "개인정보 수집·이용에 동의해요",
-            "적은 정보는 신청 접수와 행사 운영(조 배정, 숙박·식사·이동 준비, 현장 확인)에만 써요.",
-            AnswerType.YES_NO,
-            true,
-            consent,
-            null));
+            "CONSENT", "개인정보 수집·이용에 동의해요", consentUse, AnswerType.YES_NO, true, consent, null));
     return out;
   }
 
@@ -742,9 +762,13 @@ public final class FormPreset {
     return out;
   }
 
-  /** Example: {@code 첫째 밤 (1월 22일 (금))}. {@code date} is the evening of that night. */
+  /**
+   * Example: {@code 첫째 밤 (1월 22일 (금))}, and from the tenth night {@code 10번째 밤} (#1336). {@code
+   * date} is the evening of that night.
+   */
   public static String nightLabel(int night, LocalDate date) {
-    return ORDINALS[night - 1] + " 밤 (" + dayLabel(date) + ")";
+    String ordinal = night <= ORDINALS.length ? ORDINALS[night - 1] : night + "번째";
+    return ordinal + " 밤 (" + dayLabel(date) + ")";
   }
 
   /** Example: {@code 1월 22일 (금)}. */

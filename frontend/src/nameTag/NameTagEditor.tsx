@@ -7,6 +7,8 @@ import { SegmentedControl } from "../components/SegmentedControl";
 import { Select } from "../components/Select";
 import { NameTagCard } from "./NameTagCard";
 import { ImageTooLarge, readImage } from "./imageFile";
+import { josa, type EventWords } from "../api/eventWords";
+import { useWords } from "../components/eventWordsContext";
 import { snapMove, snapResize, type Guides } from "./snap";
 import {
   CARD_MAX,
@@ -75,6 +77,7 @@ export function NameTagEditor({
   preview?: ReactNode;
 }) {
   const { template } = history;
+  const words = useWords();
   const [chosenId, setSelectedId] = useState<string | null>(null);
   const [guides, setGuides] = useState<Guides>({ x: [], y: [] });
   const [notice, setNotice] = useState<string | null>(null);
@@ -273,7 +276,7 @@ export function NameTagEditor({
           <RowMenu
             label="참가자 정보"
             trigger={{ className: "nte-tile scene-press scene-press--quiet", content: <TileFace icon={<PersonIcon />} label="참가자 정보" /> }}
-            items={VARIABLES.map((name) => ({ label: VARIABLE_LABEL[name], onSelect: () => addText(`{${name}}`, name === "이름" ? nameBox(template.card) : {}) }))}
+            items={VARIABLES.map((name) => ({ label: variableLabel(name, words), onSelect: () => addText(`{${name}}`, name === "이름" ? nameBox(template.card) : {}) }))}
           />
           <Tile icon={<BackgroundIcon />} label="배경" onClick={() => pickImage("background")} />
           <Tile icon={<ImageIcon />} label="이미지" onClick={() => pickImage("logo")} />
@@ -358,16 +361,13 @@ export function NameTagEditor({
   );
 }
 
-/** What the 참가자 정보 menu calls each value (the text it puts in is still `{이름}` and the like). */
-const VARIABLE_LABEL: Record<(typeof VARIABLES)[number], string> = {
-  이름: "이름",
-  조: "조",
-  역할: "역할",
-  "조 역할": "조와 역할",
-  또래: "또래",
-  "행사 이름": "행사 이름",
-  "조직 이름": "조직 이름",
-};
+/** What the 참가자 정보 menu calls each value, in the event's words; the text it puts in is still `{조}` and the like. */
+function variableLabel(name: (typeof VARIABLES)[number], words: Pick<EventWords, "group" | "cohort">): string {
+  if (name === "조") return words.group;
+  if (name === "조 역할") return `${josa(words.group, "와")} 역할`;
+  if (name === "또래") return words.cohort;
+  return name;
+}
 
 function TileFace({ icon, label }: { icon: ReactNode; label: string }) {
   return (

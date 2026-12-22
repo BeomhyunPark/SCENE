@@ -361,8 +361,8 @@ function BlockNotice({
         ? "마지막 대표 관리자예요"
         : reason === "RESPONSIBILITY"
           ? openCount >= 4
-            ? "맡은 업무가 4건 이상이에요"
-            : "맡은 업무가 남아 있어요"
+            ? "맡은 할 일이 4건 이상이에요"
+            : "맡은 할 일이 남아 있어요"
           : "지금은 나갈 수 없어요";
   const body =
     reason === "HANDOVER_NOT_ACCEPTED"
@@ -370,7 +370,7 @@ function BlockNotice({
       : reason === "LAST_OWNER"
         ? "다른 대표 관리자가 있어야 이 조직에서 나갈 수 있어요."
         : reason === "RESPONSIBILITY"
-          ? "업무를 마치기 전에는 나갈 수 없어요."
+          ? "할 일을 마치기 전에는 나갈 수 없어요."
           : "잠시 후 다시 시도해 주세요.";
   return (
     <>
@@ -411,7 +411,7 @@ function EventChoices({
           <li key={event.eventId} className="space-leave__event">
             <p className="space-leave__name">{name}</p>
             {mustStay ? (
-              <p className="space-leave__note">{`맡은 업무 ${event.openTasks}건이 있어 계속 봐야 해요.`}</p>
+              <p className="space-leave__note">{`맡은 할 일 ${event.openTasks}건이 있어 계속 봐야 해요.`}</p>
             ) : (
               <p className="space-leave__note">
                 {staying ? "이 행사만 계속 볼 수 있어요." : "이 행사에서도 나가요."}

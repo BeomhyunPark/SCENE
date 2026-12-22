@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
+import { eventKind, ridesName } from "../api/eventKinds";
 import { getMyPermissions } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
@@ -72,7 +73,8 @@ import "./EventRides.css";
 import { sentenceLines } from "./sentenceLines";
 import { FilterSelect, Grip, PageHead } from "./BoardParts";
 import { blockedReason, commonFailure, count, poolTitle, publicationHint, type BoardWords, type Notice } from "./boardText";
-import { useSay } from "./eventWordsContext";
+import { useSay, useWords } from "./eventWordsContext";
+import { nameSearchExample } from "../api/eventWords";
 
 type Publishing = { unassigned: number | null; stale: boolean; notify: boolean };
 
@@ -101,12 +103,11 @@ function openingLane(board: RideBoard | undefined): RideLane {
   return LANE_ORDER.find((item) => board.lanes.some((used) => sameLane(used, item) && used.rideCount > 0)) ?? DEFAULT_LANE;
 }
 
-/** Event types that fly (DEC-003: wording and suggestions only; the server does not look at the type). */
-const FLIGHT_TYPES = new Set(["VISION_TRIP", "SHORT_TERM_MISSION"]);
-
 function RidesBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
   const eventId = event.eventId;
-  const flightTrip = event.eventType !== null && FLIGHT_TYPES.has(event.eventType);
+  // A trip abroad (#1343): the kind names the feature 차량·항공편 and the board starts with flights in view.
+  const title = ridesName(event.eventType);
+  const flightTrip = eventKind(event.eventType).abroad;
   // `null` until chosen: a trip with flights only opens on its first lane with a ride instead of an empty 갈 때 차량.
   const [chosenLane, setLane] = useState<RideLane | null>(null);
   const opening = useQuery({
@@ -137,7 +138,7 @@ function RidesBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const context = eventContext(event);
 
   return (
-    <OperatorShell title="차량" spaceName={spaceName} eventName={event.name} eventHref={`/events/${eventId}`} framed>
+    <OperatorShell title={title} spaceName={spaceName} eventName={event.name} eventHref={`/events/${eventId}`} framed>
       <div className="event-groups event-rooms event-rides">
         {board.data ? (
           <Board
@@ -484,12 +485,12 @@ function Board({
             {editable ? (
               <LeadingIconButton
                 icon={<PlusIcon />}
-                aria-label={flightTrip ? "항공편·차량 추가" : "차량 추가"}
+                aria-label={flightTrip ? "차량·항공편 추가" : "차량 추가"}
                 disabled={busy}
                 aria-expanded={adding}
                 onClick={() => setAdding((open) => !open)}
               >
-                {flightTrip ? "항공편·차량 추가" : "차량 추가"}
+                {flightTrip ? "차량·항공편 추가" : "차량 추가"}
               </LeadingIconButton>
             ) : null}
           </div>
@@ -497,7 +498,7 @@ function Board({
         {editable && adding ? (
           <RideForm
             idPrefix="ride-new"
-            label={flightTrip ? "항공편·차량 추가" : "차량 추가"}
+            label={flightTrip ? "차량·항공편 추가" : "차량 추가"}
             initial={null}
             lane={addLane}
             choose={flightTrip}
@@ -510,7 +511,7 @@ function Board({
           />
         ) : null}
         {board.rides.length === 0 ? (
-          editable && !adding ? <p className="event-groups__muted">{flightTrip ? "+ 항공편·차량 추가로 만들어 주세요." : "+ 차량 추가로 차량을 만들어 주세요."}</p> : null
+          editable && !adding ? <p className="event-groups__muted">{flightTrip ? "+ 차량·항공편 추가로 만들어 주세요." : "+ 차량 추가로 차량을 만들어 주세요."}</p> : null
         ) : (
           <ol className="event-rooms__grid">
             {board.rides.map((ride, index) => (
@@ -1204,6 +1205,7 @@ function PublishDialog({
 
 function Filters({ filters, board, flight, onChange }: { filters: RideFilters; board: RideBoard; flight: boolean; onChange: (filters: RideFilters) => void }) {
   const t = useSay();
+  const words = useWords();
   const set = (patch: Partial<RideFilters>) => onChange({ ...filters, ...patch });
   const active =
     filters.q !== "" || (!flight && filters.transport !== EMPTY_RIDE_FILTERS.transport) || filters.group !== ANY || filters.assignment !== "unassigned";
@@ -1211,7 +1213,7 @@ function Filters({ filters, board, flight, onChange }: { filters: RideFilters; b
     <div className="event-groups__filters" role="group" aria-label="참가자 거르기">
       <label className="event-groups__field event-groups__field--search">
         <span className="event-groups__field-label">이름 검색</span>
-        <input className="event-groups__input" type="search" value={filters.q} placeholder="예: 김하늘, 94" autoComplete="off" onChange={(change) => set({ q: change.target.value })} />
+        <input className="event-groups__input" type="search" value={filters.q} placeholder={nameSearchExample(words)} autoComplete="off" onChange={(change) => set({ q: change.target.value })} />
       </label>
       <FilterSelect
         label="배정 상태"

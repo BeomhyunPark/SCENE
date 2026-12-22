@@ -76,7 +76,7 @@ export function useGroupMoves({
         text:
           toGroupId === null
             ? `${movers.length}명을 미배정으로 뺐어요.`
-            : `${movers.length}명을 ${withJosa(toName, "으로/로")} 보냈어요.${result.alreadyApplied > 0 ? ` ${result.alreadyApplied}명은 이미 그 조에 있었어요.` : ""}`,
+            : `${movers.length}명을 ${withJosa(toName, "으로/로")} 보냈어요.${result.alreadyApplied > 0 ? t` ${result.alreadyApplied}명은 이미 그 조에 있었어요.` : ""}`,
       });
     } catch (error) {
       const conflicts = assignmentConflicts(error);

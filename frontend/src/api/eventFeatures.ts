@@ -73,7 +73,7 @@ export const FEATURE_LABEL: Record<EventFeature, string> = {
   meals: "식수 현황",
   rides: "차량",
   checkin: "현장 운영",
-  tasks: "준비 업무",
+  tasks: "할 일",
   wrapup: "설문·회고",
   fees: "회비",
   teams: "팀",

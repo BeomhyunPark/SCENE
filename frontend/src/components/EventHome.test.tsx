@@ -73,26 +73,26 @@ describe("event home dashboard", () => {
       `/events/${EVENT}/participants`,
     );
     expect(within(stats).getByRole("link", { name: "신청 집계" })).toHaveAttribute("href", `/events/${EVENT}/participants/summary`);
-    expect(within(stats).getByRole("link", { name: /^준비 업무/ })).toHaveAttribute("href", `/events/${EVENT}/tasks`);
+    expect(within(stats).getByRole("link", { name: /^할 일/ })).toHaveAttribute("href", `/events/${EVENT}/tasks`);
     expect(within(stats).getByRole("link", { name: /^일정/ })).toHaveAttribute("href", `/events/${EVENT}/schedule`);
     expect(within(stats).getByRole("link", { name: /^변경 요청/ })).toHaveAttribute("href", `/events/${EVENT}/notifications`);
     // The mock seeds one open task (안내문 출력); it opens its own detail.
-    const now = screen.getByRole("region", { name: "준비 업무" });
-    expect(await within(now).findByRole("link", { name: /안내문 출력.*담당 미정.*할 일/ }, WAIT)).toHaveAttribute(
+    const now = screen.getByRole("region", { name: "할 일" });
+    expect(await within(now).findByRole("link", { name: /안내문 출력.*담당 미정.*시작 전/ }, WAIT)).toHaveAttribute(
       "href",
       expect.stringMatching(new RegExp(`^/events/${EVENT}/tasks/`)),
     );
     // 일정이 하나도 없으면 요약 칸의 "아직 일정이 없어요"만 두고 다가오는 일정 칸은 두지 않는다.
     expect(await within(stats).findByText("아직 일정이 없어요", {}, WAIT)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("heading", { name: "다가오는 일정" })).not.toBeInTheDocument(), WAIT);
-    expect(screen.queryByText("필요한 업무부터 시작해 보세요.")).not.toBeInTheDocument();
+    expect(screen.queryByText("필요한 할 일부터 시작해 보세요.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "다른 기능 시작" })).not.toBeInTheDocument();
 
     // No second set of fixed shortcut cards: each area is reached once, from the strip (#485). The 바로가기
     // row (#1118) holds only what this operator picked, so it starts with no links.
     expect(within(screen.getByRole("navigation", { name: "바로가기" })).queryByRole("link")).not.toBeInTheDocument();
     // The sidebar always has 준비 업무 too (#517), so count inside the page body.
-    expect(within(screen.getByRole("main")).getAllByRole("link", { name: /^준비 업무/ })).toHaveLength(1);
+    expect(within(screen.getByRole("main")).getAllByRole("link", { name: /^할 일/ })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "모두 보기" })).toHaveAttribute("href", `/events/${EVENT}/notices`);
   });
 
@@ -101,7 +101,7 @@ describe("event home dashboard", () => {
     expect(screen.queryByRole("link", { name: "회고" })).not.toBeInTheDocument();
   });
 
-  it("drops 준비 업무 and 다가오는 일정 on an ended event and leads to 회고 from 지금 할 일", async () => {
+  it("drops 할 일 and 다가오는 일정 on an ended event and leads to 회고 from 지금 할 일", async () => {
     await openHome("ENDED");
     // The 회고 way in is one 지금 할 일 line now, not a second band saying the same (#1077).
     const next = await screen.findByRole("region", { name: "지금 할 일" }, WAIT);
@@ -110,7 +110,7 @@ describe("event home dashboard", () => {
     expect(screen.getByRole("heading", { name: "종료한 행사예요" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "회고" })).toHaveLength(1);
     expect(screen.queryByText("회고를 남길 수 있어요.")).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "준비 업무" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "할 일" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "다가오는 일정" })).not.toBeInTheDocument();
   });
 

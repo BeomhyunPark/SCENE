@@ -53,7 +53,7 @@ describe("event home shortcuts", () => {
 
     fireEvent.click(within(row).getByRole("button", { name: "편집" }));
     const dialog = await screen.findByRole("dialog", { name: "바로가기" });
-    for (const name of ["알림", "준비 업무", "참가 현황", "명찰"]) fireEvent.click(within(dialog).getByRole("checkbox", { name }));
+    for (const name of ["알림", "할 일", "참가 현황", "명찰"]) fireEvent.click(within(dialog).getByRole("checkbox", { name }));
     expect(within(dialog).getByRole("checkbox", { name: "숙소" })).toBeDisabled();
     expect(within(dialog).getByRole("checkbox", { name: "공지" })).toBeEnabled();
   });

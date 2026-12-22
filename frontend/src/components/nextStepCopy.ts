@@ -8,7 +8,7 @@ import type { NextStepAction } from "../api/nextSteps";
  * START_EVENT has no path: its button is 행사 운영 시작 itself (EventStartButton).
  */
 export type NextStepCopy = {
-  text: (count: number | null, context: { today: string; startDate: string | null }) => string;
+  text: (count: number | null, context: { today: string; startDate: string | null; place: string | null }) => string;
   button: string;
   /** Under /events/{id}; null for START_EVENT. */
   path: string | null;
@@ -25,15 +25,21 @@ export const NEXT_STEP_COPY: Record<NextStepAction, NextStepCopy> = {
     path: null,
   },
   END_EVENT: { text: () => "행사 기간이 끝났어요", button: "행사 종료", path: "end" },
-  EVENT_INFO: { text: () => "행사 날짜와 장소를 정하세요", button: "행사 설정", path: "settings" },
+  EVENT_INFO: {
+    // Says only what is missing.
+    text: (_, { startDate, place }) =>
+      startDate && !place ? "행사 장소를 정하세요" : !startDate && place ? "행사 날짜를 정하세요" : "행사 날짜와 장소를 정하세요",
+    button: "행사 설정",
+    path: "settings",
+  },
   TASKS_OVERDUE: {
-    text: (count) => (count === null ? "마감이 지난 업무가 있어요" : `마감이 지난 업무가 ${count}개 있어요`),
-    button: "준비 업무",
+    text: (count) => (count === null ? "마감이 지난 할 일이 있어요" : `마감이 지난 할 일이 ${count}개 있어요`),
+    button: "할 일",
     path: "tasks",
   },
   TASKS_DUE: {
-    text: (count) => (count === null ? "곧 마감인 업무가 있어요" : `곧 마감인 업무가 ${count}개 있어요`),
-    button: "준비 업무",
+    text: (count) => (count === null ? "곧 마감인 할 일이 있어요" : `곧 마감인 할 일이 ${count}개 있어요`),
+    button: "할 일",
     path: "tasks",
   },
   SET_UP_FORM: { text: () => "신청서를 만들어 신청을 받으세요", button: "신청서 설정", path: "participants/setup" },
@@ -105,7 +111,7 @@ export const START_BUTTON: Record<EventFeature, string> = {
   rides: "차량 배정 시작",
   meals: "식수 현황 시작",
   checkin: "체크인 시작",
-  tasks: "준비 업무 시작",
+  tasks: "할 일 시작",
   wrapup: "설문·회고 시작",
   fees: "회비 시작",
   teams: "팀 시작",

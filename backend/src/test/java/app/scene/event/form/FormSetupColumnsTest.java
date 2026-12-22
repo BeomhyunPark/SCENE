@@ -44,6 +44,21 @@ class FormSetupColumnsTest {
   }
 
   @Test
+  void theUsualWorshipColumnTakesTheEventWordWithoutAMealsLabel() {
+    ObjectNode stored = parse(body(usualDay(), usualDay()), 2).toJson(FRIDAY, FRIDAY.plusDays(1));
+    // Full audit 12/22, 5: a 성경학교 calls it 예배, and a form without MEALS has no label to read.
+    assertThat(MealSlots.days(stored, id -> null, "예배").getFirst().slots().getLast().label())
+        .isEqualTo("예배");
+    assertThat(
+            MealSlots.days(stored, id -> "opt_d1_worship".equals(id) ? "저녁 집회" : null, "예배")
+                .getFirst()
+                .slots()
+                .getLast()
+                .label())
+        .isEqualTo("저녁 집회");
+  }
+
+  @Test
   void columnsAreSortedByTimeAndGiveTheSlotsTheirNamesAndKinds() {
     ObjectNode body = body("{\"lunch\":true,\"csnack1\":true,\"cam1\":true}", "{\"cam1\":true}");
     body.set("columns", JSON.readTree(COLUMNS));
@@ -52,7 +67,7 @@ class FormSetupColumnsTest {
         .containsExactly("cam1", "lunch", "csnack1");
 
     ObjectNode stored = setup.toJson(FRIDAY, FRIDAY.plusDays(1));
-    List<MealSlots.Day> days = MealSlots.days(stored, id -> null);
+    List<MealSlots.Day> days = MealSlots.days(stored, id -> null, "집회");
     assertThat(days.getFirst().slots())
         .extracting(MealSlots.Slot::optionId, MealSlots.Slot::meal, MealSlots.Slot::label)
         .containsExactly(

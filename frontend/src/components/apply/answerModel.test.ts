@@ -155,3 +155,18 @@ describe("toRawAnswers (#427)", () => {
     ]);
   });
 });
+
+describe("an option that ends the form (#1341)", () => {
+  const coming = field("coming", "SINGLE_CHOICE", {
+    options: [option("yes"), { ...option("no"), end: true }],
+  });
+  const room = field("room", "SHORT_TEXT", {}, { required: true });
+  const phone = field("phone", "SHORT_TEXT", {}, { kind: "SYSTEM", systemKey: "PHONE" });
+  const consent = field("consent", "YES_NO", { style: "CONSENT" }, { required: true });
+  const form = [coming, room, phone, consent];
+
+  it("skips later questions but keeps the basic ones and consents", () => {
+    expect(visibleFields(form, { coming: { optionId: "yes" } }).map((item) => item.fieldId)).toEqual(["coming", "room", "phone", "consent"]);
+    expect(visibleFields(form, { coming: { optionId: "no" } }).map((item) => item.fieldId)).toEqual(["coming", "phone", "consent"]);
+  });
+});

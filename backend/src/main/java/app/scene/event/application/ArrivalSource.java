@@ -9,6 +9,7 @@ import app.scene.event.form.FormFieldRow;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
 import app.scene.event.form.MealSlots;
+import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.schedule.ScheduleSlotTimes;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -30,6 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 class ArrivalSource {
 
   private final FormRepository forms;
+  private final EventRepository events;
   private final ApplicationRepository applications;
   private final ApplicationTableMapper tables;
   private final ScheduleSlotTimes slotTimes;
@@ -39,6 +41,7 @@ class ArrivalSource {
 
   ArrivalSource(
       FormRepository forms,
+      EventRepository events,
       ApplicationRepository applications,
       ApplicationTableMapper tables,
       ScheduleSlotTimes slotTimes,
@@ -46,6 +49,7 @@ class ArrivalSource {
       CheckInToday today,
       JsonMapper json) {
     this.forms = forms;
+    this.events = events;
     this.applications = applications;
     this.tables = tables;
     this.slotTimes = slotTimes;
@@ -76,7 +80,12 @@ class ArrivalSource {
     FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
     List<FormFieldRow> fields =
         form == null ? List.of() : forms.findFields(spaceId, eventId, form.id());
-    AttendedSlots attended = AttendedSlots.of(form == null ? null : form.setup(), fields, json);
+    AttendedSlots attended =
+        AttendedSlots.of(
+            form == null ? null : form.setup(),
+            fields,
+            events.findWords(spaceId, eventId).meeting().word,
+            json);
 
     // 날마다 (#1305): a daily event counts today's arrivals and departures only.
     Instant since = today.since(spaceId, eventId);
