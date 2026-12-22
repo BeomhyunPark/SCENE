@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
 import { createQueryClient } from "../api/queryClient";
 import { createEvent } from "../api/events";
+import { turnOnFeature } from "../api/eventFeatures";
 import { addField, createForm, getForm, listForms, putSetup, setAccepting } from "../api/forms";
 import { initialSetup } from "./formBuilder/setupStart";
 import { markSubmitted, setAccepting as storeSetAccepting, setStoredPeriod } from "../mocks/formStore";
@@ -398,6 +399,9 @@ describe("event registration setup", () => {
     expect(screen.queryByRole("radio", { name: /칸마다 고르기/ })).not.toBeInTheDocument();
     fireEvent.click(partial);
     expect(screen.queryByText(/도착 칸과 출발 칸을 이어서 물어요/)).not.toBeInTheDocument();
+    // #1328: everyone in full without 식수 needs no day table.
+    expect(screen.queryByRole("button", { name: "일차별 식사·집회 설명" })).not.toBeInTheDocument();
+    fireEvent.click(partial);
     // 새가족 only comes up once a middle group or cell is asked.
     expect(screen.queryByText(/새가족/)).not.toBeInTheDocument();
 
@@ -699,8 +703,9 @@ describe("event registration setup", () => {
     renderSetup(school.eventId);
     fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
 
-    // 성경학교: 소속 is called 반.
-    fireEvent.click(await screen.findByRole("checkbox", { name: "소속" }));
+    // 성경학교: 소속 is called 반. 부분 참석 brings the day table (#1328).
+    fireEvent.click(await screen.findByRole("checkbox", { name: /부분 참석 받기/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "소속" }));
     expect(screen.getByRole("textbox", { name: "단위 이름" })).toHaveValue("반");
     fireEvent.click(screen.getByRole("radio", { name: "목록에서 고르기" }));
     fireEvent.change(screen.getByRole("textbox", { name: /반 목록/ }), { target: { value: "사랑반\n기쁨반" } });
@@ -723,7 +728,6 @@ describe("event registration setup", () => {
     fireEvent.click(screen.getByRole("button", { name: "칸 빼기" }));
     expect(screen.queryByRole("checkbox", { name: "1일차 집회" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: /부분 참석 받기/ }));
     fireEvent.click(screen.getByRole("button", { name: "질문 만들기" }));
     const list = await questionList();
     expect(await list.findByText("반")).toBeInTheDocument();
@@ -766,12 +770,14 @@ describe("event registration setup", () => {
     expect(partial).not.toBeChecked();
     expect(screen.queryByText("통근자 숙박 제외 받기")).not.toBeInTheDocument();
     expect(screen.queryByText("운영하는 이동 수단")).not.toBeInTheDocument();
+    // #1328: everyone in full without 식수 needs no day table; 부분 참석 brings it.
+    expect(screen.queryByRole("checkbox", { name: "1일차 점심" })).not.toBeInTheDocument();
+    fireEvent.click(partial);
     // A day of 성경학교 has 예배 and 점심 only (#1320).
     expect(screen.getByRole("checkbox", { name: "1일차 점심" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "1일차 집회" })).toBeChecked();
     expect(screen.queryByRole("checkbox", { name: "1일차 저녁" })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: "1일차 아침" })).not.toBeInTheDocument();
-    fireEvent.click(partial);
     expect(screen.getByText(/참석하는 날짜만 물어요/)).toBeInTheDocument();
     expect(screen.queryByText(/수련회장/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "질문 만들기" }));
@@ -825,6 +831,23 @@ describe("event registration setup", () => {
     const list = await questionList();
     expect(await list.findByText("개인정보 수집·이용에 동의해요")).toBeInTheDocument();
     expect(list.queryByText("참석 방식")).not.toBeInTheDocument();
+    // Everyone in full without 식수: no day table either.
+    expect(screen.queryByText("일차별 식사·집회")).not.toBeInTheDocument();
+  });
+
+  it("shows the day table on a trip once 식수 is on (#1328)", async () => {
+    await login({ userId: localUsers[0].userId });
+    const trip = await createEvent(localSpace.spaceId, {
+      name: "식수 아웃리치",
+      startDate: "2027-07-22",
+      endDate: "2027-07-23",
+      eventType: "OUTREACH",
+    });
+    await turnOnFeature(trip.eventId, "meals");
+    renderSetup(trip.eventId);
+    fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
+    expect(await screen.findByRole("checkbox", { name: "1일차 점심" })).toBeChecked();
+    expect(screen.queryByRole("checkbox", { name: /부분 참석 받기/ })).not.toBeInTheDocument();
   });
 
   it("rewords and moves base questions and turns 또래 off", async () => {

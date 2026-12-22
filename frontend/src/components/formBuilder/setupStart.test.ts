@@ -8,7 +8,7 @@ import { EVENT_TYPE_OPTIONS } from "../../api/eventTypes";
 import { asksPickup } from "../fieldState";
 import { presetWording, PRESET_WORDINGS } from "./presetWording";
 import { bundlesFor } from "./questionBundles";
-import { asksAttendance, initialSetup, kindMode } from "./setupStart";
+import { asksAttendance, asksDayTable, initialSetup, kindMode } from "./setupStart";
 
 const on = (...features: EventFeature[]) => new Set<EventFeature>(features);
 
@@ -108,6 +108,18 @@ describe("event kinds (#1297)", () => {
     expect(asksAttendance({ eventType: "OUTREACH", features: on() }, saved)).toBe(true);
     expect(kindMode({ eventType: "BIBLE_SCHOOL", features: on() })).toBe("DAYS");
     expect(kindMode({ eventType: "VISION_TRIP", features: on() })).toBe("RANGE");
+  });
+
+  it("asks the day table only with partial attendance or 식수 (#1328)", () => {
+    const trip = initialSetup(null, 5, { eventType: "VISION_TRIP", features: on() });
+    expect(asksDayTable({ eventType: "VISION_TRIP", features: on() }, trip)).toBe(false);
+    expect(asksDayTable({ eventType: "VISION_TRIP", features: on("meals") }, trip)).toBe(true);
+    const worship = { ...trip, attendance: { ...trip.attendance, worshipOnly: true } };
+    expect(asksDayTable({ eventType: "VISION_TRIP", features: on() }, worship)).toBe(true);
+    const retreat = initialSetup(null, 3, { eventType: "RETREAT", features: on() });
+    expect(asksDayTable({ eventType: "RETREAT", features: on() }, retreat)).toBe(true);
+    // Hiding the table keeps its values.
+    expect(trip.schedule).toHaveLength(5);
   });
 
   it("leaves a saved setup alone", () => {

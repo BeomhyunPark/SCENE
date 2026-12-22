@@ -146,6 +146,22 @@ public final class MealSlots {
   }
 
   /**
+   * True when the setup card shows its day table (#1328): someone may attend only some slots
+   * ({@code attendance.partial} or a stored {@code worshipOnly}), or 식수 is on. Otherwise everyone
+   * attends every slot and nothing reads the table's cells, so the card hides it and a setup save
+   * puts no meal or worship item on the schedule. The screen keeps the same rule.
+   */
+  public static boolean dayTableAsked(JsonNode setup, boolean mealsOn) {
+    if (mealsOn) {
+      return true;
+    }
+    JsonNode attendance = setup == null ? null : setup.path("attendance");
+    return attendance != null
+        && (attendance.path("partial").booleanValue()
+            || attendance.path("worshipOnly").booleanValue());
+  }
+
+  /**
    * The {@code MEALS} option id of an event day in DAYS mode (#1328). It has no {@code _}, so it is
    * never a slot id ({@code opt_d<day>_<column key>}) and {@link #day(String)} reads it as -1.
    */

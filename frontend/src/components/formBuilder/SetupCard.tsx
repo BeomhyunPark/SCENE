@@ -14,6 +14,7 @@ import { sentenceLines } from "../sentenceLines";
 import {
   anyTransport,
   asksAttendance,
+  asksDayTable,
   asksLodging,
   asksRoles,
   asksTransport,
@@ -157,6 +158,8 @@ export function SetupCard({
   const transportShown = asksTransport(scope) || anyTransport(draft.transport);
   const rolesShown = asksRoles(scope, draft);
   const attendanceShown = asksAttendance(scope, draft);
+  // #1328: everyone in full without 식수 reads no cell, so the table stays out (values kept).
+  const dayTableShown = asksDayTable(scope, draft);
   const units = unitWords(draft);
   const columns = setupColumns(draft);
   const [editing, setEditing] = useState<string | null>(null);
@@ -316,90 +319,92 @@ export function SetupCard({
         </fieldset>
       ) : null}
 
-      <fieldset className="setup-card__group">
-        <legend>{m("일차별 식사·집회")}</legend>
-        <GroupHelp label={m("일차별 식사·집회")}>
-          {sentenceLines("실제로 있는 칸만 체크해 주세요. 전체 참석자는 모두 참석으로 집계해요.")}
-        </GroupHelp>
-        <table className="setup-card__table">
-          <thead>
-            <tr>
-              <th scope="col">일차</th>
-              {columns.map((column) => (
-                <th key={column.key} scope="col">
-                  <button
-                    type="button"
-                    className="setup-card__column"
-                    aria-expanded={editing === column.key}
-                    aria-label={`${columnWord(column, w.meeting)} 칸 고치기`}
-                    onClick={() => setEditing((current) => (current === column.key ? null : column.key))}
-                  >
-                    {columnWord(column, w.meeting)}
-                  </button>
-                </th>
-              ))}
-              {columns.length < COLUMNS_MAX ? (
-                <th scope="col">
-                  <button
-                    type="button"
-                    className="setup-card__column setup-card__column--add"
-                    aria-label="칸 추가"
-                    onClick={() => {
-                      const column: SetupColumn = { key: newColumnKey(columns), label: "새 칸", kind: "MEAL", start: "15:00" };
-                      setColumns([...columns, column]);
-                      setEditing(column.key);
-                    }}
-                  >
-                    +
-                  </button>
-                </th>
-              ) : null}
-            </tr>
-          </thead>
-          <tbody>
-            {draft.schedule.map((day, index) => (
-              <tr key={index}>
-                <th scope="row">{dayLabel(eventDayList, index)}</th>
+      {dayTableShown ? (
+        <fieldset className="setup-card__group">
+          <legend>{m("일차별 식사·집회")}</legend>
+          <GroupHelp label={m("일차별 식사·집회")}>
+            {sentenceLines("실제로 있는 칸만 체크해 주세요. 전체 참석자는 모두 참석으로 집계해요.")}
+          </GroupHelp>
+          <table className="setup-card__table">
+            <thead>
+              <tr>
+                <th scope="col">일차</th>
                 {columns.map((column) => (
-                  <td key={column.key}>
-                    <input
-                      type="checkbox"
-                      aria-label={`${index + 1}일차 ${columnWord(column, w.meeting)}`}
-                      checked={day[column.key] === true}
-                      onChange={(event) =>
-                        change({
-                          ...draft,
-                          schedule: draft.schedule.map((item, at) =>
-                            at === index ? { ...item, [column.key]: event.target.checked } : item,
-                          ),
-                        })
-                      }
-                    />
-                  </td>
+                  <th key={column.key} scope="col">
+                    <button
+                      type="button"
+                      className="setup-card__column"
+                      aria-expanded={editing === column.key}
+                      aria-label={`${columnWord(column, w.meeting)} 칸 고치기`}
+                      onClick={() => setEditing((current) => (current === column.key ? null : column.key))}
+                    >
+                      {columnWord(column, w.meeting)}
+                    </button>
+                  </th>
                 ))}
-                {columns.length < COLUMNS_MAX ? <td /> : null}
+                {columns.length < COLUMNS_MAX ? (
+                  <th scope="col">
+                    <button
+                      type="button"
+                      className="setup-card__column setup-card__column--add"
+                      aria-label="칸 추가"
+                      onClick={() => {
+                        const column: SetupColumn = { key: newColumnKey(columns), label: "새 칸", kind: "MEAL", start: "15:00" };
+                        setColumns([...columns, column]);
+                        setEditing(column.key);
+                      }}
+                    >
+                      +
+                    </button>
+                  </th>
+                ) : null}
               </tr>
-            ))}
-          </tbody>
-        </table>
-        {editing !== null && columns.some((column) => column.key === editing) ? (
-          <ColumnEditor
-            column={columns.find((column) => column.key === editing)!}
-            meeting={w.meeting}
-            removable={columns.length > 1}
-            onChange={(next) => setColumns(columns.map((column) => (column.key === next.key ? next : column)))}
-            onRemove={() => {
-              setEditing(null);
-              change({
-                ...draft,
-                columns: columns.filter((column) => column.key !== editing),
-                schedule: draft.schedule.map((day) => Object.fromEntries(Object.entries(day).filter(([key]) => key !== editing))),
-              });
-            }}
-            onClose={() => setEditing(null)}
-          />
-        ) : null}
-      </fieldset>
+            </thead>
+            <tbody>
+              {draft.schedule.map((day, index) => (
+                <tr key={index}>
+                  <th scope="row">{dayLabel(eventDayList, index)}</th>
+                  {columns.map((column) => (
+                    <td key={column.key}>
+                      <input
+                        type="checkbox"
+                        aria-label={`${index + 1}일차 ${columnWord(column, w.meeting)}`}
+                        checked={day[column.key] === true}
+                        onChange={(event) =>
+                          change({
+                            ...draft,
+                            schedule: draft.schedule.map((item, at) =>
+                              at === index ? { ...item, [column.key]: event.target.checked } : item,
+                            ),
+                          })
+                        }
+                      />
+                    </td>
+                  ))}
+                  {columns.length < COLUMNS_MAX ? <td /> : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {editing !== null && columns.some((column) => column.key === editing) ? (
+            <ColumnEditor
+              column={columns.find((column) => column.key === editing)!}
+              meeting={w.meeting}
+              removable={columns.length > 1}
+              onChange={(next) => setColumns(columns.map((column) => (column.key === next.key ? next : column)))}
+              onRemove={() => {
+                setEditing(null);
+                change({
+                  ...draft,
+                  columns: columns.filter((column) => column.key !== editing),
+                  schedule: draft.schedule.map((day) => Object.fromEntries(Object.entries(day).filter(([key]) => key !== editing))),
+                });
+              }}
+              onClose={() => setEditing(null)}
+            />
+          ) : null}
+        </fieldset>
+      ) : null}
 
       {transportShown ? (
         <fieldset className="setup-card__group">

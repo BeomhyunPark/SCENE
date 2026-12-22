@@ -26,6 +26,15 @@ export function asksAttendance({ eventType }: SetupScope, setup: FormSetup): boo
 }
 
 /**
+ * The card shows 일차별 식사·집회 (#1328): someone may attend only some slots, or 식수 is on.
+ * Otherwise everyone attends every slot and nothing reads the cells, so the table stays out (its
+ * values are kept) and the server puts no meal item on the schedule: `MealSlots.dayTableAsked`.
+ */
+export function asksDayTable({ features }: SetupScope, setup: FormSetup): boolean {
+  return features.has("meals") || setup.attendance.partial || setup.attendance.worshipOnly;
+}
+
+/**
  * The mode partial attendance starts with (#1328): the kind's way, or RANGE for a kind without one.
  * Only a new setup, or turning 부분 참석 on before applications arrive, takes it.
  */

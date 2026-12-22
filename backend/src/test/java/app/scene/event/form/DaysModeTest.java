@@ -95,6 +95,23 @@ class DaysModeTest {
         .isEqualTo(FormSetup.Mode.DAYS);
   }
 
+  @Test
+  void theDayTableIsAskedWithPartialAttendanceOrMealCounts() {
+    JsonNode full = JSON.readTree("{\"attendance\":{\"partial\":false,\"worshipOnly\":false}}");
+    assertThat(MealSlots.dayTableAsked(full, false)).isFalse();
+    assertThat(MealSlots.dayTableAsked(full, true)).isTrue();
+    assertThat(MealSlots.dayTableAsked(null, false)).isFalse();
+    assertThat(
+            MealSlots.dayTableAsked(
+                JSON.readTree("{\"attendance\":{\"partial\":true,\"worshipOnly\":false}}"), false))
+        .isTrue();
+    // A setup saved with 집회만 before #1328 still asks some slots.
+    assertThat(
+            MealSlots.dayTableAsked(
+                JSON.readTree("{\"attendance\":{\"partial\":false,\"worshipOnly\":true}}"), false))
+        .isTrue();
+  }
+
   /** 예배 and 점심 on days 1 and 3, nothing on day 2. */
   private static FormSetup setup(boolean partial, boolean noLodging) {
     List<FormSetup.Day> days = new ArrayList<>();
