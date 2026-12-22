@@ -68,7 +68,7 @@ describe("public shell", () => {
 
     for (const [id, name] of [
       ["service", "흩어진 정보를 한곳에"],
-      ["how", "행사 규모만큼 필요한 기능만"],
+      ["how", "어떤 행사든, SCENE 하나로"],
       ["steps", "이렇게 시작해요"],
       ["help", "자주 묻는 질문"],
     ]) {

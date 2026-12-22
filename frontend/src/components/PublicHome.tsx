@@ -15,23 +15,7 @@ const SERVICE: { title: string; icon: string }[] = [
   { title: "귀찮고 복잡한 일은 AI와 함께", icon: "M2.5 13.5l7-7M8.5 5.5l2 2M11.5 1.5v3M10 3h3M13.5 7v2M12.5 8h2M4 2.5v2M3 3.5h2" },
 ];
 
-const SIZES = [
-  {
-    title: "작은 모임",
-    example: "리더 모임, 하루 행사",
-    uses: ["할 일"],
-  },
-  {
-    title: "중간 규모 행사",
-    example: "성경학교, 워크숍",
-    uses: ["할 일", "참가자 받기"],
-  },
-  {
-    title: "큰 행사",
-    example: "수련회, 비전트립",
-    uses: ["할 일", "참가자 받기", "일정 정리", "운영자 초대"],
-  },
-];
+const KINDS = ["수련회", "성경학교", "비전트립", "단기선교", "워크숍", "캠프", "체육대회", "리더 모임"];
 
 const STEPS = [
   { title: "행사 만들기", body: "행사 종류와 날짜만 정하면 시작할 수 있어요." },
@@ -202,27 +186,20 @@ export function PublicHome() {
       </section>
 
       <section id="how" className="public-home__section" aria-labelledby="how-title">
-        <h2 id="how-title" className="public-home__section-title" data-reveal="title" aria-label="행사 규모만큼 필요한 기능만">
-          {words("행사 규모만큼 필요한 기능만")}
+        <h2 id="how-title" className="public-home__section-title" data-reveal="title" aria-label="어떤 행사든, SCENE 하나로">
+          {words("어떤 행사든, SCENE 하나로")}
         </h2>
         <p className="public-home__section-lead" data-reveal="lead">
           {sentenceLines("모든 기능을 다 쓰지 않아도 돼요. 행사에 필요한 것만 골라 시작하세요.")}
         </p>
-        <ul className="public-home__sizes">
-          {SIZES.map((size, index) => (
-            <li key={size.title} className="public-home__size" data-reveal="pop" style={order(index)}>
-              <h3 className="public-home__card-title">{size.title}</h3>
-              <p className="public-home__card-body">{size.example}</p>
-              <ul className="public-home__uses" aria-label={`${size.title}에서 쓰는 기능`}>
-                {size.uses.map((use, useIndex) => (
-                  <li key={use} className="public-home__tag" style={{ "--t": useIndex } as CSSProperties}>
-                    {use}
-                  </li>
-                ))}
-              </ul>
-            </li>
+        <p className="public-home__kinds" data-reveal="pop">
+          {KINDS.map((kind, index) => (
+            <span key={kind} className="public-home__kind">
+              {kind}
+              <span className="public-home__kind-mark" aria-hidden="true">{index < KINDS.length - 1 ? "·" : "…"}</span>
+            </span>
           ))}
-        </ul>
+        </p>
       </section>
 
       <section id="steps" className="public-home__section" aria-labelledby="steps-title">
