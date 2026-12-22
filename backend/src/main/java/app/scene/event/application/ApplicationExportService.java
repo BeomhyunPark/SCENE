@@ -147,7 +147,12 @@ public class ApplicationExportService {
     FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
     List<FormFieldRow> allFields =
         form == null ? List.of() : forms.findFields(spaceId, eventId, form.id());
-    AttendedSlots attended = AttendedSlots.of(form == null ? null : form.setup(), allFields, json);
+    AttendedSlots attended =
+        AttendedSlots.of(
+            form == null ? null : form.setup(),
+            allFields,
+            events.findWords(spaceId, eventId).meeting().word,
+            json);
     // #1019: without effective PARTICIPANT_CONTACT_READ the phone questions are left out, as in the
     // applicant table.
     boolean contactVisible = allows(opened, actorId, Permission.PARTICIPANT_CONTACT_READ);

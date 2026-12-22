@@ -15,6 +15,7 @@ import app.scene.event.form.FormRow;
 import app.scene.event.form.MealSlots;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
+import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.ride.PublishedRides;
 import app.scene.event.room.RoomDesk;
 import app.scene.space.EventUserPermissionRepository;
@@ -63,6 +64,7 @@ public class ApplicationTableService {
 
   private final EventAccessGate gate;
   private final FormRepository forms;
+  private final EventRepository events;
   private final ApplicationRepository applications;
   private final ApplicationTableMapper tables;
   private final ApplicationOperationRepository operations;
@@ -80,6 +82,7 @@ public class ApplicationTableService {
   public ApplicationTableService(
       EventAccessGate gate,
       FormRepository forms,
+      EventRepository events,
       ApplicationRepository applications,
       ApplicationTableMapper tables,
       ApplicationOperationRepository operations,
@@ -95,6 +98,7 @@ public class ApplicationTableService {
       Clock clock) {
     this.gate = gate;
     this.forms = forms;
+    this.events = events;
     this.applications = applications;
     this.tables = tables;
     this.operations = operations;
@@ -125,7 +129,12 @@ public class ApplicationTableService {
     UUID formId = form == null ? null : form.id();
     List<FormFieldRow> fields =
         formId == null ? List.of() : forms.findFields(spaceId, eventId, formId);
-    AttendedSlots attended = AttendedSlots.of(form == null ? null : form.setup(), fields, json);
+    AttendedSlots attended =
+        AttendedSlots.of(
+            form == null ? null : form.setup(),
+            fields,
+            events.findWords(spaceId, eventId).meeting().word,
+            json);
     List<ApplicationTable.Column> columns = new ArrayList<>();
     Set<UUID> shown = new HashSet<>();
     boolean anyContact = false;

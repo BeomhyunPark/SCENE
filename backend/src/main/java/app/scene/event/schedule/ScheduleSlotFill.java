@@ -186,7 +186,8 @@ public class ScheduleSlotFill {
         meals = field.config() == null ? null : json.readTree(field.config());
       }
     }
-    return MealSlots.days(setup, MealSlots.labels(meals));
+    return MealSlots.days(
+        setup, MealSlots.labels(meals), events.findWords(spaceId, eventId).meeting().word);
   }
 
   private static String title(String label) {
