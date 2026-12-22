@@ -205,6 +205,7 @@ export function generatePreset(
   }
   const whenPartial = attendance ? when("ATTENDANCE", "opt_partial") : null;
   const range = setup.attendance.mode === "RANGE";
+  const byDay = setup.attendance.mode === "DAYS";
   // Every slot on the schedule in order: [id, "1월 22일 (금) 저녁", day label, slot word].
   const slots: [string, string, string, string][] = [];
   const columns = setupColumns(setup);
@@ -233,6 +234,14 @@ export function generatePreset(
       );
       add("DEPARTURE_SLOT", wording.departureSlot, null, "SINGLE_CHOICE", true, single(to, false), whenPartial);
     }
+  } else if (setup.attendance.partial && byDay) {
+    // #1328: the days a partial attendee comes, in MEALS with day ids that are never slot ids.
+    const chosen = setup.schedule.flatMap((_, index) =>
+      slots.some(([id]) => id.startsWith(`opt_d${index + 1}_`)) ? [option(`opt_d${index + 1}`, dayLabel(start, index))] : [],
+    );
+    if (chosen.length > 0) {
+      add("MEALS", "참석하는 날짜를 모두 골라 주세요", "고른 날의 일정에는 모두 참석하는 것으로 신청해요.", "MULTI_CHOICE", true, multi(chosen), whenPartial);
+    }
   } else if (setup.attendance.partial) {
     const dates: FieldConfig = { includeTime: true, min: `${start}T00:00`, max: `${end}T23:59` };
     add("ARRIVAL_AT", wording.arrivalAt, null, "DATE", true, dates, whenPartial);
@@ -246,7 +255,7 @@ export function generatePreset(
   }
   // DEC-074 Follow-up 2026-11-17: commuters drop out of every night. SLOTS partial attendees
   // choose nights in LODGING instead.
-  if (setup.attendance.noLodging && days > 1 && (range || !attendance)) {
+  if (setup.attendance.noLodging && days > 1 && (range || byDay || !attendance)) {
     add(
       "NO_LODGING",
       "숙박",
@@ -254,12 +263,12 @@ export function generatePreset(
       "MULTI_CHOICE",
       false,
       multi([option(NO_LODGING_OPTION, wording.noLodging)]),
-      attendance ? when("ATTENDANCE", "opt_full", "opt_partial") : null,
+      !attendance ? null : byDay ? when("ATTENDANCE", "opt_full") : when("ATTENDANCE", "opt_full", "opt_partial"),
     );
   }
   const worshipDays: number[] = [];
   const cells = slots.map(([id, , group, word]) => option(id, word, { group }));
-  if (attendance && !range && cells.length > 0) {
+  if (attendance && !range && !byDay && cells.length > 0) {
     add(
       "MEALS",
       "참석할 프로그램과 식사를 선택해 주세요",
@@ -305,6 +314,9 @@ export function generatePreset(
           shuttleIn = anyOf(when("ATTENDANCE", "opt_worship"), when("ARRIVAL_SLOT", ...worship));
           shuttleOut = anyOf(when("ATTENDANCE", "opt_worship"), when("DEPARTURE_SLOT", ...worship));
         }
+      } else if (byDay) {
+        busIn = anyOf(when("ATTENDANCE", "opt_full"), when("MEALS", first.slice(0, first.indexOf("_", 5))));
+        busOut = anyOf(when("ATTENDANCE", "opt_full"), when("MEALS", last.slice(0, last.indexOf("_", 5))));
       } else {
         busIn = anyOf(when("ATTENDANCE", "opt_full"), when("MEALS", first));
         busOut = anyOf(when("ATTENDANCE", "opt_full"), when("MEALS", last));

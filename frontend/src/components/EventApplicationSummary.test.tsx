@@ -104,7 +104,7 @@ describe("신청 집계 screen", () => {
     ]);
     const day1 = within(table).getByRole("row", { name: /1일차/ });
     expect(within(day1).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["–", "–", "2", "1"]);
-    expect(meals.getByText("부분·집회만 참석 1명은 식사 답이 없어 위 숫자에 들어가지 않았어요.")).toBeInTheDocument();
+    expect(meals.getByText("참석 일정 답이 없는 1명은 위 숫자에 들어가지 않았어요.")).toBeInTheDocument();
 
     const lodging = await card("숙박");
     expect(lodging.getByText("첫째 밤 (1월 22일 (금))").parentElement).toHaveTextContent("2명");
@@ -185,7 +185,7 @@ describe("신청 집계 screen", () => {
     const meals = await card("식수·집회");
     expect(meals.getByText("저녁 집회")).toBeInTheDocument();
     expect(within(meals.getByRole("row", { name: /2일차/ })).getAllByRole("cell")[0]).toHaveTextContent("2");
-    expect(meals.getByText(/부분·집회만 참석 2명은 식사 답이 없어/)).toBeInTheDocument();
+    expect(meals.getByText(/참석 일정 답이 없는 2명은/)).toBeInTheDocument();
 
     expect((await card("숙박")).getByText("하루 행사이거나 숙박을 묻지 않았어요.")).toBeInTheDocument();
 

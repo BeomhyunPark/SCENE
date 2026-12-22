@@ -332,16 +332,50 @@ class ScheduleSlotFillHttpIT {
 
   // ------------------------------------------------------------------ helpers
 
+  @Test
+  void everyoneInFullWithoutMealCountsPutsNothingOnTheScheduleUntilMealCountsAreOn()
+      throws Exception {
+    // #1328: no partial attendance and 식수 off, so the card hides the day table.
+    World w = f.world();
+    saveSetup(w, SCHEDULE);
+    int before = w.board().get("items").size();
+    long version = w.boardVersion();
+
+    saveSetup(w, setup(SHORTER, false));
+    // Nothing is added, and what is there stays.
+    assertThat(w.board().get("items").size()).isEqualTo(before);
+    assertThat(w.boardVersion()).isEqualTo(version);
+
+    World fresh = f.world();
+    saveSetup(fresh, setup(SCHEDULE, false));
+    assertThat(bySlot(fresh.board())).isEmpty();
+    jdbc.update(
+        "INSERT INTO event_features (space_id, event_id, feature, enabled_at)"
+            + " VALUES (?, ?, 'meals', now()) ON CONFLICT DO NOTHING",
+        fresh.spaceId,
+        fresh.eventId);
+    saveSetup(fresh, setup(SCHEDULE, false));
+    assertThat(bySlot(fresh.board()).keySet()).containsExactlyInAnyOrderElementsOf(SLOTS);
+  }
+
   private void saveSetup(World w, String schedule) throws Exception {
     f.mvc
         .perform(
-            write(put(w.path("/forms/" + w.formId + "/setup")), w.owner).content(setup(schedule)))
+            write(put(w.path("/forms/" + w.formId + "/setup")), w.owner)
+                .content(schedule.startsWith("{") ? schedule : setup(schedule)))
         .andExpect(status().isOk());
   }
 
   private static String setup(String schedule) {
+    return setup(schedule, true);
+  }
+
+  /** {@code partial} false is everyone in full: no partial and no worship-only attendance. */
+  private static String setup(String schedule, boolean partial) {
     return "{\"gender\":false,\"middleGroup\":false,\"cell\":false,"
-        + "\"attendance\":{\"partial\":true,\"worshipOnly\":true,\"mode\":\"SLOTS\"},"
+        + (partial
+            ? "\"attendance\":{\"partial\":true,\"worshipOnly\":true,\"mode\":\"SLOTS\"},"
+            : "\"attendance\":{\"partial\":false,\"worshipOnly\":false},")
         + "\"schedule\":"
         + schedule
         + ",\"transport\":{\"groupBus\":false,\"worshipShuttle\":false,\"car\":false,"

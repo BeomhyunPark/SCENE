@@ -129,12 +129,44 @@ public final class MealSlots {
     return out::get;
   }
 
-  /** {@code attendance.mode} of a stored setup. A setup saved before the key existed is SLOTS. */
+  /**
+   * {@code attendance.mode} of a stored setup: the one place RANGE, SLOTS and DAYS (#1328) are told
+   * apart. A setup saved before the key existed is SLOTS.
+   */
   public static FormSetup.Mode mode(JsonNode setup) {
     JsonNode mode = setup == null ? null : setup.path("attendance").path("mode");
-    return mode != null && mode.isString() && "RANGE".equals(mode.asString())
-        ? FormSetup.Mode.RANGE
-        : FormSetup.Mode.SLOTS;
+    if (mode == null || !mode.isString()) {
+      return FormSetup.Mode.SLOTS;
+    }
+    return switch (mode.asString()) {
+      case "RANGE" -> FormSetup.Mode.RANGE;
+      case "DAYS" -> FormSetup.Mode.DAYS;
+      default -> FormSetup.Mode.SLOTS;
+    };
+  }
+
+  /**
+   * True when the setup card shows its day table (#1328): someone may attend only some slots
+   * ({@code attendance.partial} or a stored {@code worshipOnly}), or 식수 is on. Otherwise everyone
+   * attends every slot and nothing reads the table's cells, so the card hides it and a setup save
+   * puts no meal or worship item on the schedule. The screen keeps the same rule.
+   */
+  public static boolean dayTableAsked(JsonNode setup, boolean mealsOn) {
+    if (mealsOn) {
+      return true;
+    }
+    JsonNode attendance = setup == null ? null : setup.path("attendance");
+    return attendance != null
+        && (attendance.path("partial").booleanValue()
+            || attendance.path("worshipOnly").booleanValue());
+  }
+
+  /**
+   * The {@code MEALS} option id of an event day in DAYS mode (#1328). It has no {@code _}, so it is
+   * never a slot id ({@code opt_d<day>_<column key>}) and {@link #day(String)} reads it as -1.
+   */
+  public static String dayOptionId(int day) {
+    return "opt_d" + day;
   }
 
   /**
@@ -233,6 +265,8 @@ public final class MealSlots {
    *       MEALS}.
    *   <li>In RANGE mode a partial attendee attends every slot from the arrival slot to the
    *       departure slot, both included.
+   *   <li>In DAYS mode (#1328) a partial attendee attends every slot of the days chosen in {@code
+   *       MEALS}.
    * </ul>
    *
    * Null means unknown: no usable answer (the question is off, the application came before it, or a
@@ -260,7 +294,30 @@ public final class MealSlots {
       }
       return out;
     }
+    if (mode(setup) == FormSetup.Mode.DAYS && PARTIAL.equals(kind)) {
+      return byDay(days, answers.meals());
+    }
     return attended(days, false, answers.meals());
+  }
+
+  /** Every slot of the days chosen in a DAYS-mode {@code MEALS} answer, or null without one. */
+  private static List<String> byDay(List<Day> days, JsonNode mealsAnswer) {
+    if (mealsAnswer == null || !mealsAnswer.path("optionIds").isArray()) {
+      return null;
+    }
+    Set<String> chosen = new HashSet<>();
+    for (JsonNode id : mealsAnswer.get("optionIds")) {
+      if (id.isString()) {
+        chosen.add(id.asString());
+      }
+    }
+    List<String> out = new ArrayList<>();
+    for (Day day : days) {
+      if (chosen.contains(dayOptionId(day.day()))) {
+        day.slots().forEach(slot -> out.add(slot.optionId()));
+      }
+    }
+    return out;
   }
 
   /**
@@ -333,6 +390,7 @@ public final class MealSlots {
    *   <li>Someone who checked {@code NO_LODGING} sleeps no night (DEC-074 Follow-up 2026-11-17).
    *   <li>A full attendee sleeps every night; a worship-only attendee none.
    *   <li>A RANGE-mode partial attendee sleeps the nights of {@link #nights(List, Answers)}.
+   *   <li>A DAYS-mode partial attendee comes day by day and sleeps none (#1328).
    *   <li>Another partial attendee sleeps the nights chosen in {@code LODGING}; the question is
    *       optional, so no answer is no night.
    * </ul>
@@ -364,6 +422,9 @@ public final class MealSlots {
       for (int night = 1; night <= count; night++) {
         out.add(night);
       }
+      return out;
+    }
+    if (mode(setup) == FormSetup.Mode.DAYS) {
       return out;
     }
     if (mode(setup) == FormSetup.Mode.RANGE) {

@@ -2,6 +2,8 @@ package app.scene.event.schedule;
 
 import app.scene.event.audience.Audience;
 import app.scene.event.audience.AudienceType;
+import app.scene.event.feature.EventFeature;
+import app.scene.event.feature.EventFeatureRepository;
 import app.scene.event.form.FormFieldRow;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
@@ -36,6 +38,8 @@ import tools.jackson.databind.json.JsonMapper;
  *       추가" and the item editor's slot link, which forgets the dismissal.
  *   <li>An item the server put in and nobody changed (version 1) leaves when its slot leaves the
  *       setup. A changed one stays as an ordinary item.
+ *   <li>While the card hides its day table ({@link MealSlots#dayTableAsked}: no partial attendance
+ *       and 식수 off, #1328) a save neither adds nor removes anything.
  * </ul>
  *
  * Everything lands in the working copy only. Participants see it after a publication, and the fill
@@ -56,6 +60,7 @@ public class ScheduleSlotFill {
   private final FormRepository forms;
   private final ScheduleRepository schedule;
   private final EventRepository events;
+  private final EventFeatureRepository features;
   private final JsonMapper json;
   private final Clock clock;
 
@@ -63,11 +68,13 @@ public class ScheduleSlotFill {
       FormRepository forms,
       ScheduleRepository schedule,
       EventRepository events,
+      EventFeatureRepository features,
       JsonMapper json,
       Clock clock) {
     this.forms = forms;
     this.schedule = schedule;
     this.events = events;
+    this.features = features;
     this.json = json;
     this.clock = clock;
   }
@@ -83,6 +90,12 @@ public class ScheduleSlotFill {
     }
     EventProfile profile = events.findProfile(eventId).orElse(null);
     if (profile == null) {
+      return Result.NONE;
+    }
+    FormRow form = forms.findByEvent(spaceId, eventId).orElse(null);
+    JsonNode setup = form == null || form.setup() == null ? null : json.readTree(form.setup());
+    if (!MealSlots.dayTableAsked(
+        setup, features.find(spaceId, eventId).contains(EventFeature.MEALS))) {
       return Result.NONE;
     }
     return fillLocked(spaceId, eventId, actorId, ScheduleViews.dayCount(profile.days()));

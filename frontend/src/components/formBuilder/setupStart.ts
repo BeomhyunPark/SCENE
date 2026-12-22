@@ -17,6 +17,31 @@ export function asksRoles({ eventType }: SetupScope, setup: FormSetup): boolean 
   return eventKind(eventType).form.roles || setup.roles === true;
 }
 
+/**
+ * The card shows 참석 방식 (#1328): the kind takes partial attendance, or this form already asks it,
+ * so the operator can still turn it off.
+ */
+export function asksAttendance({ eventType }: SetupScope, setup: FormSetup): boolean {
+  return eventKind(eventType).form.attendance !== "NONE" || setup.attendance.partial || setup.attendance.worshipOnly;
+}
+
+/**
+ * The card shows 일차별 식사·집회 (#1328): someone may attend only some slots, or 식수 is on.
+ * Otherwise everyone attends every slot and nothing reads the cells, so the table stays out (its
+ * values are kept) and the server puts no meal item on the schedule: `MealSlots.dayTableAsked`.
+ */
+export function asksDayTable({ features }: SetupScope, setup: FormSetup): boolean {
+  return features.has("meals") || setup.attendance.partial || setup.attendance.worshipOnly;
+}
+
+/**
+ * The mode partial attendance starts with (#1328): the kind's way, or RANGE for a kind without one.
+ * Only a new setup, or turning 부분 참석 on before applications arrive, takes it.
+ */
+export function kindMode({ eventType }: SetupScope): FormSetup["attendance"]["mode"] {
+  return eventKind(eventType).form.attendance === "DAYS" ? "DAYS" : "RANGE";
+}
+
 /** The kind asks how people travel: always, only while 차량 is on, or never. */
 export function asksTransport({ eventType, features }: SetupScope): boolean {
   const transport = eventKind(eventType).form.transport;
@@ -68,7 +93,12 @@ export function initialSetup(saved: FormSetup | null, days: number, scope: Setup
     cell: false,
     middleGroups: [],
     cells: [],
-    attendance: { partial: start.partial, worshipOnly: false, mode: "RANGE", noLodging: asksLodging(scope) },
+    attendance: {
+      partial: start.attendance !== "NONE" && start.partial,
+      worshipOnly: false,
+      mode: kindMode(scope),
+      noLodging: asksLodging(scope),
+    },
     schedule,
     transport: {
       groupBus: travels,

@@ -241,6 +241,28 @@ public final class FormPreset {
                 single(to, false),
                 whenPartial));
       }
+    } else if (setup.partial() && setup.byDay()) {
+      // #1328: the days a partial attendee comes; every slot of a chosen day is attended. The
+      // question keeps the MEALS key so every count reads it, with day ids that are never slot ids.
+      ArrayNode chosen = NODES.arrayNode();
+      for (int day = 1; day <= days; day++) {
+        String prefix = "opt_d" + day + "_";
+        if (slots.stream().anyMatch(slot -> slot[0].startsWith(prefix))) {
+          chosen.add(
+              option(MealSlots.dayOptionId(day), dayLabel(period.date(day)), null, false, null));
+        }
+      }
+      if (!chosen.isEmpty()) {
+        out.add(
+            new Question(
+                "MEALS",
+                "참석하는 날짜를 모두 골라 주세요",
+                "고른 날의 일정에는 모두 참석하는 것으로 신청해요.",
+                AnswerType.MULTI_CHOICE,
+                true,
+                multi(chosen),
+                whenPartial));
+      }
     } else if (setup.partial()) {
       out.add(
           new Question(
@@ -293,9 +315,14 @@ public final class FormPreset {
               AnswerType.MULTI_CHOICE,
               false,
               multi(stay),
-              attendance ? when(ids, "ATTENDANCE", FULL, PARTIAL) : null));
+              // A DAYS-mode partial attendee sleeps no night already (#1328).
+              !attendance
+                  ? null
+                  : setup.byDay()
+                      ? when(ids, "ATTENDANCE", FULL)
+                      : when(ids, "ATTENDANCE", FULL, PARTIAL)));
     }
-    if (attendance && !setup.range()) {
+    if (attendance && !setup.range() && !setup.byDay()) {
       ArrayNode cells = NODES.arrayNode();
       for (String[] slot : slots) {
         cells.add(option(slot[0], slot[3], slot[2], false, null));
@@ -545,6 +572,12 @@ public final class FormPreset {
           shuttleOut =
               anyOf(when(ids, "ATTENDANCE", WORSHIP), when(ids, "DEPARTURE_SLOT", worshipIds));
         }
+      } else if (setup.byDay()) {
+        // #1328: the first and the last event day a partial attendee comes.
+        String firstDay = MealSlots.dayOptionId(MealSlots.day(first));
+        String lastDay = MealSlots.dayOptionId(MealSlots.day(last));
+        busIn = anyOf(when(ids, "ATTENDANCE", FULL), when(ids, "MEALS", firstDay));
+        busOut = anyOf(when(ids, "ATTENDANCE", FULL), when(ids, "MEALS", lastDay));
       } else {
         busIn = anyOf(when(ids, "ATTENDANCE", FULL), when(ids, "MEALS", first));
         busOut = anyOf(when(ids, "ATTENDANCE", FULL), when(ids, "MEALS", last));

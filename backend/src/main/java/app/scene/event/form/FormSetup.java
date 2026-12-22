@@ -177,11 +177,14 @@ public record FormSetup(
   /**
    * How a partial attendee says which slots they attend (DEC-074). {@code RANGE}: an arrival slot
    * and a departure slot, and every slot between is attended. {@code SLOTS}: each slot is chosen in
-   * {@code MEALS}.
+   * {@code MEALS}. {@code DAYS} (#1328): for an event people come to day by day, {@code MEALS}
+   * lists the event days ({@code opt_d<day>}, never a slot id) and every slot of a chosen day is
+   * attended; a partial attendee sleeps no night. No worship-only attendee in this mode.
    */
   public enum Mode {
     RANGE,
-    SLOTS
+    SLOTS,
+    DAYS
   }
 
   /**
@@ -288,7 +291,7 @@ public record FormSetup(
    * SLOTS-mode LODGING question.
    */
   public boolean asksNoLodging(int days) {
-    return noLodging && days > 1 && (range() || !asksAttendance());
+    return noLodging && days > 1 && (range() || byDay() || !asksAttendance());
   }
 
   /** True when the form asks how the participant attends. */
@@ -299,6 +302,11 @@ public record FormSetup(
   /** True when partial attendees give an arrival and a departure slot instead of choosing slots. */
   public boolean range() {
     return mode == Mode.RANGE;
+  }
+
+  /** True when partial attendees choose the days they come (#1328). */
+  public boolean byDay() {
+    return mode == Mode.DAYS;
   }
 
   public boolean anyTransport() {
@@ -500,6 +508,10 @@ public record FormSetup(
       } catch (IllegalArgumentException exception) {
         throw FieldRules.invalid("attendance");
       }
+    }
+    if (mode == Mode.DAYS && flag(attendance, "worshipOnly", "attendance")) {
+      // #1328: a day-by-day event has no worship-only attendee; MEALS lists days, not services.
+      throw FieldRules.invalid("attendance");
     }
     JsonNode transport = object(body.get("transport"), "transport");
     only(

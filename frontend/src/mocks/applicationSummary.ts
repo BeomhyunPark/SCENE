@@ -173,8 +173,10 @@ export function applicationSummary(eventId: string, peopleVisible = true): Appli
     const home = (person: (typeof groups.full)[number]) =>
       optionIds(answer(person, stay))?.has("opt_no_lodging") ?? false;
     let rangeUnknown = 0;
+    // #1328: a DAYS-mode partial attendee comes day by day and sleeps no night.
+    const byDay = attendanceMode(form!) === "DAYS";
     for (const person of groups.partial) {
-      if (home(person)) continue;
+      if (home(person) || byDay) continue;
       if (!range) {
         optionIds(answer(person, field))?.forEach((id) => bump(chosen, id));
         continue;
@@ -199,7 +201,7 @@ export function applicationSummary(eventId: string, peopleVisible = true): Appli
         count: groups.full.filter((person) => !home(person)).length + (chosen.get(id) ?? 0),
       };
     });
-    return { nights, unanswered: range ? rangeUnknown : field ? 0 : groups.partial.length };
+    return { nights, unanswered: range ? rangeUnknown : field || byDay ? 0 : groups.partial.length };
   }
 
   function transport(): ApplicationSummary["transport"] {

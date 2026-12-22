@@ -3,11 +3,12 @@ import { draftsFor } from "../../ai/taskSuggestions/templates";
 import type { EventFeature } from "../../api/eventFeatures";
 import { recommendedFeatures } from "../../api/eventFeatures";
 import { eventKind } from "../../api/eventKinds";
+import type { EventType } from "../../api/events";
 import { EVENT_TYPE_OPTIONS } from "../../api/eventTypes";
 import { asksPickup } from "../fieldState";
 import { presetWording, PRESET_WORDINGS } from "./presetWording";
 import { bundlesFor } from "./questionBundles";
-import { initialSetup } from "./setupStart";
+import { asksAttendance, asksDayTable, initialSetup, kindMode } from "./setupStart";
 
 const on = (...features: EventFeature[]) => new Set<EventFeature>(features);
 
@@ -49,7 +50,8 @@ describe("event kinds (#1297)", () => {
 
   it("starts 성경학교 as a daytime event for children", () => {
     const setup = initialSetup(null, 3, { eventType: "BIBLE_SCHOOL", features: on("groups", "meals", "checkin") });
-    expect(setup.attendance).toEqual({ partial: false, worshipOnly: false, mode: "RANGE", noLodging: false });
+    // #1328: a partial attendee of 성경학교 chooses only the days they come.
+    expect(setup.attendance).toEqual({ partial: false, worshipOnly: false, mode: "DAYS", noLodging: false });
     // #1320: 예배 in the morning and 점심, no 아침·저녁; 소속 is called 반.
     expect(setup.columns?.map((column) => column.key)).toEqual(["worship", "lunch"]);
     expect(setup.schedule).toEqual(Array(3).fill({ worship: true, lunch: true }));
@@ -88,6 +90,36 @@ describe("event kinds (#1297)", () => {
     for (const eventType of ["RETREAT", "VISION_TRIP", "OUTREACH", "WORKSHOP", "OTHER", null] as const) {
       expect(initialSetup(null, 3, { eventType, features: on() })).not.toHaveProperty("roles");
     }
+  });
+
+  it("takes partial attendance by kind: a range, days, or not at all (#1328)", () => {
+    const start = (eventType: EventType | null) => initialSetup(null, 3, { eventType, features: on() }).attendance;
+    expect(start("RETREAT")).toMatchObject({ partial: true, worshipOnly: false, mode: "RANGE" });
+    expect(start("CAMP")).toMatchObject({ partial: true, mode: "RANGE" });
+    expect(start(null)).toMatchObject({ partial: true, mode: "RANGE" });
+    expect(start("WORKSHOP")).toMatchObject({ partial: true, mode: "DAYS" });
+    expect(start("OTHER")).toMatchObject({ partial: false, mode: "DAYS" });
+    for (const trip of ["VISION_TRIP", "SHORT_TERM_MISSION", "OUTREACH"] as const) {
+      expect(start(trip).partial).toBe(false);
+      expect(asksAttendance({ eventType: trip, features: on() }, initialSetup(null, 3, { eventType: trip, features: on() }))).toBe(false);
+    }
+    // A trip saved with partial attendance on still shows it, so it can be turned off.
+    const saved = initialSetup(null, 3, { eventType: "RETREAT", features: on() });
+    expect(asksAttendance({ eventType: "OUTREACH", features: on() }, saved)).toBe(true);
+    expect(kindMode({ eventType: "BIBLE_SCHOOL", features: on() })).toBe("DAYS");
+    expect(kindMode({ eventType: "VISION_TRIP", features: on() })).toBe("RANGE");
+  });
+
+  it("asks the day table only with partial attendance or 식수 (#1328)", () => {
+    const trip = initialSetup(null, 5, { eventType: "VISION_TRIP", features: on() });
+    expect(asksDayTable({ eventType: "VISION_TRIP", features: on() }, trip)).toBe(false);
+    expect(asksDayTable({ eventType: "VISION_TRIP", features: on("meals") }, trip)).toBe(true);
+    const worship = { ...trip, attendance: { ...trip.attendance, worshipOnly: true } };
+    expect(asksDayTable({ eventType: "VISION_TRIP", features: on() }, worship)).toBe(true);
+    const retreat = initialSetup(null, 3, { eventType: "RETREAT", features: on() });
+    expect(asksDayTable({ eventType: "RETREAT", features: on() }, retreat)).toBe(true);
+    // Hiding the table keeps its values.
+    expect(trip.schedule).toHaveLength(5);
   });
 
   it("leaves a saved setup alone", () => {

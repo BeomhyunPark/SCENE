@@ -103,6 +103,56 @@ describe("mock attended slots (DEC-074, one rule for summary, table and CSV)", (
     expect(byId[ids.unknown]).toBeNull();
   });
 
+  it("asks only the days in DAYS mode and counts every slot of a chosen day (#1328)", async () => {
+    const retreat = seedRetreat({ ...RETREAT_SETUP, attendance: { partial: true, worshipOnly: false, mode: "DAYS", noLodging: true } });
+    const form = eventFormDetail(RETREAT)!;
+    const keys = form.fields.map((field) => field.presetKey).filter(Boolean);
+    expect(keys).not.toContain("ARRIVAL_SLOT");
+    expect(keys).not.toContain("ARRIVAL_AT");
+    expect(keys).not.toContain("LODGING");
+    const days = form.fields.find((field) => field.presetKey === "MEALS")!;
+    expect(days.label).toBe("참석하는 날짜를 모두 골라 주세요");
+    expect(days.config.options?.map((option) => [option.optionId, option.label])).toEqual([
+      ["opt_d1", "1월 22일 (금)"],
+      ["opt_d2", "1월 23일 (토)"],
+      ["opt_d3", "1월 24일 (일)"],
+    ]);
+    expect(days.showWhen).toEqual({ fieldId: retreat.fieldId("ATTENDANCE"), optionIds: ["opt_partial"] });
+    // A partial attendee sleeps at home already: 숙박 is asked of full attendees only.
+    const stay = form.fields.find((field) => field.presetKey === "NO_LODGING")!;
+    expect(stay.showWhen).toEqual({ fieldId: retreat.fieldId("ATTENDANCE"), optionIds: ["opt_full"] });
+
+    const full = retreat.apply({ NAME: "하나", ATTENDANCE: { optionId: "opt_full" } });
+    const saturday = retreat.apply({ NAME: "둘", ATTENDANCE: { optionId: "opt_partial" }, MEALS: { optionIds: ["opt_d2"] } });
+    const unknown = retreat.apply({ NAME: "셋", ATTENDANCE: { optionId: "opt_partial" } });
+
+    const summary = applicationSummary(RETREAT);
+    const count = Object.fromEntries(summary.meals!.days.flatMap((day) => day.slots.map((slot) => [slot.optionId, slot.count])));
+    expect(count).toEqual({
+      opt_d1_dinner: 1,
+      opt_d1_worship: 1,
+      opt_d2_breakfast: 2,
+      opt_d2_lunch: 2,
+      opt_d2_dinner: 2,
+      opt_d2_worship: 2,
+      opt_d3_breakfast: 1,
+      opt_d3_lunch: 1,
+    });
+    // Slot labels stay the column words: day options never stand for a slot.
+    expect(summary.meals!.days[1].slots.map((slot) => slot.label)).toEqual(["아침", "점심", "저녁", "집회"]);
+    expect(summary.meals!.unanswered).toBe(1);
+    // Partial attendees come day by day: only the full attendee sleeps over.
+    expect(summary.lodging!.nights.map((night) => night.count)).toEqual([1, 1]);
+    expect(summary.lodging!.unanswered).toBe(0);
+
+    await login({ userId: localUsers[0].userId });
+    const table = await getApplicationTable(RETREAT);
+    const byId = Object.fromEntries(table.rows.map((row) => [row.applicationId, row.slotIds]));
+    expect(byId[full]).toEqual(ALL);
+    expect(byId[saturday]).toEqual(["opt_d2_breakfast", "opt_d2_lunch", "opt_d2_dinner", "opt_d2_worship"]);
+    expect(byId[unknown]).toBeNull();
+  });
+
   it("drops commuters who checked 숙박하지 않아요 from every night (DEC-074 Follow-up)", () => {
     const retreat = seedRetreat({ ...RANGE, attendance: { ...RANGE.attendance, noLodging: true } });
     const form = eventFormDetail(RETREAT)!;
