@@ -19,7 +19,8 @@ import {
   asksRoles,
   asksTransport,
   initialSetup,
-  kindMode,
+  overflow,
+  partialMode,
   type SetupScope,
 } from "./setupStart";
 import { presetWording } from "./presetWording";
@@ -27,7 +28,6 @@ import { useWords } from "../eventWordsContext";
 import { cohortQuestion, josa, sayMeeting } from "../../api/eventWords";
 import { eventDays } from "../eventDays";
 
-const DAYS_MAX = 10;
 /** Most columns a day table has, as the server allows (#1320). */
 const COLUMNS_MAX = 6;
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -137,7 +137,7 @@ export function SetupCard({
   const m = (text: string) => sayMeeting(text, w.meeting);
   const eventDayList = startDate && endDate ? eventDays({ startDate, endDate, dates }) : [];
   const days = startDate && endDate ? (dates?.length ?? daysBetween(startDate, endDate)) : 0;
-  const usable = days >= 1 && days <= DAYS_MAX;
+  const usable = days >= 1;
   const wording = presetWording(eventType);
   const scope: SetupScope = { eventType, features };
   const [draft, setDraft] = useState<FormSetup>(() => initialSetup(saved, usable ? days : 0, scope));
@@ -161,6 +161,7 @@ export function SetupCard({
   // #1328: everyone in full without 식수 reads no cell, so the table stays out (values kept).
   const dayTableShown = asksDayTable(scope, draft);
   const units = unitWords(draft);
+  const tooMany = overflow(draft);
   const columns = setupColumns(draft);
   const [editing, setEditing] = useState<string | null>(null);
   const setColumns = (next: SetupColumn[]) => change({ ...draft, columns: byTime(next) });
@@ -170,11 +171,7 @@ export function SetupCard({
       <section className="registration-setup__panel" aria-labelledby="setup-card-title">
         <h3 id="setup-card-title">신청서 설정</h3>
         <p className="registration-setup__note">
-          {sentenceLines(
-            days > DAYS_MAX
-              ? `행사 기간이 ${DAYS_MAX}일을 넘으면 자동 설정을 쓸 수 없어요. 아래에서 질문을 직접 추가해 주세요.`
-              : "이 행사에는 날짜가 없어서 자동 설정을 쓸 수 없어요. 위에서 날짜를 넣거나 아래에서 질문을 직접 추가해 주세요.",
-          )}
+          {sentenceLines("이 행사에는 날짜가 없어서 자동 설정을 쓸 수 없어요. 위에서 날짜를 넣거나 아래에서 질문을 직접 추가해 주세요.")}
         </p>
       </section>
     );
@@ -288,11 +285,12 @@ export function SetupCard({
                   change({
                     ...draft,
                     // #1328: turning it on takes the kind's way, unless applications fixed the mode.
+                    // #1336: a long event with more slots than a question lists asks the days.
                     attendance: {
                       ...draft.attendance,
                       partial,
-                      ...(partial && !modeFixed ? { mode: kindMode(scope) } : {}),
-                      ...(partial && !modeFixed && kindMode(scope) === "DAYS" ? { worshipOnly: false } : {}),
+                      ...(partial && !modeFixed ? { mode: partialMode(scope, draft) } : {}),
+                      ...(partial && !modeFixed && partialMode(scope, draft) === "DAYS" ? { worshipOnly: false } : {}),
                     },
                   }),
                 partialHint(draft.attendance.mode, m),
@@ -433,6 +431,11 @@ export function SetupCard({
         </fieldset>
       ) : null}
 
+      {tooMany ? (
+        <p className="registration-setup__alert" role="alert">
+          {tooMany === "days" ? "부분 참석은 50일까지 받을 수 있어요." : "부분 참석으로 고를 칸은 50개까지예요."}
+        </p>
+      ) : null}
       {error ? (
         <p className="registration-setup__alert" role="alert">
           {sentenceLines(error)}
@@ -443,7 +446,7 @@ export function SetupCard({
         variant="primary"
         size={40}
         loading={pending}
-        disabled={Boolean(saved) && !touched && !stale}
+        disabled={(Boolean(saved) && !touched && !stale) || tooMany !== null}
         onClick={() => onSave(draft)}
       >
         {saved ? "설정 저장" : "질문 만들기"}

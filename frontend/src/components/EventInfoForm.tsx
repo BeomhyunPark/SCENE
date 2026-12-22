@@ -214,8 +214,8 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
         setApart(event.dates ?? null);
       } else if (isApiError(error, "VALIDATION_FAILED")) {
         const field = error.errors?.[0]?.field;
-        if (field === "endDate" && start && end && (apart?.length ?? days(start, end)) > 10) {
-          setMessage({ text: "행사 기간이 10일을 넘으면 신청서 설정을 쓸 수 없어요.", error: true });
+        if (field === "endDate" && start && end && (apart?.length ?? days(start, end)) > 50) {
+          setMessage({ text: "부분 참석은 50일까지 받을 수 있어요.", error: true });
         } else if (field === "name") {
           setMessage({ text: "행사명을 확인해 주세요.", error: true });
         } else if (field === "place") {

@@ -15,7 +15,6 @@ import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
-import app.scene.event.form.FormSetup;
 import app.scene.event.form.OperatorFormService;
 import app.scene.event.group.GroupService;
 import app.scene.event.lifecycle.DraftReturn;
@@ -345,11 +344,12 @@ public class OperatorEventCommandService {
   }
 
   /**
-   * A new period needs no submitted application, and fits the form setup when there is one
-   * (DEC-070: at most {@link FormSetup#DAYS_MAX} days). The first period of an event that has none
-   * is the exception (#907, DEC-092 §5): applications taken without dates hold no answer that
-   * depends on a period, so it is stored whatever the form has. Both dates must be empty and the
-   * form must have no setup; a period with one date, or a setup that exists anyway, stays locked.
+   * A new period needs no submitted application; the form setup follows it in {@link
+   * OperatorFormService#followPeriod}, which refuses a period its questions cannot list (#1336).
+   * The first period of an event that has none is the exception (#907, DEC-092 §5): applications
+   * taken without dates hold no answer that depends on a period, so it is stored whatever the form
+   * has. Both dates must be empty and the form must have no setup; a period with one date, or a
+   * setup that exists anyway, stays locked.
    */
   private void requirePeriodOpen(UUID spaceId, UUID eventId, EventProfile current, EventDays days) {
     FormRow form = formRows.findByEvent(spaceId, eventId).orElse(null);
@@ -360,9 +360,6 @@ public class OperatorEventCommandService {
         current.startDate() == null && current.endDate() == null && form.setup() == null;
     if (!firstPeriod && formRows.countSubmitted(spaceId, eventId, form.id()) > 0) {
       throw new SceneException(ErrorCode.EVENT_PERIOD_LOCKED);
-    }
-    if (form.setup() != null && days.count() > FormSetup.DAYS_MAX) {
-      throw field("endDate");
     }
   }
 

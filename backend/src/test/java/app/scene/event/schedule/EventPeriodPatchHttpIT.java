@@ -198,19 +198,32 @@ class EventPeriodPatchHttpIT {
   }
 
   @Test
-  void aSetupNeedsAtMostTenDaysAndAStaffMemberCannotChangeThePeriod() throws Exception {
+  void aLongPeriodAsksPartialAttendeesTheirDaysAndAStaffMemberCannotChangeThePeriod()
+      throws Exception {
     World w = f.world();
-    JsonNode longWithoutSetup = ok(w, "{\"startDate\":\"2027-02-01\",\"endDate\":\"2027-02-15\"}");
-    assertThat(longWithoutSetup.get("endDate").asString()).isEqualTo("2027-02-15");
     ok(w, "{\"startDate\":\"2027-01-22\",\"endDate\":\"2027-01-24\"}");
     saveSetup(w, SCHEDULE);
 
+    // #1336: 11 days fit: 39 slots, one by one.
+    ok(w, "{\"startDate\":\"2027-02-01\",\"endDate\":\"2027-02-11\"}");
+    JsonNode eleven = form(w).get("setup");
+    assertThat(eleven.get("schedule")).hasSize(11);
+    assertThat(eleven.get("attendance").get("mode").asString()).isEqualTo("SLOTS");
+
+    // 15 days hold 55 slots, more than one question lists: partial attendees choose their days.
+    ok(w, "{\"startDate\":\"2027-02-01\",\"endDate\":\"2027-02-15\"}");
+    JsonNode fifteen = form(w).get("setup");
+    assertThat(fifteen.get("schedule")).hasSize(15);
+    assertThat(fifteen.get("attendance").get("mode").asString()).isEqualTo("DAYS");
+    assertThat(fifteen.get("attendance").get("worshipOnly").asBoolean()).isFalse();
+
+    // 60 days are more days than one question lists.
     JsonNode tooLong =
         f.body(
-            patchRaw(w, "{\"startDate\":\"2027-02-01\",\"endDate\":\"2027-02-11\"}")
+            patchRaw(w, "{\"startDate\":\"2027-02-01\",\"endDate\":\"2027-04-01\"}")
                 .andExpect(status().isBadRequest()));
     assertThat(tooLong.get("errors").get(0).get("field").asString()).isEqualTo("endDate");
-    assertThat(storedStart(w)).isEqualTo(LocalDate.parse("2027-01-22"));
+    assertThat(storedStart(w)).isEqualTo(LocalDate.parse("2027-02-01"));
 
     JsonNode forbidden =
         f.body(

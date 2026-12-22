@@ -607,6 +607,50 @@ class FormPresetTest {
     return out;
   }
 
+  @Test
+  void aLongEventFitsWhenPartialAttendeesChooseTheirDays() {
+    // #1336: 15 full days are 60 slots, more than arrival and departure can list, but 15 days fit.
+    LocalDate end = FRIDAY.plusDays(14);
+    FormSetup bySlot = longSetup(FormSetup.Mode.RANGE, days(15, true));
+    assertThat(FormPreset.optionsFit(generate(bySlot, FRIDAY, end))).isFalse();
+
+    FormSetup byDay = longSetup(FormSetup.Mode.DAYS, days(15, true));
+    List<FormPreset.Question> questions = generate(byDay, FRIDAY, end);
+    assertThat(FormPreset.optionsFit(questions)).isTrue();
+    assertThat(find(questions, "MEALS").config().get("options")).hasSize(15);
+
+    // Without partial attendance no question lists the slots, so a 60-day event fits too.
+    FormSetup full =
+        new FormSetup(
+            false,
+            false,
+            false,
+            List.of(),
+            List.of(),
+            false,
+            false,
+            FormSetup.Mode.RANGE,
+            days(60, true),
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false);
+    assertThat(FormPreset.optionsFit(generate(full, FRIDAY, FRIDAY.plusDays(59)))).isTrue();
+
+    // 60 days are more days than one question lists.
+    FormSetup tooMany = longSetup(FormSetup.Mode.DAYS, days(60, true));
+    assertThat(FormPreset.optionsFit(generate(tooMany, FRIDAY, FRIDAY.plusDays(59)))).isFalse();
+  }
+
+  private static FormSetup longSetup(FormSetup.Mode mode, List<FormSetup.Day> days) {
+    return new FormSetup(
+        false, false, false, List.of(), List.of(), true, false, mode, days, true, false, false,
+        false, false, false, false);
+  }
+
   private List<FormPreset.Question> generate(FormSetup setup, LocalDate start, LocalDate end) {
     return FormPreset.generate(
         setup,

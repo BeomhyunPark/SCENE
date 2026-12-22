@@ -443,10 +443,15 @@ export function followEventPeriod(eventId: string): void {
   if (!found?.setup || !event?.startDate || !event.endDate) return;
   const stored: Partial<FormSetup> = { ...found.setup };
   delete stored.generatedFor;
-  saveSetup(found, eventId, {
+  const body = {
     ...stored,
     schedule: fitSchedule(found.setup.schedule, eventDays(event.startDate, event.endDate), "STAY", setupColumns(found.setup)),
-  });
+  };
+  const saved = saveSetup(found, eventId, body);
+  // #1336: a period with more slots than arrival and departure list asks partial attendees their days.
+  if (isFormFailure(saved) && body.attendance?.partial && body.attendance.mode !== "DAYS") {
+    saveSetup(found, eventId, { ...body, attendance: { ...body.attendance, mode: "DAYS", worshipOnly: false } });
+  }
 }
 
 /** Whether the event's form has an application, which locks its period (DEC-068, DEC-092). */
@@ -457,14 +462,14 @@ export function eventPeriodLocked(eventId: string): boolean {
   return forms.some((form) => form.eventId === eventId && form.submitted > 0);
 }
 
-/** Whether the event's form has a setup, which needs a period of at most 10 days. */
+/** Whether the event's form has a setup. */
 export function eventHasSetup(eventId: string): boolean {
   return forms.some((form) => form.eventId === eventId && form.setup !== null);
 }
 
 function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetail | FormFailure {
   const event = eventById(eventId);
-  if (!event?.startDate || !event.endDate || eventDays(event.startDate, event.endDate) > 10) return invalid("eventPeriod");
+  if (!event?.startDate || !event.endDate) return invalid("eventPeriod");
   const setup = readSetup(body, eventDays(event.startDate, event.endDate));
   if (isFormFailure(setup)) return setup;
   const locked = found.submitted > 0;
@@ -495,6 +500,8 @@ function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetai
     return ids.get(key)!;
   };
   const ideal = generatePreset(setup, event.startDate, event.endDate, idOf, presetWording(event.eventType), eventWords(event.words).meeting);
+  // #1336: no generated question lists more than 50 options; the period itself has no day limit.
+  if (ideal.some((question) => ((question.config as { options?: unknown[] }).options?.length ?? 0) > 50)) return invalid("slots");
   const wanted = new Map(ideal.map((question) => [question.key, question]));
   // #1303: 구분 turned off asks everyone the questions that were for 참가자; locked, it stays on.
   const roleId = ids.get("ROLE");

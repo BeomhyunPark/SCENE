@@ -186,8 +186,9 @@ class FormSetupHttpIT {
     String setupPath = forms(event) + "/" + form.get("formId").asString() + "/setup";
 
     problem(write(put(setupPath), event, setup(true, true, SCHEDULE, true)), 400, "eventPeriod");
+    // #1336: a 15-day event has a setup too; its table must still list all 15 days.
     period(event, LocalDate.of(2027, 1, 22), LocalDate.of(2027, 2, 5));
-    problem(write(put(setupPath), event, setup(true, true, SCHEDULE, true)), 400, "eventPeriod");
+    problem(write(put(setupPath), event, setup(true, true, SCHEDULE, true)), 400, "schedule");
     period(event, LocalDate.of(2027, 1, 22), LocalDate.of(2027, 1, 23));
     problem(write(put(setupPath), event, setup(true, true, SCHEDULE, true)), 400, "schedule");
     period(event, LocalDate.of(2027, 1, 22), LocalDate.of(2027, 1, 24));
@@ -200,6 +201,25 @@ class FormSetupHttpIT {
             jdbc.queryForObject(
                 "SELECT count(*) FROM fields WHERE event_id = ?", Integer.class, event.eventId))
         .isEqualTo(3);
+  }
+
+  @Test
+  void aLongEventTakesASetupWhosePartialAttendeesChooseTheirDays() throws Exception {
+    // #1336: no day limit; only a question listing more than 50 options is refused.
+    Held event = openEvent();
+    period(event, LocalDate.of(2027, 7, 1), LocalDate.of(2027, 7, 15));
+    JsonNode form = json.readTree(created(write(post(forms(event)), event, "{}")));
+    String setupPath = forms(event) + "/" + form.get("formId").asString() + "/setup";
+    String full = "{\"breakfast\":true,\"lunch\":true,\"dinner\":true,\"worship\":true}";
+    String schedule = "[" + String.join(",", java.util.Collections.nCopies(15, full)) + "]";
+
+    problem(write(put(setupPath), event, setup(true, false, schedule, false)), 400, "slots");
+
+    String byDay =
+        setup(true, false, schedule, false).replace("\"mode\":\"SLOTS\"", "\"mode\":\"DAYS\"");
+    JsonNode saved = json.readTree(ok(write(put(setupPath), event, byDay)));
+    assertThat(saved.get("setup").get("schedule")).hasSize(15);
+    assertThat(preset(saved, "MEALS").get("config").get("options")).hasSize(15);
   }
 
   @Test
