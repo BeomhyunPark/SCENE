@@ -472,7 +472,15 @@ describe("event registration setup", () => {
     // The card reads the stored setup: three days, partial attendance, bus, car, transit.
     expect(screen.getByRole("checkbox", { name: "1일차 저녁" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "1일차 아침" })).not.toBeChecked();
-    expect(screen.getByRole("rowheader", { name: "3일차 · 1월 24일 (일)" })).toBeInTheDocument();
+    expect(screen.getByRole("rowheader", { name: "3일차 1월 24일 (일)" })).toBeInTheDocument();
+    // What the table asks shows under it and follows the cells (#1331).
+    const asked = within(screen.getByLabelText("참가자 화면"));
+    expect(asked.getByText("참석할 프로그램과 식사를 선택해 주세요")).toBeInTheDocument();
+    expect(asked.getByText("1월 22일 (금)")).toBeInTheDocument();
+    const dinners = asked.getAllByText("저녁").length;
+    fireEvent.click(screen.getByRole("checkbox", { name: "1일차 저녁" }));
+    expect(asked.getAllByText("저녁")).toHaveLength(dinners - 1);
+    fireEvent.click(screen.getByRole("checkbox", { name: "1일차 저녁" }));
     expect(screen.getByRole("checkbox", { name: "이름" })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: /집회만 받기/ })).toBeChecked();
     expect(screen.getByText(/도착·출발 시각, 숙박하는 밤, 참석할 식사·집회를 이어서 물어요/)).toBeInTheDocument();

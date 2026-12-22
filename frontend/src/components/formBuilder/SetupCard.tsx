@@ -10,6 +10,7 @@ import {
   type SetupDay,
 } from "../../api/forms";
 import { Button } from "../Button";
+import { ChevronDownIcon } from "../Icon";
 import { sentenceLines } from "../sentenceLines";
 import {
   anyTransport,
@@ -23,6 +24,7 @@ import {
   type SetupScope,
 } from "./setupStart";
 import { presetWording } from "./presetWording";
+import { dayTableQuestions, type TableQuestion } from "./dayTableQuestions";
 import { useWords } from "../eventWordsContext";
 import { cohortQuestion, josa, sayMeeting } from "../../api/eventWords";
 import { eventDays } from "../eventDays";
@@ -67,10 +69,6 @@ function dateLabel(days: readonly string[], index: number): string {
   const extra = days[index] ? 0 : index - (days.length - 1);
   const date = new Date(Date.parse(`${at}T00:00:00Z`) + extra * 86_400_000);
   return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${WEEKDAYS[date.getUTCDay()]})`;
-}
-
-function dayLabel(days: readonly string[], index: number): string {
-  return `${index + 1}일차 · ${dateLabel(days, index)}`;
 }
 
 /** The slots on the schedule in order, with whether each is a worship service. */
@@ -339,6 +337,7 @@ export function SetupCard({
                       onClick={() => setEditing((current) => (current === column.key ? null : column.key))}
                     >
                       {columnWord(column, w.meeting)}
+                      <ChevronDownIcon size={16} />
                     </button>
                   </th>
                 ))}
@@ -363,7 +362,9 @@ export function SetupCard({
             <tbody>
               {draft.schedule.map((day, index) => (
                 <tr key={index}>
-                  <th scope="row">{dayLabel(eventDayList, index)}</th>
+                  <th scope="row">
+                    <span>{index + 1}일차</span> <span>{dateLabel(eventDayList, index)}</span>
+                  </th>
                   {columns.map((column) => (
                     <td key={column.key}>
                       <input
@@ -403,6 +404,7 @@ export function SetupCard({
               onClose={() => setEditing(null)}
             />
           ) : null}
+          <TableAnswers questions={dayTableQuestions(draft, eventDayList, columns, w.meeting, wording)} />
         </fieldset>
       ) : null}
 
@@ -449,6 +451,46 @@ export function SetupCard({
         {saved ? "설정 저장" : "질문 만들기"}
       </Button>
     </section>
+  );
+}
+
+/** Most days a preview question lists before the rest fold into a count. */
+const PREVIEW_DAYS = 4;
+
+/**
+ * What a participant sees because of the day table (#1331), under it, so checking a cell shows what it
+ * asks. Reuses the vehicle timing's sample box. Null `questions`: no one is asked.
+ */
+function TableAnswers({ questions }: { questions: TableQuestion[] | null }) {
+  return (
+    <div className="setup-card__sample setup-card__answers" aria-label="참가자 화면" aria-live="polite">
+      <p className="setup-card__sample-title">참가자 화면</p>
+      {questions === null ? (
+        <p>묻지 않아요</p>
+      ) : (
+        questions.map((question) => (
+          <div key={question.title} className="setup-card__answer">
+            <p>{question.title}</p>
+            {question.days.length === 0 ? <p className="setup-card__sample-more">체크한 칸이 없어요</p> : null}
+            {question.days.slice(0, PREVIEW_DAYS).map((day) => (
+              <div key={day.day ?? ""} className="setup-card__answer-day">
+                {day.day ? <span>{day.day}</span> : null}
+                <div className="setup-card__sample-chips">
+                  {day.items.map((item) => (
+                    <span key={item} className="setup-card__sample-chip">
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {question.days.length > PREVIEW_DAYS ? (
+              <p className="setup-card__sample-more">외 {question.days.length - PREVIEW_DAYS}일</p>
+            ) : null}
+          </div>
+        ))
+      )}
+    </div>
   );
 }
 
