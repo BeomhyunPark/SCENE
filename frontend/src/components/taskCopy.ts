@@ -2,17 +2,17 @@ import type { BlockedReason, TaskStatus } from "../api/tasks";
 import { clockText, TASK_TIMES } from "./taskMonth";
 
 export function taskStatusLabel(status: TaskStatus): string {
-  if (status === "TODO") return "할 일";
+  if (status === "TODO") return "시작 전";
   if (status === "DOING") return "진행 중";
   if (status === "DONE") return "완료";
   return "취소됨";
 }
 
 export function blockedCopy(reason: BlockedReason): string | null {
-  if (reason === "FORBIDDEN") return "이 업무를 바꿀 권한이 없어요.";
+  if (reason === "FORBIDDEN") return "이 할 일을 바꿀 권한이 없어요.";
   if (reason === "EVENT_ARCHIVED") return "보관한 행사는 바꿀 수 없어요.";
-  if (reason === "TASK_CANCELLED") return "취소된 업무예요.";
-  if (reason === "TASK_DONE") return "끝난 업무예요. 다시 진행으로 돌리면 바꿀 수 있어요.";
+  if (reason === "TASK_CANCELLED") return "취소된 할 일이에요.";
+  if (reason === "TASK_DONE") return "끝난 할 일이에요. 다시 진행으로 돌리면 바꿀 수 있어요.";
   if (reason === "CHECKLIST_INCOMPLETE") return "체크 항목을 모두 확인해야 완료할 수 있어요.";
   return null;
 }

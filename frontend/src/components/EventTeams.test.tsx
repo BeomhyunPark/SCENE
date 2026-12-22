@@ -185,7 +185,7 @@ describe("팀 (#1273)", () => {
     openApp(`/events/${EVENT}`);
     expect(await screen.findByText("팀 배정 전이에요.", {}, { timeout: 4000 })).toBeInTheDocument();
     const nav = screen.getAllByRole("navigation")[0];
-    expect(within(nav).queryByRole("link", { name: /준비 업무|일정표|공지|운영 멤버|참가 현황/ })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: /할 일|일정표|공지|운영 멤버|참가 현황/ })).not.toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: /알림/ })).toBeInTheDocument();
   });
 

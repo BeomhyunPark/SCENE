@@ -743,7 +743,7 @@ class TaskCommandHttpIT {
 
     String create =
         problem(
-            write(post(tasks(archived.eventId)), owner, "{\"title\":\"새 업무\"}", "req-arch-create"),
+            write(post(tasks(archived.eventId)), owner, "{\"title\":\"새 할 일\"}", "req-arch-create"),
             409,
             "EVENT_ARCHIVED",
             "req-arch-create");
@@ -1273,7 +1273,7 @@ class TaskCommandHttpIT {
     JsonNode without =
         json.readTree(
             created(
-                write(post(tasks(fx.eventId)), owner, "{\"title\":\"빈 업무\"}", "req-desc-none")));
+                write(post(tasks(fx.eventId)), owner, "{\"title\":\"빈 할 일\"}", "req-desc-none")));
     assertThat(without.get("description").isNull()).isTrue();
 
     JsonNode blank =

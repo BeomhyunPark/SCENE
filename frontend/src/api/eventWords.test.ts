@@ -67,7 +67,7 @@ describe("event words (#1302)", () => {
 
   it("calls the operators' teams 운영팀 only while the groups are 팀 too", () => {
     const both = eventWords({ cohort: "COHORT", meeting: "MEETING", group: "TEAM" }, true);
-    expect(say("조를 나누고 팀마다 업무를 나눠요", both)).toBe("팀을 나누고 운영팀마다 업무를 나눠요");
+    expect(say("조를 나누고 팀마다 할 일을 나눠요", both)).toBe("팀을 나누고 운영팀마다 할 일을 나눠요");
     expect(say("팀이 없어요", both)).toBe("운영팀이 없어요");
     expect(sayer(both)`${"찬양팀"} 팀장`).toBe("찬양팀 팀장");
     expect(say("팀이 없어요", trip)).toBe("팀이 없어요");

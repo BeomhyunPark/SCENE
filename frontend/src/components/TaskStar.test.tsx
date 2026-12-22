@@ -62,7 +62,7 @@ describe("starredFirst", () => {
   });
 });
 
-describe("업무 목록의 별표", () => {
+describe("할 일 목록의 별표", () => {
   it("lists starred tasks first in date order, and the star button toggles one in place", async () => {
     add("버스 예약", { dueDate: "2027-01-08" });
     add("숙소 계약", { dueDate: "2027-01-12", starred: true });
@@ -85,12 +85,12 @@ describe("업무 목록의 별표", () => {
     await waitFor(() => expect(listedTitles().slice(0, 2)).toEqual(["버스 예약", "숙소 계약"]));
   });
 
-  it("lifts starred tasks inside 날짜 없는 업무 too", async () => {
+  it("lifts starred tasks inside 날짜 없는 할 일 too", async () => {
     add("현수막 시안");
     add("보험 가입", { starred: true });
     await login({ userId: owner });
     renderAt(`/events/${localEvent.eventId}/tasks`);
-    const undated = await screen.findByRole("region", { name: "날짜 없는 업무" }, { timeout: 4000 });
+    const undated = await screen.findByRole("region", { name: "날짜 없는 할 일" }, { timeout: 4000 });
     const titles = within(undated)
       .getAllByRole("link")
       .map((link) => link.querySelector(".event-tasks__title")?.textContent);
@@ -121,15 +121,15 @@ describe("만들기와 상세의 별표", () => {
   it("turns the star on in the create drawer with the same button and sends it", async () => {
     await login({ userId: owner });
     renderAt(`/events/${localEvent.eventId}/tasks?view=list`);
-    fireEvent.click(await screen.findByRole("button", { name: "업무 추가" }, { timeout: 4000 }));
-    const drawer = screen.getByRole("dialog", { name: "새 업무 만들기" });
-    fireEvent.change(within(drawer).getByRole("textbox", { name: "업무 제목" }), { target: { value: "숙소 계약" } });
+    fireEvent.click(await screen.findByRole("button", { name: "할 일 추가" }, { timeout: 4000 }));
+    const drawer = screen.getByRole("dialog", { name: "새 할 일 만들기" });
+    fireEvent.change(within(drawer).getByRole("textbox", { name: "할 일 제목" }), { target: { value: "숙소 계약" } });
     const star = within(drawer).getByRole("button", { name: "중요 표시" });
     expect(star).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(star);
     expect(star).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(within(drawer).getByRole("button", { name: "업무 만들기" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "새 업무 만들기" })).not.toBeInTheDocument());
+    fireEvent.click(within(drawer).getByRole("button", { name: "할 일 만들기" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "새 할 일 만들기" })).not.toBeInTheDocument());
     const created = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/tasks")).at(-1);
     expect(created?.body).toEqual({ title: "숙소 계약", starred: true });
     expect(await screen.findByRole("button", { name: "숙소 계약 중요 표시" })).toHaveAttribute("aria-pressed", "true");
@@ -169,7 +169,7 @@ describe("달력의 별표", () => {
       await login({ userId: owner });
       renderAt(`/events/${localEvent.eventId}/tasks`);
       const grid = await screen.findByRole("grid", { name: "2027년 1월" }, { timeout: 4000 });
-      const cell = within(grid).getByRole("gridcell", { name: /^1월 12일 .* 업무 2개$/ });
+      const cell = within(grid).getByRole("gridcell", { name: /^1월 12일 .* 할 일 2개$/ });
       const bars = within(cell).getAllByRole("button");
       expect(bars.map((bar) => bar.textContent)).toEqual(["09:00버스 예약", "15:00숙소 계약"]);
       expect(within(bars[1]).getByRole("img", { name: "중요" })).toBeInTheDocument();

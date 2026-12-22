@@ -497,7 +497,7 @@ function OperatorRows({
         >
           <p>
             {sentenceLines(
-              "이 사람이 맡던 업무는 담당자 없이 남고, 이 행사의 운영 화면에는 더 들어올 수 없어요. 다시 함께하려면 운영 멤버로 다시 추가해 주세요.",
+              "이 사람이 맡던 할 일은 담당자 없이 남고, 이 행사의 운영 화면에는 더 들어올 수 없어요. 다시 함께하려면 운영 멤버로 다시 추가해 주세요.",
             )}
           </p>
         </ConfirmDialog>
@@ -1192,7 +1192,7 @@ function Teams({
             </DialogAction>
           }
         >
-          <p>팀 업무는 준비팀 업무가 돼요.</p>
+          <p>팀 할 일은 준비팀 할 일이 돼요.</p>
         </ConfirmDialog>
       ) : null}
     </section>

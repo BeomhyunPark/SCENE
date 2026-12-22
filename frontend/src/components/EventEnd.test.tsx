@@ -108,8 +108,8 @@ describe("event end", () => {
     );
     await openApp(`/events/${EVENT}/end`, { from: "settings" });
     fireEvent.click(await screen.findByRole("button", { name: "행사 종료" }, { timeout: 4000 }));
-    expect(await screen.findByRole("heading", { name: "끝내지 않은 업무가 있어요" })).toBeInTheDocument();
-    expect(screen.getByText(/진행 중인 업무 2건/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "끝내지 않은 할 일이 있어요" })).toBeInTheDocument();
+    expect(screen.getByText(/진행 중인 할 일 2건/)).toBeInTheDocument();
     expect(screen.queryByText(SECRET)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "그래도 종료" }));
     expect(await screen.findByRole("heading", { name: "종료한 행사예요" })).toBeInTheDocument();

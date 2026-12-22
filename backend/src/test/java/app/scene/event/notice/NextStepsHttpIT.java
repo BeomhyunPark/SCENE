@@ -112,7 +112,7 @@ class NextStepsHttpIT {
     java.util.UUID id = java.util.UUID.randomUUID();
     jdbc.update(
         "INSERT INTO tasks (id, space_id, event_id, title, status, due_date)"
-            + " VALUES (?, ?, ?, '업무', ?, ?)",
+            + " VALUES (?, ?, ?, '할 일', ?, ?)",
         id,
         w.spaceId,
         w.eventId,

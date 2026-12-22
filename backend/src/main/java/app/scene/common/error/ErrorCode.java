@@ -51,8 +51,8 @@ public enum ErrorCode {
   OWNER_ROLE_HELD(409, "Owner role held", "Owner 역할은 넘겨주지 않고는 내려놓을 수 없어요."),
   RESPONSIBILITY(409, "Responsibility", "맡은 일이 남아 있어서 나갈 수 없어요."),
   ACTIVE_EVENT(409, "Active event", "진행 중인 행사가 있어서 조직을 지울 수 없어요."),
-  TASK_VERSION_CONFLICT(409, "Task version conflict", "다른 사람이 먼저 이 업무를 바꿨어요."),
-  INVALID_TASK_STATE(409, "Invalid task state", "업무 상태가 달라서 바꿀 수 없어요."),
+  TASK_VERSION_CONFLICT(409, "Task version conflict", "다른 사람이 먼저 이 할 일을 바꿨어요."),
+  INVALID_TASK_STATE(409, "Invalid task state", "할 일 상태가 달라서 바꿀 수 없어요."),
   PERMISSION_OWNER_NOT_OVERRIDABLE(
       422, "Owner permissions are not overridable", "Owner 권한은 따로 정할 수 없어요."),
   PERMISSION_OWNER_ONLY(422, "Owner only permission", "소유자만 가질 수 있는 권한입니다."),

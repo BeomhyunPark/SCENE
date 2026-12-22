@@ -197,8 +197,8 @@ export function TaskSuggestionPanel({
   if (!event.data) return null;
 
   return (
-    <section className="task-suggest" aria-label="추천 업무">
-      <h3 className="task-suggest__title">추천 업무</h3>
+    <section className="task-suggest" aria-label="추천 할 일">
+      <h3 className="task-suggest__title">추천 할 일</h3>
       {serverType === null ? (
         <div className="task-suggest__chips">
           <p id={typeHintId}>행사 유형을 고르면 더 맞는 추천을 볼 수 있어요.</p>
@@ -246,7 +246,7 @@ export function TaskSuggestionPanel({
           })}
         </ul>
       )}
-      {ai !== null && ai.length === 0 ? <p className="task-suggest__note">더 추천할 업무가 없어요.</p> : null}
+      {ai !== null && ai.length === 0 ? <p className="task-suggest__note">더 추천할 할 일이 없어요.</p> : null}
       {aiFailure ? (
         <p role="alert">
           {sentenceLines(
@@ -258,7 +258,7 @@ export function TaskSuggestionPanel({
           )}
         </p>
       ) : null}
-      {added > 0 ? <p role="status">업무 {added}개를 추가했어요.</p> : null}
+      {added > 0 ? <p role="status">할 일 {added}개를 추가했어요.</p> : null}
       {missed > 0 ? <p role="alert">{sentenceLines(`${missed}개는 추가하지 못했어요. 다시 시도해 주세요.`)}</p> : null}
       <div className="task-suggest__actions">
         <Button
@@ -269,7 +269,7 @@ export function TaskSuggestionPanel({
           disabled={selected.length === 0}
           onClick={() => void addSelected()}
         >
-          선택한 업무 추가 ({selected.length})
+          선택한 할 일 추가 ({selected.length})
         </Button>
         {aiAvailable.data === true ? (
           <AiButton type="button" variant="secondary" size={40} loading={asking} disabled={asking} onClick={() => void ask()}>

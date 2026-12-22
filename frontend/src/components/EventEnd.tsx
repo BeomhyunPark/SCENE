@@ -146,7 +146,7 @@ function EndBody({
   const stay = () => navigate(`/events/${event.eventId}/settings`);
   return shell(
     <>
-      <h2 className="event-flow__title">{warning === null ? "행사를 종료할까요?" : "끝내지 않은 업무가 있어요"}</h2>
+      <h2 className="event-flow__title">{warning === null ? "행사를 종료할까요?" : "끝내지 않은 할 일이 있어요"}</h2>
       {warning === null ? (
         <p className="event-flow__target">
           <strong>{event.name}</strong>
@@ -154,7 +154,7 @@ function EndBody({
         </p>
       ) : (
         <p className="event-flow__body">
-          {sentenceLines(`진행 중인 업무 ${warning}건이 남아 있어요. 종료해도 그 업무는 지워지지 않아요.`)}
+          {sentenceLines(`진행 중인 할 일 ${warning}건이 남아 있어요. 종료해도 그 할 일은 지워지지 않아요.`)}
         </p>
       )}
       {beforeEnd ? <p className="event-flow__body">아직 행사 기간이 끝나지 않았어요.</p> : null}

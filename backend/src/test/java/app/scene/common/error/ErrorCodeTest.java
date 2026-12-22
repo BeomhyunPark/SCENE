@@ -47,7 +47,7 @@ class ErrorCodeTest {
     assertThat(ErrorCode.TASK_VERSION_CONFLICT.type())
         .hasToString("urn:scene:problem:task-version-conflict");
     assertThat(ErrorCode.TASK_VERSION_CONFLICT.title()).isEqualTo("Task version conflict");
-    assertThat(ErrorCode.TASK_VERSION_CONFLICT.detail()).isEqualTo("다른 사람이 먼저 이 업무를 바꿨어요.");
+    assertThat(ErrorCode.TASK_VERSION_CONFLICT.detail()).isEqualTo("다른 사람이 먼저 이 할 일을 바꿨어요.");
     assertThat(ErrorCode.PAGE_SIZE_EXCEEDED.type())
         .hasToString("urn:scene:problem:page-size-exceeded");
     assertThat(ErrorCode.VALIDATION_FAILED.type())

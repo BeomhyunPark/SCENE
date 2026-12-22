@@ -72,7 +72,7 @@ class DraftMaterialsTest {
             - 2일차 13:05: 변경 1건(2일차 11:00 집회의 시작 시각·장소) / 취소 1건(항목)
             공지: 발행 1개
             - 행사 끝나고 1일 뒤 09:00 "출발 안내 — 문의 [연락처1], [연락처2]"
-            준비 업무: 3개 중 완료 2개, 진행 중 0개, 할 일 1개, 취소 0개. 마감일이 있는 2개 중 마감을 넘긴 것 1개""");
+            할 일: 3개 중 완료 2개, 진행 중 0개, 할 일 1개, 취소 0개. 마감일이 있는 2개 중 마감을 넘긴 것 1개""");
     assertThat(text).doesNotContain("김집사").doesNotContain("본관").doesNotContain("010-");
   }
 
@@ -113,7 +113,7 @@ class DraftMaterialsTest {
         .contains("바뀐 항목 없음")
         .contains("- 외 5개")
         .contains("가".repeat(60) + "…\"")
-        .contains("준비 업무: 없음");
+        .contains("할 일: 없음");
     assertThat(text.lines().filter(l -> l.contains("바뀐 항목 없음")).count()).isEqualTo(20);
   }
 }

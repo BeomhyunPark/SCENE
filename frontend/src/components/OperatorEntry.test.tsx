@@ -167,7 +167,7 @@ describe("operator entry", () => {
     expect(plan).toBeInTheDocument();
     expect(operatorRequests.filter((request) => request.method === "POST" && /\/events$/.test(request.url))).toHaveLength(1);
     fireEvent.click(screen.getByRole("checkbox", { name: /회비 안내/ }));
-    fireEvent.click(screen.getByRole("button", { name: "업무 넣기 (4)" }));
+    fireEvent.click(screen.getByRole("button", { name: "할 일 넣기 (4)" }));
     expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
     const titles = operatorRequests
       .filter((request) => request.method === "POST" && /\/tasks$/.test(request.url))

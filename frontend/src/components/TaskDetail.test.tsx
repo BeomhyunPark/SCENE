@@ -20,7 +20,7 @@ function renderDetail(id: string = taskId) {
       <MemoryRouter initialEntries={[`/events/${localEvent.eventId}/tasks/${id}`]}>
         <Routes>
           <Route path="/events/:eventId/tasks/:taskId" element={<TaskDetail />} />
-          <Route path="/events/:eventId/tasks" element={<p>업무 목록</p>} />
+          <Route path="/events/:eventId/tasks" element={<p>할 일 목록</p>} />
           <Route path="/events" element={<EventList />} />
         </Routes>
       </MemoryRouter>
@@ -53,14 +53,14 @@ function problem(status: number, code: string, extra: Record<string, unknown> = 
 
 async function enableComplete() {
   fireEvent.click(await screen.findByRole("checkbox", { name: "출력" }));
-  expect(await screen.findByRole("button", { name: "업무 완료" })).toBeEnabled();
+  expect(await screen.findByRole("button", { name: "할 일 완료" })).toBeEnabled();
   // Only the action that can be used now is shown (#483): 다시 진행 waits until the task is done.
   expect(screen.queryByRole("button", { name: "다시 진행" })).not.toBeInTheDocument();
 }
 
 /** The title saves on its own when the field is left (#493, Figma P07-D01 has no save button). */
 async function renameTo(value: string) {
-  const input = await screen.findByRole("textbox", { name: "업무 제목" });
+  const input = await screen.findByRole("textbox", { name: "할 일 제목" });
   fireEvent.change(input, { target: { value } });
   fireEvent.blur(input);
   return input;
@@ -126,8 +126,8 @@ describe("task detail", () => {
     await login({ userId: localUsers[0].userId });
     renderDetail();
     await enableComplete();
-    fireEvent.click(screen.getByRole("button", { name: "업무 완료" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("이미 끝난 업무예요.");
+    fireEvent.click(screen.getByRole("button", { name: "할 일 완료" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("이미 끝난 할 일이에요.");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -142,8 +142,8 @@ describe("task detail", () => {
     await login({ userId: localUsers[0].userId });
     renderDetail();
     await enableComplete();
-    fireEvent.click(screen.getByRole("button", { name: "업무 완료" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("다른 사람이 먼저 이 업무를 바꿨어요");
+    fireEvent.click(screen.getByRole("button", { name: "할 일 완료" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("다른 사람이 먼저 이 할 일을 바꿨어요");
     expect(screen.getByText("진행 중")).toBeInTheDocument();
     expect(screen.queryByText("hidden")).not.toBeInTheDocument();
   });
@@ -157,7 +157,7 @@ describe("task detail", () => {
     await login({ userId: localUsers[0].userId });
     renderDetail();
     await enableComplete();
-    fireEvent.click(screen.getByRole("button", { name: "업무 완료" }));
+    fireEvent.click(screen.getByRole("button", { name: "할 일 완료" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("체크 항목을 모두 확인해야 완료할 수 있어요.");
     expect(screen.queryByText("hidden")).not.toBeInTheDocument();
   });
@@ -171,8 +171,8 @@ describe("task detail", () => {
     await login({ userId: localUsers[0].userId });
     renderDetail();
     await enableComplete();
-    fireEvent.click(screen.getByRole("button", { name: "업무 완료" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("취소된 업무예요.");
+    fireEvent.click(screen.getByRole("button", { name: "할 일 완료" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("취소된 할 일이에요.");
   });
 
   it("reports a finished task that still needs reopen", async () => {
@@ -184,12 +184,12 @@ describe("task detail", () => {
     await login({ userId: localUsers[0].userId });
     renderDetail();
     await enableComplete();
-    fireEvent.click(screen.getByRole("button", { name: "업무 완료" }));
+    fireEvent.click(screen.getByRole("button", { name: "할 일 완료" }));
     expect(await screen.findByText("완료")).toBeInTheDocument();
     const reopen = await screen.findByRole("button", { name: "다시 진행" });
-    expect(screen.queryByRole("button", { name: "업무 완료" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "할 일 완료" })).not.toBeInTheDocument();
     fireEvent.click(reopen);
-    expect(await screen.findByRole("alert")).toHaveTextContent("끝난 업무예요. 다시 진행으로 돌리면 바꿀 수 있어요.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("끝난 할 일이에요. 다시 진행으로 돌리면 바꿀 수 있어요.");
   });
 
   it("says the task is missing and offers the list", async () => {
@@ -198,9 +198,9 @@ describe("task detail", () => {
     );
     await login({ userId: localUsers[0].userId });
     renderDetail();
-    expect(await screen.findByText("업무를 찾을 수 없어요.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "업무 목록" }));
-    expect(await screen.findByText("업무 목록")).toBeInTheDocument();
+    expect(await screen.findByText("할 일을 찾을 수 없어요.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "할 일 목록" }));
+    expect(await screen.findByText("할 일 목록")).toBeInTheDocument();
   });
 
   it("reloads the detail when the write is forbidden", async () => {
@@ -210,8 +210,8 @@ describe("task detail", () => {
     await login({ userId: localUsers[0].userId });
     renderDetail();
     await renameTo("다른 제목");
-    expect(await screen.findByRole("alert")).toHaveTextContent("이 업무를 바꿀 권한이 없어요.");
-    expect(screen.getByRole("heading", { name: "준비 업무" })).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("이 할 일을 바꿀 권한이 없어요.");
+    expect(screen.getByRole("heading", { name: "할 일" })).toBeInTheDocument();
   });
 
   it("leaves the event when membership is gone", async () => {
@@ -233,34 +233,34 @@ describe("task detail", () => {
     await login({ userId: localUsers[0].userId });
     renderDetail();
     await enableComplete();
-    fireEvent.click(screen.getByRole("button", { name: "업무 완료" }));
+    fireEvent.click(screen.getByRole("button", { name: "할 일 완료" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("보관한 행사는 바꿀 수 없어요.");
-    expect(screen.queryByRole("button", { name: "업무 삭제" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "할 일 삭제" })).not.toBeInTheDocument();
   });
 
   it("keeps a cancelled task read only, with delete only (#695)", async () => {
     await login({ userId: localUsers[0].userId });
     renderDetail();
-    fireEvent.click(await screen.findByRole("button", { name: "업무 취소" }));
+    fireEvent.click(await screen.findByRole("button", { name: "할 일 취소" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "업무 취소" }));
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: "업무 제목" })).not.toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: "업무 취소" })).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "할 일 취소" }));
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "할 일 제목" })).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "할 일 취소" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("시작일")).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "주 담당자" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "업무 삭제" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "할 일 삭제" })).toBeInTheDocument();
   });
 
   it("hides the complete button on a cancelled task, which can never be completed (#770)", async () => {
     await login({ userId: localUsers[0].userId });
     renderDetail();
-    expect(await screen.findByRole("button", { name: "업무 완료" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "업무 취소" }));
+    expect(await screen.findByRole("button", { name: "할 일 완료" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "할 일 취소" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "업무 취소" }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "업무 완료" })).not.toBeInTheDocument());
+    fireEvent.click(within(dialog).getByRole("button", { name: "할 일 취소" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "할 일 완료" })).not.toBeInTheDocument());
     expect(screen.queryByRole("button", { name: "다시 진행" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "업무 삭제" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "할 일 삭제" })).toBeInTheDocument();
   });
 
   it("points a title error at the field", async () => {
@@ -288,7 +288,7 @@ describe("task detail", () => {
   it("saves a changed title on Enter and leaves an unchanged one alone", async () => {
     await login({ userId: localUsers[0].userId });
     renderDetail();
-    const input = await screen.findByRole("textbox", { name: "업무 제목" });
+    const input = await screen.findByRole("textbox", { name: "할 일 제목" });
     fireEvent.blur(input);
     expect(operatorRequests.some((request) => request.method === "PATCH")).toBe(false);
     fireEvent.change(input, { target: { value: "안내문 인쇄" } });
@@ -299,7 +299,7 @@ describe("task detail", () => {
 
   it("hides the 종일 check in the read-only period of a Staff account", async () => {
     const created = createStoreTask(localEvent.eventId, localUsers[0].userId, {
-      title: "시각 있는 업무",
+      title: "시각 있는 할 일",
       startDate: "2027-01-10",
       dueDate: "2027-01-15",
       startTime: "09:00",
@@ -478,7 +478,7 @@ describe("task detail checklist editing (#1000)", () => {
     renderDetail();
     expect(await screen.findByRole("button", { name: "항목 추가" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "출력 메뉴" })).toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: "업무 제목" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "할 일 제목" })).not.toBeInTheDocument();
   });
 
   it("locks the items of a done task until it is reopened", async () => {
@@ -486,7 +486,7 @@ describe("task detail checklist editing (#1000)", () => {
     renderDetail();
     await enableComplete();
     expect(screen.getByRole("button", { name: "항목 추가" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "업무 완료" }));
+    fireEvent.click(screen.getByRole("button", { name: "할 일 완료" }));
     expect(await screen.findByRole("button", { name: "다시 진행" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "항목 추가" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "출력 메뉴" })).not.toBeInTheDocument();
@@ -583,7 +583,7 @@ describe("task detail AI checklist suggestion (#1072)", () => {
     renderDetail();
     await enableComplete();
     expect(await screen.findByRole("button", { name: "AI로 체크리스트 추천" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "업무 완료" }));
+    fireEvent.click(screen.getByRole("button", { name: "할 일 완료" }));
     await screen.findByRole("button", { name: "다시 진행" });
     expect(screen.queryByRole("button", { name: "AI로 체크리스트 추천" })).not.toBeInTheDocument();
   });

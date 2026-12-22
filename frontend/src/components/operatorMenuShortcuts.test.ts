@@ -10,7 +10,7 @@ describe("event home shortcut choices (#1118)", () => {
     expect(choices.map((choice) => choice.label)).toEqual([
       "알림",
       "기록",
-      "준비 업무",
+      "할 일",
       "공지",
       "일정표",
       "참가 현황",

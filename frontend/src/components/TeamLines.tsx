@@ -64,6 +64,6 @@ function TeamTasks({
   });
   if (tasks.isPending) return <p className="team-lines__note">불러오는 중이에요.</p>;
   if (tasks.isError) return <p className="team-lines__note">불러오지 못했어요.</p>;
-  if (tasks.data.items.length === 0) return <p className="team-lines__note">아직 업무가 없어요.</p>;
+  if (tasks.data.items.length === 0) return <p className="team-lines__note">아직 할 일이 없어요.</p>;
   return <div className="team-lines__tasks">{renderTasks(tasks.data.items)}</div>;
 }

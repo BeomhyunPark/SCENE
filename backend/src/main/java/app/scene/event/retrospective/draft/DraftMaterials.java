@@ -196,9 +196,9 @@ public class DraftMaterials {
     }
 
     if (c.tasksTotal() == 0) {
-      out.append("준비 업무: 없음\n");
+      out.append("할 일: 없음\n");
     } else {
-      out.append("준비 업무: ")
+      out.append("할 일: ")
           .append(c.tasksTotal())
           .append("개 중 완료 ")
           .append(c.tasksDone())
