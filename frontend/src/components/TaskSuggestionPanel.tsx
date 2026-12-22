@@ -18,6 +18,7 @@ import { localDate } from "./participant/scheduleNow";
 import { eventTimeZone } from "./eventTimeZone";
 import "./TaskSuggestionPanel.css";
 import { sentenceLines } from "./sentenceLines";
+import { useSay } from "./eventWordsContext";
 
 const TYPES: EventType[] = [
   "RETREAT",
@@ -55,6 +56,7 @@ export function TaskSuggestionPanel({
   onPlanAdded?: () => void;
 }) {
   const queryClient = useQueryClient();
+  const t = useSay();
   const event = useQuery({
     queryKey: queryKeys.event(eventId),
     queryFn: () => getEvent(eventId),
@@ -113,11 +115,14 @@ export function TaskSuggestionPanel({
         window.clearTimeout(timer);
         controller.signal.removeEventListener("abort", onAbort);
         setSuggestions(
-          next.map((item) =>
-            item.daysBefore === undefined || item.dueDate
-              ? item
-              : { ...item, dueDate: templateDueDate(startDate, item.daysBefore, today) },
-          ),
+          next
+            // A template says 조·조장·집회 in the event's words, as the menus do (#1343).
+            .map((item) => (item.source === "TEMPLATE" ? { ...item, title: t(item.title), checklist: item.checklist.map((line) => t(line)) } : item))
+            .map((item) =>
+              item.daysBefore === undefined || item.dueDate
+                ? item
+                : { ...item, dueDate: templateDueDate(startDate, item.daysBefore, today) },
+            ),
         );
         setSelected(fresh ? next.map((item) => item.suggestionId) : []);
       })
@@ -133,7 +138,7 @@ export function TaskSuggestionPanel({
     };
     // `fresh` is read when the list arrives, not watched: adding the first tasks must not reload it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, eventType, durationBucket, suggester, startDate, today]);
+  }, [ready, eventType, durationBucket, suggester, startDate, today, t]);
 
   const taken = new Set(titles.map((title) => title.trim()));
   const shown = ai ?? suggestions;
