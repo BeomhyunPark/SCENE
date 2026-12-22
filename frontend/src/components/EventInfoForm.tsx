@@ -27,7 +27,10 @@ import {
 import { EventOverviewFields } from "./EventOverviewFields";
 import { Select } from "./Select";
 import { eventTimeZone, timeZoneLabel, timeZoneOptions } from "./eventTimeZone";
-import { showsCheckInChoice } from "./fieldState";
+import { showsCheckInChoice, startsDaily } from "./fieldState";
+import { eventKind } from "../api/eventKinds";
+import { EVENT_TYPE_OPTIONS, eventTypeLabel } from "../api/eventTypes";
+import type { EventType } from "../api/events";
 import {
   COHORT_WORDS,
   GROUP_WORDS,
@@ -90,6 +93,8 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
   // 띄엄띄엄 날짜 (#1324): the picked days when one is left out between start and end, else null.
   const [apart, setApart] = useState<string[] | null>(event.dates ?? null);
   const [place, setPlace] = useState(event.place ?? "");
+  // 행사 종류 (#1343): picked by mistake, it changes until the first application.
+  const [type, setType] = useState<EventType | null>(event.eventType);
   const savedZone = eventTimeZone(event);
   const [zone, setZone] = useState(savedZone);
   const savedDaily = Boolean(event.checkInDaily);
@@ -170,6 +175,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
     start !== (event.startDate ?? "") || end !== (event.endDate ?? "") || (apart ?? []).join() !== (event.dates ?? []).join();
   const nameChanged = name.trim() !== event.name;
   const placeChanged = place.trim() !== (event.place ?? "");
+  const typeChanged = type !== null && type !== event.eventType;
   const zoneChanged = zone !== savedZone;
   const dailyChanged = daily !== savedDaily;
   const changedWords = (Object.keys(words) as (keyof EventWordKeys)[]).filter((key) => words[key] !== savedWords[key]);
@@ -186,6 +192,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
       setEnd(saved.endDate ?? "");
       setApart(saved.dates ?? null);
       setPlace(saved.place ?? "");
+      setType(saved.eventType);
       setZone(eventTimeZone(saved));
       setDaily(Boolean(saved.checkInDaily));
       setWords(eventWords(saved.words).keys);
@@ -199,7 +206,14 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
         return;
       }
       setResetCount(null);
-      if (isApiError(error, "FIELD_LOCKED")) {
+      if (isApiError(error, "FIELD_LOCKED") && save.variables?.eventType) {
+        setMessage({ text: "신청이 들어와서 행사 종류를 바꿀 수 없어요.", error: true });
+        setType(event.eventType);
+        setWords(savedWords);
+        setDaily(savedDaily);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.forms(event.eventId, 0) });
+        if (formId) void queryClient.invalidateQueries({ queryKey: queryKeys.form(event.eventId, formId) });
+      } else if (isApiError(error, "FIELD_LOCKED")) {
         setMessage({ text: "신청이 들어와서 나이 표기를 바꿀 수 없어요.", error: true });
         setWords((current) => ({ ...current, cohort: savedWords.cohort }));
         void queryClient.invalidateQueries({ queryKey: queryKeys.forms(event.eventId, 0) });
@@ -282,6 +296,7 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
       if (apart) input.dates = apart;
     }
     if (placeChanged) input.place = place.trim() || null;
+    if (typeChanged && type) input.eventType = type;
     if (zoneChanged) input.timeZone = zone;
     if (dailyChanged) input.checkInDaily = daily;
     if (wordsChanged) input.words = Object.fromEntries(changedWords.map((key) => [key, words[key]]));
@@ -327,6 +342,10 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
               </div>
             </>
           )}
+          <div>
+            <dt>행사 종류</dt>
+            <dd>{eventTypeLabel(event.eventType) ?? "-"}</dd>
+          </div>
           <div>
             <dt>장소</dt>
             <dd>{event.place || "-"}</dd>
@@ -487,6 +506,32 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
           </span>
         </div>
         <div className="event-create__field">
+          <label className="event-create__label" id="event-info-type-label" htmlFor="event-info-type">
+            행사 종류
+          </label>
+          <span className="event-create__control">
+            <Select
+              id="event-info-type"
+              aria-labelledby="event-info-type-label"
+              className="event-create__select"
+              value={type ?? ""}
+              placeholder="고르지 않음"
+              options={EVENT_TYPE_OPTIONS}
+              // The generated questions name the kind's place, so it stays once an application is in.
+              disabled={!mayUpdate || Boolean(form.data?.locked)}
+              onChange={(value) => {
+                setMessage(null);
+                const next = value as EventType;
+                // What the old kind started with follows the new one; what the operator chose stays (DEC-003).
+                const before = eventKind(type);
+                if (sameWords(words, before.words)) setWords(eventKind(next).words);
+                if (daily === startsDaily(type)) setDaily(startsDaily(next));
+                setType(next);
+              }}
+            />
+          </span>
+        </div>
+        <div className="event-create__field">
           <label className="event-create__label" id="event-info-zone-label" htmlFor="event-info-zone">
             시간대
           </label>
@@ -585,8 +630,8 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             loading={save.isPending || saveOverview.isPending}
             disabled={
               shiftOnly
-                ? !nameChanged && !placeChanged && !zoneChanged && !dailyChanged && !wordsChanged && !overviewChanged
-                : !nameChanged && !periodChanged && !placeChanged && !zoneChanged && !dailyChanged && !wordsChanged && !overviewChanged
+                ? !nameChanged && !placeChanged && !typeChanged && !zoneChanged && !dailyChanged && !wordsChanged && !overviewChanged
+                : !nameChanged && !periodChanged && !placeChanged && !typeChanged && !zoneChanged && !dailyChanged && !wordsChanged && !overviewChanged
             }
           >
             저장
@@ -677,6 +722,10 @@ function ResetLine({ returns, checkedIn }: { returns: boolean; checkedIn: number
   if (returns) parts.push("행사 시작일이 미뤄져 준비 중으로 돌아가요.");
   if (checkedIn > 0) parts.push(`체크인 ${checkedIn}명을 취소해요.`);
   return parts.length > 0 ? <p className="event-info__saved">{sentenceLines(parts.join(" "))}</p> : null;
+}
+
+function sameWords(a: EventWordKeys, b: EventWordKeys): boolean {
+  return a.cohort === b.cohort && a.meeting === b.meeting && a.group === b.group;
 }
 
 function toDraft(overview: EventOverview): OverviewDraft {

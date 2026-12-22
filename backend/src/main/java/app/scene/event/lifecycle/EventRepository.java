@@ -173,6 +173,12 @@ public class EventRepository {
             spaceId, eventId, name, startDate, endDate, eventDates, place, timeZone));
   }
 
+  /** 행사 종류 (#1343): the caller checked that no application is in. */
+  @Transactional
+  public int updateEventType(UUID spaceId, UUID eventId, String eventType) {
+    return events.updateEventType(spaceId, eventId, eventType);
+  }
+
   /** 날마다 도착·귀가 (#1305). */
   @Transactional
   public int updateCheckInDaily(UUID spaceId, UUID eventId, boolean checkInDaily) {

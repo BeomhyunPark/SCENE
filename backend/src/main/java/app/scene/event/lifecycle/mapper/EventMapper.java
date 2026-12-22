@@ -33,6 +33,11 @@ public interface EventMapper {
 
   int updateDetails(EventDetailsUpdate update);
 
+  int updateEventType(
+      @Param("spaceId") UUID spaceId,
+      @Param("eventId") UUID eventId,
+      @Param("eventType") String eventType);
+
   int updateCheckInDaily(
       @Param("spaceId") UUID spaceId,
       @Param("eventId") UUID eventId,

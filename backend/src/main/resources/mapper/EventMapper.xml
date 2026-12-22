@@ -47,6 +47,12 @@
     WHERE id = #{eventId} AND space_id = #{spaceId}
   </update>
 
+  <!-- 행사 종류 (#1343). -->
+  <update id="updateEventType">
+    UPDATE events SET event_type = #{eventType}
+    WHERE id = #{eventId} AND space_id = #{spaceId}
+  </update>
+
   <!-- 날마다 도착·귀가 (#1305). -->
   <update id="updateCheckInDaily">
     UPDATE events SET check_in_daily = #{checkInDaily}

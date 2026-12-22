@@ -653,7 +653,8 @@ class EventCommandHttpIT {
     assertThat(cleared.get("place").isNull()).isTrue();
     assertThat(cleared.get("startDate").asString()).isEqualTo("2027-02-26");
 
-    assertPatchField(eventId, member, "{\"eventType\":\"RETREAT\"}", "eventType");
+    assertPatchField(eventId, member, "{\"eventType\":\"retreat\"}", "eventType");
+    assertPatchField(eventId, member, "{\"lifecycleStatus\":\"ACTIVE\"}", "lifecycleStatus");
     assertPatchField(eventId, member, "{}", "name");
     assertPatchField(eventId, member, "{\"startDate\":\"2027-03-01\"}", "endDate");
     assertPatchField(eventId, member, "{\"endDate\":\"2027-03-01\"}", "startDate");

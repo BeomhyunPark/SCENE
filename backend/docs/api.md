@@ -356,7 +356,7 @@ curl -sS \
 
 ### `PATCH /api/v1/operator/events/{eventId}`
 
-이름·기간·장소·시간대를 바꾼다(#252, DEC-092, DEC-131). 유효한 `EVENT_UPDATE`가 필요하다. 공간 `OWNER`라는 이유만으로는 바꾸지 못한다. version과 감사 로그는 없고, 행사 상태로 막지 않는다.
+이름·기간·장소·행사 종류·시간대를 바꾼다(#252, DEC-092, DEC-131, #1343). 유효한 `EVENT_UPDATE`가 필요하다. 공간 `OWNER`라는 이유만으로는 바꾸지 못한다. version과 감사 로그는 없고, 행사 상태로 막지 않는다.
 
 ```json
 { "startDate": "2027-02-26", "endDate": "2027-02-28", "place": "양평 수양관" }
@@ -367,13 +367,14 @@ curl -sS \
 | `name` | 선택. 규칙은 만들기와 같다 |
 | `startDate`, `endDate` | 선택. 보낼 때는 둘 다 `YYYY-MM-DD`로 같이 보낸다. 하나만 있거나 `null`이거나 형식이 틀리면 `400`이고 필드는 그 키다(시작일이 없으면 `startDate`, 종료일이 없으면 `endDate`). 종료일이 시작일보다 앞이면 `endDate`. 기간은 지우지 않는다 |
 | `place` | 선택. 만들기와 같다. `null`이나 빈 글은 장소를 지운다 |
+| `eventType` | 선택(#1343). 만들기의 8개 코드 중 하나. `null`로 지울 수 없다(필드 `eventType`). 지금과 다른 종류는 제출된 신청이 있으면 `409 FIELD_LOCKED`(필드 `eventType`)다. 바꾸면 신청서 설정이 만든 질문을 새 종류의 장소 문구(DEC-128)로 다시 만든다. 낱말·도착·귀가는 화면이 같은 요청에 `words`·`checkInDaily`로 보낸다. 서버는 이 값으로 다른 것을 바꾸지 않는다(DEC-003) |
 | `timeZone` | 선택. 규칙은 만들기와 같다. `null`로 지울 수 없다(필드 `timeZone`) |
 | `checkInDaily` | 선택 boolean(#1305). 언제든 바꿀 수 있고 기록은 지우지 않는다. boolean이 아니면 필드 `checkInDaily` |
 | `words` | 선택. 규칙은 만들기와 같다. `cohort`를 바꾸면 신청서의 나이 질문 라벨·설명·형식이 따라 바뀐다. 제출된 신청이 있으면 `cohort`는 바꿀 수 없고 `409 FIELD_LOCKED`(필드 `words.cohort`)다. `meeting`을 바꾸면 신청서 설정이 만든 질문을 다시 만든다. `group`을 바꾸면 기본 이름("N조")인 조를 새 낱말("N반")로 바꾸고, 직접 지은 이름은 그대로 둔다 |
 | `confirmCheckInReset` | 선택 boolean. 아래 "진행 중 행사의 시작일을 미룰 때"의 확인이다. boolean이 아니면 `400`. 이것만 보내면 필드 `name`이다 |
-| 그 밖의 키 | `400`이고 필드는 그 키다. `eventType`, `lifecycleStatus`도 그렇다. 빈 본문 `{}`는 필드 `name`이다 |
+| 그 밖의 키 | `400`이고 필드는 그 키다. `lifecycleStatus`도 그렇다. 빈 본문 `{}`는 필드 `name`이다 |
 
-보내지 않은 값은 그대로다. 성공 `200`은 상세와 같다. 유형은 그대로다. `lifecycleStatus`, `lifecycleVersion`은 아래 경우에만 바뀐다.
+보내지 않은 값은 그대로다. 성공 `200`은 상세와 같다. `lifecycleStatus`, `lifecycleVersion`은 아래 경우에만 바뀐다.
 
 **기간이 바뀔 때**(지금 기간과 다를 때만):
 
