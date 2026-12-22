@@ -7,9 +7,10 @@ import type {
   SummaryNight,
 } from "../api/applicationSummary";
 import type { FormField } from "../api/forms";
-import { attendanceMode, attendedSlotIds, formSlots, rangeEnds, slotDay } from "./attendedSlots";
+import { attendanceMode, attendedSlotIds, eventMeeting, formSlots, rangeEnds, slotDay } from "./attendedSlots";
 import { dayLabel, eventDays } from "./formPreset";
 import { eventFormDetail } from "./formStore";
+import { featuresOf } from "./handlers/events";
 import { eventById } from "./operatorStore";
 import { submittedAnswers } from "./participantStore";
 
@@ -97,7 +98,11 @@ export function applicationSummary(eventId: string, peopleVisible = true): Appli
     gender: single(shown("GENDER")),
     cohorts: cohorts(),
     meals: setup && start ? meals() : null,
-    lodging: setup && start && end ? lodging(start, end) : null,
+    // Full audit 12/22, 4: only an event that sleeps there (숙소 on, or the form asks about nights).
+    lodging:
+      setup && start && end && (featuresOf(eventId).includes("rooms") || shown("LODGING") || shown("NO_LODGING"))
+        ? lodging(start, end)
+        : null,
     transport: transport(),
     shuttle: shuttle(),
     carpool: carpool(),
@@ -142,7 +147,7 @@ export function applicationSummary(eventId: string, peopleVisible = true): Appli
 
   function meals(): ApplicationSummary["meals"] {
     // Same slots and the same per-person rule as the table and the board (attendedSlots).
-    const slots = formSlots(form!);
+    const slots = formSlots(form!, eventMeeting(eventId));
     if (!slots) return null;
     const tally = new Map<string, number>();
     let unanswered = 0;

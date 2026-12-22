@@ -222,23 +222,21 @@ function Overview({ data }: { data: ApplicationSummary }) {
           </ul>
           {!attendance.asked ? <p className="app-summary__hint">참석 방식을 묻지 않아 모두 전체 참석으로 집계했어요.</p> : null}
         </div>
-        <div className="app-summary__group">
-          <h4>성별</h4>
-          {data.gender ? (
+        {data.gender ? (
+          <div className="app-summary__group">
+            <h4>성별</h4>
             <ul className="app-summary__chips">
               {visibleOptions(data.gender).map((option) => (
                 <Chip key={option.optionId} label={option.label} count={option.count} off={option.hidden} />
               ))}
               {data.gender.noAnswer > 0 ? <Chip label="답 없음" count={data.gender.noAnswer} muted /> : null}
             </ul>
-          ) : (
-            <NotAsked />
-          )}
-        </div>
-        <div className="app-summary__group">
-          <h4>{t`또래`}</h4>
-          {data.cohorts ? (
-            data.cohorts.items.length === 0 && data.cohorts.noAnswer === 0 ? (
+          </div>
+        ) : null}
+        {data.cohorts ? (
+          <div className="app-summary__group">
+            <h4>{t`또래`}</h4>
+            {data.cohorts.items.length === 0 && data.cohorts.noAnswer === 0 ? (
               <p className="app-summary__hint">아직 답이 없어요.</p>
             ) : (
               <ul className="app-summary__chips">
@@ -247,11 +245,9 @@ function Overview({ data }: { data: ApplicationSummary }) {
                 ))}
                 {data.cohorts.noAnswer > 0 ? <Chip label="답 없음" count={data.cohorts.noAnswer} muted /> : null}
               </ul>
-            )
-          ) : (
-            <NotAsked />
-          )}
-        </div>
+            )}
+          </div>
+        ) : null}
       </div>
     </Card>
   );
@@ -276,13 +272,8 @@ function visibleOptions(choice: SummaryChoice) {
 
 function Meals({ meals }: { meals: ApplicationSummary["meals"] }) {
   const t = useSay();
-  if (!meals) {
-    return (
-      <Card id="summary-meals" title={t`식수·집회`}>
-        <NotAsked />
-      </Card>
-    );
-  }
+  // Full audit 12/22, 13: a card the form does not ask stays out.
+  if (!meals) return null;
   const columns = summaryColumns(meals.days);
   const head = (column: { key: string; meal: MealKind; label: string }) =>
     column.key.startsWith("c") || !MEAL_NAMES[column.meal] ? column.label : t(MEAL_NAMES[column.meal]!);
@@ -341,10 +332,10 @@ function Meals({ meals }: { meals: ApplicationSummary["meals"] }) {
 }
 
 function Lodging({ lodging }: { lodging: ApplicationSummary["lodging"] }) {
+  // Full audit 12/22, 4: null for a one-day event, or one where nobody sleeps there.
+  if (!lodging) return null;
   return (
     <Card id="summary-lodging" title="숙박">
-      {lodging ? (
-        <>
           <ul className="app-summary__tiles">
             {lodging.nights.map((night) => (
               <li key={night.optionId} className="app-summary__tile">
@@ -358,10 +349,6 @@ function Lodging({ lodging }: { lodging: ApplicationSummary["lodging"] }) {
               부분 참석 {lodging.unanswered}명은 숙박 답이 없어 위 숫자에 들어가지 않았어요.
             </p>
           ) : null}
-        </>
-      ) : (
-        <p className="app-summary__not-asked">하루 행사이거나 숙박을 묻지 않았어요.</p>
-      )}
     </Card>
   );
 }
@@ -466,6 +453,7 @@ function Transport({
 }) {
   const t = useSay();
   const riding = transport?.in.options.some((option) => option.optionId === RIDE && (!option.hidden || option.count > 0));
+  if (!transport && !shuttle) return null;
   return (
     <Card id="summary-transport" title="차량">
       {transport ? <ChurchVehicles transport={transport} /> : null}
@@ -474,9 +462,7 @@ function Transport({
           <ChoiceRows title="가는 길" choice={transport.in} joinCar />
           <ChoiceRows title="오는 길" choice={transport.out} joinCar />
         </div>
-      ) : (
-        <NotAsked />
-      )}
+      ) : null}
       {transport ? (
         <p className="app-summary__hint">
           {riding
@@ -515,8 +501,11 @@ function Rides({
   mobility: ApplicationSummary["mobility"];
   peopleVisible: boolean;
 }) {
+  // Full audit 12/22, 13: only what the form asks.
+  const showsMobility = mobility !== null && peopleVisible;
+  if (!carpool && !showsMobility) return null;
   return (
-    <Card id="summary-rides" title="카풀·이동 지원">
+    <Card id="summary-rides" title={carpool && mobility ? "카풀·이동 지원" : carpool ? "카풀" : "이동 지원"}>
       {/* #1033: the names need PARTICIPANT_READ like the 참가 현황 table; the counts stay. */}
       <p className="app-summary__hint">
         {peopleVisible
@@ -524,38 +513,30 @@ function Rides({
           : "이름은 참가자 명단을 볼 수 있는 운영자에게만 보여요."}
       </p>
       <div className="app-summary__pair">
-        <div className="app-summary__group">
-          <h4>카풀 제공</h4>
-          {carpool ? (
-            <>
-              <p className="app-summary__totals">
-                운전자 <Count value={carpool.offerCount} /> · 좌석 <Count value={carpool.seatTotal} unit="석" />
-              </p>
-              {!peopleVisible ? null : carpool.offers.length === 0 ? (
-                <p className="app-summary__hint">아직 없어요.</p>
-              ) : (
-                <ul className="app-summary__people">
-                  {carpool.offers.map((offer) => (
-                    <OfferRow key={offer.applicationId} offer={offer} />
-                  ))}
-                </ul>
-              )}
-            </>
-          ) : (
-            <NotAsked />
-          )}
-        </div>
-        <div className="app-summary__group">
-          <h4>이동 지원 요청</h4>
-          {mobility && !peopleVisible ? null : mobility ? (
-            <>
-              <RequestList title="가는 길" requests={mobility.in} />
-              <RequestList title="오는 길" requests={mobility.out} />
-            </>
-          ) : (
-            <NotAsked />
-          )}
-        </div>
+        {carpool ? (
+          <div className="app-summary__group">
+            <h4>카풀 제공</h4>
+            <p className="app-summary__totals">
+              운전자 <Count value={carpool.offerCount} /> · 좌석 <Count value={carpool.seatTotal} unit="석" />
+            </p>
+            {!peopleVisible ? null : carpool.offers.length === 0 ? (
+              <p className="app-summary__hint">아직 없어요.</p>
+            ) : (
+              <ul className="app-summary__people">
+                {carpool.offers.map((offer) => (
+                  <OfferRow key={offer.applicationId} offer={offer} />
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : null}
+        {showsMobility ? (
+          <div className="app-summary__group">
+            <h4>이동 지원 요청</h4>
+            <RequestList title="가는 길" requests={mobility.in} />
+            <RequestList title="오는 길" requests={mobility.out} />
+          </div>
+        ) : null}
       </div>
     </Card>
   );

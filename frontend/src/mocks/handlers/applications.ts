@@ -3,7 +3,7 @@ import type { ApplicationAnswer } from "../../api/applications";
 import { formatAnswer } from "../../components/answerDisplay";
 import { formatSubmittedAt } from "../../components/eventFormat";
 import { currentOperator } from "./session";
-import { attendanceMode, attendedSlotIds, formSlots } from "../attendedSlots";
+import { attendanceMode, attendedSlotIds, eventMeeting, formSlots } from "../attendedSlots";
 import { eventFormDetail, eventFormId, formFields, requireEventRead } from "../formStore";
 import { eventById, operatorRequests } from "../operatorStore";
 import { permissionsFor } from "../taskStore";
@@ -122,7 +122,7 @@ export const applicationHandlers = [
     const shown = new Set(columns.map((column) => column.fieldId));
     // DEC-074: the same slots and per-person rule as the summary mock (attendedSlots).
     const form = eventFormDetail(eventId);
-    const slots = form && form.formId === formId ? formSlots(form) : null;
+    const slots = form && form.formId === formId ? formSlots(form, eventMeeting(eventId)) : null;
     return HttpResponse.json(
       {
         formId: formId ?? null,
@@ -372,7 +372,7 @@ export const applicationHandlers = [
     const table: string[][] = [["제출 시각", ...fields.map((field) => (field.hidden ? `${field.label} (숨김)` : field.label))]];
     // DEC-074: a RANGE setup adds 참석 일정 last, the same slots as the table and the summary.
     const form = eventFormDetail(eventId);
-    const slots = form && form.formId === formId && attendanceMode(form) === "RANGE" ? formSlots(form) : null;
+    const slots = form && form.formId === formId && attendanceMode(form) === "RANGE" ? formSlots(form, eventMeeting(eventId)) : null;
     if (slots) table[0].push("참석 일정");
     // G5 (#460): 방 is always last, from the room publication.
     table[0].push("방");

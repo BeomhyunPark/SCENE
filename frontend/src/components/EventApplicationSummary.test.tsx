@@ -172,14 +172,15 @@ describe("신청 집계 screen", () => {
     expect(chips.map((chip) => chip.firstChild?.textContent)).toEqual(["98", "99", "00", "01"]);
   });
 
-  it("says why an area is missing, keeps used turned-off options and shows unanswered", async () => {
+  it("leaves out what the form does not ask, keeps used turned-off options and shows unanswered", async () => {
     seedRetreat();
     server.use(http.get(SUMMARY_PATH, () => HttpResponse.json(partlyAsked)));
     await login({ userId: OWNER });
     openSummary();
 
     const overview = await card("신청");
-    expect(overview.getAllByText("이 신청서에서는 묻지 않았어요.")).toHaveLength(2);
+    expect(overview.queryByText("성별")).not.toBeInTheDocument();
+    expect(overview.queryByText("또래")).not.toBeInTheDocument();
     expect(overview.queryByText("0")).not.toBeInTheDocument();
 
     const meals = await card("식수·집회");
@@ -187,7 +188,7 @@ describe("신청 집계 screen", () => {
     expect(within(meals.getByRole("row", { name: /2일차/ })).getAllByRole("cell")[0]).toHaveTextContent("2");
     expect(meals.getByText(/참석 일정 답이 없는 2명은/)).toBeInTheDocument();
 
-    expect((await card("숙박")).getByText("하루 행사이거나 숙박을 묻지 않았어요.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "숙박" })).not.toBeInTheDocument();
 
     const transport = await card("차량");
     expect(transport.getAllByText("(꺼짐)", { exact: false })).toHaveLength(2);
@@ -195,9 +196,26 @@ describe("신청 집계 screen", () => {
     expect(transport.getAllByText("답 없음")).toHaveLength(1);
     expect(transport.getByText("이 신청서에서는 묻지 않았어요.")).toBeInTheDocument();
 
-    const rides = await card("카풀·이동 지원");
-    expect(rides.getAllByText("이 신청서에서는 묻지 않았어요.")).toHaveLength(2);
+    const rides = await card("이동 지원");
+    expect(rides.queryByText("카풀 제공")).not.toBeInTheDocument();
+    expect(rides.getAllByText("이 신청서에서는 묻지 않았어요.")).toHaveLength(1);
     expect(rides.getByText("아직 없어요.")).toBeInTheDocument();
+  });
+
+  it("leaves out the 차량 and 카풀 cards when the form asks neither", async () => {
+    seedRetreat();
+    server.use(
+      http.get(SUMMARY_PATH, () =>
+        HttpResponse.json({ ...partlyAsked, transport: null, shuttle: null, carpool: null, mobility: null }),
+      ),
+    );
+    await login({ userId: OWNER });
+    openSummary();
+
+    expect(await card("신청")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "차량" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /카풀|이동 지원/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("이 신청서에서는 묻지 않았어요.")).not.toBeInTheDocument();
   });
 
   it("explains a form made without the setup card", async () => {
