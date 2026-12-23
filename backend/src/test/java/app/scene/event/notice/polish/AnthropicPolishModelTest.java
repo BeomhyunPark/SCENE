@@ -46,7 +46,8 @@ class AnthropicPolishModelTest {
         .doesNotContain("친근")
         .doesNotContain("청년부");
     assertThat(AnthropicPolishModel.system(Tone.FRIENDLY))
-        .contains("청년부 단체방")
+        .contains("가까운 사이에 말하듯")
+        .doesNotContain("청년부")
         .contains("많아야 1~2개")
         .doesNotContain("합니다체");
     assertThat(AnthropicPolishModel.system(Tone.BRIEF))

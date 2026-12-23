@@ -8,10 +8,14 @@ import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.notice.polish.AiDailyCalls;
 import app.scene.event.notice.polish.AiProperties;
 import app.scene.event.notice.polish.ContactMask;
+import app.scene.event.overview.EventOverview;
+import app.scene.event.overview.EventOverviewService;
 import app.scene.event.task.ChecklistItemRow;
 import app.scene.event.task.TaskChecklistItemRepository;
 import app.scene.event.task.TaskProgressService;
 import app.scene.event.task.TaskRow;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -23,11 +27,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * "AI로 체크리스트 추천" on the task detail (#1072). Plan A (user decision 2026-12-10): the event kind, the
- * task title and description, and the items it already has go to the model once, with phones and
- * emails masked; it answers with a few items. Nothing is saved: the screen lets the operator pick,
- * and the picked ones are added through {@code POST …/items}. The same people who may add an item
- * may ask. Logs carry the event, task, outcome, tokens and time, never the text.
+ * "AI로 체크리스트 추천" on the task detail (#1072). Plan A (user decision 2026-12-10, widened 2026-12-23):
+ * the event, the task title and description, and the items it already has go to the model once,
+ * with phones and emails masked; it answers with a few items. Nothing is saved: the screen lets the
+ * operator pick, and the picked ones are added through {@code POST …/items}. The same people who
+ * may add an item may ask. Logs carry the event, task, outcome, tokens and time, never the text.
  */
 @Service
 public class ChecklistSuggest {
@@ -48,6 +52,8 @@ public class ChecklistSuggest {
   private final TaskChecklistItemRepository checklist;
   private final EventRepository events;
   private final AiDailyCalls daily;
+  private final EventOverviewService overviews;
+  private final Clock clock;
 
   public ChecklistSuggest(
       AiProperties properties,
@@ -56,7 +62,9 @@ public class ChecklistSuggest {
       TaskProgressService progress,
       TaskChecklistItemRepository checklist,
       EventRepository events,
-      AiDailyCalls daily) {
+      AiDailyCalls daily,
+      EventOverviewService overviews,
+      Clock clock) {
     this.properties = properties;
     this.model = model;
     this.gate = gate;
@@ -64,6 +72,8 @@ public class ChecklistSuggest {
     this.checklist = checklist;
     this.events = events;
     this.daily = daily;
+    this.overviews = overviews;
+    this.clock = clock;
   }
 
   /**
@@ -89,6 +99,7 @@ public class ChecklistSuggest {
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
     daily.take(FEATURE, spaceId, eventId);
 
+    EventOverview overview = overviews.stored(spaceId, eventId);
     ContactMask mask = new ContactMask();
     String description = task.description() == null ? "" : task.description().strip();
     if (description.length() > DESCRIPTION_SENT) {
@@ -96,7 +107,14 @@ public class ChecklistSuggest {
     }
     ChecklistSuggestModel.Request request =
         new ChecklistSuggestModel.Request(
+            mask.mask(event.name().strip()),
             TaskSuggest.typeWord(event.eventType()),
+            TaskSuggest.period(event.days()),
+            TaskSuggest.timing(
+                event.startDate(), event.endDate(), LocalDate.now(clock.withZone(event.zone()))),
+            event.place() == null ? "" : mask.mask(event.place().strip()),
+            overview.purpose() == null ? "" : mask.mask(overview.purpose()),
+            overview.audience() == null ? "" : mask.mask(overview.audience()),
             mask.mask(task.title().strip()),
             mask.mask(description),
             existing.stream().map(label -> mask.mask(label.strip())).toList());

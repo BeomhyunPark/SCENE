@@ -25,6 +25,9 @@ public interface NameTagModel {
       String spaceName,
       String theme,
       String phrase,
+      String eventType,
+      String audience,
+      boolean groupsOn,
       double widthMm,
       double heightMm) {}
 
