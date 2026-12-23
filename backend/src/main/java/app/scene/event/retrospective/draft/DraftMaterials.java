@@ -5,6 +5,8 @@ import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventWords;
 import app.scene.event.notice.polish.ContactMask;
+import app.scene.event.overview.EventOverview;
+import app.scene.event.overview.EventOverviewService;
 import app.scene.event.retrospective.draft.mapper.RetroDraftQueryMapper;
 import java.time.Clock;
 import java.time.Instant;
@@ -73,13 +75,19 @@ public class DraftMaterials {
 
   private final RetroDraftQueryMapper queries;
   private final EventRepository events;
+  private final EventOverviewService overviews;
   private final JsonMapper json;
   private final Clock clock;
 
   public DraftMaterials(
-      RetroDraftQueryMapper queries, EventRepository events, JsonMapper json, Clock clock) {
+      RetroDraftQueryMapper queries,
+      EventRepository events,
+      EventOverviewService overviews,
+      JsonMapper json,
+      Clock clock) {
     this.queries = queries;
     this.events = events;
+    this.overviews = overviews;
     this.json = json;
     this.clock = clock;
   }
@@ -96,7 +104,8 @@ public class DraftMaterials {
       List<DraftNoticeRow> notices,
       ZoneId zone,
       EventDays days,
-      EventWords words) {
+      EventWords words,
+      EventOverview overview) {
 
     public Facts(
         String eventName,
@@ -119,7 +128,8 @@ public class DraftMaterials {
           notices,
           zone,
           EventDays.range(startDate, endDate),
-          EventWords.DEFAULT);
+          EventWords.DEFAULT,
+          EventOverview.EMPTY);
     }
   }
 
@@ -140,7 +150,8 @@ public class DraftMaterials {
             queries.notices(spaceId, eventId, NOTICES_MAX),
             zone,
             profile.days(),
-            events.findWords(spaceId, eventId));
+            events.findWords(spaceId, eventId),
+            overviews.stored(spaceId, eventId));
     return render(facts, json);
   }
 
@@ -152,6 +163,12 @@ public class DraftMaterials {
     out.append("행사 이름: ").append(oneLine(mask.mask(nullToEmpty(f.eventName())))).append('\n');
     String type = f.eventType() == null ? null : EVENT_TYPES.get(f.eventType());
     out.append("종류: ").append(type == null ? "정하지 않음" : type).append('\n');
+    if (f.overview().purpose() != null) {
+      out.append("목적: ").append(oneLine(mask.mask(f.overview().purpose()))).append('\n');
+    }
+    if (f.overview().audience() != null) {
+      out.append("대상: ").append(oneLine(mask.mask(f.overview().audience()))).append('\n');
+    }
     if (f.startDate() != null && f.endDate() != null) {
       out.append("기간: ")
           .append(f.startDate())
@@ -233,6 +250,12 @@ public class DraftMaterials {
       out.append(" (신청 취소 ").append(c.withdrawn()).append("명)");
     }
     out.append('\n');
+    if (c.checkedIn() == 0) {
+      // No check-in was recorded: "0명 (0%)" would read as nobody came.
+      out.append("도착 체크인: 기록 없음\n");
+      groups(out, c, group);
+      return;
+    }
     out.append("도착 체크인: ").append(c.checkedIn()).append("명");
     if (c.submitted() > 0) {
       out.append(" (신청한 사람의 ")
@@ -240,6 +263,10 @@ public class DraftMaterials {
           .append("%)");
     }
     out.append('\n');
+    groups(out, c, group);
+  }
+
+  private static void groups(StringBuilder out, DraftCounts c, EventWords.Group group) {
     if (c.groups() == 0) {
       out.append(group.word).append(" 편성: 없음\n");
     } else {

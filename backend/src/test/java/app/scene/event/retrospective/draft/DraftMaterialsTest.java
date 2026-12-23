@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import app.scene.event.lifecycle.EventDays;
 import app.scene.event.lifecycle.EventWords;
 import app.scene.event.lifecycle.EventZone;
+import app.scene.event.overview.EventOverview;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -109,7 +110,7 @@ class DraftMaterialsTest {
     assertThat(text)
         .contains("종류: 정하지 않음")
         .contains("기간: 정하지 않음")
-        .contains("도착 체크인: 0명\n")
+        .contains("도착 체크인: 기록 없음\n")
         .contains("다시 공개 24번")
         .contains("- (앞의 4번은 줄임)")
         .contains("바뀐 항목 없음")
@@ -145,9 +146,11 @@ class DraftMaterialsTest {
             List.of(),
             EventZone.DEFAULT,
             EventDays.range(LocalDate.parse("2026-12-26"), LocalDate.parse("2026-12-27")),
-            EventWords.of("AGE", "WORSHIP", "CLASS"));
+            EventWords.of("AGE", "WORSHIP", "CLASS"),
+            new EventOverview("복음 전하기 010-2222-3333", "초등학생", null));
 
     assertThat(DraftMaterials.render(facts, json))
+        .contains("목적: 복음 전하기 [연락처1]\n대상: 초등학생\n")
         .contains("반 편성: 반 2개")
         .contains("교사 2명")
         .contains("11:00 예배의 시작 시각")

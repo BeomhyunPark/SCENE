@@ -128,6 +128,7 @@ class ChecklistSuggestHttpIT {
             "탑승 명단 만들기", "010-1234-5678에 출발 시각 알리기", "교회 앞 집결 안내", "a1", "a2", "a3", "a4", "a5");
 
     ChecklistSuggestModel.Request sent = model.requests.getFirst();
+    assertThat(sent.eventName()).isNotBlank();
     assertThat(sent.eventType()).isEqualTo("수련회");
     assertThat(sent.title()).isEqualTo("차량 배차");
     assertThat(sent.description()).isEqualTo("45인승 2대, 기사님 [연락처1]\n출발은 교회 앞");

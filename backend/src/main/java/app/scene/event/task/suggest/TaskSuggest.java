@@ -207,7 +207,8 @@ public class TaskSuggest {
 
   /** The event kind as a Korean word; also used by {@link ChecklistSuggest} and "다음 할 일". */
   public static String typeWord(String eventType) {
-    return TYPES.getOrDefault(eventType, "미정");
+    // Map.of refuses a null key; an event may have no kind.
+    return eventType == null ? "미정" : TYPES.getOrDefault(eventType, "미정");
   }
 
   /** {@link #period(LocalDate, LocalDate)}; on days apart the day count and "띄엄띄엄" (#1324). */

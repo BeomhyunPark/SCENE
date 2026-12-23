@@ -31,7 +31,12 @@ public class NoticePolish {
 
   /** LEADERS reads as the event's own word (#1302): 조장, 교사, 팀장. */
   private static final Map<String, String> AUDIENCES =
-      Map.of("ALL", "참가자 전체", "LEADERS", "조장", "STAFF", "운영진");
+      Map.of(
+          "EVERYONE", "참가자 전체와 운영진",
+          "ALL", "참가자 전체",
+          "LEADERS", "조장",
+          "LEADERS_STAFF", "조장, 운영진",
+          "STAFF", "운영진");
 
   /** What the screen gets back. */
   public record Result(String title, String body, String shareText) {}
@@ -91,6 +96,8 @@ public class NoticePolish {
     String eventName = events.findProfile(eventId).map(EventProfile::name).orElse("");
     if (audience.equals("LEADERS")) {
       audienceLabel = events.findWords(spaceId, eventId).group().leader;
+    } else if (audience.equals("LEADERS_STAFF")) {
+      audienceLabel = events.findWords(spaceId, eventId).group().leader + ", 운영진";
     }
     daily.take(FEATURE, spaceId, eventId);
 

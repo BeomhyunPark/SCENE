@@ -2,10 +2,18 @@ package app.scene.event.nametag.ai;
 
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
+import app.scene.event.feature.EventFeature;
+import app.scene.event.feature.EventFeatureRepository;
+import app.scene.event.lifecycle.EventProfile;
+import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.nametag.NameTagTemplateSchema;
 import app.scene.event.nametag.NameTagTemplateService;
 import app.scene.event.notice.polish.AiDailyCalls;
 import app.scene.event.notice.polish.AiProperties;
+import app.scene.event.notice.polish.ContactMask;
+import app.scene.event.overview.EventOverview;
+import app.scene.event.overview.EventOverviewService;
+import app.scene.event.task.suggest.TaskSuggest;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -20,12 +28,12 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * AI name-tag drafts (명찰 편집기 #990, DEC-119 Follow-up §6). "AI로 레퍼런스 따라 만들기" sends one or two photos
- * of an existing tag; "AI로 명찰 만들기" sends the event name, the organization name and the theme and
- * phrase the operator typed. No participant data goes out. What comes back passes the template
- * schema ({@link NameTagDrafts}) and is returned, never saved: the editor opens it as a draft and
- * only "저장" writes. Same gate as every AI feature (DEC-099 §4, #857): the key, the monthly credits
- * and the daily counts. Logs carry the event, the outcome, counts, tokens and time, never the
- * photos or the words.
+ * of an existing tag; "AI로 명찰 만들기" sends the event name, kind and audience, whether 조 편성 is on, the
+ * organization name and the theme and phrase the operator typed. No participant data goes out. What
+ * comes back passes the template schema ({@link NameTagDrafts}) and is returned, never saved: the
+ * editor opens it as a draft and only "저장" writes. Same gate as every AI feature (DEC-099 §4,
+ * #857): the key, the monthly credits and the daily counts. Logs carry the event, the outcome,
+ * counts, tokens and time, never the photos or the words.
  */
 @Service
 public class NameTagAi {
@@ -50,16 +58,25 @@ public class NameTagAi {
   private final NameTagModel model;
   private final NameTagTemplateService templates;
   private final AiDailyCalls daily;
+  private final EventRepository events;
+  private final EventOverviewService overviews;
+  private final EventFeatureRepository features;
 
   public NameTagAi(
       AiProperties properties,
       NameTagModel model,
       NameTagTemplateService templates,
-      AiDailyCalls daily) {
+      AiDailyCalls daily,
+      EventRepository events,
+      EventOverviewService overviews,
+      EventFeatureRepository features) {
     this.properties = properties;
     this.model = model;
     this.templates = templates;
     this.daily = daily;
+    this.events = events;
+    this.overviews = overviews;
+    this.features = features;
   }
 
   /** Whether the key is set. Off: the editor shows the AI buttons disabled and POSTs are 404. */
@@ -95,6 +112,11 @@ public class NameTagAi {
     double[] card = card(body);
     String theme = words(body, "theme", THEME_MAX);
     String phrase = words(body, "phrase", PHRASE_MAX);
+    EventProfile event =
+        events
+            .findProfile(eventId)
+            .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+    EventOverview overview = overviews.stored(target.spaceId(), eventId);
     daily.take(FEATURE_SUGGEST, target.spaceId(), eventId);
     long started = System.nanoTime();
     try {
@@ -105,6 +127,9 @@ public class NameTagAi {
                   target.spaceName() == null ? "" : target.spaceName(),
                   theme,
                   phrase,
+                  TaskSuggest.typeWord(event.eventType()),
+                  overview.audience() == null ? "" : ContactMask.strip(overview.audience()),
+                  features.find(target.spaceId(), eventId).contains(EventFeature.GROUPS),
                   card[0],
                   card[1]));
       return finish(FEATURE_SUGGEST, target, reply, card, DRAFTS_MAX, started, 0, 0);
