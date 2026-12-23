@@ -1,4 +1,4 @@
-import { apiRequest } from "./client";
+import { apiEvents, apiRequest } from "./client";
 import { ApiError } from "./errors";
 
 /**
@@ -15,25 +15,36 @@ export function getTaskSuggestAvailable(signal?: AbortSignal): Promise<boolean> 
   });
 }
 
-export function requestTaskSuggestions(eventId: string): Promise<TaskSuggestionDraft[]> {
-  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/task-suggest`, { method: "POST" }).then((value) => {
-    const list = (value as { suggestions?: unknown } | null)?.suggestions;
-    if (!Array.isArray(list)) throw new ApiError({ status: 200, code: "UNEXPECTED" });
-    return list.map((entry) => {
-      const item = entry as Partial<TaskSuggestionDraft> | null;
-      if (
-        typeof item !== "object" ||
-        item === null ||
-        typeof item.title !== "string" ||
-        !Array.isArray(item.checklist) ||
-        !item.checklist.every((label) => typeof label === "string") ||
-        (item.dueDate !== null && typeof item.dueDate !== "string")
-      ) {
-        throw new ApiError({ status: 200, code: "UNEXPECTED" });
-      }
-      return { title: item.title, checklist: item.checklist, dueDate: item.dueDate };
-    });
-  });
+/**
+ * Asks for suggestions and hands each one to `onDraft` as soon as the AI has written it (#1363).
+ * Rejects when the answer did not come whole, also after some drafts; those stay usable.
+ */
+export async function requestTaskSuggestions(eventId: string, onDraft: (draft: TaskSuggestionDraft) => void): Promise<void> {
+  let whole = false;
+  await apiEvents(
+    `/api/v1/operator/events/${eventId}/task-suggest/stream`,
+    ({ event, data }) => {
+      if (event === "task") onDraft(toDraft(data));
+      if (event === "done") whole = true;
+    },
+    { method: "POST" },
+  );
+  if (!whole) throw new ApiError({ status: 200, code: "AI_FAILED" });
+}
+
+function toDraft(value: unknown): TaskSuggestionDraft {
+  const item = value as Partial<TaskSuggestionDraft> | null;
+  if (
+    typeof item !== "object" ||
+    item === null ||
+    typeof item.title !== "string" ||
+    !Array.isArray(item.checklist) ||
+    !item.checklist.every((label) => typeof label === "string") ||
+    (item.dueDate !== null && typeof item.dueDate !== "string")
+  ) {
+    throw new ApiError({ status: 200, code: "UNEXPECTED" });
+  }
+  return { title: item.title, checklist: item.checklist, dueDate: item.dueDate };
 }
 
 /**

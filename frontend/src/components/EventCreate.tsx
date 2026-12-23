@@ -31,6 +31,7 @@ import {
   type TaskSuggestionDraft,
 } from "../api/taskSuggest";
 import { AiButton } from "./AiButton";
+import { AiPendingRow } from "./AiPendingRow";
 import {
   budgetFromManWon,
   budgetInvalid,
@@ -87,7 +88,7 @@ export function EventCreate() {
   // Step 3 comes after the event exists: the AI reads the stored event (DEC-100), nothing new goes out.
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [createdId, setCreatedId] = useState("");
-  const [drafts, setDrafts] = useState<TaskSuggestionDraft[] | null>(null);
+  const [drafts, setDrafts] = useState<TaskSuggestionDraft[]>([]);
   const [aiFailed, setAiFailed] = useState(false);
   const [asking, setAsking] = useState(false);
   const [aiStart, setAiStart] = useState(false);
@@ -161,9 +162,10 @@ export function EventCreate() {
   async function ask(eventId: string) {
     setAsking(true);
     setAiFailed(false);
+    setDrafts([]);
+    setUnpicked([]);
     try {
-      setDrafts(await requestTaskSuggestions(eventId));
-      setUnpicked([]);
+      await requestTaskSuggestions(eventId, (draft) => setDrafts((current) => [...current, draft]));
     } catch {
       setAiFailed(true);
     } finally {
@@ -174,7 +176,7 @@ export function EventCreate() {
   /** 준비 일정: the picked AI tasks, one by one like 추천 업무. A task that fails is left out. */
   async function addPlan() {
     setPending(true);
-    for (const [index, item] of (drafts ?? []).entries()) {
+    for (const [index, item] of drafts.entries()) {
       if (unpicked.includes(index)) continue;
       await createTask(createdId, {
         title: item.title,
@@ -235,8 +237,9 @@ export function EventCreate() {
       }
       setCreatedId(created.eventId);
       setPending(false);
-      await ask(created.eventId);
+      // The plan's screen opens at once and fills up while the AI writes (#1363).
       setStep(3);
+      await ask(created.eventId);
     } catch (caught) {
       if (isApiError(caught, "VALIDATION_FAILED")) {
         const field = caught.errors?.[0]?.field;
@@ -535,11 +538,11 @@ export function EventCreate() {
               <legend className="event-create__title">준비 일정</legend>
               {aiFailed ? (
                 <p className="event-create__error" role="alert">
-                  추천을 받지 못했어요.
+                  {drafts.length > 0 ? "추천을 다 받지 못했어요." : "추천을 받지 못했어요."}
                 </p>
               ) : null}
-              {drafts && drafts.length > 0 ? (
-                <ul className="event-create__plan">
+              {drafts.length > 0 || asking ? (
+                <ul className="event-create__plan" aria-busy={asking || undefined}>
                   {drafts.map((item, index) => (
                     <li key={`${index}:${item.title}`}>
                       <label className="event-create__check">
@@ -563,6 +566,7 @@ export function EventCreate() {
                       </label>
                     </li>
                   ))}
+                  {asking ? <AiPendingRow /> : null}
                 </ul>
               ) : null}
             </fieldset>
@@ -641,25 +645,26 @@ export function EventCreate() {
                 {aiFailed ? (
                   <AiButton
                     type="button"
-                    variant="primary"
+                    variant={drafts.length > 0 ? "secondary" : "primary"}
                     size={40}
-                    loading={asking}
+                    disabled={pending}
                     onClick={() => void ask(createdId)}
                   >
                     다시 추천받기
                   </AiButton>
-                ) : (
+                ) : null}
+                {!aiFailed || drafts.length > 0 ? (
                   <Button
                     type="button"
                     variant="primary"
                     size={40}
                     loading={pending}
-                    disabled={!drafts || drafts.length === unpicked.length}
+                    disabled={asking || drafts.length === unpicked.length}
                     onClick={() => void addPlan()}
                   >
-                    할 일 넣기 ({(drafts?.length ?? 0) - unpicked.length})
+                    할 일 넣기 ({drafts.length - unpicked.length})
                   </Button>
-                )}
+                ) : null}
               </>
             ) : null}
           </div>

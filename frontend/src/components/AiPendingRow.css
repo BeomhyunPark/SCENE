@@ -1,0 +1,33 @@
+.ai-pending-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+}
+
+.ai-pending-row span {
+  height: 16px;
+  border-radius: 4px;
+  background: var(--color-border-default);
+  animation: ai-pending 1.2s ease-in-out infinite alternate;
+}
+
+.ai-pending-row span:first-child {
+  width: 16px;
+}
+
+.ai-pending-row span:last-child {
+  width: 160px;
+}
+
+@keyframes ai-pending {
+  to {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-pending-row span {
+    animation: none;
+  }
+}
