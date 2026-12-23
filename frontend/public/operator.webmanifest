@@ -1,7 +1,7 @@
 {
   "id": "/operator",
-  "name": "SCENE 운영",
-  "short_name": "SCENE 운영",
+  "name": "추억이 될 한 장면을 위해, SCENE",
+  "short_name": "SCENE",
   "lang": "ko",
   "start_url": "/events",
   "scope": "/",
