@@ -12,6 +12,7 @@ import type { TaskSuggester, TaskSuggestion } from "../ai/taskSuggestions";
 import { AiCreditLine } from "./AiCreditLine";
 import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
 import { AiButton } from "./AiButton";
+import { AiPendingRow } from "./AiPendingRow";
 import { Button } from "./Button";
 import { ChoiceChips } from "./ChoiceChips";
 import { localDate } from "./participant/scheduleNow";
@@ -146,18 +147,28 @@ export function TaskSuggestionPanel({
   async function ask() {
     setAsking(true);
     setAiFailure(null);
+    if (ai !== null) {
+      setAi(null);
+      setSelected([]);
+    }
     try {
-      const drafts = await requestTaskSuggestions(eventId);
-      setAi(
-        drafts.map((draft, index) => ({
-          suggestionId: `AI:${index}:${draft.title}`,
+      // The list so far stays until the first answer takes its place (#1363).
+      const drafts: TaskSuggestion[] = [];
+      await requestTaskSuggestions(eventId, (draft) => {
+        drafts.push({
+          suggestionId: `AI:${drafts.length}:${draft.title}`,
           title: draft.title,
           checklist: draft.checklist,
           source: "AI",
           dueDate: draft.dueDate,
-        })),
-      );
-      setSelected([]);
+        });
+        setAi([...drafts]);
+        if (drafts.length === 1) setSelected([]);
+      });
+      if (drafts.length === 0) {
+        setAi([]);
+        setSelected([]);
+      }
     } catch (error) {
       setAiFailure(isApiError(error, "AI_CREDITS_EXHAUSTED") ? "credits" : isApiError(error, "AI_DAILY_LIMIT") ? "limit" : "failed");
     } finally {
@@ -249,6 +260,7 @@ export function TaskSuggestionPanel({
               </li>
             );
           })}
+          {asking && ai !== null ? <AiPendingRow /> : null}
         </ul>
       )}
       {ai !== null && ai.length === 0 ? <p className="task-suggest__note">더 추천할 할 일이 없어요.</p> : null}
@@ -259,7 +271,9 @@ export function TaskSuggestionPanel({
               ? `${AI_CREDITS_EXHAUSTED_TEXT} 직접 추가해 주세요.`
               : aiFailure === "limit"
                 ? "오늘은 더 추천받을 수 없어요."
-                : "추천을 받지 못했어요. 직접 추가해 주세요.",
+                : ai !== null
+                  ? "추천을 다 받지 못했어요."
+                  : "추천을 받지 못했어요. 직접 추가해 주세요.",
           )}
         </p>
       ) : null}

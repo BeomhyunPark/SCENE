@@ -12,7 +12,7 @@
 
   <!-- #1202: the last word of the latest finished event of the same type, for the next plan. -->
   <select id="findLatestOfType" resultType="app.scene.event.retrospective.PastRetrospective">
-    SELECT r.event_id, r.body
+    SELECT r.event_id, e.name AS event_name, r.body
     FROM event_retrospectives r
     JOIN events e ON e.id = r.event_id AND e.space_id = r.space_id
     WHERE r.space_id = #{spaceId}

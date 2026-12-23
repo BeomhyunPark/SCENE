@@ -9,10 +9,22 @@ import java.util.List;
 public interface ChecklistSuggestModel {
 
   /**
-   * What goes out (user decision 2026-12-10, plan A): the event kind as a word, the task title and
-   * description, and the items it already has. Phones and emails in the text are masked.
+   * What goes out (user decisions 2026-12-10 and 2026-12-23): the event as {@link
+   * TaskSuggestModel.Request} describes it (name, kind, length, timing, place, purpose, audience),
+   * the task title and description, and the items it already has. Phones and emails are masked;
+   * place, purpose and audience are empty when not given.
    */
-  record Request(String eventType, String title, String description, List<String> existing) {}
+  record Request(
+      String eventName,
+      String eventType,
+      String period,
+      String timing,
+      String place,
+      String purpose,
+      String audience,
+      String title,
+      String description,
+      List<String> existing) {}
 
   record Reply(List<String> items, long inputTokens, long outputTokens) {}
 
