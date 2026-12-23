@@ -51,4 +51,10 @@ class AnthropicChecklistSuggestModelTest {
     assertThat(text).contains("장소: 미정").contains("설명: 없음").contains("이미 있는 항목: 없음");
     assertThat(text).doesNotContain("목적:").doesNotContain("대상:");
   }
+
+  @Test
+  void anEventWithoutAKindIsUndecided() {
+    assertThat(TaskSuggest.typeWord(null)).isEqualTo("미정");
+    assertThat(TaskSuggest.typeWord("CAMP")).isEqualTo("캠프");
+  }
 }
