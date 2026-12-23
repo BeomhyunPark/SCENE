@@ -35,7 +35,7 @@ class AnthropicNameTagModel implements NameTagModel {
   /** The rules both calls share. Fixed text; only the user message changes. */
   static final String RULES =
       """
-      너는 교회 행사(수련회 등) 운영자가 인쇄할 명찰의 레이아웃을 요소 목록으로 만든다.
+      너는 교회와 기독교 단체 행사의 운영자가 인쇄할 명찰의 레이아웃을 요소 목록으로 만든다.
       명찰은 세로·가로 크기(mm)가 정해진 카드이고 앞면(front)과 뒷면(back)이 있다.
 
       좌표
@@ -59,8 +59,9 @@ class AnthropicNameTagModel implements NameTagModel {
       - 실제 사람 이름·조 번호를 글자로 쓰지 않는다. 사진에 이름이 보이면 {이름}으로, "11조 조장"이 보이면 {조 역할}로 바꾼다.
 
       디자인
-      - 이름이 가장 크고 눈에 띄게. 이름 글자는 fit을 true로 두고, 상자 좌우에 카드 폭의 8% 정도 여백을 둔다(재단 오차).
-      - 글자는 카드 가장자리에서 3mm 안쪽에 둔다.
+      - 명찰은 처음 만난 사람이 조금 떨어져 서서 이름을 읽는 물건이다. 이름이 가장 크고 눈에 띄게. 이름 글자는 fit을 true로 두고, 상자 좌우에 카드 폭의 8% 정도 여백을 둔다(재단 오차).
+      - 글자는 카드 가장자리에서 3mm 안쪽에 둔다. 글자 상자끼리 겹치지 않게 하고, 상자 높이는 글자 크기보다 넉넉하게 둔다(1pt는 약 0.35mm).
+      - 정보마다 크기 차이를 분명히 둔다. 이름, 소속·역할, 행사 이름 순서로 눈에 들어오게 한다.
       - 색은 3~4가지 안에서 고른다. 글자는 배경과 대비가 충분하게.
       - 전화번호·이메일·주소는 넣지 않는다.
       """;
@@ -81,11 +82,16 @@ class AnthropicNameTagModel implements NameTagModel {
       RULES
           + """
 
-          지금 할 일: 행사 정보로 서로 분위기가 다른 레이아웃 3개를 drafts에 만든다(예: 차분한 명조, 굵은 포스터, 깔끔한 고딕).
-          - 앞면: 조직 이름·행사 이름(작게), 테마 제목(있으면 크게), {조 역할}, {이름}(가장 크게), 문구(있으면), 로고 자리.
+          지금 할 일: 행사 정보로 서로 분위기가 다른 레이아웃 3개를 drafts에 만든다.
+          - 행사 이름, 종류, 대상, 조직 이름, 테마, 문구를 함께 읽고 이 행사에 어울리는 분위기를 먼저 정한다. 적힌 말에서 드러나는 것만 쓰고, 나이나 행사 성격을 단정하지 않는다. 알 수 없으면 누구에게나 무난하게 만든다.
+          - 3개는 색만 바꾼 것이 아니라 글꼴, 정렬, 이름의 자리, 여백이나 선을 쓰는 방식이 서로 달라야 한다. 하나는 흑백으로 인쇄해도 잘 읽히게 한다.
+          - 테마에 색, 계절, 자연이 드러나면 색을 거기에서 가져온다. 드러나지 않으면 차분한 색 하나를 중심으로 고른다.
+          - 앞면: 조직 이름·행사 이름(작게), 테마 제목(있으면 크게), {조 역할}(조 편성을 쓰면), {이름}(가장 크게), 문구(있으면), 로고 자리.
+          - 조 편성을 안 쓰면 {조 역할}, {조}, {역할}을 넣지 않는다. 쓰더라도 사람에 따라 빈칸일 수 있으니, 비어도 어색하지 않은 자리에 둔다.
+          - 테마와 문구는 적힌 글자 그대로 쓴다. 없으면 지어내지 않고 자리도 만들지 않는다.
           - 뒷면: 시간표(timetable) 하나와 작은 제목.
-          - 배경 그림이 어울리면 background image 자리를 두고 글자는 그 위에 읽히는 색으로.
-          - name은 레이아웃을 한두 단어로 부르는 이름("차분한 명조").
+          - 배경 그림이 어울리면 background image 자리를 두고 글자는 그 위에 읽히는 색으로. 그림이 없어도 완성돼 보이게 한다.
+          - name은 레이아웃의 특징을 한두 단어로 부르는 이름.
           """;
 
   /** The structured output. Descriptions become the JSON schema the model must follow. */
@@ -235,7 +241,14 @@ class AnthropicNameTagModel implements NameTagModel {
             .append("\n조직 이름: ")
             .append(request.spaceName())
             .append("\n행사 이름: ")
-            .append(request.eventName());
+            .append(request.eventName())
+            .append("\n행사 종류: ")
+            .append(request.eventType())
+            .append("\n조 편성: ")
+            .append(request.groupsOn() ? "씀" : "안 씀");
+    if (!request.audience().isBlank()) {
+      text.append("\n대상: ").append(request.audience());
+    }
     if (!request.theme().isBlank()) {
       text.append("\n<theme>").append(request.theme()).append("</theme>");
     }

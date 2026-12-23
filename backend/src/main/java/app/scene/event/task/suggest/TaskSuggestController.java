@@ -1,6 +1,8 @@
 package app.scene.event.task.suggest;
 
+import app.scene.common.error.SceneException;
 import app.scene.identity.OperatorPrincipal;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -9,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Task suggestions (DEC-100, api.md "준비 업무 추천"). Operator session; POST needs CSRF. No audit:
@@ -19,6 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
  *       key.
  *   <li>{@code POST /api/v1/operator/events/{eventId}/task-suggest}: no body → {@code {suggestions:
  *       [{title, checklist, dueDate}]}}.
+ *   <li>{@code POST /api/v1/operator/events/{eventId}/task-suggest/stream} (#1363): the same, one
+ *       by one as server-sent events ({@link SuggestionStream}). The screens use this one.
  *   <li>{@code POST /api/v1/operator/events/{eventId}/tasks/{taskId}/checklist-suggest} (#1072): no
  *       body → {@code {items: [label]}}.
  * </ul>
@@ -28,10 +33,12 @@ public class TaskSuggestController {
 
   private final TaskSuggest suggest;
   private final ChecklistSuggest checklist;
+  private final JsonMapper json;
 
-  public TaskSuggestController(TaskSuggest suggest, ChecklistSuggest checklist) {
+  public TaskSuggestController(TaskSuggest suggest, ChecklistSuggest checklist, JsonMapper json) {
     this.suggest = suggest;
     this.checklist = checklist;
+    this.json = json;
   }
 
   record Availability(boolean available) {}
@@ -47,6 +54,23 @@ public class TaskSuggestController {
   @PostMapping("/api/v1/operator/events/{eventId}/task-suggest")
   TaskSuggest.Result suggest(@PathVariable UUID eventId) {
     return suggest.suggest(actor(), eventId);
+  }
+
+  /**
+   * #1363. A failure before the first task is a problem response; after it, a {@code failed} event.
+   */
+  @PostMapping("/api/v1/operator/events/{eventId}/task-suggest/stream")
+  void suggestOneByOne(@PathVariable UUID eventId, HttpServletResponse response) {
+    SuggestionStream stream = new SuggestionStream(response, json);
+    try {
+      suggest.suggest(actor(), eventId, stream::task);
+      stream.done();
+    } catch (SceneException e) {
+      if (!stream.started()) {
+        throw e;
+      }
+      stream.failed(e.code().name());
+    }
   }
 
   /** #1072: no body → {@code {items: [label]}}. Nothing is saved. */

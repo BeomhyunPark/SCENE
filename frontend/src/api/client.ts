@@ -114,6 +114,63 @@ export async function apiDownload(path: string, options?: { method?: ApiMethod; 
   return { blob: await response.blob(), fileName: fileNameFrom(response.headers.get("Content-Disposition")) };
 }
 
+export type ApiEvent = { event: string; data: unknown };
+
+/**
+ * A request answered with server-sent events: `onEvent` gets each one as it arrives, and the promise
+ * settles when the response ends. CSRF and session work as in `apiRequest`; a refusal is the same
+ * problem `ApiError`, and a connection lost midway is NETWORK_ERROR.
+ */
+export async function apiEvents(
+  path: string,
+  onEvent: (event: ApiEvent) => void,
+  options?: { method?: ApiMethod; signal?: AbortSignal },
+): Promise<void> {
+  const method = options?.method ?? "GET";
+  const headers = new Headers();
+  headers.set("Accept", "text/event-stream, application/problem+json");
+  if (MUTATING.has(method)) {
+    headers.set(CSRF_HEADER, ensureCsrfToken());
+  }
+  let response: Response;
+  try {
+    response = await fetch(new URL(path, window.location.origin), {
+      method,
+      headers,
+      credentials: "include",
+      signal: options?.signal,
+    });
+  } catch {
+    throw new ApiError({ status: 0, code: "NETWORK_ERROR" });
+  }
+  noteMockResponse(response.headers);
+  if (!response.ok) {
+    throw problemError(response.status, await response.text());
+  }
+  if (!response.body) return;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let waiting = "";
+  for (;;) {
+    let chunk: ReadableStreamReadResult<Uint8Array>;
+    try {
+      chunk = await reader.read();
+    } catch {
+      throw new ApiError({ status: 0, code: "NETWORK_ERROR" });
+    }
+    if (chunk.done) return;
+    waiting += decoder.decode(chunk.value, { stream: true });
+    // A blank line ends an event; what follows the last one is not whole yet.
+    const blocks = waiting.split("\n\n");
+    waiting = blocks.pop() ?? "";
+    for (const block of blocks) {
+      const lines = block.split("\n");
+      const field = (name: string) => lines.find((line) => line.startsWith(`${name}: `))?.slice(name.length + 2);
+      onEvent({ event: field("event") ?? "message", data: parseJson(field("data") ?? "") });
+    }
+  }
+}
+
 /** `filename*=UTF-8''…` first, then a plain `filename="…"`. */
 export function fileNameFrom(header: string | null): string | null {
   if (!header) return null;

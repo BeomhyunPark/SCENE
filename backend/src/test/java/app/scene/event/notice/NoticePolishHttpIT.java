@@ -113,6 +113,17 @@ class NoticePolishHttpIT {
         .containsExactly(Tone.DEFAULT, Tone.FORMAL, Tone.OWN);
   }
 
+  /** Two groups of readers are both named, not only the first. */
+  @Test
+  void everyChosenReaderIsNamed() throws Exception {
+    model.answer = r -> new PolishModel.Reply("제목", "본문", "공유", 1, 1);
+    polish(w.owner, "{\"body\":\"본문\",\"audience\":\"EVERYONE\"}").andExpect(status().isOk());
+    polish(w.owner, "{\"body\":\"본문\",\"audience\":\"LEADERS_STAFF\"}").andExpect(status().isOk());
+    assertThat(model.requests)
+        .extracting(PolishModel.Request::audienceLabel)
+        .containsExactly("참가자 전체와 운영진", "조장, 운영진");
+  }
+
   @Test
   void aToneOutsideTheFiveIs400AndNeverReachesTheModelOrTheCount() throws Exception {
     for (String bad :

@@ -46,7 +46,7 @@ describe("notice 다듬기 (DEC-099)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "AI로 다듬기" }, WAIT));
 
     expect(await screen.findByText("다듬은 글로 바꿨어요.", { exact: false }, WAIT)).toBeInTheDocument();
-    expect(sent).toEqual([{ title: "저녁", body: "저녁 6시반 식당", audience: "ALL", tone: "DEFAULT" }]);
+    expect(sent).toEqual([{ title: "저녁", body: "저녁 6시반 식당", audience: "EVERYONE", tone: "DEFAULT" }]);
     expect(fields().title.value).toBe("저녁 식사 시간이 바뀌었어요");
     expect(fields().body.value).toBe("오늘 저녁은 6시 30분에 식당에서 먹어요.");
     expect(screen.getByText("단체 대화방 공유 문구")).toBeInTheDocument();

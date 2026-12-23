@@ -11,6 +11,7 @@ import app.scene.event.notice.polish.AiProperties;
 import app.scene.event.notice.polish.ContactMask;
 import app.scene.event.overview.EventOverview;
 import app.scene.event.overview.EventOverviewService;
+import app.scene.event.retrospective.PastRetrospective;
 import app.scene.event.retrospective.RetrospectiveRepository;
 import app.scene.event.task.OperatorTaskCommandService;
 import app.scene.event.task.TaskListRow;
@@ -22,8 +23,11 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -31,19 +35,23 @@ import org.springframework.stereotype.Service;
 /**
  * "추천 받기" on the task screen (DEC-100): the event's name, kind, length, how far away it is, the
  * place, the titles of tasks that already exist, and the latest finished event of the same type's
- * retrospective (#1202, names and contacts masked, cut to 2,000 characters), and the event overview
- * (#1208: purpose, audience, budget as a rough size) go to the model once; it answers with up to
- * ten task candidates with a short checklist. Nothing is saved: the screen lets the operator pick,
- * and the picked ones are created through the ordinary task create. The server turns "N days
- * before" into a date. No participant and no operator name goes out. Logs carry the event, the
- * outcome, tokens and time, never the text.
+ * retrospective with that event's name (#1202, #1359, names and contacts masked in the text, cut to
+ * 2,000 characters), and the event overview (#1208: purpose, audience, budget as a rough size) go
+ * to the model once; it answers with up to ten task candidates with a short checklist. Nothing is
+ * saved: the screen lets the operator pick, and the picked ones are created through the ordinary
+ * task create. The server turns "N days before" into a date. No participant and no operator name
+ * goes out. Logs carry the event, the outcome, tokens and time (whole, and until the first task),
+ * never the text.
+ *
+ * <p>The model writes its answer task by task, and {@link #suggest(UUID, UUID, Consumer)} hands
+ * each one on as soon as it is checked (#1363). Only a whole answer is charged.
  */
 @Service
 public class TaskSuggest {
 
   static final String FEATURE = "TASK_SUGGEST";
   static final int MAX_TASKS = 10;
-  static final int MAX_ITEMS = 5;
+  static final int MAX_ITEMS = 3;
   static final int TITLE_MAX = 60;
   static final int ITEM_MAX = 80;
   static final int MAX_DAYS_BEFORE = 365;
@@ -105,6 +113,17 @@ public class TaskSuggest {
 
   /** 404 off → 404/403 task write → 409 archived → 429 daily limit → 502 model → result. */
   public Result suggest(UUID actorId, UUID eventId) {
+    List<Suggestion> all = new ArrayList<>();
+    suggest(actorId, eventId, all::add);
+    return new Result(all);
+  }
+
+  /**
+   * As above, one by one: {@code onSuggestion} gets each usable candidate on this thread while the
+   * model is still writing. Every refusal comes before the first one; {@code AI_FAILED} may also
+   * come after some, and what was given stays good.
+   */
+  public void suggest(UUID actorId, UUID eventId, Consumer<Suggestion> onSuggestion) {
     if (!available()) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
@@ -127,6 +146,8 @@ public class TaskSuggest {
 
     LocalDate today = LocalDate.now(clock.withZone(event.zone()));
     EventOverview overview = overviews.stored(spaceId, eventId);
+    PastRetrospective last =
+        retrospectives.latestOfTypeWithoutNames(spaceId, eventId, event.eventType()).orElse(null);
     ContactMask mask = new ContactMask();
     TaskSuggestModel.Request request =
         new TaskSuggestModel.Request(
@@ -136,34 +157,49 @@ public class TaskSuggest {
             timing(event.startDate(), event.endDate(), today),
             event.place() == null ? "" : mask.mask(event.place().strip()),
             existing.stream().map(title -> mask.mask(title.strip())).toList(),
-            retrospectives
-                .latestOfTypeWithoutNames(spaceId, eventId, event.eventType())
-                .map(body -> cut(mask.mask(body.strip())))
-                .orElse(""),
+            last == null ? "" : mask.mask(last.eventName().strip()),
+            last == null ? "" : RetrospectiveCut.cut(mask.mask(last.body().strip()), RETRO_MAX),
             overview.purpose() == null ? "" : mask.mask(overview.purpose()),
             overview.audience() == null ? "" : mask.mask(overview.audience()),
             budgetWords(overview.budgetWon()));
+    Picker picker = new Picker(existing, event.startDate(), today);
+    AtomicLong firstMs = new AtomicLong(-1);
     long started = System.nanoTime();
     try {
-      TaskSuggestModel.Reply reply = model.suggest(request);
+      TaskSuggestModel.Reply reply =
+          model.suggest(
+              request,
+              candidate ->
+                  picker
+                      .pick(candidate)
+                      .ifPresent(
+                          suggestion -> {
+                            firstMs.compareAndSet(-1, millis(started));
+                            onSuggestion.accept(suggestion);
+                          }));
       daily.used(FEATURE, spaceId, eventId, reply.inputTokens(), reply.outputTokens(), free);
-      Result result = check(reply, existing, event.startDate(), today);
+      if (reply.tasks().isEmpty()) {
+        throw new TaskSuggestModel.Failure("empty");
+      }
       log.info(
-          "task suggest ok event={} model={} free={} tasks={} inputTokens={} outputTokens={} ms={}",
+          "task suggest ok event={} model={} free={} tasks={} inputTokens={} outputTokens={}"
+              + " firstMs={} ms={}",
           eventId,
           properties.model(FEATURE),
           free,
-          result.suggestions().size(),
+          picker.kept(),
           reply.inputTokens(),
           reply.outputTokens(),
+          firstMs.get(),
           millis(started));
-      return result;
     } catch (TaskSuggestModel.Failure e) {
       log.warn(
-          "task suggest failed event={} model={} reason={} ms={}",
+          "task suggest failed event={} model={} reason={} tasks={} firstMs={} ms={}",
           eventId,
           properties.model(FEATURE),
           e.getMessage(),
+          picker.kept(),
+          firstMs.get(),
           millis(started));
       throw new SceneException(ErrorCode.AI_FAILED);
     }
@@ -171,7 +207,8 @@ public class TaskSuggest {
 
   /** The event kind as a Korean word; also used by {@link ChecklistSuggest} and "다음 할 일". */
   public static String typeWord(String eventType) {
-    return TYPES.getOrDefault(eventType, "미정");
+    // Map.of refuses a null key; an event may have no kind.
+    return eventType == null ? "미정" : TYPES.getOrDefault(eventType, "미정");
   }
 
   /** {@link #period(LocalDate, LocalDate)}; on days apart the day count and "띄엄띄엄" (#1324). */
@@ -201,23 +238,33 @@ public class TaskSuggest {
     return today.isAfter(last) ? "행사가 끝남" : "행사 진행 중";
   }
 
-  /** Keeps what is usable, drops the rest, and turns "N days before" into a date. */
-  static Result check(
-      TaskSuggestModel.Reply reply, List<String> existing, LocalDate start, LocalDate today)
-      throws TaskSuggestModel.Failure {
-    if (reply.tasks() == null || reply.tasks().isEmpty()) {
-      throw new TaskSuggestModel.Failure("empty");
+  /**
+   * Keeps what is usable, drops the rest, and turns "N days before" into a date. One per answer: it
+   * remembers the titles so far, so a task never comes twice.
+   */
+  static final class Picker {
+    private final Set<String> seen = new HashSet<>();
+    private final LocalDate start;
+    private final LocalDate today;
+    private int kept;
+
+    Picker(List<String> existing, LocalDate start, LocalDate today) {
+      existing.forEach(title -> seen.add(key(title)));
+      this.start = start;
+      this.today = today;
     }
-    Set<String> seen = new HashSet<>();
-    existing.forEach(title -> seen.add(key(title)));
-    List<Suggestion> kept = new ArrayList<>();
-    for (TaskSuggestModel.Candidate candidate : reply.tasks()) {
-      if (kept.size() == MAX_TASKS) {
-        break;
-      }
+
+    int kept() {
+      return kept;
+    }
+
+    Optional<Suggestion> pick(TaskSuggestModel.Candidate candidate) {
       String title = candidate.title() == null ? "" : candidate.title().strip();
-      if (title.isEmpty() || title.length() > TITLE_MAX || !seen.add(key(title))) {
-        continue;
+      if (kept == MAX_TASKS
+          || title.isEmpty()
+          || title.length() > TITLE_MAX
+          || !seen.add(key(title))) {
+        return Optional.empty();
       }
       List<String> items = new ArrayList<>();
       for (String item :
@@ -227,9 +274,10 @@ public class TaskSuggest {
           items.add(label);
         }
       }
-      kept.add(new Suggestion(title, items, dueDate(candidate.daysBefore(), start, today)));
+      kept++;
+      return Optional.of(
+          new Suggestion(title, items, dueDate(candidate.daysBefore(), start, today)));
     }
-    return new Result(kept);
   }
 
   /** The start date minus N days, only when it is not already past. */
@@ -254,10 +302,6 @@ public class TaskSuggest {
     }
     long man = Math.round(won / 10_000.0);
     return man >= 10_000 && man % 10_000 == 0 ? "약 " + man / 10_000 + "억 원" : "약 " + man + "만 원";
-  }
-
-  private static String cut(String text) {
-    return text.length() <= RETRO_MAX ? text : text.substring(0, RETRO_MAX);
   }
 
   private static String key(String title) {

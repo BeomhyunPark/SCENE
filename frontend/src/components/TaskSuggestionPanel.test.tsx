@@ -8,6 +8,7 @@ import { login } from "../api/session";
 import type { TaskSuggester, TaskSuggestion, TaskSuggestionInput } from "../ai/taskSuggestions";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { eventById, operatorRequests } from "../mocks/operatorStore";
+import { suggestionStream, taskSuggestState } from "../mocks/handlers/taskSuggest";
 import { server } from "../mocks/server";
 import { EventTasks } from "./EventTasks";
 
@@ -240,7 +241,7 @@ describe("AI에게 추천받기 (DEC-100)", () => {
   });
 
   it("fills the list with the answer and creates only the picked ones with checklist and date", async () => {
-    server.use(http.post("/api/v1/operator/events/:eventId/task-suggest", () => HttpResponse.json(aiAnswer)));
+    server.use(http.post("/api/v1/operator/events/:eventId/task-suggest/stream", () => suggestionStream(aiAnswer.suggestions)));
     await login({ userId: localUsers[0].userId });
     renderTasks(spySuggester(sample).suggester);
     await openPanel();
@@ -264,16 +265,31 @@ describe("AI에게 추천받기 (DEC-100)", () => {
   });
 
   it("shows one line when asking fails or the day is used up, and keeps the template list", async () => {
-    server.use(http.post("/api/v1/operator/events/:eventId/task-suggest", () => HttpResponse.json({ code: "AI_FAILED" }, { status: 502 })));
+    server.use(http.post("/api/v1/operator/events/:eventId/task-suggest/stream", () => HttpResponse.json({ code: "AI_FAILED" }, { status: 502 })));
     await login({ userId: localUsers[0].userId });
     renderTasks(spySuggester(sample).suggester);
     await openPanel();
     fireEvent.click(await screen.findByRole("button", { name: "AI에게 추천받기" }));
     expect(await screen.findByText("추천을 받지 못했어요. 직접 추가해 주세요.")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /차량 배차/ })).toBeInTheDocument();
-    server.use(http.post("/api/v1/operator/events/:eventId/task-suggest", () => HttpResponse.json({ code: "AI_DAILY_LIMIT" }, { status: 429 })));
+    server.use(http.post("/api/v1/operator/events/:eventId/task-suggest/stream", () => HttpResponse.json({ code: "AI_DAILY_LIMIT" }, { status: 429 })));
     fireEvent.click(screen.getByRole("button", { name: "AI에게 추천받기" }));
     expect(await screen.findByText("오늘은 더 추천받을 수 없어요.")).toBeInTheDocument();
+  });
+
+  it("keeps the tasks that came when the answer stops midway (#1363)", async () => {
+    taskSuggestState.mode = "cut";
+    try {
+      await login({ userId: localUsers[0].userId });
+      renderTasks(spySuggester(sample).suggester);
+      await openPanel();
+      fireEvent.click(await screen.findByRole("button", { name: "AI에게 추천받기" }));
+      expect(await screen.findByText("추천을 다 받지 못했어요.")).toBeInTheDocument();
+      expect(screen.getByRole("checkbox", { name: /숙소·식당 예약 확인/ })).toBeEnabled();
+      expect(screen.queryByRole("checkbox", { name: /안내문 출력/ })).not.toBeInTheDocument();
+    } finally {
+      taskSuggestState.mode = "ok";
+    }
   });
 
   it("picks the whole dated plan when the event has no task yet (DEC-127)", async () => {

@@ -167,8 +167,10 @@ describe("operator entry", () => {
     const plan = await screen.findByRole("group", { name: "준비 일정" });
     expect(plan).toBeInTheDocument();
     expect(operatorRequests.filter((request) => request.method === "POST" && /\/events$/.test(request.url))).toHaveLength(1);
-    fireEvent.click(screen.getByRole("checkbox", { name: /회비 안내/ }));
-    fireEvent.click(screen.getByRole("button", { name: "할 일 넣기 (4)" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: /회비 안내/ }));
+    const add = await screen.findByRole("button", { name: "할 일 넣기 (4)" });
+    await waitFor(() => expect(add).toBeEnabled());
+    fireEvent.click(add);
     expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
     const titles = operatorRequests
       .filter((request) => request.method === "POST" && /\/tasks$/.test(request.url))
@@ -220,6 +222,45 @@ describe("operator entry", () => {
     } finally {
       taskSuggestState.mode = "ok";
     }
+  });
+
+  it("opens the plan before the AI has answered and fills it one by one (#1363)", async () => {
+    let send: (text: string) => void = () => undefined;
+    let close: () => void = () => undefined;
+    server.use(
+      http.post("/api/v1/operator/events/:eventId/task-suggest/stream", () => {
+        const body = new ReadableStream({
+          start(controller) {
+            send = (text) => controller.enqueue(new TextEncoder().encode(text));
+            close = () => controller.close();
+          },
+        });
+        return new HttpResponse(body, { headers: { "Content-Type": "text/event-stream" } });
+      }),
+    );
+    const task = (title: string) => `event: task\ndata: ${JSON.stringify({ title, checklist: [], dueDate: null })}\n\n`;
+    await signIn();
+    fireEvent.click(screen.getByRole("link", { name: "새 행사" }));
+    fireEvent.click(await screen.findByRole("button", { name: "수련회" }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "행사명" }), { target: { value: "하나씩" } });
+    fireEvent.change(document.getElementById("event-start-picker")!, { target: { value: "2027-02-25" } });
+    fireEvent.click(await screen.findByRole("button", { name: "준비 일정 추천받고 만들기" }));
+    expect(await screen.findByRole("group", { name: "준비 일정" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "건너뛰기" })).toBeEnabled();
+
+    // An event may arrive in two pieces.
+    await waitFor(() => expect(() => send(task("장소 확정") + task("회비 안내").slice(0, 25))).not.toThrow());
+    expect(await screen.findByRole("checkbox", { name: "장소 확정" })).toBeChecked();
+    expect(screen.queryByRole("checkbox", { name: "회비 안내" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "할 일 넣기 (1)" })).toBeDisabled();
+
+    // The connection drops: what came stays and can be put in, or asked again.
+    send(task("회비 안내").slice(25));
+    close();
+    expect(await screen.findByText("추천을 다 받지 못했어요.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "할 일 넣기 (2)" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "다시 추천받기" })).toBeEnabled();
   });
 
   it("asks the type and both days before it creates, and goes back to the type on a type error (#1185)", async () => {
