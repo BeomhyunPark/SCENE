@@ -2,7 +2,7 @@ import type { EventFeature } from "../api/eventFeatures";
 import type { EventType } from "../api/events";
 import { josa } from "../api/eventWords";
 import type { AnswerType, Condition, FieldConfig, FieldOption, FormSetup, ShowWhen } from "../api/forms";
-import { columnWord, setupColumns, unitWords } from "../api/forms";
+import { columnWord, dayByDay, setupColumns, unitWords } from "../api/forms";
 import type { PresetWording } from "../components/formBuilder/presetWording";
 
 /**
@@ -234,6 +234,7 @@ export function generatePreset(
   const whenPartial = attendance ? when("ATTENDANCE", "opt_partial") : null;
   const range = setup.attendance.mode === "RANGE";
   const byDay = setup.attendance.mode === "DAYS";
+  const noNights = dayByDay(setup.attendance.mode);
   // Every slot on the schedule in order: [id, "1월 22일 (금) 저녁", day label, slot word].
   const slots: [string, string, string, string][] = [];
   const columns = setupColumns(setup);
@@ -270,7 +271,7 @@ export function generatePreset(
     if (chosen.length > 0) {
       add("MEALS", "참석하는 날짜를 모두 골라 주세요", "고른 날의 일정에는 모두 참석하는 것으로 신청해요.", "MULTI_CHOICE", true, multi(chosen), whenPartial);
     }
-  } else if (setup.attendance.partial) {
+  } else if (setup.attendance.partial && !noNights) {
     const dates: FieldConfig = { includeTime: true, min: `${start}T00:00`, max: `${end}T23:59` };
     add("ARRIVAL_AT", wording.arrivalAt, null, "DATE", true, dates, whenPartial);
     add("DEPARTURE_AT", wording.departureAt, null, "DATE", true, { ...dates }, whenPartial);
@@ -283,7 +284,7 @@ export function generatePreset(
   }
   // DEC-074 Follow-up 2026-11-17: commuters drop out of every night. SLOTS partial attendees
   // choose nights in LODGING instead.
-  if (setup.attendance.noLodging && days > 1 && (range || byDay || !attendance)) {
+  if (setup.attendance.noLodging && days > 1 && (range || noNights || !attendance)) {
     add(
       "NO_LODGING",
       "숙박",
@@ -291,7 +292,7 @@ export function generatePreset(
       "MULTI_CHOICE",
       false,
       multi([option(NO_LODGING_OPTION, wording.noLodging)]),
-      !attendance ? null : byDay ? when("ATTENDANCE", "opt_full") : when("ATTENDANCE", "opt_full", "opt_partial"),
+      !attendance ? null : noNights ? when("ATTENDANCE", "opt_full") : when("ATTENDANCE", "opt_full", "opt_partial"),
     );
   }
   const worshipDays: number[] = [];
@@ -304,7 +305,7 @@ export function generatePreset(
       "MULTI_CHOICE",
       true,
       multi(cells),
-      when("ATTENDANCE", "opt_partial", "opt_worship"),
+      noNights ? whenPartial : when("ATTENDANCE", "opt_partial", "opt_worship"),
     );
   }
   if (setup.attendance.worshipOnly && range && cells.some((cell) => isWorship(cell.optionId))) {

@@ -420,6 +420,7 @@ describe("event registration setup", () => {
     // #1328: a new card offers neither 집회만 받기 nor a choice of way.
     expect(screen.queryByRole("checkbox", { name: /집회만 받기/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: /칸마다 고르기/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /그날은 모두 참석으로 집계/ })).not.toBeInTheDocument();
     fireEvent.click(partial);
     expect(screen.queryByText(/도착 칸과 출발 칸을 이어서 물어요/)).not.toBeInTheDocument();
     // #1328: everyone in full without 식수 needs no day table.
@@ -430,12 +431,12 @@ describe("event registration setup", () => {
 
     const help = screen.getByRole("button", { name: "일차별 식사·집회 설명" });
     expect(help).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByText(/실제로 있는 칸만 체크해 주세요/)).not.toBeVisible();
+    expect(screen.getByText(/실제로 참석 여부를 조사할 칸만 선택해 주세요/)).not.toBeVisible();
     fireEvent.click(help);
     expect(help).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText(/실제로 있는 칸만 체크해 주세요/)).toBeVisible();
+    expect(screen.getByText(/실제로 참석 여부를 조사할 칸만 선택해 주세요/)).toBeVisible();
     fireEvent.click(help);
-    expect(screen.getByText(/실제로 있는 칸만 체크해 주세요/)).not.toBeVisible();
+    expect(screen.getByText(/실제로 참석 여부를 조사할 칸만 선택해 주세요/)).not.toBeVisible();
   });
 
   it("builds the form from the setup card and lets the operator click through the branches", async () => {
@@ -809,7 +810,16 @@ describe("event registration setup", () => {
     expect(screen.getByRole("checkbox", { name: "1일차 집회" })).toBeChecked();
     expect(screen.queryByRole("checkbox", { name: "1일차 저녁" })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: "1일차 아침" })).not.toBeInTheDocument();
-    expect(screen.getByText(/참석하는 날짜만 물어요/)).toBeInTheDocument();
+    // DEC-147: the operator decides whether a chosen day counts in full.
+    expect(screen.getByRole("radio", { name: "날짜만 묻고, 그날은 모두 참석으로 집계" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "날짜마다 참석할 식사·집회도 묻기" }));
+    // Turning 부분 참석 off and on keeps the choice.
+    fireEvent.click(partial);
+    expect(screen.queryByRole("radio", { name: /그날은 모두 참석으로 집계/ })).not.toBeInTheDocument();
+    fireEvent.click(partial);
+    expect(screen.getByRole("radio", { name: "날짜마다 참석할 식사·집회도 묻기" })).toBeChecked();
+    expect(within(screen.getByLabelText("참가자 화면")).getByText("참석할 프로그램과 식사를 선택해 주세요")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "날짜만 묻고, 그날은 모두 참석으로 집계" }));
     expect(screen.queryByText(/수련회장/)).not.toBeInTheDocument();
     await finishSetup();
 

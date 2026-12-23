@@ -173,12 +173,15 @@ public record FormSetup(
    * and a departure slot, and every slot between is attended. {@code SLOTS}: each slot is chosen in
    * {@code MEALS}. {@code DAYS} (#1328): for an event people come to day by day, {@code MEALS}
    * lists the event days ({@code opt_d<day>}, never a slot id) and every slot of a chosen day is
-   * attended; a partial attendee sleeps no night. No worship-only attendee in this mode.
+   * attended; a partial attendee sleeps no night. No worship-only attendee in this mode. {@code
+   * DAY_SLOTS} (DEC-147) is {@code DAYS} with each slot chosen in {@code MEALS} instead of the
+   * whole day, so only the chosen slots are attended.
    */
   public enum Mode {
     RANGE,
     SLOTS,
-    DAYS
+    DAYS,
+    DAY_SLOTS
   }
 
   /**
@@ -285,7 +288,7 @@ public record FormSetup(
    * SLOTS-mode LODGING question.
    */
   public boolean asksNoLodging(int days) {
-    return noLodging && days > 1 && (range() || byDay() || !asksAttendance());
+    return noLodging && days > 1 && (range() || dayByDay() || !asksAttendance());
   }
 
   /** True when the form asks how the participant attends. */
@@ -301,6 +304,14 @@ public record FormSetup(
   /** True when partial attendees choose the days they come (#1328). */
   public boolean byDay() {
     return mode == Mode.DAYS;
+  }
+
+  /**
+   * True when partial attendees come day by day and sleep no night: they choose whole days (#1328)
+   * or the slots of each day (DEC-147).
+   */
+  public boolean dayByDay() {
+    return mode == Mode.DAYS || mode == Mode.DAY_SLOTS;
   }
 
   public boolean anyTransport() {
@@ -521,8 +532,9 @@ public record FormSetup(
         throw FieldRules.invalid("attendance");
       }
     }
-    if (mode == Mode.DAYS && flag(attendance, "worshipOnly", "attendance")) {
-      // #1328: a day-by-day event has no worship-only attendee; MEALS lists days, not services.
+    if ((mode == Mode.DAYS || mode == Mode.DAY_SLOTS)
+        && flag(attendance, "worshipOnly", "attendance")) {
+      // #1328: a day-by-day event has no worship-only attendee.
       throw FieldRules.invalid("attendance");
     }
     JsonNode transport = object(body.get("transport"), "transport");

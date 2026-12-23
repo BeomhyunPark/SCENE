@@ -289,7 +289,7 @@ public final class FormPreset {
                 multi(chosen),
                 whenPartial));
       }
-    } else if (setup.partial()) {
+    } else if (setup.partial() && !setup.dayByDay()) {
       out.add(
           new Question(
               "ARRIVAL_AT",
@@ -341,10 +341,10 @@ public final class FormPreset {
               AnswerType.MULTI_CHOICE,
               false,
               multi(stay),
-              // A DAYS-mode partial attendee sleeps no night already (#1328).
+              // A day-by-day partial attendee sleeps no night already (#1328).
               !attendance
                   ? null
-                  : setup.byDay()
+                  : setup.dayByDay()
                       ? when(ids, "ATTENDANCE", FULL)
                       : when(ids, "ATTENDANCE", FULL, PARTIAL)));
     }
@@ -363,7 +363,7 @@ public final class FormPreset {
                 AnswerType.MULTI_CHOICE,
                 true,
                 multi(cells),
-                when(ids, "ATTENDANCE", PARTIAL, WORSHIP)));
+                setup.dayByDay() ? whenPartial : when(ids, "ATTENDANCE", PARTIAL, WORSHIP)));
       }
     }
     if (setup.worshipOnly() && setup.range()) {

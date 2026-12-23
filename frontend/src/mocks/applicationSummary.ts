@@ -6,7 +6,7 @@ import type {
   SummaryDay,
   SummaryNight,
 } from "../api/applicationSummary";
-import type { FormField } from "../api/forms";
+import { dayByDay, type FormField } from "../api/forms";
 import { attendanceMode, attendedSlotIds, eventMeeting, formSlots, rangeEnds, slotDay } from "./attendedSlots";
 import { dayLabel, eventDays } from "./formPreset";
 import { eventFormDetail } from "./formStore";
@@ -178,8 +178,8 @@ export function applicationSummary(eventId: string, peopleVisible = true): Appli
     const home = (person: (typeof groups.full)[number]) =>
       optionIds(answer(person, stay))?.has("opt_no_lodging") ?? false;
     let rangeUnknown = 0;
-    // #1328: a DAYS-mode partial attendee comes day by day and sleeps no night.
-    const byDay = attendanceMode(form!) === "DAYS";
+    // #1328: a DAYS or DAY_SLOTS partial attendee comes day by day and sleeps no night.
+    const byDay = dayByDay(attendanceMode(form!));
     for (const person of groups.partial) {
       if (home(person) || byDay) continue;
       if (!range) {

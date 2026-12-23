@@ -166,8 +166,16 @@ export function columnWord(column: SetupColumn, meeting: string): string {
  * How a partial attendee tells which slots they attend (DEC-074). `RANGE` asks only the arrival and
  * departure slot and counts every slot between; `SLOTS` asks each meal and service (DEC-070).
  */
-/** `DAYS` (#1328): partial attendees choose the days they come, in `MEALS` (`opt_d<day>`). */
-export type AttendanceMode = "RANGE" | "SLOTS" | "DAYS";
+/**
+ * `DAYS` (#1328): partial attendees choose the days they come, in `MEALS` (`opt_d<day>`), and every
+ * slot of a chosen day counts. `DAY_SLOTS` (DEC-147): they choose the slots of each day instead.
+ */
+export type AttendanceMode = "RANGE" | "SLOTS" | "DAYS" | "DAY_SLOTS";
+
+/** Partial attendees come day by day and sleep no night. */
+export function dayByDay(mode: AttendanceMode): boolean {
+  return mode === "DAYS" || mode === "DAY_SLOTS";
+}
 
 /** The operator's answers on the form setup card (DEC-070). The server builds questions from it. */
 export type FormSetup = {

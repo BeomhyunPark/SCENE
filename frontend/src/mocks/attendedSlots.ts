@@ -1,5 +1,5 @@
 import type { MealKind } from "../api/applicationSummary";
-import { columnWord, setupColumns, type FormDetail, type FormField } from "../api/forms";
+import { columnWord, setupColumns, type AttendanceMode, type FormDetail, type FormField } from "../api/forms";
 import { eventWords } from "../api/eventWords";
 import { dayLabel } from "./formPreset";
 import { eventById } from "./operatorStore";
@@ -38,7 +38,7 @@ function shown(form: FormDetail, key: string): FormField | undefined {
   return field && !field.hidden ? field : undefined;
 }
 
-export function attendanceMode(form: FormDetail): "RANGE" | "SLOTS" | "DAYS" {
+export function attendanceMode(form: FormDetail): AttendanceMode {
   return form.setup?.attendance.mode ?? "SLOTS";
 }
 

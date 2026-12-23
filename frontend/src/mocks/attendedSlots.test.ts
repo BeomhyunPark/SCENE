@@ -103,6 +103,22 @@ describe("mock attended slots (DEC-074, one rule for summary, table and CSV)", (
     expect(byId[ids.unknown]).toBeNull();
   });
 
+  it("asks the slots of each day in DAY_SLOTS mode and counts only the chosen ones (DEC-147)", () => {
+    const retreat = seedRetreat({ ...RETREAT_SETUP, attendance: { partial: true, worshipOnly: false, mode: "DAY_SLOTS", noLodging: true } });
+    const form = eventFormDetail(RETREAT)!;
+    const keys = form.fields.map((field) => field.presetKey).filter(Boolean);
+    for (const key of ["ARRIVAL_SLOT", "ARRIVAL_AT", "DEPARTURE_AT", "LODGING"]) expect(keys).not.toContain(key);
+    const meals = form.fields.find((field) => field.presetKey === "MEALS")!;
+    expect(meals.showWhen).toEqual({ fieldId: retreat.fieldId("ATTENDANCE"), optionIds: ["opt_partial"] });
+
+    retreat.apply({ NAME: "하나", ATTENDANCE: { optionId: "opt_partial" }, MEALS: { optionIds: ["opt_d2_lunch"] } });
+    const summary = applicationSummary(RETREAT);
+    const counted = summary.meals!.days.flatMap((day) => day.slots).filter((slot) => slot.count > 0);
+    expect(counted.map((slot) => [slot.optionId, slot.count])).toEqual([["opt_d2_lunch", 1]]);
+    expect(summary.lodging!.nights.map((night) => night.count)).toEqual([0, 0]);
+    expect(summary.lodging!.unanswered).toBe(0);
+  });
+
   it("asks only the days in DAYS mode and counts every slot of a chosen day (#1328)", async () => {
     const retreat = seedRetreat({ ...RETREAT_SETUP, attendance: { partial: true, worshipOnly: false, mode: "DAYS", noLodging: true } });
     const form = eventFormDetail(RETREAT)!;

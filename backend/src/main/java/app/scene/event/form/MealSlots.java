@@ -131,8 +131,8 @@ public final class MealSlots {
   }
 
   /**
-   * {@code attendance.mode} of a stored setup: the one place RANGE, SLOTS and DAYS (#1328) are told
-   * apart. A setup saved before the key existed is SLOTS.
+   * {@code attendance.mode} of a stored setup: the one place the modes are told apart. A setup
+   * saved before the key existed is SLOTS.
    */
   public static FormSetup.Mode mode(JsonNode setup) {
     JsonNode mode = setup == null ? null : setup.path("attendance").path("mode");
@@ -142,6 +142,7 @@ public final class MealSlots {
     return switch (mode.asString()) {
       case "RANGE" -> FormSetup.Mode.RANGE;
       case "DAYS" -> FormSetup.Mode.DAYS;
+      case "DAY_SLOTS" -> FormSetup.Mode.DAY_SLOTS;
       default -> FormSetup.Mode.SLOTS;
     };
   }
@@ -262,8 +263,8 @@ public final class MealSlots {
    *
    * <ul>
    *   <li>A full attendee ({@code kind} FULL) attends every slot.
-   *   <li>In SLOTS mode, and for a worship-only attendee in either mode, the slots chosen in {@code
-   *       MEALS}.
+   *   <li>In SLOTS and DAY_SLOTS mode, and for a worship-only attendee in any mode, the slots
+   *       chosen in {@code MEALS}.
    *   <li>In RANGE mode a partial attendee attends every slot from the arrival slot to the
    *       departure slot, both included.
    *   <li>In DAYS mode (#1328) a partial attendee attends every slot of the days chosen in {@code
@@ -391,7 +392,7 @@ public final class MealSlots {
    *   <li>Someone who checked {@code NO_LODGING} sleeps no night (DEC-074 Follow-up 2026-11-17).
    *   <li>A full attendee sleeps every night; a worship-only attendee none.
    *   <li>A RANGE-mode partial attendee sleeps the nights of {@link #nights(List, Answers)}.
-   *   <li>A DAYS-mode partial attendee comes day by day and sleeps none (#1328).
+   *   <li>A DAYS- or DAY_SLOTS-mode partial attendee comes day by day and sleeps none (#1328).
    *   <li>Another partial attendee sleeps the nights chosen in {@code LODGING}; the question is
    *       optional, so no answer is no night.
    * </ul>
@@ -425,7 +426,7 @@ public final class MealSlots {
       }
       return out;
     }
-    if (mode(setup) == FormSetup.Mode.DAYS) {
+    if (mode(setup) == FormSetup.Mode.DAYS || mode(setup) == FormSetup.Mode.DAY_SLOTS) {
       return out;
     }
     if (mode(setup) == FormSetup.Mode.RANGE) {
