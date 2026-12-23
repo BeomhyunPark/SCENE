@@ -13,7 +13,8 @@ function readView(): GroupsView {
   }
 }
 
-export function useGroupsView(): [GroupsView, (view: GroupsView) => void] {
+/** `[보기, 바꾸고 기억하기, 이번만 보여 주기]`. 마지막 것은 자동 편성 결과처럼 앱이 보기를 바꿀 때 쓴다. */
+export function useGroupsView(): [GroupsView, (view: GroupsView) => void, (view: GroupsView) => void] {
   const [view, setView] = useState<GroupsView>(readView);
   function change(next: GroupsView) {
     setView(next);
@@ -24,5 +25,5 @@ export function useGroupsView(): [GroupsView, (view: GroupsView) => void] {
       // Keep the in-memory choice only.
     }
   }
-  return [view, change];
+  return [view, change, setView];
 }
