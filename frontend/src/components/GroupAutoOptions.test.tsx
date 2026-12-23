@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
@@ -79,16 +79,52 @@ describe("자동 편성 window (DEC-126)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "자동 편성" })).not.toBeInTheDocument(), WAIT);
     expect(autoOptionsOf(EVENT)).toEqual({ gender: "SEPARATE", leaderAge: "YOUNGER", leaderAgeYears: null, ageSpanYears: null });
 
-    // The result opens in 간단히 보기 (every group at once); the remembered view stays 조별 카드.
-    expect(screen.getByRole("button", { name: "간단히 보기" })).toHaveAttribute("aria-pressed", "true");
-    expect(localStorage.getItem(GROUPS_VIEW_KEY)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "조별 카드" }));
+    // No motion on this device (jsdom): the result shows in the cards view right away.
+    expect(screen.getByRole("button", { name: "조별 카드" })).toHaveAttribute("aria-pressed", "true");
     const again = await openOptions();
     expect(pressed(again, "성비", "안 섞기")).toBe("true");
     expect(pressed(again, "조장 기준 나이", "조장보다 어리게")).toBe("true");
     expect(within(again).getByRole("switch", { name: "조원 나이 폭" })).toHaveAttribute("aria-checked", "false");
     fireEvent.click(within(again).getByRole("button", { name: "취소" }));
     expect(screen.queryByRole("dialog", { name: "자동 편성" })).not.toBeInTheDocument();
+  });
+
+  it("shows the result in 간단히 보기 while people fly in, then goes back to 조별 카드; a tab pressed meanwhile wins", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    const animate = vi.fn(() => ({ cancel: () => {}, onfinish: null }));
+    Object.defineProperty(Element.prototype, "animate", { configurable: true, value: animate });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 10, 100, 20));
+    try {
+      twoGroups();
+      await openAs(0);
+      const tab = (name: string) => screen.getByRole("button", { name });
+      const run = async () => {
+        fireEvent.click(within(await openOptions()).getByRole("button", { name: "자동 편성 시작" }));
+        await waitFor(() => expect(animate).toHaveBeenCalled(), WAIT);
+        expect(tab("간단히 보기")).toHaveAttribute("aria-pressed", "true");
+        expect(localStorage.getItem(GROUPS_VIEW_KEY)).toBeNull();
+      };
+      await run();
+      expect(animate).toHaveBeenCalledTimes(8);
+      fireEvent.keyDown(document.body, { key: "Escape" });
+      await waitFor(() => expect(tab("조별 카드")).toHaveAttribute("aria-pressed", "true"));
+
+      moveAsOtherOperator(EVENT, person("96 박서준").participantId, null);
+      cleanup();
+      animate.mockClear();
+      await openAs(0);
+      await run();
+      fireEvent.pointerDown(tab("간단히 보기"));
+      await waitFor(() => expect(tab("조별 카드")).toHaveAttribute("aria-pressed", "true"));
+      fireEvent.click(tab("간단히 보기"));
+      expect(tab("간단히 보기")).toHaveAttribute("aria-pressed", "true");
+      expect(localStorage.getItem(GROUPS_VIEW_KEY)).toBe("overview");
+    } finally {
+      localStorage.removeItem(GROUPS_VIEW_KEY);
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(Element.prototype, "animate");
+    }
   });
 
   it("steps N years for the leader and the span", async () => {

@@ -46,7 +46,7 @@ import {
   membersOf,
   type GroupFilters,
 } from "./groupBoardView";
-import { dealIn } from "./groupDeal";
+import { canDeal, dealIn } from "./groupDeal";
 import { draggedPeople } from "./groupDrop";
 import { GroupRosterSwitch } from "./GroupRosterSwitch";
 import { useGroupsView, type GroupsView } from "./groupsView";
@@ -236,8 +236,8 @@ function Board({
     if (!deal || dealtRef.current === deal || deal.boardVersion === board.boardVersion || !boardRef.current) return;
     dealtRef.current = deal;
     boardRef.current.scrollIntoView?.({ block: "start", behavior: "instant" });
-    dealIn(boardRef.current, deal.waiting);
-  }, [deal, board.boardVersion]);
+    void dealIn(boardRef.current, deal.waiting).then(() => showView("cards"));
+  }, [deal, board.boardVersion, showView]);
   const overview = view === "overview";
   // 간단히 보기에서 이름을 눌러 연 인적사항 (#956). 사람이 편성판에서 사라지면 닫힌다.
   const [personCard, setPersonCard] = useState<{ participantId: string; anchor: HTMLElement } | null>(null);
@@ -282,8 +282,8 @@ function Board({
   }
 
   /**
-   * 자동 편성 (DEC-103): fills the working copy; the operator edits and publishes as before. 결과는 모든 조가 보이는
-   * 간단히 보기로 열고(기억한 보기는 그대로), 새로 배정된 사람이 한 장씩 자기 조로 날아간다(groupDeal).
+   * 자동 편성 (DEC-103): fills the working copy; the operator edits and publishes as before. 모든 조가 보이는 간단히
+   * 보기에서 새로 배정된 사람이 한 장씩 자기 조로 날아간 뒤, 보던 조별 카드로 돌아온다(groupDeal). 이 단추는 조별 카드에만 있다.
    */
   async function autoAssign(options: AutoOptions) {
     const waiting = new Set(people.filter((person) => person.groupId === null).map((person) => person.participantId));
@@ -302,8 +302,8 @@ function Board({
             ? `${w.group}마다 ${josa(w.leader, "을")} 먼저 정해 주세요.`
             : "나누지 못했어요. 다시 시도해 주세요.",
     );
-    if (placed > 0) {
-      setSelected(new Set());
+    if (placed > 0) setSelected(new Set());
+    if (placed > 0 && canDeal()) {
       showView("overview");
       setDeal({ waiting, boardVersion: board.boardVersion });
     }
@@ -372,6 +372,7 @@ function Board({
 
   /** 보기를 바꾸면 고른 사람은 풀어 둔다: 간단히 보기에는 체크 칸이 없어 고른 줄 모르고 함께 끌게 된다. */
   function changeView(next: GroupsView) {
+    setDeal(null);
     if (next === view) return;
     setSelected(new Set());
     setView(next);
@@ -465,7 +466,7 @@ function Board({
 
       <section
         ref={boardRef}
-        className="event-groups__board"
+        className={`event-groups__board${deal ? " event-groups__board--dealt" : ""}`}
         aria-labelledby="groups-board-title"
         aria-roledescription={overview ? undefined : "carousel"}
         tabIndex={-1}

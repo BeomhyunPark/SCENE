@@ -106,6 +106,19 @@
   outline: 1px solid var(--color-border-default);
 }
 
+/* 날아간 뒤 조별 카드로 돌아올 때 툭 바뀌지 않게 옅게 나타난다. */
+@media (prefers-reduced-motion: no-preference) {
+  .event-groups__board--dealt .event-groups__grid-wrap {
+    animation: event-groups-dealt 240ms ease-out;
+  }
+}
+
+@keyframes event-groups-dealt {
+  from {
+    opacity: 0;
+  }
+}
+
 /* 사람 한 줄(조원·미배정 같은 모양): 누르면 인적사항. 배지 → 이름 칸 → 새 → 참석 pill. */
 .event-groups__simple-person {
   display: flex;
