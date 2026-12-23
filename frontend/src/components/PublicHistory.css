@@ -9,10 +9,6 @@
   padding: 96px var(--history-gutter) 56px;
 }
 
-.public-history__title .public-home__word {
-  display: inline-block;
-}
-
 /* 필름 띠 */
 .public-history__film {
   position: relative;

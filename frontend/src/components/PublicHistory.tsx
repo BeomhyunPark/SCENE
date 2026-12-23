@@ -383,16 +383,20 @@ export function PublicHistory() {
       <PublicHeader login={false} participantEntry />
       <main className="public-home public-history" ref={root}>
         <h1 className="public-home__title public-history__title" aria-label="한 장면씩 쌓아 온, SCENE">
-          {TITLE.map((word, index) => (
-            <span key={word}>
-              <span className="public-home__word" style={{ animationDelay: `${index * 90}ms` }}>
-                {word}
-              </span>{" "}
+          <span className="public-home__title-line">
+            {TITLE.map((word, index) => (
+              <span key={word}>
+                <span className="public-home__word" style={{ animationDelay: `${index * 90}ms` }}>
+                  {word}
+                </span>{" "}
+              </span>
+            ))}
+            <br />
+          </span>
+          <span className="public-home__title-line">
+            <span className="public-home__word public-home__word--accent" style={{ animationDelay: "360ms" }}>
+              SCENE
             </span>
-          ))}
-          <br />
-          <span className="public-home__word public-home__word--accent" style={{ animationDelay: "360ms" }}>
-            SCENE
           </span>
         </h1>
 
