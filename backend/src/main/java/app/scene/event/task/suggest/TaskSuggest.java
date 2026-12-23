@@ -11,6 +11,7 @@ import app.scene.event.notice.polish.AiProperties;
 import app.scene.event.notice.polish.ContactMask;
 import app.scene.event.overview.EventOverview;
 import app.scene.event.overview.EventOverviewService;
+import app.scene.event.retrospective.PastRetrospective;
 import app.scene.event.retrospective.RetrospectiveRepository;
 import app.scene.event.task.OperatorTaskCommandService;
 import app.scene.event.task.TaskListRow;
@@ -31,12 +32,12 @@ import org.springframework.stereotype.Service;
 /**
  * "추천 받기" on the task screen (DEC-100): the event's name, kind, length, how far away it is, the
  * place, the titles of tasks that already exist, and the latest finished event of the same type's
- * retrospective (#1202, names and contacts masked, cut to 2,000 characters), and the event overview
- * (#1208: purpose, audience, budget as a rough size) go to the model once; it answers with up to
- * ten task candidates with a short checklist. Nothing is saved: the screen lets the operator pick,
- * and the picked ones are created through the ordinary task create. The server turns "N days
- * before" into a date. No participant and no operator name goes out. Logs carry the event, the
- * outcome, tokens and time, never the text.
+ * retrospective with that event's name (#1202, #1359, names and contacts masked in the text, cut to
+ * 2,000 characters), and the event overview (#1208: purpose, audience, budget as a rough size) go
+ * to the model once; it answers with up to ten task candidates with a short checklist. Nothing is
+ * saved: the screen lets the operator pick, and the picked ones are created through the ordinary
+ * task create. The server turns "N days before" into a date. No participant and no operator name
+ * goes out. Logs carry the event, the outcome, tokens and time, never the text.
  */
 @Service
 public class TaskSuggest {
@@ -127,6 +128,8 @@ public class TaskSuggest {
 
     LocalDate today = LocalDate.now(clock.withZone(event.zone()));
     EventOverview overview = overviews.stored(spaceId, eventId);
+    PastRetrospective last =
+        retrospectives.latestOfTypeWithoutNames(spaceId, eventId, event.eventType()).orElse(null);
     ContactMask mask = new ContactMask();
     TaskSuggestModel.Request request =
         new TaskSuggestModel.Request(
@@ -136,10 +139,8 @@ public class TaskSuggest {
             timing(event.startDate(), event.endDate(), today),
             event.place() == null ? "" : mask.mask(event.place().strip()),
             existing.stream().map(title -> mask.mask(title.strip())).toList(),
-            retrospectives
-                .latestOfTypeWithoutNames(spaceId, eventId, event.eventType())
-                .map(body -> cut(mask.mask(body.strip())))
-                .orElse(""),
+            last == null ? "" : mask.mask(last.eventName().strip()),
+            last == null ? "" : RetrospectiveCut.cut(mask.mask(last.body().strip()), RETRO_MAX),
             overview.purpose() == null ? "" : mask.mask(overview.purpose()),
             overview.audience() == null ? "" : mask.mask(overview.audience()),
             budgetWords(overview.budgetWon()));
@@ -254,10 +255,6 @@ public class TaskSuggest {
     }
     long man = Math.round(won / 10_000.0);
     return man >= 10_000 && man % 10_000 == 0 ? "약 " + man / 10_000 + "억 원" : "약 " + man + "만 원";
-  }
-
-  private static String cut(String text) {
-    return text.length() <= RETRO_MAX ? text : text.substring(0, RETRO_MAX);
   }
 
   private static String key(String title) {

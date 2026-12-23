@@ -218,6 +218,7 @@ class TaskSuggestHttpIT {
     // contact mask for the whole request: the place's phone (set up above) is [연락처1].
     assertThat(model.requests.getFirst().lastRetrospective())
         .isEqualTo("[이름]가 방 배정을 늦게 해서 방이 모자랐다. [이름] 확인. 문의 [연락처2]");
+    assertThat(model.requests.getFirst().lastEventName()).isEqualTo("지난 행사");
   }
 
   @Test
@@ -232,6 +233,7 @@ class TaskSuggestHttpIT {
     suggest(w.owner).andExpect(status().isOk());
 
     assertThat(model.requests.getFirst().lastRetrospective()).isEmpty();
+    assertThat(model.requests.getFirst().lastEventName()).isEmpty();
   }
 
   @Test

@@ -23,6 +23,7 @@ class AnthropicTaskSuggestModelTest {
             "",
             "",
             "",
+            "",
             "");
     MessageCreateParams params =
         AnthropicTaskSuggestModel.params("claude-opus-5-5", request).rawParams();
@@ -58,6 +59,7 @@ class AnthropicTaskSuggestModelTest {
             "행사 시작까지 70일 남음",
             "",
             List.of(),
+            "",
             "",
             "청년부 결속",
             "청년 40명",
@@ -103,6 +105,7 @@ class AnthropicTaskSuggestModelTest {
             "행사 시작까지 30일 남음",
             "",
             List.of(),
+            "2026 청년부 여름 수련회",
             "숙소 예약이 늦어 방이 모자랐다.",
             "",
             "",
@@ -115,6 +118,7 @@ class AnthropicTaskSuggestModelTest {
             .toString();
     assertThat(sent)
         .contains("<last_retrospective>")
+        .contains("지난 행사명: 2026 청년부 여름 수련회")
         .contains("숙소 예약이 늦어 방이 모자랐다.")
         .contains("</last_retrospective>");
   }

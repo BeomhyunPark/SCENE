@@ -13,9 +13,10 @@ public interface TaskSuggestModel {
    * and {@code timing} are words the server made from them ("2일간", "시작까지 45일 남음"). {@code
    * existingTitles} have phones and emails masked. {@code lastRetrospective} (#1202) is the latest
    * finished event of the same type's retrospective, masked the same way and cut to {@link
-   * TaskSuggest#RETRO_MAX} characters; empty when there is none. {@code purpose}, {@code audience}
-   * and {@code budget} (#1208) are the event overview, contacts masked, the budget as words ("약
-   * 300만 원"); each empty when not given.
+   * TaskSuggest#RETRO_MAX} characters ({@link RetrospectiveCut}), and {@code lastEventName} (#1359)
+   * that event's name, contacts masked; both empty when there is none. {@code purpose}, {@code
+   * audience} and {@code budget} (#1208) are the event overview, contacts masked, the budget as
+   * words ("약 300만 원"); each empty when not given.
    */
   record Request(
       String eventName,
@@ -24,6 +25,7 @@ public interface TaskSuggestModel {
       String timing,
       String place,
       List<String> existingTitles,
+      String lastEventName,
       String lastRetrospective,
       String purpose,
       String audience,

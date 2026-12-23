@@ -24,9 +24,11 @@ public class RetrospectiveRepository {
 
   /**
    * #1202: the latest finished event of the same type's retrospective, if any, with the names of
-   * its participants and of the space's members already taken out ({@link NameMask}).
+   * its participants and of the space's members already taken out of the text ({@link NameMask}).
+   * The event's own name comes as it is.
    */
-  public Optional<String> latestOfTypeWithoutNames(UUID spaceId, UUID eventId, String eventType) {
+  public Optional<PastRetrospective> latestOfTypeWithoutNames(
+      UUID spaceId, UUID eventId, String eventType) {
     if (eventType == null) {
       return Optional.empty();
     }
@@ -35,7 +37,10 @@ public class RetrospectiveRepository {
       return Optional.empty();
     }
     return Optional.of(
-        NameMask.mask(past.body(), retrospectives.findNamesAround(spaceId, past.eventId())));
+        new PastRetrospective(
+            past.eventId(),
+            past.eventName(),
+            NameMask.mask(past.body(), retrospectives.findNamesAround(spaceId, past.eventId()))));
   }
 
   /**
