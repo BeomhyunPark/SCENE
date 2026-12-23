@@ -100,6 +100,15 @@ describe("public shell", () => {
     expect(await screen.findByRole("heading", { name: "들어가는 중이에요" })).toBeInTheDocument();
   });
 
+  it("opens the history page from the foot of the landing", async () => {
+    vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    renderAt("/");
+
+    fireEvent.click(within(screen.getByRole("contentinfo")).getByRole("link", { name: "히스토리" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "한 장면씩 쌓아 온, SCENE" })).toBeInTheDocument();
+  });
+
   it("starts up from 시작하기 into the login card", async () => {
     renderAt("/");
     fireEvent.click(screen.getAllByRole("button", { name: "시작하기" })[0]);

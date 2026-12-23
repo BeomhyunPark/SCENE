@@ -423,6 +423,22 @@ html {
   color: var(--color-text-primary);
 }
 
+.public-home__footer-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.public-home__footer-link {
+  padding: 12px 0;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.public-home__footer-link:hover {
+  color: var(--color-text-primary);
+}
+
 .public-home__footer-brand .scene-wordmark {
   font-size: 15px;
 }

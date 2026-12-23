@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import "./Button.css";
 import "./PublicHome.css";
 import { OperationScene } from "./OperationScene";
 import { ScrollTopButton } from "./ScrollTopButton";
 import { sentenceLines } from "./sentenceLines";
+import { useScrollReveal } from "./useScrollReveal";
 
 const TITLE = ["추억이 될 한 장면을 위해,", "SCENE"];
 
@@ -54,39 +55,6 @@ function words(text: string) {
   ));
 }
 
-/**
- * Plays each `[data-reveal]` block's entrance the first time it scrolls into view. Blocks are only
- * hidden once this runs, so the page stays readable without IntersectionObserver or with reduced motion.
- */
-function useScrollReveal() {
-  const root = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const node = root.current;
-    if (!node || typeof IntersectionObserver === "undefined") return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          entry.target.classList.add("is-in");
-          observer.unobserve(entry.target);
-        }
-      },
-      { threshold: 0.2, rootMargin: "0px 0px -8% 0px" },
-    );
-    node.classList.add("public-home--reveal");
-    for (const target of node.querySelectorAll("[data-reveal]:not(.is-in)")) observer.observe(target);
-    return () => {
-      observer.disconnect();
-      node.classList.remove("public-home--reveal");
-    };
-  }, []);
-
-  return root;
-}
-
 function StartButton({ onStart, disabled }: { onStart: (event: MouseEvent<HTMLButtonElement>) => void; disabled: boolean }) {
   return (
     <button type="button" className="public-home__start" onClick={onStart} disabled={disabled}>
@@ -100,7 +68,7 @@ function StartButton({ onStart, disabled }: { onStart: (event: MouseEvent<HTMLBu
 
 export function PublicHome() {
   const navigate = useNavigate();
-  const root = useScrollReveal();
+  const root = useScrollReveal("public-home--reveal");
   const [launch, setLaunch] = useState<{ x: number; y: number } | null>(null);
   const launched = useRef(false);
 
@@ -245,7 +213,12 @@ export function PublicHome() {
           </svg>
           <span className="scene-wordmark">SCENE</span>
         </span>
-        <span className="public-home__footer-copy">© SCENE</span>
+        <span className="public-home__footer-copy">
+          <Link className="public-home__footer-link" to="/history">
+            히스토리
+          </Link>
+          © SCENE
+        </span>
       </footer>
       <ScrollTopButton />
       {launch ? (

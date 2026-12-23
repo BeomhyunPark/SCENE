@@ -1,0 +1,711 @@
+/* /history (#1367). 바탕·머리글·제목·맨 아래는 랜딩(PublicHome.css)의 것을 그대로 쓴다. */
+.public-history {
+  --history-gradient: linear-gradient(100deg, #4fc0d0 0%, #93e6cf 50%, #bdb4f6 100%);
+  --history-line: color-mix(in srgb, var(--color-text-brand) 30%, transparent);
+  --history-gutter: max(24px, calc((100% - 1120px) / 2));
+}
+
+.public-history__title {
+  padding: 96px var(--history-gutter) 56px;
+}
+
+.public-history__title .public-home__word {
+  display: inline-block;
+}
+
+/* 필름 띠 */
+.public-history__film {
+  position: relative;
+  overflow-x: auto;
+  border-block: 1px solid var(--color-border-default);
+  background: color-mix(in srgb, var(--color-bg-canvas) 50%, #000);
+  scrollbar-width: none;
+}
+
+.public-history__film::-webkit-scrollbar {
+  display: none;
+}
+
+.public-history__frames {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  width: max-content;
+  margin: 0;
+  padding: 28px max(24px, calc((100vw - 1120px) / 2));
+  list-style: none;
+}
+
+.public-history__frames::before,
+.public-history__frames::after {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 8px;
+  background: repeating-linear-gradient(90deg, var(--color-bg-hover-row) 0 12px, transparent 12px 26px);
+  content: "";
+}
+
+.public-history__frames::before {
+  top: 10px;
+}
+
+.public-history__frames::after {
+  bottom: 10px;
+}
+
+.public-history__frame {
+  display: block;
+  width: 196px;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+}
+
+.public-history__thumb {
+  display: block;
+  height: 134px;
+  overflow: hidden;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+}
+
+/* 아래 장면의 그림을 그대로 줄여 쓴다: 460px 폭으로 그린 뒤 줄인다. */
+.public-history__thumb .history-ui {
+  width: 460px;
+  transform: scale(0.426);
+  transform-origin: 0 0;
+}
+
+.public-history__frame:hover .public-history__thumb,
+.public-history__frame:focus-visible .public-history__thumb {
+  border-color: var(--color-text-brand);
+}
+
+.public-history__frame-name {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 2px 2px;
+  font: var(--scene-caption-m);
+}
+
+.public-history__frame-name strong,
+.public-history__version {
+  font-family: "Geist", sans-serif;
+  font-weight: 600;
+}
+
+.public-history__frame-name strong {
+  color: var(--color-text-primary);
+  font-size: 14px;
+}
+
+/* 장면 */
+.public-history__scenes {
+  position: relative;
+  margin: 96px var(--history-gutter) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.public-history__scenes::before,
+.public-history__scenes::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 7px;
+  width: 2px;
+  background: var(--history-line);
+  content: "";
+}
+
+.public-history__scenes::after {
+  background: var(--color-text-brand);
+  transform: scaleY(var(--filled, 0));
+  transform-origin: 0 0;
+}
+
+.public-history__scene {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 80px;
+  align-items: center;
+  padding: 72px 0 72px 48px;
+  scroll-margin-top: 56px;
+}
+
+.public-history__scene::after {
+  position: absolute;
+  z-index: 1;
+  top: calc(50% - 8px);
+  left: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-text-brand);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-text-brand) 18%, transparent);
+  content: "";
+  transition:
+    background 300ms,
+    box-shadow 300ms;
+}
+
+.public-history__scenes--follow .public-history__scene:not(.is-past)::after {
+  background: color-mix(in srgb, var(--color-text-brand) 30%, var(--color-bg-canvas));
+  box-shadow: none;
+}
+
+.public-history__version {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 92px;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.public-history__date {
+  margin: 12px 0 4px;
+  color: var(--color-text-brand);
+  font: var(--scene-body-m);
+}
+
+.public-history__name {
+  margin: 0 0 16px;
+  font: 700 30px/1.35 "Noto Sans KR", sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.public-history__items {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+  list-style: none;
+}
+
+.public-history__stage {
+  overflow: hidden;
+  border: 1px solid var(--color-border-button);
+  border-radius: 16px;
+  background: linear-gradient(160deg, var(--color-bg-subtle), var(--color-bg-surface) 45%);
+  box-shadow: 0 24px 70px -28px color-mix(in srgb, var(--color-accent) 48%, transparent);
+}
+
+.public-history__next {
+  position: relative;
+  margin: 0 var(--history-gutter);
+  padding: 88px 0 96px 48px;
+}
+
+.public-history__next::before {
+  position: absolute;
+  top: 0;
+  left: 7px;
+  height: calc(50% - 12px);
+  border-left: 2px dashed var(--history-line);
+  content: "";
+}
+
+.public-history__next::after {
+  position: absolute;
+  top: calc(50% - 8px);
+  left: 0;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-text-brand);
+  border-radius: 50%;
+  content: "";
+}
+
+.public-history__next .public-history__version {
+  width: fit-content;
+  padding-right: 0.06em;
+  background: var(--history-gradient);
+  background-clip: text;
+  color: transparent;
+  font-size: 150px;
+}
+
+.public-history__next-name {
+  margin: 8px 0 0;
+  font: 700 26px/1.4 "Noto Sans KR", sans-serif;
+}
+
+/* 장면 속 작은 화면 */
+.history-ui {
+  box-sizing: border-box;
+  display: grid;
+  gap: 10px;
+  align-content: center;
+  height: 314px;
+  padding: 22px;
+  color: var(--color-text-primary);
+  font: 400 14px/20px "Noto Sans KR", sans-serif;
+  word-break: keep-all;
+}
+
+.history-ui small {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.history-ui__two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.history-ui__card {
+  display: grid;
+  gap: 7px;
+  align-content: start;
+  align-self: stretch;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  background: var(--color-bg-canvas);
+}
+
+.history-ui__card--now {
+  border-color: var(--color-border-selected);
+}
+
+.history-ui__card--loose {
+  gap: 13px;
+}
+
+.history-ui__card--ai {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--color-bg-surface), var(--color-bg-surface)) padding-box,
+    var(--history-gradient) border-box;
+}
+
+.history-ui__card--ai small {
+  color: var(--color-text-brand);
+}
+
+.history-ui__field {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+}
+
+.history-ui__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.history-ui__chip,
+.history-ui__kind {
+  border: 1px solid var(--color-border-button);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.history-ui__chip {
+  padding: 2px 10px;
+  font-size: 13px;
+}
+
+.history-ui__kind {
+  min-height: 40px;
+  padding: 0 14px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.history-ui__kind:hover {
+  background: var(--color-bg-hover-row);
+}
+
+.history-ui__chip--on,
+.history-ui__kind[aria-pressed="true"] {
+  border-color: var(--color-border-selected);
+  background: var(--color-bg-selected);
+}
+
+.history-ui__submit,
+.history-ui__toast {
+  border-radius: 10px;
+  background: var(--color-text-primary);
+  color: var(--color-text-on-accent);
+  font-weight: 700;
+}
+
+.history-ui__submit {
+  padding: 9px 18px;
+  border-radius: 99px;
+  text-align: center;
+}
+
+.history-ui__toast {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 9px 14px;
+}
+
+.history-ui__check {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.history-ui__qr {
+  display: block;
+  width: 100%;
+  max-width: 150px;
+  margin: auto;
+  border-radius: 12px;
+  background: var(--color-text-primary);
+  fill: var(--color-text-on-accent);
+}
+
+.history-ui__row,
+.history-ui__meal {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+
+.history-ui__row {
+  justify-content: space-between;
+}
+
+.history-ui__track {
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--color-bg-subtle);
+}
+
+.history-ui__bar {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: var(--color-accent);
+  transform-origin: 0 0;
+}
+
+.history-ui__switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 21px;
+  border-radius: 99px;
+  background: var(--color-border-raised);
+}
+
+.history-ui__switch::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+}
+
+.history-ui__switch--on {
+  background: var(--color-accent);
+}
+
+.history-ui__switch--on::after {
+  transform: translateX(15px);
+}
+
+.history-ui__tag {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px 20px;
+  border-radius: 12px;
+  background: var(--color-text-primary);
+  color: var(--color-text-on-accent);
+  text-align: center;
+  rotate: 3deg;
+}
+
+.history-ui__tag::before {
+  width: 36px;
+  height: 8px;
+  margin: 0 auto 14px;
+  border-radius: 9px;
+  background: var(--color-bg-canvas);
+  content: "";
+}
+
+.history-ui__tag small {
+  color: inherit;
+}
+
+.history-ui__tag strong {
+  font-size: 29px;
+  line-height: 1.3;
+}
+
+.history-ui__word {
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.history-ui__paid {
+  color: var(--color-success-fg);
+}
+
+.history-ui__phone {
+  display: grid;
+  gap: 9px;
+  align-self: start;
+  box-sizing: border-box;
+  width: 216px;
+  margin: 0 auto;
+  padding: 20px 13px 40px;
+  border: 5px solid var(--color-bg-raised);
+  border-bottom: 0;
+  border-radius: 28px 28px 0 0;
+  background: var(--color-bg-canvas);
+}
+
+/* 전화기는 위에서부터 보이고 아래가 잘린다. */
+.history-ui:has(> .history-ui__phone) {
+  align-content: start;
+  overflow: hidden;
+}
+
+.history-ui__plan {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.history-ui__plan::before {
+  position: absolute;
+  top: 6px;
+  right: 12%;
+  left: 12%;
+  height: 2px;
+  background: var(--history-line);
+  content: "";
+}
+
+.history-ui__plan-step {
+  display: grid;
+}
+
+.history-ui__plan-step::before {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  margin: 0 auto 7px;
+  border-radius: 50%;
+  background: var(--color-text-brand);
+  content: "";
+}
+
+@media (max-width: 959px) {
+  .public-history__scene {
+    gap: 40px;
+  }
+
+  .public-history__version {
+    font-size: 72px;
+  }
+}
+
+@media (max-width: 767px) {
+  .public-history__scene {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding: 44px 0 44px 32px;
+  }
+
+  .public-history__scene::after {
+    top: 64px;
+  }
+
+  .public-history__next {
+    padding-left: 32px;
+  }
+
+  .public-history__next .public-history__version {
+    font-size: 104px;
+  }
+
+  .history-ui {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 639px) {
+  .public-history {
+    --history-gutter: 20px;
+  }
+
+  .public-history__title {
+    padding-top: 48px;
+    padding-bottom: 36px;
+  }
+
+  .public-history__frames {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+
+  .public-history__frame {
+    width: 158px;
+  }
+
+  .public-history__thumb {
+    height: 108px;
+  }
+
+  .public-history__thumb .history-ui {
+    transform: scale(0.3435);
+  }
+
+  .public-history__scenes {
+    margin-top: 48px;
+  }
+
+  .public-history__version {
+    font-size: 60px;
+  }
+
+  .public-history__name {
+    font-size: 24px;
+  }
+}
+
+/*
+ * 스크롤 등장. `--reveal`은 useScrollReveal이 움직임 줄이기가 꺼져 있을 때만 붙인다.
+ * 옮기기·투명도만 움직인다(스위치 색은 예외): 흐림과 유리는 휴대폰에서 버벅인다(#1316).
+ */
+.public-history--reveal [data-reveal]:not(.is-in) {
+  opacity: 0;
+}
+
+.public-history--reveal [data-reveal="text"].is-in > * {
+  animation: public-history-rise 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.public-history--reveal [data-reveal="text"].is-in > :nth-child(2) {
+  animation-delay: 80ms;
+}
+
+.public-history--reveal [data-reveal="text"].is-in > :nth-child(3) {
+  animation-delay: 160ms;
+}
+
+.public-history--reveal [data-reveal="text"].is-in > :nth-child(4) {
+  animation-delay: 240ms;
+}
+
+.public-history--reveal [data-reveal="stage"].is-in {
+  animation: public-history-swing 950ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.public-history--reveal .is-in .history-ui > * {
+  animation: public-history-drop 800ms cubic-bezier(0.34, 1.4, 0.64, 1) 300ms both;
+}
+
+.public-history--reveal .is-in .history-ui > :nth-child(2) {
+  animation-delay: 440ms;
+}
+
+.public-history--reveal .is-in .history-ui > :nth-child(3) {
+  animation-delay: 580ms;
+}
+
+.public-history--reveal .is-in .history-ui > :nth-child(n + 4) {
+  animation-delay: 720ms;
+}
+
+.public-history--reveal .is-in .history-ui > .history-ui__toast {
+  animation: public-history-pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) 1000ms both;
+}
+
+.public-history--reveal .is-in .history-ui__check {
+  animation: public-history-pop 500ms cubic-bezier(0.34, 1.56, 0.64, 1) 1200ms both;
+}
+
+.public-history--reveal .is-in .history-ui__plan-step {
+  animation: public-history-pop 600ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(500ms + var(--i) * 180ms) both;
+}
+
+.public-history--reveal .is-in .history-ui__bar {
+  animation: public-history-grow 1000ms cubic-bezier(0.22, 1, 0.36, 1) 600ms both;
+}
+
+.public-history--reveal .is-in .history-ui__switch--on {
+  animation: public-history-switch 300ms ease calc(800ms + var(--i) * 160ms) both;
+}
+
+.public-history--reveal .is-in .history-ui__switch--on::after {
+  animation: public-history-knob 350ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(800ms + var(--i) * 160ms) both;
+}
+
+@keyframes public-history-rise {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+
+@keyframes public-history-swing {
+  from {
+    opacity: 0;
+    transform: perspective(1100px) translateX(70px) rotateY(-14deg);
+  }
+}
+
+@keyframes public-history-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+}
+
+@keyframes public-history-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes public-history-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes public-history-switch {
+  from {
+    background: var(--color-border-raised);
+  }
+}
+
+@keyframes public-history-knob {
+  from {
+    transform: translateX(0);
+  }
+}
