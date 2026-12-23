@@ -110,6 +110,7 @@ describe("mock attended slots (DEC-074, one rule for summary, table and CSV)", (
     for (const key of ["ARRIVAL_SLOT", "ARRIVAL_AT", "DEPARTURE_AT", "LODGING"]) expect(keys).not.toContain(key);
     const meals = form.fields.find((field) => field.presetKey === "MEALS")!;
     expect(meals.showWhen).toEqual({ fieldId: retreat.fieldId("ATTENDANCE"), optionIds: ["opt_partial"] });
+    expect(meals.description).toBeNull();
 
     retreat.apply({ NAME: "하나", ATTENDANCE: { optionId: "opt_partial" }, MEALS: { optionIds: ["opt_d2_lunch"] } });
     const summary = applicationSummary(RETREAT);

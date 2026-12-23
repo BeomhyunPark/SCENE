@@ -92,6 +92,7 @@ class DaysModeTest {
     assertThat(keys(questions))
         .contains("MEALS", "NO_LODGING", "PARTIAL_NOTE")
         .doesNotContain("ARRIVAL_AT", "DEPARTURE_AT", "LODGING", "ARRIVAL_SLOT", "DEPARTURE_SLOT");
+    assertThat(find(questions, "MEALS").description()).isNull();
     List<String> options = new ArrayList<>();
     find(questions, "MEALS")
         .config()
