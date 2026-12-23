@@ -4,6 +4,8 @@ import static app.scene.event.notice.NoticeFixture.write;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -17,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -155,6 +158,79 @@ class TaskSuggestHttpIT {
         .andExpect(status().isTooManyRequests())
         .andExpect(jsonPath("$.code").value("AI_CREDITS_EXHAUSTED"));
     assertThat(model.requests).hasSize(1);
+  }
+
+  ResultActions stream(Operator by) throws Exception {
+    return f.mvc.perform(
+        write(post(w.path("/task-suggest/stream")), by.session())
+            .header("Accept", "text/event-stream, application/problem+json"));
+  }
+
+  int charged() {
+    return jdbc.queryForObject(
+        "SELECT count(*) FROM ai_usage WHERE event_id = ?", Integer.class, w.eventId);
+  }
+
+  @Test
+  void theStreamSendsEachTaskAsItsOwnEvent(CapturedOutput output) throws Exception {
+    // #1363
+    model.answer =
+        r ->
+            new TaskSuggestModel.Reply(
+                List.of(
+                    new TaskSuggestModel.Candidate("회비 안내", List.of("금액 정하기"), 14),
+                    new TaskSuggestModel.Candidate("회비안내", List.of(), 7),
+                    new TaskSuggestModel.Candidate("당일 정리", List.of(), -1)),
+                900,
+                400);
+
+    String body =
+        stream(w.owner)
+            .andExpect(status().isOk())
+            .andExpect(header().string("X-Accel-Buffering", "no"))
+            .andExpect(content().contentTypeCompatibleWith("text/event-stream"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(body)
+        .isEqualTo(
+            "event: task\ndata: {\"title\":\"회비 안내\",\"checklist\":[\"금액 정하기\"],\"dueDate\":\""
+                + today.plusDays(16)
+                + "\"}\n\n"
+                + "event: task\ndata: {\"title\":\"당일 정리\",\"checklist\":[],\"dueDate\":null}\n\n"
+                + "event: done\ndata: {}\n\n");
+    assertThat(charged()).isEqualTo(1);
+    assertThat(output.getAll()).contains("task suggest ok").contains("firstMs=");
+  }
+
+  @Test
+  void aStreamCutOffMidwayKeepsItsTasksAndIsNotCharged() throws Exception {
+    model.answer =
+        r ->
+            new TaskSuggestModel.Reply(
+                List.of(new TaskSuggestModel.Candidate("회비 안내", List.of(), 14)), 1, 1);
+    model.cutOff = true;
+
+    String body =
+        stream(w.owner).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+    assertThat(body)
+        .contains("회비 안내")
+        .endsWith("event: failed\ndata: {\"code\":\"AI_FAILED\"}\n\n")
+        .doesNotContain("event: done");
+    assertThat(charged()).isZero();
+  }
+
+  @Test
+  void aStreamRefusedBeforeItsFirstTaskIsAnOrdinaryProblem() throws Exception {
+    stream(w.operator("STAFF"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    model.cutOff = true;
+    stream(w.owner)
+        .andExpect(status().isBadGateway())
+        .andExpect(jsonPath("$.code").value("AI_FAILED"));
   }
 
   /** A finished event in the same space with a retrospective (#1202). */
@@ -352,12 +428,18 @@ class TaskSuggestHttpIT {
   static class FakeModel implements TaskSuggestModel {
     final List<Request> requests = Collections.synchronizedList(new ArrayList<>());
     volatile Function<Request, Reply> answer = r -> new Reply(List.of(), 0, 0);
+    volatile boolean cutOff;
 
     @Override
-    public Reply suggest(Request request) throws Failure {
+    public Reply suggest(Request request, Consumer<Candidate> onTask) throws Failure {
       requests.add(request);
       try {
-        return answer.apply(request);
+        Reply reply = answer.apply(request);
+        reply.tasks().forEach(onTask);
+        if (cutOff) {
+          throw new Failure("fake cut off");
+        }
+        return reply;
       } catch (RuntimeException e) {
         throw new Failure("fake", e);
       }
@@ -365,6 +447,7 @@ class TaskSuggestHttpIT {
 
     void reset() {
       requests.clear();
+      cutOff = false;
       answer = r -> new Reply(List.of(), 0, 0);
     }
   }

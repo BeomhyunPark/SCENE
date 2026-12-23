@@ -2,22 +2,28 @@ package app.scene.event.task.suggest;
 
 import app.scene.ai.AnthropicClients;
 import app.scene.event.notice.polish.AiProperties;
+import com.anthropic.core.http.StreamResponse;
 import com.anthropic.errors.AnthropicException;
+import com.anthropic.helpers.MessageAccumulator;
+import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.OutputConfig;
+import com.anthropic.models.messages.RawMessageStreamEvent;
 import com.anthropic.models.messages.StopReason;
-import com.anthropic.models.messages.StructuredMessage;
 import com.anthropic.models.messages.StructuredMessageCreateParams;
 import com.anthropic.models.messages.StructuredOutputConfig;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * {@link TaskSuggestModel} over the Claude Messages API (DEC-100): one request, structured output
  * (up to ten tasks with a checklist and a "days before" number), effort {@code low}, no tools, no
- * history.
+ * history. The answer is streamed (#1363), so each task goes on as soon as it is written.
  */
 @Component
 class AnthropicTaskSuggestModel implements TaskSuggestModel {
@@ -53,7 +59,7 @@ class AnthropicTaskSuggestModel implements TaskSuggestModel {
       - 한 제목에 한 가지 일만 담는다. 행사명을 옮겨 적지 않는다.
 
       4. checklist를 쓴다.
-      - 그 할 일을 끝내려면 확인할 것 2~5개를 하는 순서대로 쓴다. 각각 짧은 한 줄이다.
+      - 그 할 일을 끝내려면 꼭 확인할 것 2~3개만 하는 순서대로 쓴다. 각각 20자 안팎의 짧은 한 줄이다.
       - 했는지 안 했는지 바로 답할 수 있게 쓴다. "꼼꼼히 확인", "잘 준비"처럼 끝을 알 수 없는 말은 쓰지 않는다.
       - 제목을 되풀이하지 않는다.
 
@@ -73,10 +79,12 @@ class AnthropicTaskSuggestModel implements TaskSuggestModel {
 
   record Candidate(
       @JsonPropertyDescription("할 일 제목") String title,
-      @JsonPropertyDescription("체크 항목 2~5개") List<String> checklist,
+      @JsonPropertyDescription("체크 항목 2~3개") List<String> checklist,
       @JsonPropertyDescription("행사 시작 N일 전까지(0~365). 기한 없으면 -1") int daysBefore) {}
 
   record Draft(@JsonPropertyDescription("할 일 후보 최대 10개") List<Candidate> tasks) {}
+
+  private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private final AiProperties properties;
   private final AnthropicClients clients;
@@ -87,32 +95,31 @@ class AnthropicTaskSuggestModel implements TaskSuggestModel {
   }
 
   @Override
-  public Reply suggest(Request request) throws Failure {
+  public Reply suggest(Request request, Consumer<TaskSuggestModel.Candidate> onTask)
+      throws Failure {
     StructuredMessageCreateParams<Draft> params =
         params(properties.model(TaskSuggest.FEATURE), request);
-    try {
-      StructuredMessage<Draft> message = clients.get().messages().create(params);
+    MessageAccumulator whole = MessageAccumulator.create();
+    FinishedTasks finished = new FinishedTasks();
+    List<TaskSuggestModel.Candidate> tasks = new ArrayList<>();
+    try (StreamResponse<RawMessageStreamEvent> stream =
+        clients.get().messages().createStreaming(params)) {
+      stream.stream()
+          .map(whole::accumulate)
+          .flatMap(event -> event.contentBlockDelta().stream())
+          .flatMap(delta -> delta.delta().text().stream())
+          .flatMap(text -> finished.add(text.text()).stream())
+          .map(AnthropicTaskSuggestModel::parse)
+          .forEach(
+              task -> {
+                tasks.add(task);
+                onTask.accept(task);
+              });
+      Message message = whole.message();
       Optional<StopReason> stop = message.stopReason();
       if (stop.isEmpty() || !StopReason.END_TURN.equals(stop.get())) {
         throw new Failure("stop " + stop.map(Object::toString).orElse("none"));
       }
-      Draft draft =
-          message.content().stream()
-              .flatMap(block -> block.text().stream())
-              .map(text -> text.text())
-              .findFirst()
-              .orElseThrow(() -> new Failure("no text"));
-      List<TaskSuggestModel.Candidate> tasks =
-          draft.tasks() == null
-              ? List.of()
-              : draft.tasks().stream()
-                  .map(
-                      c ->
-                          new TaskSuggestModel.Candidate(
-                              c.title(),
-                              c.checklist() == null ? List.of() : c.checklist(),
-                              c.daysBefore()))
-                  .toList();
       return new Reply(tasks, message.usage().inputTokens(), message.usage().outputTokens());
     } catch (AnthropicException e) {
       throw new Failure(e.getClass().getSimpleName(), e);
@@ -120,6 +127,12 @@ class AnthropicTaskSuggestModel implements TaskSuggestModel {
       // Output that does not parse and the like. Its message may quote the reply: only the class.
       throw new Failure(e.getClass().getSimpleName(), e);
     }
+  }
+
+  private static TaskSuggestModel.Candidate parse(String task) {
+    Candidate c = JSON.readValue(task, Candidate.class);
+    return new TaskSuggestModel.Candidate(
+        c.title(), c.checklist() == null ? List.of() : c.checklist(), c.daysBefore());
   }
 
   /** The request body (no network); tests read it to check what goes out. */

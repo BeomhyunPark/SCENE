@@ -1,6 +1,7 @@
 package app.scene.event.task.suggest;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * One call to the model that proposes preparation tasks (DEC-100). The real one is {@link
@@ -49,5 +50,10 @@ public interface TaskSuggestModel {
     }
   }
 
-  Reply suggest(Request request) throws Failure;
+  /**
+   * Calls {@code onTask} with each task as soon as the model has finished writing it (#1363), on
+   * the calling thread, then returns the whole answer. A {@link Failure} may come after some tasks
+   * were already given.
+   */
+  Reply suggest(Request request, Consumer<Candidate> onTask) throws Failure;
 }
