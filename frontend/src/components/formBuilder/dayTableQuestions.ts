@@ -55,7 +55,7 @@ export function dayTableQuestions(
       title: "참석하는 날짜를 모두 골라 주세요",
       days: chosen.length > 0 ? [{ day: null, items: chosen.map((day) => dayLabel(days[day])) }] : [],
     });
-  } else if (mode === "SLOTS") {
+  } else if (mode === "SLOTS" || mode === "DAY_SLOTS") {
     out.push({ title: "참석할 프로그램과 식사를 선택해 주세요", days: byDay(slots) });
   }
   if (worshipOnly && mode === "RANGE") {

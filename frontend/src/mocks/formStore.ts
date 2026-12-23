@@ -669,9 +669,9 @@ function readSetup(body: unknown, days: number): FormSetup | FormFailure {
   if (clean(body.cells).length > 49) return invalid("cells");
   if (!flags(attendance, ["partial", "worshipOnly"])) return invalid("attendance");
   const mode = (attendance as Record<string, unknown>).mode;
-  if (mode !== undefined && mode !== "RANGE" && mode !== "SLOTS" && mode !== "DAYS") return invalid("attendance");
+  if (mode !== undefined && mode !== "RANGE" && mode !== "SLOTS" && mode !== "DAYS" && mode !== "DAY_SLOTS") return invalid("attendance");
   // #1328: a day-by-day event has no worship-only attendee.
-  if (mode === "DAYS" && (attendance as Record<string, unknown>).worshipOnly === true) return invalid("attendance");
+  if ((mode === "DAYS" || mode === "DAY_SLOTS") && (attendance as Record<string, unknown>).worshipOnly === true) return invalid("attendance");
   const noLodging = (attendance as Record<string, unknown>).noLodging;
   if (noLodging !== undefined && typeof noLodging !== "boolean") return invalid("attendance");
   if (!flags(transport, ["groupBus", "worshipShuttle", "car", "publicTransit", "support"])) return invalid("transport");

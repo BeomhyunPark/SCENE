@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** DAYS mode (#1328): a partial attendee of a day-by-day event chooses only the days they come. */
 class DaysModeTest {
@@ -78,10 +79,47 @@ class DaysModeTest {
         .isEmpty();
   }
 
+  /** DEC-147: the operator asks each day's slots, so only the chosen ones are attended. */
+  @Test
+  void daySlotsAsksTheSlotsOfEachDayAndSleepsNoNight() {
+    ObjectNode body = setup(true, true).toJson(MONDAY, MONDAY.plusDays(2));
+    ((ObjectNode) body.get("attendance")).put("mode", "DAY_SLOTS");
+    FormSetup setup = FormSetup.parse(body, 3, FormSetup.Mode.RANGE, false, false, false);
+    JsonNode stored = setup.toJson(MONDAY, MONDAY.plusDays(2));
+    assertThat(MealSlots.mode(stored)).isEqualTo(FormSetup.Mode.DAY_SLOTS);
+
+    List<FormPreset.Question> questions = generate(setup);
+    assertThat(keys(questions))
+        .contains("MEALS", "NO_LODGING", "PARTIAL_NOTE")
+        .doesNotContain("ARRIVAL_AT", "DEPARTURE_AT", "LODGING", "ARRIVAL_SLOT", "DEPARTURE_SLOT");
+    assertThat(find(questions, "MEALS").description()).isNull();
+    List<String> options = new ArrayList<>();
+    find(questions, "MEALS")
+        .config()
+        .get("options")
+        .forEach(option -> options.add(option.get("optionId").asString()));
+    assertThat(options)
+        .containsExactly("opt_d1_worship", "opt_d1_lunch", "opt_d3_worship", "opt_d3_lunch");
+
+    MealSlots.Answers lunch =
+        new MealSlots.Answers(JSON.readTree("{\"optionIds\":[\"opt_d3_lunch\"]}"), null, null);
+    List<MealSlots.Day> days = MealSlots.days(stored, id -> null, "집회");
+    assertThat(MealSlots.attended(stored, days, MealSlots.PARTIAL, lunch))
+        .containsExactly("opt_d3_lunch");
+    assertThat(
+            MealSlots.lodgingNights(
+                stored, MealSlots.PARTIAL, lunch, new MealSlots.LodgingAnswers(false, null, null)))
+        .isEmpty();
+
+    ((ObjectNode) body.get("attendance")).put("worshipOnly", true);
+    assertThatThrownBy(() -> FormSetup.parse(body, 3, FormSetup.Mode.RANGE, false, false, false))
+        .isInstanceOf(SceneException.class);
+  }
+
   @Test
   void daysModeHasNoWorshipOnlyAttendee() {
     JsonNode body = setup(true, false).toJson(MONDAY, MONDAY.plusDays(2));
-    ((tools.jackson.databind.node.ObjectNode) body.get("attendance")).put("worshipOnly", true);
+    ((ObjectNode) body.get("attendance")).put("worshipOnly", true);
 
     assertThatThrownBy(() -> FormSetup.parse(body, 3, FormSetup.Mode.RANGE, false, false, false))
         .isInstanceOf(SceneException.class);

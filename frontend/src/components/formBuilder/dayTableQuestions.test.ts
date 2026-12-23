@@ -50,6 +50,19 @@ describe("dayTableQuestions", () => {
     expect(questions).toEqual([{ title: "참석하는 날짜를 모두 골라 주세요", days: [{ day: null, items: ["1월 9일 (토)", "1월 10일 (일)"] }] }]);
   });
 
+  it("offers each day's checked cells when the operator asks them too (DEC-147)", () => {
+    const questions = dayTableQuestions(setup({ partial: true, mode: "DAY_SLOTS" }, SCHEDULE), DAYS, DEFAULT_COLUMNS, "예배", presetWording("BIBLE_SCHOOL"));
+    expect(questions).toEqual([
+      {
+        title: "참석할 프로그램과 식사를 선택해 주세요",
+        days: [
+          { day: "1월 9일 (토)", items: ["저녁", "예배"] },
+          { day: "1월 10일 (일)", items: ["아침", "점심"] },
+        ],
+      },
+    ]);
+  });
+
   it("has no choices when no cell is checked", () => {
     const questions = dayTableQuestions(setup({ partial: true, mode: "DAYS" }, [{}, {}, {}]), DAYS, DEFAULT_COLUMNS, "예배", presetWording("BIBLE_SCHOOL"));
     expect(questions).toEqual([{ title: "참석하는 날짜를 모두 골라 주세요", days: [] }]);

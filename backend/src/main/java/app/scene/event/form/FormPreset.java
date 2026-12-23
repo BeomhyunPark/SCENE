@@ -289,7 +289,7 @@ public final class FormPreset {
                 multi(chosen),
                 whenPartial));
       }
-    } else if (setup.partial()) {
+    } else if (setup.partial() && !setup.dayByDay()) {
       out.add(
           new Question(
               "ARRIVAL_AT",
@@ -341,10 +341,10 @@ public final class FormPreset {
               AnswerType.MULTI_CHOICE,
               false,
               multi(stay),
-              // A DAYS-mode partial attendee sleeps no night already (#1328).
+              // A day-by-day partial attendee sleeps no night already (#1328).
               !attendance
                   ? null
-                  : setup.byDay()
+                  : setup.dayByDay()
                       ? when(ids, "ATTENDANCE", FULL)
                       : when(ids, "ATTENDANCE", FULL, PARTIAL)));
     }
@@ -358,12 +358,14 @@ public final class FormPreset {
             new Question(
                 "MEALS",
                 "참석할 프로그램과 식사를 선택해 주세요",
-                "참석하는 일정에 포함되는 식사와 프로그램을 모두 선택해 주세요."
-                    + " ※ 식사는 실제로 드시지 않아도 참석 일정에 들어 있으면 신청 인원에 포함해요.",
+                setup.dayByDay()
+                    ? null
+                    : "참석하는 일정에 포함되는 식사와 프로그램을 모두 선택해 주세요."
+                        + " ※ 식사는 실제로 드시지 않아도 참석 일정에 들어 있으면 신청 인원에 포함해요.",
                 AnswerType.MULTI_CHOICE,
                 true,
                 multi(cells),
-                when(ids, "ATTENDANCE", PARTIAL, WORSHIP)));
+                setup.dayByDay() ? whenPartial : when(ids, "ATTENDANCE", PARTIAL, WORSHIP)));
       }
     }
     if (setup.worshipOnly() && setup.range()) {
