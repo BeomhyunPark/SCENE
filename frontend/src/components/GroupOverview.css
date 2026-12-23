@@ -98,6 +98,14 @@
   min-width: 0;
 }
 
+/* 자동 편성 결과가 자기 조로 날아가는 동안(groupDeal): 줄이 카드 한 장으로 보인다. 그림자·흐림 없이 색만 쓴다. */
+.event-groups__overview-member[data-dealing] {
+  z-index: 1;
+  border-radius: 6px;
+  background: var(--color-bg-surface);
+  outline: 1px solid var(--color-border-default);
+}
+
 /* 사람 한 줄(조원·미배정 같은 모양): 누르면 인적사항. 배지 → 이름 칸 → 새 → 참석 pill. */
 .event-groups__simple-person {
   display: flex;

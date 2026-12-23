@@ -1,6 +1,8 @@
 import {
   useCallback,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -44,6 +46,7 @@ import {
   membersOf,
   type GroupFilters,
 } from "./groupBoardView";
+import { dealIn } from "./groupDeal";
 import { draggedPeople } from "./groupDrop";
 import { GroupRosterSwitch } from "./GroupRosterSwitch";
 import { useGroupsView, type GroupsView } from "./groupsView";
@@ -224,7 +227,17 @@ function Board({
   const [resetting, setResetting] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [leaderSheet, setLeaderSheet] = useState(false);
-  const [view, setView] = useGroupsView();
+  const [view, setView, showView] = useGroupsView();
+  const boardRef = useRef<HTMLElement>(null);
+  // 방금 끝난 자동 편성: 그때 미배정이던 사람과 그때의 편성판. 새 편성판이 그려지면 한 번만 날아간다.
+  const [deal, setDeal] = useState<{ waiting: ReadonlySet<string>; boardVersion: number } | null>(null);
+  const dealtRef = useRef<typeof deal>(null);
+  useLayoutEffect(() => {
+    if (!deal || dealtRef.current === deal || deal.boardVersion === board.boardVersion || !boardRef.current) return;
+    dealtRef.current = deal;
+    boardRef.current.scrollIntoView?.({ block: "start", behavior: "instant" });
+    dealIn(boardRef.current, deal.waiting);
+  }, [deal, board.boardVersion]);
   const overview = view === "overview";
   // 간단히 보기에서 이름을 눌러 연 인적사항 (#956). 사람이 편성판에서 사라지면 닫힌다.
   const [personCard, setPersonCard] = useState<{ participantId: string; anchor: HTMLElement } | null>(null);
@@ -268,11 +281,20 @@ function Board({
     setResetting(false);
   }
 
-  /** 자동 편성 (DEC-103): fills the working copy; the operator edits and publishes as before. */
+  /**
+   * 자동 편성 (DEC-103): fills the working copy; the operator edits and publishes as before. 결과는 모든 조가 보이는
+   * 간단히 보기로 열고(기억한 보기는 그대로), 새로 배정된 사람이 한 장씩 자기 조로 날아간다(groupDeal).
+   */
   async function autoAssign(options: AutoOptions) {
+    const waiting = new Set(people.filter((person) => person.groupId === null).map((person) => person.participantId));
+    let placed = 0;
     setAutoRunning(true);
     await write(
-      async () => autoAssignMessage(await autoAssignGroups(eventId, board.boardVersion, options), sayer(w)),
+      async () => {
+        const result = await autoAssignGroups(eventId, board.boardVersion, options);
+        placed = result.placed;
+        return autoAssignMessage(result, sayer(w));
+      },
       (error) =>
         isApiError(error, "CONCURRENT_MODIFICATION")
           ? "다른 운영자가 편성판을 바꿨어요. 다시 눌러 주세요."
@@ -280,6 +302,11 @@ function Board({
             ? `${w.group}마다 ${josa(w.leader, "을")} 먼저 정해 주세요.`
             : "나누지 못했어요. 다시 시도해 주세요.",
     );
+    if (placed > 0) {
+      setSelected(new Set());
+      showView("overview");
+      setDeal({ waiting, boardVersion: board.boardVersion });
+    }
     setAutoRunning(false);
     setAutoChoosing(false);
     refreshCredits();
@@ -437,6 +464,7 @@ function Board({
       </div>
 
       <section
+        ref={boardRef}
         className="event-groups__board"
         aria-labelledby="groups-board-title"
         aria-roledescription={overview ? undefined : "carousel"}

@@ -8,6 +8,7 @@ import { addSeparationRow } from "../mocks/groupSeparationStore";
 import { autoOptionsOf, boardView, groupPeople, moveAsOtherOperator, seedGroup } from "../mocks/groupStore";
 import { togetherPairs } from "../mocks/groupTogetherStore";
 import { setLifecycle } from "../mocks/operatorStore";
+import { GROUPS_VIEW_KEY } from "./groupsView";
 
 const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
@@ -78,6 +79,10 @@ describe("자동 편성 window (DEC-126)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "자동 편성" })).not.toBeInTheDocument(), WAIT);
     expect(autoOptionsOf(EVENT)).toEqual({ gender: "SEPARATE", leaderAge: "YOUNGER", leaderAgeYears: null, ageSpanYears: null });
 
+    // The result opens in 간단히 보기 (every group at once); the remembered view stays 조별 카드.
+    expect(screen.getByRole("button", { name: "간단히 보기" })).toHaveAttribute("aria-pressed", "true");
+    expect(localStorage.getItem(GROUPS_VIEW_KEY)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "조별 카드" }));
     const again = await openOptions();
     expect(pressed(again, "성비", "안 섞기")).toBe("true");
     expect(pressed(again, "조장 기준 나이", "조장보다 어리게")).toBe("true");
