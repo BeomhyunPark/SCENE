@@ -31,5 +31,8 @@ describe("operator PWA manifest (#986)", () => {
     expect(operator.id).not.toBe(participant.id);
     expect(operator.start_url.startsWith(operator.scope)).toBe(true);
     expect(operator.icons).toEqual(participant.icons);
+    for (const manifest of [operator, participant]) {
+      expect(manifest).toMatchObject({ name: "추억이 될 한 장면을 위해, SCENE", short_name: "SCENE" });
+    }
   });
 });
