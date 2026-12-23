@@ -812,12 +812,12 @@ describe("event registration setup", () => {
     expect(screen.queryByRole("checkbox", { name: "1일차 아침" })).not.toBeInTheDocument();
     // DEC-147: the operator decides whether a chosen day counts in full.
     expect(screen.getByRole("radio", { name: "날짜만 묻고, 그날은 모두 참석으로 집계" })).toBeChecked();
-    fireEvent.click(screen.getByRole("radio", { name: "날짜마다 참석할 식사·집회도 묻기" }));
+    fireEvent.click(screen.getByRole("radio", { name: "날짜마다 참석할 프로그램도 묻기" }));
     // Turning 부분 참석 off and on keeps the choice.
     fireEvent.click(partial);
     expect(screen.queryByRole("radio", { name: /그날은 모두 참석으로 집계/ })).not.toBeInTheDocument();
     fireEvent.click(partial);
-    expect(screen.getByRole("radio", { name: "날짜마다 참석할 식사·집회도 묻기" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "날짜마다 참석할 프로그램도 묻기" })).toBeChecked();
     expect(within(screen.getByLabelText("참가자 화면")).getByText("참석할 프로그램과 식사를 선택해 주세요")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "날짜만 묻고, 그날은 모두 참석으로 집계" }));
     expect(screen.queryByText(/수련회장/)).not.toBeInTheDocument();

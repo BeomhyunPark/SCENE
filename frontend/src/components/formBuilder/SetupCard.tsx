@@ -311,7 +311,7 @@ export function SetupCard({
               {(
                 [
                   ["DAYS", "날짜만 묻고, 그날은 모두 참석으로 집계"],
-                  ["DAY_SLOTS", m("날짜마다 참석할 식사·집회도 묻기")],
+                  ["DAY_SLOTS", "날짜마다 참석할 프로그램도 묻기"],
                 ] as const
               ).map(([mode, label]) => (
                 <label key={mode} className="setup-card__check">
