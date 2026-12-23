@@ -29,14 +29,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * "추천 받기" on the task screen (DEC-100): the event's kind, length, how far away it is, the place,
- * the titles of tasks that already exist, and the latest finished event of the same type's
+ * "추천 받기" on the task screen (DEC-100): the event's name, kind, length, how far away it is, the
+ * place, the titles of tasks that already exist, and the latest finished event of the same type's
  * retrospective (#1202, names and contacts masked, cut to 2,000 characters), and the event overview
  * (#1208: purpose, audience, budget as a rough size) go to the model once; it answers with up to
  * ten task candidates with a short checklist. Nothing is saved: the screen lets the operator pick,
  * and the picked ones are created through the ordinary task create. The server turns "N days
- * before" into a date. No participant, no operator name, no event name goes out. Logs carry the
- * event, the outcome, tokens and time, never the text.
+ * before" into a date. No participant and no operator name goes out. Logs carry the event, the
+ * outcome, tokens and time, never the text.
  */
 @Service
 public class TaskSuggest {
@@ -130,6 +130,7 @@ public class TaskSuggest {
     ContactMask mask = new ContactMask();
     TaskSuggestModel.Request request =
         new TaskSuggestModel.Request(
+            mask.mask(event.name().strip()),
             typeWord(event.eventType()),
             period(event.days()),
             timing(event.startDate(), event.endDate(), today),

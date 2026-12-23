@@ -116,6 +116,8 @@ class TaskSuggestHttpIT {
         .andExpect(jsonPath("$.suggestions[2].dueDate").doesNotExist());
 
     TaskSuggestModel.Request sent = model.requests.getFirst();
+    assertThat(sent.eventName())
+        .isEqualTo(f.read(w.path(""), w.owner.session()).get("name").asString());
     assertThat(sent.eventType()).isEqualTo("수련회");
     assertThat(sent.period()).isEqualTo("2일간");
     assertThat(sent.timing()).isEqualTo("행사 시작까지 30일 남음");
