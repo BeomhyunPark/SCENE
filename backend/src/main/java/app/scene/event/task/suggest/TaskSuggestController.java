@@ -1,5 +1,6 @@
 package app.scene.event.task.suggest;
 
+import app.scene.ai.AiEventStream;
 import app.scene.common.error.SceneException;
 import app.scene.identity.OperatorPrincipal;
 import jakarta.servlet.http.HttpServletResponse;
@@ -23,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>{@code POST /api/v1/operator/events/{eventId}/task-suggest}: no body → {@code {suggestions:
  *       [{title, checklist, dueDate}]}}.
  *   <li>{@code POST /api/v1/operator/events/{eventId}/task-suggest/stream} (#1363): the same, one
- *       by one as server-sent events ({@link SuggestionStream}). The screens use this one.
+ *       by one as server-sent events ({@link AiEventStream}). The screens use this one.
  *   <li>{@code POST /api/v1/operator/events/{eventId}/tasks/{taskId}/checklist-suggest} (#1072): no
  *       body → {@code {items: [label]}}.
  * </ul>
@@ -61,9 +62,9 @@ public class TaskSuggestController {
    */
   @PostMapping("/api/v1/operator/events/{eventId}/task-suggest/stream")
   void suggestOneByOne(@PathVariable UUID eventId, HttpServletResponse response) {
-    SuggestionStream stream = new SuggestionStream(response, json);
+    AiEventStream stream = new AiEventStream(response, json);
     try {
-      suggest.suggest(actor(), eventId, stream::task);
+      suggest.suggest(actor(), eventId, task -> stream.item("task", task));
       stream.done();
     } catch (SceneException e) {
       if (!stream.started()) {

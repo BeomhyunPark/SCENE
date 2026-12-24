@@ -5179,7 +5179,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 { "available": true }
 ```
 
-- 서버에 `ANTHROPIC_API_KEY`가 없으면 `false`다. 화면은 이때 "붙여넣기"를 보이지 않는다. 응답은 `Cache-Control: no-store`.
+- 서버에 `ANTHROPIC_API_KEY`가 없으면 `false`다. 화면은 이때 "AI로 만들기"를 보이지 않는다("새로 짜기"도 같은 값을 본다). 응답은 `Cache-Control: no-store`.
 
 ### `POST /api/v1/operator/events/{eventId}/schedule-paste`
 
@@ -5215,6 +5215,28 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 - 하루 상한은 공지 다듬기와 같은 설정값(행사 30·공간 100번)을 기능 `SCHEDULE_PASTE`로 따로 센다. 모델을 부르기 전에 센다(실패도 센다). 사진 장수와 관계없이 한 번이 1회다.
 - `502 AI_FAILED`: 시간 초과(90초), API 오류, 거절·출력 잘림, 읽을 수 없는 출력.
 - 로그에는 행사 id·모델·사진 장수와 바이트 수·결과·줄 수·문제 줄 수·토큰 수·걸린 시간만 남는다. 글과 사진은 남기지 않는다.
+
+### `POST /api/v1/operator/events/{eventId}/schedule-draft/stream`
+
+"새로 짜기"([DEC-149](../../docs/product/PRODUCT_DECISIONS.md), #1376). 행사 정보로 일정표 초안을 짜서 한 줄씩 보낸다. 저장하는 것이 없다. 권한·행사 상태·기간·입력 검사는 `schedule-paste`와 같고, 본문은 모두 없어도 된다.
+
+```json
+{ "text": "작년 일정표나 이번 행사 메모", "images": [ { "mediaType": "image/jpeg", "data": "/9j/4AAQSkZJRg…" } ] }
+```
+
+`200 text/event-stream`:
+
+```
+event: item
+data: {"day":1,"startTime":"14:00","endTime":"15:00","title":"도착","place":null,"category":"MOVE","problems":[],"original":{"day":"1","startTime":"14:00","endTime":"15:00"}}
+
+event: done
+data: {}
+```
+
+- `item`은 `schedule-paste`의 한 줄과 같다(같은 코드 검사). 100줄까지.
+- 첫 줄 앞의 실패는 보통의 오류 응답이다(`404`·`403`·`409`·`400`·`429`·`502 AI_FAILED`). 첫 줄 뒤에 끊기면 `event: failed`, `data: {"code":"AI_FAILED"}`로 끝나고 받은 줄은 그대로 쓸 수 있다.
+- 크레딧은 끝까지 받았을 때만 차감한다. 하루 상한은 `SCHEDULE_DRAFT`로 따로 센다.
 
 ## 회고
 

@@ -6,6 +6,10 @@
   gap: 14px;
 }
 
+.schedule-paste__mode {
+  align-self: flex-start;
+}
+
 .schedule-paste__text {
   min-height: 240px;
   /* 16px keeps iOS from zooming into the field. */

@@ -17,12 +17,11 @@ function inDays(days: number): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** Server-sent events as SuggestionStream.java writes them (#1363). */
-export function suggestionStream(tasks: object[]): HttpResponse<ReadableStream> {
-  const { mode, gapMs } = taskSuggestState;
+/** Server-sent events as AiEventStream.java writes them (#1363). */
+export function suggestionStream(tasks: object[], name = "task", { mode, gapMs } = taskSuggestState): HttpResponse<ReadableStream> {
   const encoder = new TextEncoder();
   const events = [
-    ...(mode === "cut" ? tasks.slice(0, 2) : tasks).map((task) => ["task", task] as const),
+    ...(mode === "cut" ? tasks.slice(0, 2) : tasks).map((task) => [name, task] as const),
     mode === "cut" ? (["failed", { code: "AI_FAILED" }] as const) : (["done", {}] as const),
   ];
   const body = new ReadableStream({
