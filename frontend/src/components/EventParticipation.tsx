@@ -6,6 +6,7 @@ import { ButtonLink } from "./ButtonLink";
 import { FormIcon, PlusIcon, PrintIcon } from "./Icon";
 import { OperatorShell } from "./OperatorShell";
 import { getApplicationTable, type TableRow } from "../api/applications";
+import { listForms } from "../api/forms";
 import { isApiError } from "../api/errors";
 import type { LifecycleStatus } from "../api/events";
 import { getMyPermissions } from "../api/operators";
@@ -156,6 +157,12 @@ function Applicants({
 
 function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
   const eventId = event.eventId;
+  // Open with nobody yet (#1440): the address is what to send, so it leads the empty state.
+  const forms = useQuery({
+    queryKey: queryKeys.forms(eventId, 0),
+    queryFn: () => listForms(eventId, { page: 0, size: 50 }),
+  });
+  const registrationOpen = forms.data?.items[0]?.registration === "OPEN";
   const setupPath = `/events/${eventId}/participants/setup`;
   const title = event.name;
   const context = eventContext(event);
@@ -190,14 +197,29 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
                   <img src={calendarCheck} alt="" />
                 </span>
                 <div className="event-home__welcome-copy">
-                  <h2>아직 참가자가 없어요.</h2>
-                  <p>{sentenceLines("신청을 열거나 운영자가 직접 추가할 수 있어요. 참가자는 SCENE 계정 없이 링크나 QR로 신청해요.")}</p>
+                  <h2>{registrationOpen ? "아직 신청한 사람이 없어요." : "아직 참가자가 없어요."}</h2>
+                  <p>
+                    {registrationOpen
+                      ? "참가 주소를 보내 주세요."
+                      : sentenceLines("신청을 열거나 운영자가 직접 추가할 수 있어요. 참가자는 SCENE 계정 없이 링크나 QR로 신청해요.")}
+                  </p>
                 </div>
                 <div className="event-home__welcome-actions">
-                  <AddressButton eventId={eventId} />
-                  <ButtonLink variant="primary" size={40} to={setupPath}>
-                    참가 신청 준비
-                  </ButtonLink>
+                  {registrationOpen ? (
+                    <>
+                      <ButtonLink variant="secondary" size={40} to={setupPath}>
+                        신청서 설정
+                      </ButtonLink>
+                      <AddressButton eventId={eventId} variant="primary" />
+                    </>
+                  ) : (
+                    <>
+                      <AddressButton eventId={eventId} />
+                      <ButtonLink variant="primary" size={40} to={setupPath}>
+                        참가 신청 준비
+                      </ButtonLink>
+                    </>
+                  )}
                 </div>
               </section>
             </>

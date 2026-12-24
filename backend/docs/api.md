@@ -2691,6 +2691,7 @@ data: {}
 | `TASKS_DUE` | 준비 중: 위와 같은 업무 중 마감 지난 것이 없고, 마감일이 오늘~3일 뒤인 것 > 0 | 그 업무 수 | 없음 | `/events/{id}/tasks` |
 | `SET_UP_FORM` | 준비 중: 신청 0명이고 신청서가 없거나 설정 카드로 만들지 않음(신청 집계 `formId: null` 또는 `fromSetup: false`) | `null` | `FORM_WRITE` | `/events/{id}/participants/setup` |
 | `OPEN_REGISTRATION` | 준비 중: 신청 0명, 설정 카드 신청서가 있고 신청 상태가 `CLOSED`(신청서 목록의 `registration`과 같은 계산) | `null` | `FORM_WRITE` | `/events/{id}/participants/setup` |
+| `SHARE_ADDRESS` | 준비 중: 신청 0명, 설정 카드 신청서가 있고 신청 상태가 `OPEN` (#1440). 화면은 이동하지 않고 그 자리에서 주소·QR 창을 연다 | `null` | `FORM_WRITE` | 없음(주소·QR 창) |
 | `ADD_SCHEDULE` | 준비 중: 일정표 항목 0개 | `null` | `SCHEDULE_WRITE` | `/events/{id}/schedule` |
 | `PUBLISH_SCHEDULE` | 준비 중: 일정표에 공개 전 변경 있음 | `pendingChanges.added + changed + removed`(홈 "공개 전 변경 n"과 같음) | `SCHEDULE_WRITE` | `/events/{id}/schedule` |
 | `INVITE_OPERATORS` | 준비 중: 행사 운영진(`event_users`)이 1명이고 대기 중(`PENDING`) 초대가 없음(#1187) | `null` | `EVENT_USER_MANAGE`(행사 OWNER) | `/events/{id}/operators`(운영 멤버) |

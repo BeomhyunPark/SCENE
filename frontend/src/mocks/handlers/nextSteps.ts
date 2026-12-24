@@ -88,6 +88,7 @@ function candidates(eventId: string, actorId: string): NextStep[] {
     const form = eventFormDetail(eventId);
     if (total === 0 && !form) add("SET_UP_FORM", null);
     else if (total === 0 && form && !form.acceptingApplications) add("OPEN_REGISTRATION", null);
+    else if (total === 0 && form && form.acceptingApplications) add("SHARE_ADDRESS", null);
     const board = readScheduleBoard(eventId, actorId) as {
       items?: unknown[];
       publication: { hasUnpublishedChanges: boolean; pendingChanges: { added: number; changed: number; removed: number } };

@@ -1495,9 +1495,10 @@ describe("신청 기간 (DEC-095, #574)", () => {
       endDate: "2027-07-24",
       eventType: "CAMP",
     });
+    // Questions made from the card alone: a 캠프 with no 보호자 동의.
+    await createSetForm(camp.eventId);
     renderSetup(camp.eventId);
-    await startForm("학생이 직접 신청하는 캠프");
-    fireEvent.click(await screen.findByRole("button", { name: "신청 열기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "신청 열기" }, { timeout: 4000 }));
     const ask = within(await screen.findByRole("dialog", { name: "보호자 동의가 없어요" }));
     expect(ask.getByText("만 14세 미만은 보호자 동의를 받아야 해요.")).toBeInTheDocument();
 
@@ -1506,18 +1507,29 @@ describe("신청 기간 (DEC-095, #574)", () => {
     expect(await screen.findByRole("dialog", { name: "신청을 열까요?" })).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "닫기" }));
 
+    // 보호자 동의 넣기 adds the questions and goes on to open (#1440).
     fireEvent.click(screen.getByRole("button", { name: "신청 열기" }));
     fireEvent.click(within(await screen.findByRole("dialog", { name: "보호자 동의가 없어요" })).getByRole("button", { name: "보호자 동의 넣기" }));
+    expect(await screen.findByRole("dialog", { name: "신청을 열까요?" }, { timeout: 4000 })).toBeInTheDocument();
     const list = await questionList();
     expect(await list.findByText("보호자로서 아이의 개인정보 수집·이용에 동의해요", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(list.getByText("보호자 관계")).toBeInTheDocument();
-    // The student's own 전화 stays theirs: the form asks 보호자 연락처 already.
-    expect(list.queryByText("보호자 전화")).not.toBeInTheDocument();
+  });
 
-    // With it, 신청 열기 asks only the usual.
-    await waitFor(() => expect(screen.getByRole("button", { name: "신청 열기" })).toBeEnabled());
-    fireEvent.click(screen.getByRole("button", { name: "신청 열기" }));
+  it("opens 학생이 직접 신청하는 캠프 without asking: its applicants confirm they are 만 14세 이상 (#1440)", async () => {
+    await login({ userId: localUsers[0].userId });
+    const camp = await createEvent(localSpace.spaceId, {
+      name: "여름 캠프",
+      startDate: "2027-07-22",
+      endDate: "2027-07-24",
+      eventType: "CAMP",
+    });
+    renderSetup(camp.eventId);
+    await startForm("학생이 직접 신청하는 캠프");
+    expect(await (await questionList()).findByText("만 14세 이상이에요", {}, { timeout: 4000 })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "신청 열기" }));
     expect(await screen.findByRole("dialog", { name: "신청을 열까요?" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "보호자 동의가 없어요" })).not.toBeInTheDocument();
   });
 
   it("opens a 성경학교 that starts with the 보호자 questions without asking again (#1397)", async () => {
