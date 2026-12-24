@@ -148,6 +148,7 @@ class EventCopyHttpIT {
     JsonNode form = read(eventId, "/forms/" + formId, s.event.owner);
     JsonNode sourceForm = read(s.event.eventId, "/forms/" + s.formId, s.event.owner);
     assertThat(form.get("locked").booleanValue()).isFalse();
+    assertThat(form.get("startNotice").asString()).isEqualTo("신청은 1월 10일까지 받아요.");
     assertThat(form.get("completionNotice").asString()).isEqualTo("참가비는 현장에서 받아요.");
     assertThat(labels(form)).isEqualTo(labels(sourceForm));
     assertThat(form.get("setup").get("schedule")).isEqualTo(json.readTree(SCHEDULE));
@@ -374,6 +375,7 @@ class EventCopyHttpIT {
         json.readTree(created(write(post(forms), event.owner, "{}"))).get("formId").asString();
     String form = forms + "/" + formId;
     ok(write(put(form + "/setup"), event.owner, SETUP));
+    ok(write(put(form + "/start-notice"), event.owner, "{\"startNotice\":\"신청은 1월 10일까지 받아요.\"}"));
     ok(
         write(
             put(form + "/completion-notice"),

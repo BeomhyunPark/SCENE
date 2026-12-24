@@ -29,6 +29,7 @@ public interface EventCopyMapper {
       @Param("spaceId") UUID spaceId,
       @Param("eventId") UUID eventId,
       @Param("setup") String setup,
+      @Param("startNotice") String startNotice,
       @Param("completionNotice") String completionNotice);
 
   int insertField(

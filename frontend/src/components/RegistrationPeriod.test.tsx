@@ -16,6 +16,7 @@ function form(closesAt: string | null): FormDetail {
     fields: [],
     locked: false,
     setup: null,
+    startNotice: null,
     completionNotice: null,
   };
 }

@@ -1385,11 +1385,14 @@ curl -sS \
   ],
   "locked": false,
   "setup": null,
+  "startNotice": null,
   "completionNotice": null
 }
 ```
 
 `acceptingApplications`는 저장된 "신청 받기" 스위치다. 신청 열기(`acceptingApplications: true`)와 열림 예약(`opensAt`·`closesAt` 저장)은 행사에 시작일·종료일이 **둘 다** 있어야 하고, 없으면 `409 CONFLICT`에 `reason: "EVENT_PERIOD_REQUIRED"`다(일정표와 같은 코드, #907). 이미 열려 있는 신청서(이 규칙 전에 날짜 없이 열린 것)는 닫히지 않고, 그 신청서의 닫는 시각 저장·수정 받기 스위치·닫기는 그대로 된다. `opensAt`·`closesAt`은 신청 기간의 여는 시각·닫는 시각이고 행사 시간대의 오프셋이 붙은 시각 문자열(서울이면 `+09:00`, 예: `"2026-12-15T09:00:00+09:00"`, 프놈펜이면 `+07:00`, DEC-131) 또는 `null`이다. 보낼 때는 어느 오프셋이든 받고 그 순간으로 저장한다. `registration`은 서버가 **요청 시점**에 계산한 열림 상태다([DEC-095](../../docs/product/PRODUCT_DECISIONS.md)): 스위치가 켜졌고 (`opensAt`이 없거나 지났고) (`closesAt`이 없거나 아직 안 왔으면) `OPEN`, 스위치가 켜졌고 `opensAt` 전이면 `SCHEDULED`, 그 밖은 `CLOSED`다. 행사가 `ENDED`·`ARCHIVED`이거나 행사 종료일 다음 날 0시(행사 시간대)가 지났으면 스위치와 기간과 상관없이 `CLOSED`다([DEC-109](../../docs/product/PRODUCT_DECISIONS.md)). 공개 신청서와 제출이 같은 판단을 쓴다.
+
+`startNotice`는 신청 화면의 행사 이름 아래, 첫 질문 위에 보이는 시작 안내다(#1374). 없으면 `null`이다. 아래 `PUT …/start-notice`로 쓴다.
 
 `completionNotice`는 신청을 마친 사람에게 보이는 완료 안내다(참가비 계좌, 문의처, 다음에 할 일). 없으면 `null`이다. 아래 `PUT …/completion-notice`로 쓴다.
 
@@ -1458,6 +1461,10 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 ### `DELETE /api/v1/operator/events/{eventId}/forms/{formId}/fields/{fieldId}`
 
 운영자가 직접 만든 CUSTOM 필드를 지운다. `204`이고 본문이 없다. SYSTEM 필드와 자동 질문 삭제는 `409 CONFLICT`다. 자동 질문은 `hidden`으로 끄거나 설정에서 뺀다. 다른 질문이나 보기의 `showWhen`이 가리키는 필드도 `409 CONFLICT`다. 신청이 들어온 신청서는 `409 FIELD_LOCKED`이고, 대신 `hidden: true`로 숨긴다. 없는 필드는 `404 RESOURCE_NOT_FOUND`다.
+
+### `PUT /api/v1/operator/events/{eventId}/forms/{formId}/start-notice`
+
+시작 안내를 쓰거나 지운다([#1374](https://github.com/BeomhyunPark/SCENE/issues/1374)). 본문은 `{ "startNotice": "회비 3만원\n신청은 1월 10일까지" }`이고, 권한·글자 규칙·길이·잠금·응답은 아래 `PUT …/completion-notice`와 같다(필드 이름만 `startNotice`). 공개 신청서 `GET`이 이 값을 싣는다. 참가자 홈에는 없어서 `updates.home`은 오르지 않는다.
 
 ### `PUT /api/v1/operator/events/{eventId}/forms/{formId}/completion-notice`
 
@@ -2057,7 +2064,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 신청을 받는 신청서의 필드 목록이다. 행사가 없으면 `404 RESOURCE_NOT_FOUND`다. 그 행사의 신청서가 아니면 `404 FORM_NOT_FOUND`다. 열림 상태(`registration`, [DEC-095](../../docs/product/PRODUCT_DECISIONS.md))가 `OPEN`이 아니면 `409 FORM_CLOSED`다. `SCHEDULED`(여는 시각 전)이면 오류 본문에 `"opensAt": "2026-12-15T09:00:00+09:00"`이 붙어 화면이 언제 열리는지 보인다.
 
-`200`은 `{ "formId", "fields" }`다. `fields` 항목의 모양은 운영자 상세의 필드와 같다(`presetKey` 포함, `presetActive`는 자동 질문이면 `true`). 숨긴 질문은 빠지고, 남은 질문의 `config.options`에서도 숨긴 보기가 빠진다. `hidden`은 늘 `false`다. `showWhen`은 그대로 있어서 화면이 답에 따라 질문과 보기를 보이고 숨긴다. `acceptingApplications` 키는 없다.
+`200`은 `{ "formId", "event", "startNotice", "fields" }`다. `event`는 행사 이름·기간·장소이고, `startNotice`는 운영자가 쓴 시작 안내 글자 그대로이며 없으면 `null`이다. `fields` 항목의 모양은 운영자 상세의 필드와 같다(`presetKey` 포함, `presetActive`는 자동 질문이면 `true`). 숨긴 질문은 빠지고, 남은 질문의 `config.options`에서도 숨긴 보기가 빠진다. `hidden`은 늘 `false`다. `showWhen`은 그대로 있어서 화면이 답에 따라 질문과 보기를 보이고 숨긴다. `acceptingApplications` 키는 없다.
 
 ### `POST /api/v1/public/events/{eventId}/forms/{formId}/applications`
 

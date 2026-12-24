@@ -38,7 +38,7 @@ import { formatPeriodTime, pastEndDate } from "./registrationPeriod";
 import { eventTimeZone } from "./eventTimeZone";
 import { Switch } from "./Switch";
 import { RowMenu } from "./RowMenu";
-import { CompletionNoticeEditor } from "./formBuilder/CompletionNoticeEditor";
+import { FormNoticeEditor, type FormNoticeKind } from "./formBuilder/FormNoticeEditor";
 import { FormPreview } from "./formBuilder/FormPreview";
 import { QuestionEditor } from "./formBuilder/QuestionEditor";
 import { SetupCard } from "./formBuilder/SetupCard";
@@ -148,12 +148,16 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const [dialog, setDialog] = useState<null | "open" | { remove: FormField }>(null);
   // A period saved on a DRAFT event waits here while the operator confirms opening (#907 line).
   const [pendingPeriod, setPendingPeriod] = useState<Period | null>(null);
-  // Unsaved completion notice text, so the preview follows the editor. Null until it is edited.
-  const [noticeDraft, setNoticeDraft] = useState<string | null>(null);
-  const notice = noticeDraft ?? form.data?.completionNotice ?? "";
+  // Unsaved notice texts, so the preview follows the editor. Null until edited.
+  const [startDraft, setStartDraft] = useState<string | null>(null);
+  const [completionDraft, setCompletionDraft] = useState<string | null>(null);
+  const startNotice = startDraft ?? form.data?.startNotice ?? "";
+  const completionNotice = completionDraft ?? form.data?.completionNotice ?? "";
+  /** Presses of 시작 안내·완료 안내; each one brings the editor into view, also when it is open already. */
+  const [noticeOpened, setNoticeOpened] = useState(0);
   const context = eventContext(event);
-  /** The right panel (#1253): a question's editor (`editing`), the setup, the completion notice, or else the preview. */
-  const [panel, setPanel] = useState<null | "setup" | "notice">(null);
+  /** The right panel (#1253): a question's editor (`editing`), the setup, a notice, or else the preview. */
+  const [panel, setPanel] = useState<null | "setup" | FormNoticeKind>(null);
   const sideRef = useRef<HTMLElement>(null);
   const narrow = useNarrow();
   const editingField = editing && editing !== "new" ? (fields.find((field) => field.fieldId === editing) ?? null) : null;
@@ -163,9 +167,11 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       ? "새 질문"
       : panel === "setup"
         ? "신청서 설정"
-        : panel === "notice"
-          ? "완료 안내"
-          : "참가자 화면 미리보기";
+        : panel === "start"
+          ? "시작 안내"
+          : panel === "completion"
+            ? "완료 안내"
+            : "참가자 화면 미리보기";
 
   // A form not set up yet opens on its setup (#1253): that is the first thing to do with it.
   const unsetFormId = form.data && form.data.setup === null && canEdit ? form.data.formId : null;
@@ -176,7 +182,8 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     setPanel("setup");
   }
 
-  function openPanel(next: "setup" | "notice") {
+  function openPanel(next: "setup" | FormNoticeKind) {
+    if (next !== "setup") setNoticeOpened((count) => count + 1);
     setEditing(null);
     setFieldError("");
     setPanel(next);
@@ -187,6 +194,17 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     setFieldError("");
     setPanel(null);
   }
+
+  const noticeButtons = (
+    <span className="registration-setup__notices">
+      <Button type="button" variant="tertiary" size={32} onClick={() => openPanel("start")}>
+        시작 안내
+      </Button>
+      <Button type="button" variant="tertiary" size={32} onClick={() => openPanel("completion")}>
+        완료 안내
+      </Button>
+    </span>
+  );
 
   function remember(detail: FormDetail) {
     queryClient.setQueryData(queryKeys.form(eventId, detail.formId), detail);
@@ -708,16 +726,12 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                     }))}
                   />
                   <span className="registration-setup__spacer" />
-                  <Button type="button" variant="tertiary" size={32} onClick={() => openPanel("notice")}>
-                    완료 안내
-                  </Button>
+                  {noticeButtons}
                 </div>
               ) : (
                 <div className="registration-setup__manual">
                   <span className="registration-setup__spacer" />
-                  <Button type="button" variant="tertiary" size={32} onClick={() => openPanel("notice")}>
-                    완료 안내
-                  </Button>
+                  {noticeButtons}
                 </div>
               )}
             </section>
@@ -810,20 +824,34 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                     if (cohort) void toggleCohort(cohort, on);
                   }}
                 />
-              ) : panel === "notice" ? (
-                <>
-                  <CompletionNoticeEditor
-                    eventId={eventId}
-                    form={form.data}
-                    canWrite={canEdit}
-                    draft={notice}
-                    onDraft={setNoticeDraft}
-                    onSaved={remember}
-                  />
-                  <FormPreview fields={fields} completionNotice={notice} />
-                </>
               ) : (
-                <FormPreview fields={fields} completionNotice={notice} />
+                <>
+                  {panel === "start" ? (
+                    <FormNoticeEditor
+                      kind="start"
+                      opened={noticeOpened}
+                      eventId={eventId}
+                      form={form.data}
+                      canWrite={canEdit}
+                      draft={startNotice}
+                      onDraft={setStartDraft}
+                      onSaved={remember}
+                    />
+                  ) : null}
+                  <FormPreview fields={fields} startNotice={startNotice} completionNotice={completionNotice} />
+                  {panel === "completion" ? (
+                    <FormNoticeEditor
+                      kind="completion"
+                      opened={noticeOpened}
+                      eventId={eventId}
+                      form={form.data}
+                      canWrite={canEdit}
+                      draft={completionNotice}
+                      onDraft={setCompletionDraft}
+                      onSaved={remember}
+                    />
+                  ) : null}
+                </>
               )}
             </aside>
           </div>

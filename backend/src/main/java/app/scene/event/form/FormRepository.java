@@ -20,6 +20,7 @@ import app.scene.event.form.param.FormKey;
 import app.scene.event.form.param.FormListQuery;
 import app.scene.event.form.param.FormPeriodUpdate;
 import app.scene.event.form.param.FormSetupUpdate;
+import app.scene.event.form.param.FormStartNoticeUpdate;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -190,6 +191,12 @@ public class FormRepository {
   @Transactional
   public int updateSetup(UUID spaceId, UUID eventId, UUID formId, String setup) {
     return forms.updateSetup(FormSetupUpdate.of(spaceId, eventId, formId, setup));
+  }
+
+  /** Stores or clears the start notice. It is not locked by submitted applications. */
+  @Transactional
+  public int updateStartNotice(UUID spaceId, UUID eventId, UUID formId, String startNotice) {
+    return forms.updateStartNotice(FormStartNoticeUpdate.of(spaceId, eventId, formId, startNotice));
   }
 
   /** Stores or clears the completion notice. It is not locked by submitted applications. */

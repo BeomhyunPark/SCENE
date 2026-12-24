@@ -81,7 +81,7 @@ export function PublicApply() {
     );
   }
   if (mode === "choose") {
-    return <ApplyStart eventId={eventId} formId={formId} event={form.data.event} onWithoutKakao={() => setMode("birth")} />;
+    return <ApplyStart eventId={eventId} formId={formId} event={form.data.event} notice={form.data.startNotice} onWithoutKakao={() => setMode("birth")} />;
   }
   const fields = [...form.data.fields].sort((left, right) => left.position - right.position);
   return (
@@ -90,6 +90,7 @@ export function PublicApply() {
       eventId={eventId}
       formId={formId}
       event={form.data.event}
+      notice={form.data.startNotice}
       fields={fields}
       kakao={mode === "kakao"}
       carried={again?.carried ?? []}
@@ -114,15 +115,17 @@ function ApplyStart({
   eventId,
   formId,
   event,
+  notice,
   onWithoutKakao,
 }: {
   eventId: string;
   formId: string;
   event: PublicFormEvent | null;
+  notice: string | null;
   onWithoutKakao: () => void;
 }) {
   return (
-    <ApplyFrame event={event}>
+    <ApplyFrame event={event} notice={notice}>
       <ApplyCard>
         <div className="apply-start">
           <KakaoButton eventId={eventId} label="카카오로 신청하기" mockTarget={`/apply/${eventId}/${formId}?kakao=1`} />
@@ -158,6 +161,7 @@ function ApplyForm({
   eventId,
   formId,
   event,
+  notice,
   fields,
   kakao,
   carried,
@@ -166,6 +170,7 @@ function ApplyForm({
   eventId: string;
   formId: string;
   event: PublicFormEvent | null;
+  notice: string | null;
   fields: FormField[];
   kakao: boolean;
   /** The family answers of the person applied for just before, filled in for the next one. */
@@ -198,7 +203,7 @@ function ApplyForm({
   const birthError = kakao ? null : birthDateProblem(birthDate);
 
   return (
-    <ApplyFrame event={event}>
+    <ApplyFrame event={event} notice={notice}>
       <form
         className="participant-gate__form"
         noValidate
