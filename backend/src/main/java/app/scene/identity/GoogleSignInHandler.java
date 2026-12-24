@@ -1,5 +1,6 @@
 package app.scene.identity;
 
+import app.scene.identity.access.AccessLog;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -22,7 +23,7 @@ import org.springframework.stereotype.Component;
  * After Google returns: replace the OAuth token with an {@link OperatorPrincipal} in the operator
  * session ({@code SCENE_SESSION}) and send the browser to {@code /login/done}, which continues to
  * the page the operator started from. Any problem goes back to the login screen with a short code;
- * no Google detail reaches the page or the log.
+ * no Google detail reaches the page or the log. Every outcome writes an access record (#1396).
  */
 @Component
 public class GoogleSignInHandler
@@ -35,10 +36,12 @@ public class GoogleSignInHandler
   private static final Logger log = LoggerFactory.getLogger(GoogleSignInHandler.class);
 
   private final GoogleAccountService accounts;
+  private final AccessLog access;
   private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
-  public GoogleSignInHandler(GoogleAccountService accounts) {
+  public GoogleSignInHandler(GoogleAccountService accounts, AccessLog access) {
     this.accounts = accounts;
+    this.access = access;
   }
 
   @Override
@@ -46,6 +49,7 @@ public class GoogleSignInHandler
       HttpServletRequest request, HttpServletResponse response, Authentication authentication)
       throws IOException {
     if (!(authentication.getPrincipal() instanceof OidcUser user)) {
+      access.signInFailed(null, "GOOGLE_ERROR", request);
       signOut(request);
       response.sendRedirect(FAILED);
       return;
@@ -59,6 +63,7 @@ public class GoogleSignInHandler
               Boolean.TRUE.equals(user.getEmailVerified()),
               user.getFullName());
     } catch (GoogleAccountService.UnverifiedEmail exception) {
+      access.signInFailed(null, "EMAIL_UNVERIFIED", request);
       signOut(request);
       response.sendRedirect(UNVERIFIED);
       return;
@@ -70,6 +75,7 @@ public class GoogleSignInHandler
             principal, null, principal.getAuthorities()));
     SecurityContextHolder.setContext(context);
     contexts.saveContext(context, request, response);
+    access.signedIn(principal.userId(), request);
     response.sendRedirect(SUCCESS);
   }
 
@@ -78,6 +84,7 @@ public class GoogleSignInHandler
       HttpServletRequest request, HttpServletResponse response, AuthenticationException exception)
       throws IOException {
     log.warn("Google sign-in failed: {}", exception.getClass().getSimpleName());
+    access.signInFailed(null, "GOOGLE_ERROR", request);
     signOut(request);
     response.sendRedirect(FAILED);
   }

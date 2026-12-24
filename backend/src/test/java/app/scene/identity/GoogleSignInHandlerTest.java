@@ -2,9 +2,13 @@ package app.scene.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import app.scene.identity.access.AccessLog;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -25,7 +29,8 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 class GoogleSignInHandlerTest {
 
   private final GoogleAccountService accounts = mock(GoogleAccountService.class);
-  private final GoogleSignInHandler handler = new GoogleSignInHandler(accounts);
+  private final AccessLog access = mock(AccessLog.class);
+  private final GoogleSignInHandler handler = new GoogleSignInHandler(accounts, access);
 
   @AfterEach
   void clear() {
@@ -52,6 +57,7 @@ class GoogleSignInHandlerTest {
     OperatorPrincipal principal = (OperatorPrincipal) stored.getAuthentication().getPrincipal();
     assertThat(principal.userId()).isEqualTo(userId);
     assertThat(principal.email()).isEqualTo("kim@example.com");
+    verify(access).signedIn(userId, request);
   }
 
   @Test
@@ -66,15 +72,18 @@ class GoogleSignInHandlerTest {
 
     assertThat(response.getRedirectedUrl()).isEqualTo("/login?error=google_unverified");
     assertThat(request.getSession(false)).isNull();
+    verify(access).signInFailed(isNull(), eq("EMAIL_UNVERIFIED"), eq(request));
   }
 
   @Test
   void failureGoesBackToLogin() throws Exception {
+    MockHttpServletRequest request = new MockHttpServletRequest();
     MockHttpServletResponse response = new MockHttpServletResponse();
     handler.onAuthenticationFailure(
-        new MockHttpServletRequest(), response, new BadCredentialsException("google said no"));
+        request, response, new BadCredentialsException("google said no"));
     assertThat(response.getRedirectedUrl()).isEqualTo("/login?error=google");
     assertThat(response.getContentAsString()).doesNotContain("google said no");
+    verify(access).signInFailed(isNull(), eq("GOOGLE_ERROR"), eq(request));
   }
 
   private static OAuth2AuthenticationToken token(boolean verified) {
