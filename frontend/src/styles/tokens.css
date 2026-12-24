@@ -168,6 +168,9 @@
 }
 
 [data-theme="dark"] {
+  /* 스크롤바와 날짜 고르기처럼 브라우저가 그리는 것도 어둡게. */
+  color-scheme: dark;
+
   /* 다크 배경·표면·기본 테두리 (#1192 후속, 2026-12-14 사용자 시안): 더 깊은 청록 검정. */
   --color-bg-canvas: #051116;
   --color-bg-surface: #0e1a1f;

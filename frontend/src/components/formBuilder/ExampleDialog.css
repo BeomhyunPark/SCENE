@@ -21,6 +21,8 @@
   margin: 0;
   padding: 2px;
   overflow-y: auto;
+  scrollbar-color: var(--color-border-hover-row) transparent;
+  scrollbar-width: thin;
   list-style: none;
 }
 
@@ -90,6 +92,8 @@
   background: var(--color-bg-canvas);
   color: var(--color-text-primary);
   overflow-y: auto;
+  scrollbar-color: var(--color-border-hover-row) transparent;
+  scrollbar-width: thin;
   word-break: keep-all;
 }
 
