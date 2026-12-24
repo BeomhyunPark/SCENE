@@ -1,0 +1,51 @@
+/* 운영자 패스키와 30분 잠금 (#1406). */
+.passkey-gate {
+  display: flex;
+  min-height: 100dvh;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--color-bg-canvas);
+}
+
+.passkey-gate--cover {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+
+.passkey-lock {
+  display: flex;
+  width: 100%;
+  max-width: 360px;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+  word-break: keep-all;
+}
+
+.passkey-lock h1 {
+  margin: 0 0 4px;
+  color: var(--color-text-primary);
+  font: var(--scene-heading-m);
+}
+
+.passkey-lock p {
+  margin: 0;
+}
+
+.passkey-lock__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.passkey-lock__help {
+  font: var(--scene-body-s);
+}
+
+.passkey-gate__screen {
+  display: contents;
+}

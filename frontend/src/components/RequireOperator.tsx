@@ -9,6 +9,7 @@ import { clearSignedIn, markSignedIn } from "../api/signedInHint";
 import { useApplyOperatorTheme } from "../operatorTheme";
 import { addOperatorManifest } from "../pwa/operatorPwa";
 import { OperatorShell } from "./OperatorShell";
+import { PasskeyGate } from "./PasskeyGate";
 import { loadingTitle } from "./operatorMenu";
 import "./OperatorStatus.css";
 import { RetryButton } from "./RetryButton";
@@ -53,7 +54,12 @@ export function RequireOperator() {
       />
     );
   }
-  return <Outlet />;
+  // #1406: the passkey step and the 30-minute lock.
+  return (
+    <PasskeyGate>
+      <Outlet />
+    </PasskeyGate>
+  );
 }
 
 export function OperatorStatus({

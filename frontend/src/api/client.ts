@@ -1,5 +1,6 @@
 import { ApiError, isApiErrorCode, type ApiErrorCode, type ApiFieldError } from "./errors";
 import { noteMockResponse } from "./mockNotice";
+import { INPUT_HEADER, PASSKEY_REQUIRED_EVENT, inputIsRecent } from "./operatorInput";
 
 const CSRF_COOKIE = "XSRF-TOKEN";
 const CSRF_HEADER = "X-XSRF-TOKEN";
@@ -39,6 +40,7 @@ export async function apiRequest<T>(path: string, options?: ApiRequestOptions): 
 
   const headers = new Headers(options?.headers);
   headers.set("Accept", "application/json");
+  markInput(path, headers);
   let body: string | undefined;
   if (options?.body !== undefined) {
     headers.set("Content-Type", "application/json");
@@ -93,6 +95,7 @@ export async function apiDownload(path: string, options?: { method?: ApiMethod; 
   const method = options?.method ?? "GET";
   const headers = new Headers();
   headers.set("Accept", "text/csv, application/problem+json");
+  markInput(path, headers);
   if (MUTATING.has(method)) {
     headers.set(CSRF_HEADER, ensureCsrfToken());
   }
@@ -129,6 +132,7 @@ export async function apiEvents(
   const method = options?.method ?? "GET";
   const headers = new Headers();
   headers.set("Accept", "text/event-stream, application/problem+json");
+  markInput(path, headers);
   if (options?.body !== undefined) headers.set("Content-Type", "application/json");
   if (MUTATING.has(method)) {
     headers.set(CSRF_HEADER, ensureCsrfToken());
@@ -212,6 +216,13 @@ function readCookie(name: string): string | undefined {
   return undefined;
 }
 
+/** #1406: an operator request made right after the operator touched the page keeps the lock open. */
+function markInput(path: string, headers: Headers) {
+  if (path.startsWith("/api/v1/operator/") && inputIsRecent()) {
+    headers.set(INPUT_HEADER, "1");
+  }
+}
+
 function problemError(status: number, text: string): ApiError {
   const body = parseJson(text);
   const record = isRecord(body) ? body : undefined;
@@ -224,6 +235,9 @@ function problemError(status: number, text: string): ApiError {
         extensions[key] = value;
       }
     }
+  }
+  if (code === "PASSKEY_REQUIRED" && typeof window !== "undefined") {
+    window.dispatchEvent(new Event(PASSKEY_REQUIRED_EVENT));
   }
   return new ApiError({
     status,

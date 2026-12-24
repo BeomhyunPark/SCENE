@@ -49,6 +49,13 @@ export const sessionHandlers = [
     }
     return HttpResponse.json({ ...operatorSession, email: sessionEmail });
   }),
+  // #1406: the mock server has no passkey step.
+  http.get("/api/v1/operator/passkeys", () => {
+    if (!operatorSession) {
+      return problem("AUTHENTICATION_REQUIRED");
+    }
+    return HttpResponse.json({ state: "OK", required: false, idleMinutes: 30, passkeys: [] });
+  }),
   http.post("/api/v1/operator/auth/logout", ({ request, cookies }) => {
     if (!csrfMatches(request, cookies)) {
       return forbidden();

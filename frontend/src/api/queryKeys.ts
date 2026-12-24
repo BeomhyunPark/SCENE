@@ -1,5 +1,6 @@
 export const queryKeys = {
   me: ["operator", "me"] as const,
+  passkeys: ["operator", "passkeys"] as const,
   spaces: ["operator", "spaces"] as const,
   /** The app owner's overview (#1390). Under "operator" so a login clear resets it. */
   watch: (key: string) => ["operator", "watch", key] as const,

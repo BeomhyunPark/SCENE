@@ -12,3 +12,14 @@ CREATE TABLE operator_passkeys (
   last_used_at timestamptz
 );
 CREATE INDEX operator_passkeys_user ON operator_passkeys (user_id);
+
+-- 비상 번호 (#1406): one-time codes for a device with no passkey and no phone at hand. Shown once when
+-- the first passkey is made or when the operator asks for new ones; only a bcrypt hash is kept.
+CREATE TABLE operator_recovery_codes (
+  id uuid PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES users (id),
+  code_hash varchar(100) NOT NULL,
+  created_at timestamptz NOT NULL,
+  used_at timestamptz
+);
+CREATE INDEX operator_recovery_codes_user ON operator_recovery_codes (user_id);

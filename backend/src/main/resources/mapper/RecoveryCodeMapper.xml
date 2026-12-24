@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.identity.passkey.RecoveryCodeMapper">
+
+  <resultMap id="code" type="app.scene.identity.passkey.RecoveryCodeMapper$Code">
+    <constructor>
+      <arg column="id" javaType="java.util.UUID"/>
+      <arg column="code_hash" javaType="String"/>
+    </constructor>
+  </resultMap>
+
+  <select id="findUnused" resultMap="code">
+    SELECT id, code_hash FROM operator_recovery_codes WHERE user_id = #{userId} AND used_at IS NULL
+  </select>
+
+  <insert id="insert">
+    INSERT INTO operator_recovery_codes (id, user_id, code_hash, created_at)
+    VALUES (#{id}, #{userId}, #{codeHash}, #{at})
+  </insert>
+
+  <update id="use">
+    UPDATE operator_recovery_codes SET used_at = #{at} WHERE id = #{id} AND used_at IS NULL
+  </update>
+
+  <delete id="deleteAll">
+    DELETE FROM operator_recovery_codes WHERE user_id = #{userId}
+  </delete>
+
+</mapper>
