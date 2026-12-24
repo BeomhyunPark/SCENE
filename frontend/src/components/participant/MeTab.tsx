@@ -281,7 +281,7 @@ function WithdrawOwn({
               onChange={(event) => setReason(event.target.value)}
             />
             <p id="me-withdraw-reason-meta" className="participant-gate__help">
-              운영진만 봐요. {reasonLength} / {WITHDRAW_REASON_MAX}자
+              운영진에게만 보여요. {reasonLength} / {WITHDRAW_REASON_MAX}자
             </p>
           </div>
           {failure ? (

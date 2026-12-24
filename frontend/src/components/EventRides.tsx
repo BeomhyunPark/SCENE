@@ -1063,7 +1063,7 @@ function RideForm({
         </>
       )}
       <label className="event-groups__field event-rooms__field--wide">
-        <span className="event-groups__field-label">{flight ? "메모 (운영자만 봐요)" : "운행 메모 (운영자만 봐요)"}</span>
+        <span className="event-groups__field-label">{flight ? "메모 (운영자에게만 보여요)" : "운행 메모 (운영자에게만 보여요)"}</span>
         <input className="event-groups__input" value={note} maxLength={RIDE_NOTE_MAX} onChange={(change) => setNote(change.target.value)} />
       </label>
       <div className="event-rooms__form-actions">
@@ -1177,8 +1177,8 @@ function PublishDialog({
         <p>
           {sentenceLines(
             vehicleOnly
-              ? "참가자는 홈에서 자기 차량·탑승 장소·출발 시각을 봐요. 운행 메모는 보이지 않아요."
-              : `참가자는 홈에서 자기 ${subject}과 출발·도착 시각을 봐요. 메모는 보이지 않아요.`,
+              ? "참가자 홈에 자기 차량·탑승 장소·출발 시각이 보여요. 운행 메모는 보이지 않아요."
+              : `참가자 홈에 자기 ${subject}과 출발·도착 시각이 보여요. 메모는 보이지 않아요.`,
           )}
         </p>
       ) : null}
