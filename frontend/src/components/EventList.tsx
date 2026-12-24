@@ -121,12 +121,13 @@ function NoOrganization() {
           )}
           {signOutFailed(signingOut) ? <p role="alert">{sentenceLines("로그아웃하지 못했어요. 다시 시도해 주세요.")}</p> : null}
           <div className="event-list__empty-actions">
-            <ButtonLink variant="secondary" size={40} to="/register-organization">
-              새 교회·단체 등록
-            </ButtonLink>
-            <Button type="button" variant="primary" size={40} disabled={signingOut.isPending} onClick={() => signingOut.mutate()}>
+            {/* Registering is what someone signing in for the first time came for (#1440). */}
+            <Button type="button" variant="secondary" size={40} disabled={signingOut.isPending} onClick={() => signingOut.mutate()}>
               로그아웃
             </Button>
+            <ButtonLink variant="primary" size={40} to="/register-organization">
+              새 교회·단체 등록
+            </ButtonLink>
           </div>
         </section>
       </div>

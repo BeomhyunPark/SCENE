@@ -10,7 +10,7 @@ export function blockLabel(block: Pick<DeletionBlock, "kind" | "spaceName" | "ev
     case "RECEIVING":
       return `${block.eventName} 넘겨받는 중이에요`;
     case "RUNNING":
-      return `${block.eventName} 진행 중이에요`;
+      return `${block.eventName} 행사를 먼저 종료해야 해요`;
     default:
       return "내 계정이에요";
   }
