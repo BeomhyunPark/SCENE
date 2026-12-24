@@ -3,6 +3,7 @@ import { csrfMatches } from "../csrf";
 import { problem } from "../problem";
 import { readScheduleBoard } from "../scheduleStore";
 import { currentOperator } from "./session";
+import { suggestionStream } from "./taskSuggest";
 
 /**
  * Shaped like SchedulePasteController (DEC-104). The mock calls no AI: a small line reader turns
@@ -34,7 +35,36 @@ export const schedulePasteHandlers = [
     const fromPhotos = images.map((_, index) => MOCK_PHOTO_DAYS[index % MOCK_PHOTO_DAYS.length]).join("\n");
     return HttpResponse.json({ items: mockPasteRows([fromPhotos, text].filter(Boolean).join("\n"), dayCount) });
   }),
+  // DEC-148: a fixed day for every event day, or the reference read as above. "실패" answers 502 and
+  // "끊김" stops after two rows; `window.sceneMock.scheduleDraft.scheduleDraftState.gapMs` puts a wait before each row.
+  http.post("/api/v1/operator/events/:eventId/schedule-draft/stream", async ({ params, request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const input = (await request.json().catch(() => null)) as { text?: string } | null;
+    const text = (input?.text ?? "").trim();
+    if (text.length > 6000) return problem(400, "VALIDATION_FAILED");
+    if (text.includes("실패")) return problem(502, "AI_FAILED");
+    const board = readScheduleBoard(String(params.eventId), operator.userId);
+    const dayCount = "days" in board ? (board.days as unknown[]).length : 0;
+    if (dayCount === 0) return problem(409, "CONFLICT");
+    const fromText = mockPasteRows(text, dayCount);
+    const rows = fromText.length > 0 ? fromText : mockPasteRows(mockDraft(dayCount), dayCount);
+    return suggestionStream(rows as object[], "item", { mode: text.includes("끊김") ? "cut" : "ok", gapMs: scheduleDraftState.gapMs });
+  }),
 ];
+
+export const scheduleDraftState = { gapMs: 0 };
+
+function mockDraft(dayCount: number): string {
+  return Array.from({ length: dayCount }, (_, index) => {
+    const day = index + 1;
+    const morning = day === 1 ? ["09:00~10:00 집합", "10:00~12:00 이동"] : ["08:00~09:00 아침 식사", "09:30~12:00 오전 프로그램"];
+    const afternoon =
+      day === dayCount ? ["12:00~13:00 점심 식사", "13:00~15:00 이동", "15:00 해산"] : ["12:00~13:00 점심 식사", "14:00~17:00 오후 프로그램", "18:00~19:00 저녁 식사", "19:30~21:00 저녁 모임", "23:00 취침"];
+    return [`${day}일차`, ...morning, ...afternoon].join("\n");
+  }).join("\n");
+}
 
 export const MOCK_PHOTO_DAYS = [
   ["1일차", "14:00~15:00 개회예배 (본당)", "15:30~17:30 레크리에이션 (체육관)", "19:30~21:30 저녁 집회 (본당)"].join("\n"),

@@ -124,11 +124,12 @@ export type ApiEvent = { event: string; data: unknown };
 export async function apiEvents(
   path: string,
   onEvent: (event: ApiEvent) => void,
-  options?: { method?: ApiMethod; signal?: AbortSignal },
+  options?: { method?: ApiMethod; body?: unknown; signal?: AbortSignal },
 ): Promise<void> {
   const method = options?.method ?? "GET";
   const headers = new Headers();
   headers.set("Accept", "text/event-stream, application/problem+json");
+  if (options?.body !== undefined) headers.set("Content-Type", "application/json");
   if (MUTATING.has(method)) {
     headers.set(CSRF_HEADER, ensureCsrfToken());
   }
@@ -137,6 +138,7 @@ export async function apiEvents(
     response = await fetch(new URL(path, window.location.origin), {
       method,
       headers,
+      body: options?.body === undefined ? undefined : JSON.stringify(options.body),
       credentials: "include",
       signal: options?.signal,
     });
