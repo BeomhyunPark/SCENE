@@ -212,7 +212,7 @@ function ContactsEditor({
       {save.isError ? <p className="event-flow__alert">저장하지 못했어요. 잠시 후 다시 시도해 주세요.</p> : null}
       {mayEdit ? (
         <div className="emergency-contacts__actions">
-          <Button type="submit" loading={save.isPending} disabled={!changed}>
+          <Button type="submit" loading={save.isPending} disabled={!changed} aria-label="비상 연락 저장">
             저장
           </Button>
         </div>

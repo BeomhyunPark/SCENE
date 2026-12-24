@@ -37,7 +37,7 @@ describe("event settings: 비상 연락 (DEC-160)", () => {
     openSettings(eventId);
     const form = await section();
     expect(form.queryByRole("button", { name: "+ 영사콜센터" })).not.toBeInTheDocument();
-    expect(form.getByRole("button", { name: "저장" })).toBeDisabled();
+    expect(form.getByRole("button", { name: "비상 연락 저장" })).toBeDisabled();
 
     fireEvent.click(form.getByRole("button", { name: "+ 담당자" }));
     const name = form.getByLabelText("1번째 이름");
@@ -52,7 +52,7 @@ describe("event settings: 비상 연락 (DEC-160)", () => {
     fireEvent.change(form.getByLabelText("2번째 이름"), { target: { value: "가까운 병원 포천의료원" } });
     fireEvent.change(form.getByLabelText("2번째 주소"), { target: { value: "경기 포천시 포천로 1648" } });
 
-    fireEvent.click(form.getByRole("button", { name: "저장" }));
+    fireEvent.click(form.getByRole("button", { name: "비상 연락 저장" }));
     await waitFor(() =>
       expect(emergencyContactsOf(eventId)).toEqual([
         { name: "담당자 김은혜 전도사", phone: "010-2345-6789", address: null },
@@ -61,11 +61,11 @@ describe("event settings: 비상 연락 (DEC-160)", () => {
     );
     // The saved lines come back from the server: the editor starts again from them.
     const saved = await section();
-    await waitFor(() => expect(saved.getByRole("button", { name: "저장" })).toBeDisabled());
+    await waitFor(() => expect(saved.getByRole("button", { name: "비상 연락 저장" })).toBeDisabled());
     expect(saved.getByLabelText("2번째 주소")).toHaveValue("경기 포천시 포천로 1648");
 
     fireEvent.click(saved.getByRole("button", { name: "1번째 줄 빼기" }));
-    fireEvent.click(saved.getByRole("button", { name: "저장" }));
+    fireEvent.click(saved.getByRole("button", { name: "비상 연락 저장" }));
     await waitFor(() => expect(emergencyContactsOf(eventId)).toHaveLength(1));
   });
 
@@ -74,7 +74,7 @@ describe("event settings: 비상 연락 (DEC-160)", () => {
     openSettings(eventId);
     const form = await section();
     fireEvent.click(form.getByRole("button", { name: "+ 숙소" }));
-    fireEvent.click(form.getByRole("button", { name: "저장" }));
+    fireEvent.click(form.getByRole("button", { name: "비상 연락 저장" }));
     expect(await form.findByText("이름과 전화 또는 주소를 넣어 주세요.")).toBeInTheDocument();
     expect(emergencyContactsOf(eventId)).toEqual([]);
   });
