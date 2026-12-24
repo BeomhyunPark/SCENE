@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { getPublicForm, submitApplication, type PublicFormEvent, type SubmittedApplication } from "../api/applications";
@@ -22,6 +22,7 @@ import { KakaoButton } from "./KakaoButton";
 import { toAnswerItems } from "./apply/answerModel";
 import { useAnswerDraft } from "./apply/useAnswerDraft";
 import { carryFrom, carryInto, type CarriedAnswer } from "./apply/carryOver";
+import { forgetAnswers, loadAnswers, saveAnswers } from "./apply/savedAnswers";
 import { RetryButton } from "./RetryButton";
 import { formatPeriodTime, zoneOfOffset } from "./registrationPeriod";
 import { DEFAULT_TIME_ZONE } from "./eventTimeZone";
@@ -182,8 +183,14 @@ function ApplyForm({
   carried: CarriedAnswer[];
   onSubmitted: (submitted: SubmittedApplication, carried: CarriedAnswer[]) => void;
 }) {
-  const draft = useAnswerDraft(fields, carryInto(fields, carried));
+  // The next person of a family starts from the carried answers; otherwise from what was being
+  // typed here before the window closed (#1420).
+  const [initial] = useState(() =>
+    carried.length > 0 ? carryInto(fields, carried) : (loadAnswers(eventId, formId, fields) ?? {}),
+  );
+  const draft = useAnswerDraft(fields, initial);
   const { values, shown, firstProblem, showAll, setShowAll } = draft;
+  useEffect(() => saveAnswers(eventId, formId, fields, values), [eventId, formId, fields, values]);
   const notes = useMemo(() => consentNotes(fields, retentionMonths, kakao ? [] : ["생년월일"]),
     [fields, retentionMonths, kakao],
   );
@@ -195,6 +202,7 @@ function ApplyForm({
     mutationFn: () =>
       submitApplication(eventId, formId, toAnswerItems(fields, values), kakao ? { kakao: true } : { birthDate }),
     onSuccess: (result) => {
+      forgetAnswers(eventId, formId);
       setFailure(null);
       onSubmitted(result, carryFrom(fields, values));
     },

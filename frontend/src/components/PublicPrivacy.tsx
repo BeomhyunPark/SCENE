@@ -140,10 +140,11 @@ const POLICY: Record<Lang, Policy> = {
         ],
       },
       {
-        title: "11. 쿠키",
+        title: "11. 쿠키와 기기 저장",
         items: [
           "로그인을 유지하는 쿠키만 사용해요. 광고나 방문 추적을 위한 쿠키는 사용하지 않아요. 접속 보안을 위해 Cloudflare가 쿠키를 둘 수 있어요.",
           "브라우저 설정에서 쿠키를 거부하거나 지울 수 있어요. 거부하면 로그인이 유지되지 않아 SCENE을 쓸 수 없어요.",
+          "신청서를 쓰는 동안 적은 답은 이어 쓸 수 있게 그 기기에만 남겨요. 서버로 보내지 않고, 신청하면 바로, 신청하지 않아도 3일 뒤 지워요. 생년월일과 동의 여부는 남기지 않아요.",
         ],
       },
       {
@@ -293,10 +294,11 @@ const POLICY: Record<Lang, Policy> = {
         ],
       },
       {
-        title: "11. Cookies",
+        title: "11. Cookies and on-device storage",
         items: [
           "We use only cookies that keep you signed in. We do not use cookies for advertising or tracking visits. Cloudflare may set cookies for connection security.",
           "You can refuse or delete cookies in your browser settings. If you refuse them, you cannot stay signed in and cannot use SCENE.",
+          "While you fill in an application form, your answers stay only on that device so you can pick up where you left off. They are never sent to our server before you submit, and are deleted when you submit or after 3 days. Your birth date and consent choices are not kept.",
         ],
       },
       {
