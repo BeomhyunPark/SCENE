@@ -86,8 +86,9 @@ export function getSurveyResults(eventId: string, signal?: AbortSignal): Promise
   return apiRequest<SurveyResults>(`${base(eventId)}/results`, { signal });
 }
 
-export function exportSurvey(eventId: string): Promise<ApiFile> {
-  return apiDownload(`${base(eventId)}/export`, { method: "POST" });
+/** Answers as a password-protected .xlsx (#1406). */
+export function exportSurvey(eventId: string, lock: { purpose: string; password: string }): Promise<ApiFile> {
+  return apiDownload(`${base(eventId)}/export`, { method: "POST", body: lock });
 }
 
 export function getParticipantSurvey(signal?: AbortSignal): Promise<ParticipantSurvey> {

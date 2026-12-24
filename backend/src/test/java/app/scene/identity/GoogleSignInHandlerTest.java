@@ -30,7 +30,11 @@ class GoogleSignInHandlerTest {
 
   private final GoogleAccountService accounts = mock(GoogleAccountService.class);
   private final AccessLog access = mock(AccessLog.class);
-  private final GoogleSignInHandler handler = new GoogleSignInHandler(accounts, access);
+  private final GoogleSignInHandler handler =
+      new GoogleSignInHandler(
+          accounts,
+          access,
+          new OperatorIdleLock(java.time.Duration.ZERO, java.time.Clock.systemUTC()));
 
   @AfterEach
   void clear() {

@@ -37,3 +37,8 @@ export function sessionAlive(): Promise<boolean> {
     },
   );
 }
+
+/** The screen says someone is using it (#1406); 403 OPERATOR_LOCKED once the hour has passed. */
+export function pingOperatorActivity(): Promise<void> {
+  return apiRequest<void>("/api/v1/operator/activity", { method: "POST" });
+}

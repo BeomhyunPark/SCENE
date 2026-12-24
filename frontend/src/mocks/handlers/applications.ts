@@ -356,16 +356,20 @@ export const applicationHandlers = [
 
   // Applicant CSV, shaped like OperatorApplicationController#export (#233). Effective DATA_EXPORT
   // only; EVENT_READ alone is 403. Hidden questions keep a "(숨김)" column; a missing answer is empty.
-  http.post("/api/v1/operator/events/:eventId/applications/export", ({ request, params }) => {
+  // #1406: a purpose and a 6+ character password, as the server asks. The mock cannot encrypt, so
+  // it answers with the cells as CSV text under the .xlsx content type.
+  http.post("/api/v1/operator/events/:eventId/applications/export", async ({ request, params }) => {
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
-    operatorRequests.push({ method: "POST", url: new URL(request.url).pathname });
+    const lock = await downloadLock(request);
+    operatorRequests.push({ method: "POST", url: new URL(request.url).pathname, body: lock });
     const eventId = String(params.eventId);
     const event = eventById(eventId);
     if (!event) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
     const perms = permissionsFor(eventId, operator.userId, operator.userId);
     if ("status" in perms) return problem(perms.status, perms.code, { detail: "hidden" });
     if (!perms.effective.includes("DATA_EXPORT")) return problem(403, "FORBIDDEN", { detail: "hidden" });
+    if (!lock) return problem(400, "VALIDATION_FAILED");
     const rows = submittedApplications(eventId);
     const formId = rows[0]?.formId;
     const fields = formId ? formFields(eventId, formId) : [];
@@ -398,17 +402,47 @@ export const applicationHandlers = [
       line.push(roomCell(eventId, participantOf.get(row.applicationId)));
       table.push(line);
     }
-    const body = "\uFEFF" + table.map((line) => line.map(csvCell).join(",")).join("\r\n") + "\r\n";
-    const name = `${event.name}_신청자.csv`;
-    return new HttpResponse(body, {
-      status: 200,
-      headers: {
-        "Content-Type": "text/csv;charset=UTF-8",
-        "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
-      },
-    });
+    return sheetFile(table, `${event.name}_신청자.xlsx`);
+  }),
+
+  // The 참가 현황 table from the screen (#846, #1406), shaped like OperatorApplicationController#sheet.
+  http.post("/api/v1/operator/events/:eventId/applications/sheet", async ({ request, params }) => {
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const body = (await request.clone().json().catch(() => null)) as { header?: string[]; rows?: string[][]; applicationIds?: string[] } | null;
+    const lock = await downloadLock(request);
+    operatorRequests.push({ method: "POST", url: new URL(request.url).pathname, body });
+    const eventId = String(params.eventId);
+    const event = eventById(eventId);
+    if (!event) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
+    const perms = permissionsFor(eventId, operator.userId, operator.userId);
+    if ("status" in perms) return problem(perms.status, perms.code, { detail: "hidden" });
+    if (!perms.effective.includes("DATA_EXPORT")) return problem(403, "FORBIDDEN", { detail: "hidden" });
+    if (!lock || !body?.header || !body.rows) return problem(400, "VALIDATION_FAILED");
+    return sheetFile([body.header, ...body.rows], `${event.name}_참가현황.xlsx`);
   }),
 ];
+
+/** The purpose and password of a download, or null when either is missing or the password is short. */
+export async function downloadLock(request: Request): Promise<{ purpose: string; password: string } | null> {
+  const body = (await request.json().catch(() => null)) as { purpose?: unknown; password?: unknown } | null;
+  const purpose = typeof body?.purpose === "string" ? body.purpose.trim() : "";
+  const password = typeof body?.password === "string" ? body.password : "";
+  if (!purpose || password.length < 6 || password.length > 64) return null;
+  return { purpose, password: "*".repeat(password.length) };
+}
+
+function sheetFile(table: string[][], name: string): HttpResponse<string> {
+  const body = table.map((line) => line.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  return new HttpResponse(body, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+      "X-Export-Count": String(table.length - 1),
+    },
+  });
+}
 
 function isText(type: string): boolean {
   return type === "SHORT_TEXT" || type === "LONG_TEXT";

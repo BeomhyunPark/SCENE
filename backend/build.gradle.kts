@@ -31,6 +31,7 @@ dependencies {
   implementation(libs.spring.boot.starter.mail)
   implementation(libs.mybatis.spring.boot.starter)
   implementation(libs.anthropic.java)
+  implementation(libs.poi.ooxml)
   runtimeOnly(libs.flyway.database.postgresql)
   runtimeOnly(libs.postgresql)
 

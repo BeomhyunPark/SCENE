@@ -37,11 +37,14 @@ public class GoogleSignInHandler
 
   private final GoogleAccountService accounts;
   private final AccessLog access;
+  private final OperatorIdleLock idleLock;
   private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
-  public GoogleSignInHandler(GoogleAccountService accounts, AccessLog access) {
+  public GoogleSignInHandler(
+      GoogleAccountService accounts, AccessLog access, OperatorIdleLock idleLock) {
     this.accounts = accounts;
     this.access = access;
+    this.idleLock = idleLock;
   }
 
   @Override
@@ -75,6 +78,7 @@ public class GoogleSignInHandler
             principal, null, principal.getAuthorities()));
     SecurityContextHolder.setContext(context);
     contexts.saveContext(context, request, response);
+    idleLock.signedIn(request);
     access.signedIn(principal.userId(), request);
     response.sendRedirect(SUCCESS);
   }

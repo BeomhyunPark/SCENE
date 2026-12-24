@@ -10,10 +10,9 @@ import app.scene.common.web.RequestIdFilter;
 import app.scene.event.checkin.CheckInCodes;
 import app.scene.support.CheckIns;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.ProtectedSheets;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -247,22 +246,19 @@ class RoomDeskHttpIT {
     throw new AssertionError("not on the roster: " + participantId);
   }
 
-  /** The CSV's last column by the 이름 column. The fixture's cells hold no comma or quote. */
+  /** The file's last column by the 이름 column. */
   private Map<String, String> roomCells(World w) throws Exception {
     byte[] bytes =
         mvc.perform(
-                post(eventPath(w) + "/applications/export")
-                    .cookie(w.owner, csrf())
-                    .header(CSRF_HEADER, CSRF))
+                ProtectedSheets.withPassword(
+                    post(eventPath(w) + "/applications/export")
+                        .cookie(w.owner, csrf())
+                        .header(CSRF_HEADER, CSRF)))
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()
             .getContentAsByteArray();
-    String text = new String(bytes, 3, bytes.length - 3, StandardCharsets.UTF_8);
-    List<List<String>> lines = new ArrayList<>();
-    for (String line : text.split("\r\n")) {
-      lines.add(Arrays.asList(line.split(",", -1)));
-    }
+    List<List<String>> lines = ProtectedSheets.rows(bytes);
     List<String> header = lines.get(0);
     assertThat(header.get(header.size() - 1)).isEqualTo("방");
     int name = header.indexOf("이름");

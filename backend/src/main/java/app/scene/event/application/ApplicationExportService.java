@@ -6,6 +6,7 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
+import app.scene.common.sheet.ProtectedSheet;
 import app.scene.event.application.mapper.ApplicationTableMapper;
 import app.scene.event.application.param.EventApplicationKey;
 import app.scene.event.feature.EventFeature;
@@ -23,6 +24,7 @@ import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.ride.PublishedRides;
 import app.scene.event.room.Lodging;
 import app.scene.event.room.RoomDesk;
+import app.scene.identity.access.PersonalDataLog;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -102,6 +104,7 @@ public class ApplicationExportService {
   private final EventFeatureRepository features;
   private final FeeMapper fees;
   private final AuditLogRepository auditLogs;
+  private final PersonalDataLog downloads;
   private final JsonMapper json;
   private final Clock clock;
 
@@ -117,6 +120,7 @@ public class ApplicationExportService {
       EventFeatureRepository features,
       FeeMapper fees,
       AuditLogRepository auditLogs,
+      PersonalDataLog downloads,
       JsonMapper json,
       Clock clock) {
     this.gate = gate;
@@ -130,6 +134,7 @@ public class ApplicationExportService {
     this.features = features;
     this.fees = fees;
     this.auditLogs = auditLogs;
+    this.downloads = downloads;
     this.json = json;
     this.clock = clock;
   }
@@ -137,8 +142,13 @@ public class ApplicationExportService {
   /** One downloaded file. {@code count} is the number of applicant rows. */
   public record ExportFile(String fileName, byte[] body, int count) {}
 
+  /**
+   * The applicant list as a password-protected .xlsx (#1406, 제7조 ⑤·제12조): the operator says what it
+   * is for, and the purpose and the people in it go to the 개인정보 처리 기록.
+   */
   @Transactional
-  public ExportFile export(UUID actorId, UUID eventId) {
+  public ExportFile export(UUID actorId, UUID eventId, String purpose, String password) {
+    ProtectedSheet.check(purpose, password);
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     if (!allows(opened, actorId, Permission.DATA_EXPORT)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
@@ -252,10 +262,84 @@ public class ApplicationExportService {
         eventId,
         actorId,
         AuditActions.APPLICATIONS_EXPORTED,
-        "{\"count\":" + rows.size() + "}",
+        "{\"count\":" + rows.size() + ",\"protected\":true}",
         now);
+    downloads.downloaded(
+        actorId,
+        spaceId,
+        eventId,
+        ROUTE_EXPORT,
+        rows.stream().map(ApplicationRow::applicationId).toList(),
+        purpose.strip());
     String eventName = events.findProfile(eventId).map(EventProfile::name).orElse("");
-    return new ExportFile(fileName(eventName, now), ApplicationCsv.write(table), rows.size());
+    return new ExportFile(
+        fileName(eventName, now),
+        ProtectedSheet.write(SHEET, table, List.of(), password),
+        rows.size());
+  }
+
+  /**
+   * The 참가 현황 table as the operator sees it (#846), as a password-protected .xlsx (#1406). The
+   * cells come from the screen; the server checks DATA_EXPORT, records who downloaded which
+   * applications and why, and encrypts.
+   */
+  @Transactional
+  public ExportFile sheet(UUID actorId, UUID eventId, SheetRequest request) {
+    if (request == null || request.header() == null || request.rows() == null) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED);
+    }
+    ProtectedSheet.check(request.purpose(), request.password());
+    if (request.rows().size() > SHEET_ROWS_MAX || request.header().size() > SHEET_COLUMNS_MAX) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED);
+    }
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    if (!allows(opened, actorId, Permission.DATA_EXPORT)) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
+    UUID spaceId = opened.location().spaceId();
+    List<List<String>> table = new ArrayList<>();
+    table.add(request.header());
+    table.addAll(request.rows());
+    List<UUID> subjects = request.applicationIds() == null ? List.of() : request.applicationIds();
+    Instant now = clock.instant();
+    auditLogs.save(
+        spaceId,
+        eventId,
+        actorId,
+        AuditActions.APPLICATIONS_EXPORTED,
+        "{\"count\":" + request.rows().size() + ",\"protected\":true,\"screen\":true}",
+        now);
+    downloads.downloaded(
+        actorId, spaceId, eventId, ROUTE_SHEET, subjects, request.purpose().strip());
+    String eventName = events.findProfile(eventId).map(EventProfile::name).orElse("");
+    return new ExportFile(
+        sheetFileName(eventName, now),
+        ProtectedSheet.write(
+            SHEET,
+            table,
+            request.widths() == null ? List.of() : request.widths(),
+            request.password()),
+        request.rows().size());
+  }
+
+  /** What the 참가 현황 screen sends for its download. */
+  public record SheetRequest(
+      String purpose,
+      String password,
+      List<String> header,
+      List<List<String>> rows,
+      List<Integer> widths,
+      List<UUID> applicationIds) {}
+
+  static final String SHEET = "참가현황";
+  static final int SHEET_ROWS_MAX = 20_000;
+  static final int SHEET_COLUMNS_MAX = 500;
+  static final String ROUTE_EXPORT = "POST /api/v1/operator/events/{eventId}/applications/export";
+  static final String ROUTE_SHEET = "POST /api/v1/operator/events/{eventId}/applications/sheet";
+
+  /** {@code 행사이름_참가현황_20261117-1430.xlsx}, as the screen named it before (#846). */
+  static String sheetFileName(String eventName, Instant now) {
+    return fileName(eventName, now).replace("_신청자_", "_참가현황_").replace("신청자_", "참가현황_");
   }
 
   static String roomCell(RoomDesk.Stay stay) {
@@ -275,7 +359,7 @@ public class ApplicationExportService {
       cleaned = cleaned.substring(0, FILE_NAME_MAX).trim();
     }
     String stamp = FILE_DATE.format(now);
-    return cleaned.isEmpty() ? "신청자_" + stamp + ".csv" : cleaned + "_신청자_" + stamp + ".csv";
+    return cleaned.isEmpty() ? "신청자_" + stamp + ".xlsx" : cleaned + "_신청자_" + stamp + ".xlsx";
   }
 
   private boolean allows(EventAccessGate.Opened opened, UUID actorId, Permission permission) {

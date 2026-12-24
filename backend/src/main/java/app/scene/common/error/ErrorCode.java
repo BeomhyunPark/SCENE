@@ -56,7 +56,8 @@ public enum ErrorCode {
   PERMISSION_OWNER_NOT_OVERRIDABLE(
       422, "Owner permissions are not overridable", "Owner 권한은 따로 정할 수 없어요."),
   PERMISSION_OWNER_ONLY(422, "Owner only permission", "소유자만 가질 수 있는 권한입니다."),
-  PERMISSION_NOT_OVERRIDABLE(422, "Permission not overridable", "이 권한은 따로 뺄 수 없어요.");
+  PERMISSION_NOT_OVERRIDABLE(422, "Permission not overridable", "이 권한은 따로 뺄 수 없어요."),
+  OPERATOR_LOCKED(403, "Operator locked", "한동안 쓰지 않아 잠겼어요. 다시 로그인해 주세요.");
 
   private final int httpStatus;
   private final String title;

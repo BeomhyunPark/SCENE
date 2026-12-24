@@ -12,6 +12,7 @@ import app.scene.common.web.RequestIdFilter;
 import app.scene.event.audience.ParticipantAudience;
 import app.scene.support.MovableClock;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.ProtectedSheets;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.io.InputStream;
@@ -518,8 +519,12 @@ class ApplicationWithdrawalHttpIT {
     jdbc.update(
         "DELETE FROM checkin_logs WHERE participant_id = ? AND action = 'CANCELLED'",
         garam.participantId);
-    jdbc.update(
-        "DELETE FROM audit_logs WHERE event_id = ? AND action = 'CHECKIN_CANCELLED'", form.eventId);
+    // audit_logs refuses deletes (V86); only a superuser skipping triggers can stage the old state.
+    jdbc.execute(
+        "BEGIN; SET LOCAL session_replication_role = replica;"
+            + " DELETE FROM audit_logs WHERE event_id = '"
+            + form.eventId
+            + "' AND action = 'CHECKIN_CANCELLED'; COMMIT;");
     jdbc.update(
         "UPDATE checkins SET status = 'CHECKED_IN', cancelled_at = NULL, cancelled_by = NULL,"
             + " cancel_reason = NULL WHERE participant_id = ?",
@@ -1049,7 +1054,8 @@ class ApplicationWithdrawalHttpIT {
 
   private MockHttpServletResponse export(Form form) throws Exception {
     MockHttpServletResponse response =
-        mvc.perform(form.owner(post(eventPath(form) + "/applications/export"), null))
+        mvc.perform(
+                form.owner(post(eventPath(form) + "/applications/export"), ProtectedSheets.BODY))
             .andReturn()
             .getResponse();
     assertThat(response.getStatus()).isEqualTo(200);
@@ -1057,8 +1063,7 @@ class ApplicationWithdrawalHttpIT {
   }
 
   private static String csvText(MockHttpServletResponse response) {
-    byte[] bytes = response.getContentAsByteArray();
-    return new String(bytes, 3, bytes.length - 3, StandardCharsets.UTF_8);
+    return ProtectedSheets.csv(response.getContentAsByteArray());
   }
 
   private void signIn(Form form, String name, int number, String pin, int httpStatus)

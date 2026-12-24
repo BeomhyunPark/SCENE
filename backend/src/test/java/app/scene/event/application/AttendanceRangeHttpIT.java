@@ -12,9 +12,9 @@ import app.scene.common.web.RequestIdFilter;
 import app.scene.support.MovableClock;
 import app.scene.support.ParticipantSessions;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.ProtectedSheets;
 import app.scene.support.StableText;
 import jakarta.servlet.http.Cookie;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -258,14 +258,16 @@ class AttendanceRangeHttpIT {
     }
 
     String csv =
-        mvc.perform(
-                post("/api/v1/operator/events/" + event.eventId + "/applications/export")
-                    .cookie(event.owner, csrf())
-                    .header(CSRF_HEADER, CSRF))
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getContentAsString(StandardCharsets.UTF_8);
+        ProtectedSheets.csv(
+            mvc.perform(
+                    ProtectedSheets.withPassword(
+                        post("/api/v1/operator/events/" + event.eventId + "/applications/export")
+                            .cookie(event.owner, csrf())
+                            .header(CSRF_HEADER, CSRF)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray());
     String[] lines = csv.split("\r?\n");
     // G5 (#460): the room column comes last and is blank before rooms are published.
     assertThat(lines[0]).endsWith(",참석 일정,방");
@@ -486,14 +488,16 @@ class AttendanceRangeHttpIT {
     assertThat(slots).isEqualTo(ALL);
 
     String csv =
-        mvc.perform(
-                post(base + "/applications/export")
-                    .cookie(event.owner, csrf())
-                    .header(CSRF_HEADER, CSRF))
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getContentAsString(StandardCharsets.UTF_8);
+        ProtectedSheets.csv(
+            mvc.perform(
+                    ProtectedSheets.withPassword(
+                        post(base + "/applications/export")
+                            .cookie(event.owner, csrf())
+                            .header(CSRF_HEADER, CSRF)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray());
     assertThat(csv).contains("나 래").doesNotContain("나래,").doesNotContain("1월 23일 (토) 점심\"");
     assertThat(csv.split("\r?\n")).hasSize(3);
 

@@ -116,6 +116,7 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `PERMISSION_OWNER_NOT_OVERRIDABLE` | 422 | 소유자의 권한은 개별 설정할 수 없다 |
 | `PERMISSION_OWNER_ONLY` | 422 | `EVENT_LIFECYCLE`, `EVENT_USER_MANAGE`는 소유자만 가진다 |
 | `PERMISSION_NOT_OVERRIDABLE` | 422 | `EVENT_READ`는 개별 설정으로 뺄 수 없다 |
+| `OPERATOR_LOCKED` | 403 | 운영자 화면을 1시간 쓰지 않아 잠겼다. Google로 다시 로그인하면 풀린다 (#1406) |
 | `RATE_LIMITED` | 429 | 공개 신청, 참가자 들어오기 실패가 IP별 한도를 넘었다 (DEC-078) |
 | `HANDOVER_NOT_ACCEPTED` | 409 | 수락되지 않은 인수인계가 있어 공간 탈퇴가 막힌다 |
 | `LAST_OWNER` | 409 | 마지막 소유자라 공간 탈퇴가 막힌다 |
@@ -181,6 +182,14 @@ curl -sS \
 ### `POST /api/v1/operator/auth/logout`
 
 세션을 버린다. `204`이고 본문이 없다. 세션이 없어도 `204`다. 다음 Google 로그인 한 번만 계정 선택 화면이 뜨도록 `SCENE_PICK_ACCOUNT` 쿠키를 남긴다([Google 로그인](#google-로그인), #537).
+
+### 1시간 자리 비움 잠금 (#1406)
+
+로그인(세션 400일)은 그대로 두고, 운영자 화면을 1시간(`scene.operator.idle-lock`, 기본 `1h`, `0`이면 끔) 쓰지 않으면 잠근다(「개인정보의 안전성 확보조치 기준」 제6조 ④). 세션에 마지막 사용 시각을 두고, 로그인과 운영자 쓰기 요청(POST·PUT·PATCH·DELETE, 현장 체크인 스캔 포함)과 아래 사용 알림이 시각을 새로 한다. 읽기만 하는 요청(자동 새로고침)은 세지 않는다. 시간이 지나면 `/api/v1/operator/**` 요청은 `403 OPERATOR_LOCKED`다. `auth/**`, `me`, `push`, `push-subscription`은 잠그지 않아 휴대폰 알림은 그대로 온다. 다시 Google로 로그인하면 풀린다. 이 기능 전부터 있던 세션은 다음 요청부터 시각을 잰다.
+
+### `POST /api/v1/operator/activity`
+
+화면을 쓰는 중이라는 알림이다. 화면은 누르거나 입력할 때 5분에 한 번까지 보낸다. CSRF가 필요하다. `204`, 잠겼으면 `403 OPERATOR_LOCKED`.
 
 ## 공간과 행사
 
@@ -1819,16 +1828,16 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 ### `POST /api/v1/operator/events/{eventId}/applications/export`
 
-신청자 명단 CSV를 내려받는다(#233). 본문은 없다. CSRF가 필요하다. `Idempotency-Key`는 읽지 않는다. 컨트롤러는 같은 `OperatorApplicationController`이고 서비스는 `ApplicationExportService`다.
+신청자 명단을 암호 걸린 엑셀 파일(.xlsx)로 내려받는다(#233, #1406). 본문은 `{ "purpose": "방 배정", "password": "…" }`이다. 용도는 1~100자, 암호는 6~64자이고 어기면 `400 VALIDATION_FAILED`다. CSRF가 필요하다. `Idempotency-Key`는 읽지 않는다. 컨트롤러는 같은 `OperatorApplicationController`이고 서비스는 `ApplicationExportService`다.
 
 권한은 그 행사의 effective `DATA_EXPORT`다(DEC-054). 행사 `OWNER`·`MANAGER`는 기본으로 갖고(DEC-079 Follow-up 2026-11-20), `STAFF`는 개인별 `GRANT`로 받는다. 개별 `REVOKE`된 MANAGER, `EVENT_READ`만 있는 운영자, 행사 역할 없는 공간 `OWNER`·`ADMIN`은 `403 FORBIDDEN`이다. 판정 순서는 행사 없음·멤버 아님(`404`·`403 NOT_A_MEMBER`) → 권한(`403 FORBIDDEN`)이다. 다른 공간의 행사는 `404 RESOURCE_NOT_FOUND`다. 행사 상태로 막지 않는다(`ARCHIVED` 포함, DEC-061). 실패는 다른 경로와 같은 problem JSON이다.
 
 `200`은 파일이다.
 
-- `Content-Type: text/csv;charset=UTF-8`, `Cache-Control: no-store`, `X-Export-Count`(명단 행 수).
-- `Content-Disposition: attachment`이고 파일 이름은 `filename*=UTF-8''…`로 온다. 이름은 `{행사 이름}_신청자_{yyyyMMdd-HHmm}.csv`(서울 시각)이고, 행사 이름의 `\ / : * ? " < > |`와 제어 문자는 뺀다.
-- 본문은 UTF-8 BOM(`EF BB BF`)으로 시작하고, 줄은 CRLF로 끝난다(RFC 4180). 쉼표·따옴표·CR·LF가 있는 칸은 큰따옴표로 감싸고 안의 따옴표는 두 번 쓴다.
-- `=`, `+`, `-`, `@`, 탭, CR로 시작하는 칸은 앞에 `'`를 붙여 스프레드시트가 수식으로 실행하지 않게 한다. 머리글(질문 제목)도 같다. 그래서 음수 `-2`는 `'-2`로 보인다.
+- `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Cache-Control: no-store`, `X-Export-Count`(명단 행 수).
+- `Content-Disposition: attachment`이고 파일 이름은 `filename*=UTF-8''…`로 온다. 이름은 `{행사 이름}_신청자_{yyyyMMdd-HHmm}.xlsx`(서울 시각)이고, 행사 이름의 `\ / : * ? " < > |`와 제어 문자는 뺀다.
+- 파일은 받은 암호로만 열린다(ECMA-376 agile 암호화, AES-256, 「개인정보의 안전성 확보조치 기준」 제7조 ⑤). 서버는 암호를 저장하지 않는다.
+- 칸은 모두 글자 칸이라 `=1+2`나 `-2`도 쓴 그대로 보이고 수식으로 실행되지 않는다. 머리글은 굵게, 첫 줄은 고정이다.
 
 행은 `SUBMITTED` 신청만, 목록과 같은 순서(`submittedAt`, 그다음 신청 id)다. 첫 열은 `제출 시각`(`2026. 12. 15. 12:00`, 서울 시각)이고, 그 뒤로 신청서 질문마다 한 열이 position 순으로 온다. 질문 제목이 열 이름이다.
 
@@ -1840,7 +1849,11 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 신청이 0건이면 머리글 한 줄만 있는 파일이다. 신청서가 없으면 `제출 시각`과 `방` 열만 있다.
 
-파일은 요청 안에서 만들어 바로 보낸다. 그래서 권한은 내려받을 때마다 다시 본다. #12의 목적 선택, 재인증, 생성 작업과 만료 다운로드 링크는 없다. 내려받을 때마다 audit `APPLICATIONS_EXPORTED` 한 줄을 남긴다. 행사·실행자·시각은 그 행의 열이고, detail은 `{ "count" }`(행 수)뿐이다. 답·이름·전화는 audit·로그·오류 응답에 넣지 않는다. 권한이 없어 막힌 요청은 남기지 않는다.
+파일은 요청 안에서 만들어 바로 보낸다. 그래서 권한은 내려받을 때마다 다시 본다. 재인증, 생성 작업과 만료 다운로드 링크는 없다. 내려받을 때마다 audit `APPLICATIONS_EXPORTED` 한 줄을 남긴다. 행사·실행자·시각은 그 행의 열이고, detail은 `{ "count", "protected": true }`뿐이다. 개인정보 처리 기록(`personal_data_logs`, V86)에는 `DOWNLOAD` 한 줄로 용도와 파일에 든 신청 id를 남긴다. 답·이름·전화는 audit·로그·오류 응답에 넣지 않는다. 권한이 없어 막힌 요청은 남기지 않는다.
+
+### `POST /api/v1/operator/events/{eventId}/applications/sheet`
+
+참가 현황 표를 화면에 보이는 그대로 암호 걸린 .xlsx로 내려받는다(#846, #1406). 본문은 `{ "purpose", "password", "header": ["…"], "rows": [["…"]], "widths": [10], "applicationIds": ["…"] }`이다. 칸은 화면이 만들고 서버는 권한 확인·기록·암호화만 한다. 권한·실패·파일 규칙은 위 `export`와 같다. 20,000행, 500열까지다. 파일 이름은 `{행사 이름}_참가현황_{yyyyMMdd-HHmm}.xlsx`다. audit detail은 `{ "count", "protected": true, "screen": true }`이고, 처리 기록에는 용도와 `applicationIds`를 남긴다.
 
 ### `GET /api/v1/operator/events/{eventId}/applications/summary`
 
@@ -5499,7 +5512,7 @@ CSRF가 필요하다. 열려 있지 않으면 그대로 `200`. 응답은 남는�
 
 ### `POST /api/v1/operator/events/{eventId}/survey/export`
 
-CSRF가 필요하다. `200 text/csv`(`survey.csv`, UTF-8 BOM, CRLF, 수식 문자 앞 `'`, 신청자 CSV와 같은 규칙). 첫 줄은 문항 제목, 한 줄에 응답 하나, 이름·시각 열은 없다. 예/아니요는 문항의 `yesLabel`·`noLabel` 또는 "예"·"아니요", 객관식은 보기 이름을 ", "로 잇는다. 헤더 `X-Export-Count`. 감사 `EVENT_SURVEY_EXPORTED`(`{"count"}`).
+CSRF가 필요하다. 본문은 신청자 명단과 같은 `{ "purpose", "password" }`다(#1406). `200`은 암호 걸린 .xlsx(`survey.xlsx`)다. 첫 줄은 문항 제목, 한 줄에 응답 하나, 이름·시각 열은 없다. 예/아니요는 문항의 `yesLabel`·`noLabel` 또는 "예"·"아니요", 객관식은 보기 이름을 ", "로 잇는다. 헤더 `X-Export-Count`. 감사 `EVENT_SURVEY_EXPORTED`(`{"count", "protected": true}`), 처리 기록 `DOWNLOAD`(용도, 사람 없음).
 
 ### `GET /api/v1/participant/survey`
 
