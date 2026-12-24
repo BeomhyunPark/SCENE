@@ -207,16 +207,17 @@ function Board({ eventId, context, board, fetching, team = false }: { eventId: s
   const [notice, setNotice] = useState<ScheduleNotice | null>(arrived);
   // The board stays mounted behind the 옆 창 (#1279): a notice a save brings back is shown on arrival.
   const [arrivedAt, setArrivedAt] = useState(location.key);
+  // 일정 추가·고치기 open a popover on the board (#1113); /schedule/new and /schedule/:itemId stay for
+  // 자세히 쓰기 and links from elsewhere. Moving there closes the popover, or it would cover the 옆 창.
+  const [opened, setOpened] = useState<ItemRequest | null>(null);
   if (location.key !== arrivedAt) {
     setArrivedAt(location.key);
+    setOpened(null);
     if (arrived) setNotice(arrived);
   }
   const [publishing, setPublishing] = useState<Publishing | null>(null);
   const [busy, setBusy] = useState(false);
   const [outside, setOutside] = useState<string[]>([]);
-  // 일정 추가·고치기 open a popover on the board (#1113); /schedule/new and /schedule/:itemId stay for
-  // 자세히 쓰기 and links from elsewhere.
-  const [opened, setOpened] = useState<ItemRequest | null>(null);
 
   const now = useMinuteClock();
   const wideScreen = useWideTimetable();

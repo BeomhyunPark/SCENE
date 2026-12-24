@@ -821,6 +821,11 @@ export function clampHeight(height: number): number {
 
 // --- address ---
 
+/** Column ids kept in the address, as in `cols=status,f1`. */
+export function splitIds(text: string): string[] {
+  return text.split(",").filter(Boolean);
+}
+
 /**
  * The view in the address: "in" filters, ranges, sorts, columns, tab and counting axes. Text
  * searches stay out on purpose: free text and names are personal (#308 D4).
@@ -864,7 +869,7 @@ export function readView(params: URLSearchParams): ViewState {
   return {
     filters,
     sorts,
-    visible: cols === null ? null : cols.split(",").filter(Boolean),
+    visible: cols === null ? null : splitIds(cols),
     tab: params.get("view") === "count" ? "count" : "list",
     countA: params.get("a"),
     countB: params.get("b"),
@@ -872,7 +877,7 @@ export function readView(params: URLSearchParams): ViewState {
     heights,
     density: params.get("density") === "compact" ? "compact" : "comfortable",
     groupBy: params.get("group"),
-    hidden: (params.get("hide") ?? "").split(",").filter(Boolean),
+    hidden: splitIds(params.get("hide") ?? ""),
     freeze: readFreeze(params.get("fz")),
   };
 }

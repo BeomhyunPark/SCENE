@@ -11,6 +11,8 @@ import type { Line } from "./sheetGridTypes";
  */
 export function useSheetLines(rows: TableRow[], operatorRows: SheetRowRef[], groupBy: ColumnDef | null, book: Workbook) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  // The workbook's own refs, not new ones: a row left in its place is not drawn again.
+  const refs = useMemo(() => new Map(book.rows.map((ref) => [ref.key, ref])), [book]);
   const { lines, flat } = useMemo(() => {
     const out: Line[] = [];
     const flatRows: SheetRowRef[] = [];
@@ -18,20 +20,20 @@ export function useSheetLines(rows: TableRow[], operatorRows: SheetRowRef[], gro
       out.push({ kind: "row", ref, index: flatRows.length });
       flatRows.push(ref);
     };
-    const refOf = (row: TableRow): SheetRowRef => {
-      const key = participantKey(row);
-      return { kind: "participant", key, row, number: (book.layout.rowAt.get(key) ?? 0) + 1 };
+    const pushRow = (row: TableRow) => {
+      const ref = refs.get(participantKey(row));
+      if (ref) push(ref);
     };
-    if (!groupBy) rows.forEach((row) => push(refOf(row)));
+    if (!groupBy) rows.forEach(pushRow);
     else {
       for (const group of groupRows(rows, groupBy)) {
         const open = !collapsed.has(group.key);
         out.push({ kind: "group", key: group.key, label: group.label, count: group.rows.length, open });
-        if (open) group.rows.forEach((row) => push(refOf(row)));
+        if (open) group.rows.forEach(pushRow);
       }
     }
     operatorRows.forEach(push);
     return { lines: out, flat: flatRows };
-  }, [rows, operatorRows, groupBy, collapsed, book]);
+  }, [rows, operatorRows, groupBy, collapsed, refs]);
   return { lines, flat, setCollapsed };
 }

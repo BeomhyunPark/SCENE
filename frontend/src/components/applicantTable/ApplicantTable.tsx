@@ -19,6 +19,7 @@ import {
   isActive,
   NONE,
   readView,
+  splitIds,
   rowState,
   sortRows,
   toggleSort,
@@ -103,7 +104,13 @@ export function ApplicantTable({
   const t = useSay();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const view = useMemo(() => readView(params), [params]);
+  // A filter, a sort or a width rewrites the whole address. The column ids stay the same arrays unless
+  // they are what changed, so the sheet is not made and drawn again for each of those.
+  const cols = params.get("cols");
+  const hide = params.get("hide") ?? "";
+  const visible = useMemo(() => (cols === null ? null : splitIds(cols)), [cols]);
+  const hidden = useMemo(() => splitIds(hide), [hide]);
+  const view = useMemo<ViewState>(() => ({ ...readView(params), visible, hidden }), [params, visible, hidden]);
   const [search, setSearch] = useState("");
   const [textFilters, setTextFilters] = useState<Record<string, Filter>>({});
   const [panel, setPanel] = useState<Panel>(null);
@@ -239,8 +246,11 @@ export function ApplicantTable({
     [table.rows, columns, filters, search, phoneId],
   );
   const sorted = useMemo(() => sortRows(filtered, columns, view.sorts), [filtered, columns, view.sorts]);
-  const byId = new Map(columns.map((column) => [column.id, column]));
-  const shown = shownIds.map((id) => byId.get(id)).filter((column): column is ColumnDef => column !== undefined);
+  // One array while the columns stay: opening a panel or typing a search does not draw every cell again.
+  const shown = useMemo(() => {
+    const byId = new Map(columns.map((column) => [column.id, column]));
+    return shownIds.map((id) => byId.get(id)).filter((column): column is ColumnDef => column !== undefined);
+  }, [columns, shownIds]);
   const groupBy = columns.find((column) => column.id === view.groupBy && column.countable) ?? null;
   const activeCount = Object.values(filters).filter(isActive).length;
 

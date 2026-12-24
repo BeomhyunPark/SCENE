@@ -457,6 +457,12 @@ describe("participant group", () => {
     expect(screen.queryByRole("region", { name: "내 조" })).not.toBeInTheDocument();
   });
 
+  it("says why there is no group on the tab for someone on the waiting list", async () => {
+    server.use(...signedIn(), group({ status: "NOT_ELIGIBLE", publishedAt: null, group: null }));
+    openApp(`/participate/${EVENT}/group`);
+    expect(await screen.findByText("신청 접수를 마친 참가자에게만 조를 보여 드려요")).toBeInTheDocument();
+  });
+
   it("picks up a republished group on refresh", async () => {
     let name = "1조";
     server.use(
