@@ -7,6 +7,7 @@ import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { withJosa } from "./josa";
 import { useEventOwner } from "./useEventOwner";
+import { useSay } from "./eventWordsContext";
 
 /**
  * 참가자 삭제 (#1394): when one person asks the church to delete them, the event's Owner does it here,
@@ -17,6 +18,7 @@ export function ParticipantDelete({ eventId, participantId, name }: { eventId: s
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const t = useSay();
   const deleting = useMutation({
     mutationFn: () => deleteParticipant(eventId, participantId),
     retry: false,
@@ -43,7 +45,7 @@ export function ParticipantDelete({ eventId, participantId, name }: { eventId: s
             </DialogAction>
           }
         >
-          <p>신청 내용과 조·체크인 기록까지 모두 지워져요. 되돌릴 수 없어요.</p>
+          <p>{t`신청 내용과 조·체크인 기록까지 모두 지워져요. 되돌릴 수 없어요.`}</p>
           {deleting.isError ? (
             <p role="alert">{isApiError(deleting.error, "FORBIDDEN") ? "Owner만 삭제할 수 있어요." : "삭제하지 못했어요."}</p>
           ) : null}
