@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { getPublicForm, submitApplication, type PublicFormEvent, type SubmittedApplication } from "../api/applications";
@@ -13,6 +13,7 @@ import { CopyButton } from "./CopyButton";
 import { CompletionNotice } from "./CompletionNotice";
 import { ParticipantFrame } from "./ParticipantFrame";
 import { AnswerFields } from "./apply/AnswerFields";
+import { consentNotes } from "./apply/consentNotes";
 import { ApplyCard, ApplyFrame } from "./apply/ApplyFrame";
 import { applySections, SECTION_TITLES } from "./apply/applySections";
 import { BirthDateField } from "./apply/BirthDateField";
@@ -92,6 +93,7 @@ export function PublicApply() {
       event={form.data.event}
       notice={form.data.startNotice}
       fields={fields}
+      retentionMonths={form.data.retentionMonths}
       kakao={mode === "kakao"}
       carried={again?.carried ?? []}
       onSubmitted={(result, carried) => {
@@ -163,6 +165,7 @@ function ApplyForm({
   event,
   notice,
   fields,
+  retentionMonths,
   kakao,
   carried,
   onSubmitted,
@@ -172,6 +175,8 @@ function ApplyForm({
   event: PublicFormEvent | null;
   notice: string | null;
   fields: FormField[];
+  /** 보관 기간 (#1395), told under each consent. */
+  retentionMonths: number;
   kakao: boolean;
   /** The family answers of the person applied for just before, filled in for the next one. */
   carried: CarriedAnswer[];
@@ -179,6 +184,7 @@ function ApplyForm({
 }) {
   const draft = useAnswerDraft(fields, carryInto(fields, carried));
   const { values, shown, firstProblem, showAll, setShowAll } = draft;
+  const notes = useMemo(() => consentNotes(fields, retentionMonths), [fields, retentionMonths]);
   const [failure, setFailure] = useState<string | null>(null);
   // The Kakao check (60 minutes) ran out: the answers stay, the button goes back to Kakao.
   const [kakaoAgain, setKakaoAgain] = useState(false);
@@ -227,7 +233,7 @@ function ApplyForm({
           <ApplyCard key={section.key} number={index + 1} title={SECTION_TITLES[section.key]}>
             {section.fields.length > 0 ? (
               <div className="participant-gate__fields">
-                <AnswerFields fields={section.fields} draft={draft} />
+                <AnswerFields fields={section.fields} draft={draft} consentNotes={notes} />
               </div>
             ) : null}
             {section.key === "CONFIRM" && !kakao ? (

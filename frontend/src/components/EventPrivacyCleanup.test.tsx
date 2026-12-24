@@ -6,6 +6,7 @@ import { App } from "../App";
 import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
 import { server } from "../mocks/server";
+import { chooseOptionByLabel } from "../test/select";
 
 const EVENT = localEvent.eventId;
 const NAME = "2027 겨울 수련회";
@@ -150,5 +151,28 @@ describe("participant personal data deletion (DEC-113)", () => {
     fireEvent.click(screen.getByRole("button", { name: "개인정보 삭제" }));
     expect(await screen.findByText("행사 이름이 맞지 않아요.")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "행사 이름을 입력해 주세요" })).toHaveValue(NAME);
+  });
+
+  it("lets the Owner shorten how long participants are kept and shows the day (#1395)", async () => {
+    const put: unknown[] = [];
+    let months = 12;
+    const state = () => ({ ...cleanupState(4), retentionMonths: months, deleteOn: months === 12 ? "2028-02-27" : "2027-05-27" });
+    server.use(
+      http.get("/api/v1/operator/events/:eventId", () => HttpResponse.json(eventBody("ACTIVE"))),
+      http.get("/api/v1/operator/events/:eventId/privacy-cleanup", () => HttpResponse.json(state())),
+      http.put("/api/v1/operator/events/:eventId/privacy-cleanup/retention", async ({ request }) => {
+        const body = (await request.json()) as { months: number };
+        put.push(body);
+        months = body.months;
+        return HttpResponse.json(state());
+      }),
+    );
+    await openApp(`/events/${EVENT}/settings`);
+    const select = await screen.findByRole("combobox", { name: "참가자 정보 보관" }, { timeout: 4000 });
+    expect(select).toHaveTextContent("행사 끝나고 1년");
+    expect(await screen.findByText("2028년 2월 27일에 지워요.")).toBeInTheDocument();
+    chooseOptionByLabel(select, "행사 끝나고 3개월");
+    expect(await screen.findByText("2027년 5월 27일에 지워요.")).toBeInTheDocument();
+    expect(put).toEqual([{ months: 3 }]);
   });
 });
