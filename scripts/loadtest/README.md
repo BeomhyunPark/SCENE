@@ -27,7 +27,8 @@ docker compose down -v                       # 끝나면 지운다
 | 명령 | 하는 일 | 화면 근거 |
 |---|---|---|
 | `signup --count N [--spread S] [--same-ip]` | N명이 공개 신청서를 열고 제출한다. 기본은 동시에, `--spread`는 S초에 걸쳐 | 공개 신청 화면 |
-| `login --count N` | N명이 이름·전화·6자리로 한꺼번에 다시 들어온다 | 참가자 들어오기 |
+| `login --count N` | N명이 이름·전화·생년월일로 한꺼번에 다시 들어온다 | 참가자 들어오기 |
+| `wifi [--ip A]` | 한 IP(수련회장 와이파이)에서 흔한 실수를 섞어 보낸 뒤 다음 사람이 들어가는지 본다 | 짧은 주소, 들어오기, 공개 신청 |
 | `participants --users N --duration S` | 참가자 홈을 연다(`home`과 카드 5개) → `updates`를 `pollAfterSeconds` ±20%마다 → 바뀐 값의 카드만 다시 읽는다 | `useParticipantUpdates.ts`, `HomeTab.tsx`, `updateTargets.ts` |
 | `desks --desks N --duration S` | 접수대마다 10초마다 현황+명단 2쪽(50명씩), 15초 안팎마다 운영자 `updates`, 몇 초마다 QR 체크인 1건과 다시 읽기 | `fieldRefresh.ts`, `useOperatorUpdates.ts` |
 | `day` | 위 둘을 함께, 중간에 운영자가 공지 1건 발행(모든 화면이 공지를 다시 읽는다) | |
