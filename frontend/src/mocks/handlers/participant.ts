@@ -9,9 +9,12 @@ import {
   kakaoMockEvents,
   openKakaoMockSession,
   openParticipantSession,
+  lineEntry,
   submitPublicApplication,
+  tableApplications,
 } from "../participantStore";
 import { problem } from "../problem";
+import { admissionOf, admit, seatOf } from "../capacityStore";
 import { retentionMonthsOf } from "./privacyCleanup";
 
 export const participantHandlers = [
@@ -28,6 +31,7 @@ export const participantHandlers = [
       startNotice: form.startNotice,
       fields: form.fields,
       retentionMonths: retentionMonthsOf(eventId),
+      admission: admissionOf(eventId, tableApplications(eventId).length),
     });
   }),
   http.post("/api/v1/public/events/:eventId/forms/:formId/applications", async ({ request, params, cookies }) => {
@@ -35,8 +39,16 @@ export const participantHandlers = [
     const submitted = submitPublicApplication(String(params.eventId), String(params.formId), await readJson(request));
     if ("code" in submitted) return failure(submitted);
     if (!submitted.revised) markSubmitted(String(params.eventId), String(params.formId));
+    const eventId = String(params.eventId);
+    const entry = submitted.revised ? null : lineEntry(eventId, submitted.participantId);
+    // DEC-158: the table counts only seated people, so the newcomer is left out of `confirmed`.
+    if (entry) admit(eventId, { participantId: submitted.participantId, ...entry }, tableApplications(eventId).length - 1);
     return HttpResponse.json(
-      { ...submitted, completionNotice: completionNoticeOf(String(params.eventId), String(params.formId)) },
+      {
+        ...submitted,
+        completionNotice: completionNoticeOf(eventId, String(params.formId)),
+        seat: seatOf(eventId, submitted.participantId),
+      },
       { status: submitted.revised ? 200 : 201 },
     );
   }),

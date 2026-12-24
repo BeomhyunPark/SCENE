@@ -468,7 +468,7 @@ function wordsError(value: unknown): string | null {
  */
 const offFeatures = new Map<string, Set<string>>();
 /** 회비 (DEC-132) and 팀 (#1273) came after #1004: a seeded event has them off, as on the server. */
-const SEEDED_OFF = ["fees", "teams"];
+const SEEDED_OFF = ["fees", "teams", "questions", "expenses"];
 export function featuresOf(eventId: string): string[] {
   const off = offFeatures.get(eventId) ?? new Set(SEEDED_OFF);
   return EVENT_FEATURES.filter((feature) => !off.has(feature));

@@ -1,0 +1,68 @@
+/* 정원 line over 참가 현황 (DEC-158). */
+.capacity-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+}
+
+.capacity-bar__counts {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+  margin: 0;
+  font: var(--scene-body-m);
+}
+
+.capacity-bar__counts strong {
+  margin-left: 4px;
+  font: var(--scene-heading-m);
+}
+
+.capacity-bar__counts small {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.capacity-bar__drawn {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.capacity-bar__alert {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--color-danger-fg);
+  font: var(--scene-body-s);
+}
+
+.waiting-list .withdrawn__who {
+  flex: 1;
+}
+
+.waiting-list__family {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--color-bg-brand-subtle);
+  color: var(--color-text-brand);
+  font: var(--scene-body-s);
+}
+
+.waiting-list__seat {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font: var(--scene-label-m);
+  white-space: nowrap;
+}

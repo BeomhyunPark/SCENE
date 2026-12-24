@@ -58,6 +58,8 @@ public class ParticipantErasure {
           Step.of("ride_assignments", "participant_id"),
           Step.of("event_fee_payments", "participant_id"),
           Step.of("event_survey_responses", "participant_id"),
+          // 질문 (DEC-157). 자주 묻는 질문 made from them is operator text without a name and stays.
+          Step.of("participant_questions", "participant_id"),
           Step.of("participant_push_subscriptions", "participant_id"),
           Step.of("participant_sessions", "participant_id"),
           Step.of("participant_access", "participant_id"),

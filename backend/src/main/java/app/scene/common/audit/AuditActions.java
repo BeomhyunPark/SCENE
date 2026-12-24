@@ -162,6 +162,12 @@ public final class AuditActions {
   public static final String FEE_SETTINGS_UPDATED = "FEE_SETTINGS_UPDATED";
 
   /**
+   * 비상 연락 lines saved (DEC-160). Details are the new {@code count} only, never a name, phone or
+   * address.
+   */
+  public static final String EMERGENCY_CONTACTS_UPDATED = "EMERGENCY_CONTACTS_UPDATED";
+
+  /**
    * 입금 확인 turned on or off for one participant (DEC-132). Details are {@code participantId} and the
    * new {@code version}. Shown in the event history only to readers with {@code FINANCE_READ}. No
    * amount, name or memo.
@@ -175,6 +181,31 @@ public final class AuditActions {
    * the new {@code version}. Neither amount nor memo.
    */
   public static final String FEE_AMOUNT_CHANGED = "FEE_AMOUNT_CHANGED";
+
+  /**
+   * An operator answered a participant's question or changed the answer (DEC-157). Details are
+   * {@code questionId} only, never the text.
+   */
+  public static final String QUESTION_ANSWERED = "QUESTION_ANSWERED";
+
+  /** A 자주 묻는 질문 entry made or changed (DEC-157). Details are {@code faqId} only. */
+  public static final String FAQ_SAVED = "FAQ_SAVED";
+
+  /** A 자주 묻는 질문 entry taken off (DEC-157). Details are {@code faqId} only. */
+  public static final String FAQ_DELETED = "FAQ_DELETED";
+
+  /**
+   * 지출 (DEC-159): a receipt or an expense added, changed or deleted, and the budget or other
+   * incomes saved. Details are {@code expenseId} (and {@code photo} on add) or the new {@code
+   * version}. Never the shop, the amount, the payer or the photo.
+   */
+  public static final String EXPENSE_ADDED = "EXPENSE_ADDED";
+
+  public static final String EXPENSE_UPDATED = "EXPENSE_UPDATED";
+
+  public static final String EXPENSE_DELETED = "EXPENSE_DELETED";
+
+  public static final String EXPENSE_SETTINGS_UPDATED = "EXPENSE_SETTINGS_UPDATED";
 
   /**
    * Schedule publication (#435, DEC-081). Details are {@code publicationId}, {@code boardVersion},
@@ -269,6 +300,21 @@ public final class AuditActions {
 
   /** An operator added a participant (DEC-088). Details carry ids, never the temporary number. */
   public static final String PARTICIPANT_ADDED = "PARTICIPANT_ADDED";
+
+  /** 정원 saved (DEC-158). Details are {@code seats}, {@code method} and the new {@code version}. */
+  public static final String CAPACITY_UPDATED = "CAPACITY_UPDATED";
+
+  /** 정원 taken away; everyone waiting was seated (DEC-158). Details are the {@code seated} count. */
+  public static final String CAPACITY_REMOVED = "CAPACITY_REMOVED";
+
+  /**
+   * The one lottery draw (DEC-158). Details are the {@code seats}, how many were {@code seated} and
+   * how many line up {@code waiting}. Who and when are the row's actor and time. No names.
+   */
+  public static final String CAPACITY_DRAWN = "CAPACITY_DRAWN";
+
+  /** An operator seated one waiting person (DEC-158). Details are the {@code participantId}. */
+  public static final String SEAT_CONFIRMED = "SEAT_CONFIRMED";
 
   private AuditActions() {}
 }

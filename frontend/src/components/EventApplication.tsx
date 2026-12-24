@@ -23,6 +23,8 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
+import { EventWordsProvider } from "./EventWordsProvider";
+import { eventWords } from "../api/eventWords";
 import { answerLabel, formatAnswer } from "./answerDisplay";
 import { applicantName, formatSubmittedAt } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
@@ -64,7 +66,12 @@ export function EventApplicationPanel() {
   const { eventId = "", applicationId = "" } = useParams();
   const event = useQuery({ queryKey: queryKeys.event(eventId), queryFn: () => getEvent(eventId), enabled: eventId.length > 0 });
   if (!event.data || !applicationId) return null;
-  return <Detail key={applicationId} event={event.data} applicationId={applicationId} panel />;
+  // Beside the list, outside EventScreen: the event's own words (반·교사 …) are given here (#1440).
+  return (
+    <EventWordsProvider words={eventWords(event.data.words, event.data.features?.includes("groups"))}>
+      <Detail key={applicationId} event={event.data} applicationId={applicationId} panel />
+    </EventWordsProvider>
+  );
 }
 
 const STATE_LABEL = new Map(FIELD_STATE_LABELS);

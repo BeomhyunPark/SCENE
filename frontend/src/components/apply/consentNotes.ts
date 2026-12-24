@@ -28,14 +28,16 @@ export function consentNotes(
 ): ReadonlyMap<string, string> {
   const notes = new Map<string, string>();
   const short = fields
-    .filter((field) => !isConsent(field))
+    // 구분 (참가자·교사) says who applies, not information about them.
+    .filter((field) => !isConsent(field) && field.presetKey !== "ROLE")
     .map((field) => field.label.trim())
     .filter((label) => label.length > 0 && label.length <= SHORT && !/[?？]$/.test(label));
   const names = [...new Set([...short.slice(0, NAMED), ...asked])];
   const items =
     names.length > 0 ? `${names.join("·")} 등 이 신청서에 적는 답을 수집해요.` : "이 신청서에 적는 답을 수집해요.";
   for (const field of fields) {
-    if (!isConsent(field)) continue;
+    // 만 14세 이상 확인 (#1440) confirms an age; nothing is collected by it.
+    if (!isConsent(field) || /만\s*14세\s*이상/.test(field.label)) continue;
     const refuse = field.required ? "동의하지 않으면 신청할 수 없어요." : "동의하지 않아도 신청할 수 있어요.";
     const lines = [retentionText(months), refuse];
     if (field.presetKey === "CONSENT") lines.unshift(items);

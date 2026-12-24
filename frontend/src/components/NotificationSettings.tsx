@@ -9,13 +9,14 @@ import { queryKeys } from "../api/queryKeys";
 import { RetryButton } from "./RetryButton";
 import { reloadQuery } from "../api/queryClient";
 import { Switch } from "./Switch";
+import type { EventFeature } from "../api/eventFeatures";
 
 /**
  * 알림 설정 (#1212): this operator's own switches for kinds of notification in this event. 전체 is
  * saved on its own: off, nothing arrives and the others stay as they were, greyed out. Getting them on
  * this device is the account menu's 이 기기에서 알림 받기, not a setting of the event.
  */
-export function NotificationSettings({ eventId }: { eventId: string }) {
+export function NotificationSettings({ eventId, features }: { eventId: string; features?: ReadonlySet<EventFeature> }) {
   const queryClient = useQueryClient();
   const key = queryKeys.notificationSettings(eventId);
   const settings = useQuery({ queryKey: key, queryFn: ({ signal }) => getNotificationSettings(eventId, signal) });
@@ -46,7 +47,7 @@ export function NotificationSettings({ eventId }: { eventId: string }) {
               onChange={(on) => change.mutate({ topic: "ALL", on })}
             />
           </li>
-          {NOTIFICATION_TOPICS.map(({ topic, label }) => {
+          {NOTIFICATION_TOPICS.filter((entry) => !("feature" in entry) || (features?.has(entry.feature) ?? false)).map(({ topic, label }) => {
             const allOff = settings.data.includes("ALL");
             return (
               <li key={topic} className={`event-notifications__topic${allOff ? " event-notifications__topic--muted" : ""}`}>

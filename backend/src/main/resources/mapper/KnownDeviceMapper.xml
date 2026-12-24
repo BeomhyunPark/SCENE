@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.identity.access.KnownDeviceMapper">
+
+  <update id="touch">
+    UPDATE operator_known_devices SET last_seen_at = #{now}
+    WHERE user_id = #{userId} AND token_hash = #{hash}
+  </update>
+
+  <insert id="save">
+    INSERT INTO operator_known_devices (id, user_id, token_hash, first_seen_at, last_seen_at)
+    VALUES (#{id}, #{userId}, #{hash}, #{now}, #{now})
+    ON CONFLICT (user_id, token_hash) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at
+  </insert>
+
+  <delete id="trim">
+    DELETE FROM operator_known_devices
+    WHERE user_id = #{userId}
+      AND id NOT IN (
+        SELECT id FROM operator_known_devices
+        WHERE user_id = #{userId}
+        ORDER BY last_seen_at DESC, id
+        LIMIT #{keep})
+  </delete>
+
+  <select id="signedInBefore" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM operator_access_logs
+      WHERE user_id = #{userId} AND action = 'SIGN_IN' AND occurred_at &lt; #{now})
+  </select>
+
+  <!-- Browsers in use when V92 went in carry no cookie yet: their earlier sign-in counts once. -->
+  <select id="signedInBeforeRemembering" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM operator_access_logs
+      WHERE user_id = #{userId} AND action = 'SIGN_IN' AND user_agent = #{userAgent}
+        AND occurred_at &lt; (
+          SELECT installed_on FROM flyway_schema_history WHERE version = '92'))
+  </select>
+
+  <delete id="deleteOthers">
+    DELETE FROM operator_known_devices
+    WHERE user_id = #{userId}
+    <if test="keepHash != null">AND token_hash &lt;&gt; #{keepHash}</if>
+  </delete>
+
+  <!-- Spring Session JDBC: attributes go with their session (ON DELETE CASCADE). -->
+  <delete id="deleteOtherSessions">
+    DELETE FROM spring_session WHERE principal_name = #{principal} AND session_id &lt;&gt; #{keep}
+  </delete>
+
+</mapper>

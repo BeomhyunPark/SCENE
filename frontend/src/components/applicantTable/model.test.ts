@@ -148,6 +148,7 @@ const TABLE: ApplicationTable = {
   rows: ROWS,
   slots: null,
   withdrawn: [],
+    waiting: [],
   roomPublishedAt: null,
 };
 const COLS = buildColumns(TABLE);

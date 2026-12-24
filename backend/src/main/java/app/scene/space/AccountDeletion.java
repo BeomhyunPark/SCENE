@@ -41,6 +41,7 @@ public class AccountDeletion {
   /** Rows that are about the account alone: settings, subscriptions and what it was sent. */
   static final List<String[]> USER_ROWS =
       List.of(
+          new String[] {"operator_known_devices", "user_id"},
           new String[] {"operator_push_subscriptions", "user_id"},
           new String[] {"operator_notification_mutes", "user_id"},
           new String[] {"application_seen_revisions", "user_id"},

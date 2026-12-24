@@ -3,6 +3,7 @@ package app.scene.identity;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.identity.access.AccessLog;
+import app.scene.identity.access.KnownDevices;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -30,14 +31,19 @@ public class DevLoginController {
   private final OperatorAccountRepository accounts;
   private final AccessLog access;
   private final OperatorIdleLock idleLock;
+  private final KnownDevices devices;
   private final SecurityContextRepository securityContexts =
       new HttpSessionSecurityContextRepository();
 
   public DevLoginController(
-      OperatorAccountRepository accounts, AccessLog access, OperatorIdleLock idleLock) {
+      OperatorAccountRepository accounts,
+      AccessLog access,
+      OperatorIdleLock idleLock,
+      KnownDevices devices) {
     this.accounts = accounts;
     this.access = access;
     this.idleLock = idleLock;
+    this.devices = devices;
   }
 
   @PostMapping("/api/v1/operator/auth/login")
@@ -61,6 +67,7 @@ public class DevLoginController {
     SecurityContextHolder.setContext(context);
     securityContexts.saveContext(context, request, response);
     idleLock.signedIn(request);
+    devices.signedIn(principal.userId(), principal.email(), request, response);
     access.signedIn(principal.userId(), request);
     return OperatorView.of(principal);
   }

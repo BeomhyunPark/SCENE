@@ -15,8 +15,8 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     title: "참가자",
     items: [
       // #1033, #1051: the 참가 현황 table, the detail, name tags and print sheets; STAFF gets it only here.
-      { key: "PARTICIPANT_READ", label: "참가자 명단 보기", hint: "참가 현황에서 신청자 명단을 봐요" },
-      { key: "PARTICIPANT_CONTACT_READ", label: "연락처 보기", hint: "신청 상세에서 전화번호를 봐요" },
+      { key: "PARTICIPANT_READ", label: "참가자 명단 보기", hint: "참가 현황에서 신청자 명단을 볼 수 있어요" },
+      { key: "PARTICIPANT_CONTACT_READ", label: "연락처 보기", hint: "신청 상세에서 전화번호를 볼 수 있어요" },
       { key: "PARTICIPANT_WRITE", label: "참가자 정보 수정", hint: "운영 메모를 쓰고 참가자 정보를 고쳐요" },
       { key: "DATA_EXPORT", label: "명단 내려받기", hint: "신청자 명단을 엑셀로 내려받아요" },
     ],
@@ -64,7 +64,8 @@ export function roleSummary(role: "MANAGER" | "STAFF", features: ReadonlySet<Eve
 
 /** The editor's groups for this event: items of features that are off left out, 회비 only with 회비 on. */
 export function permissionGroups(features: ReadonlySet<EventFeature>): PermissionGroup[] {
-  const all = features.has("fees") ? [...PERMISSION_GROUPS, FEE_PERMISSION_GROUP] : PERMISSION_GROUPS;
+  const money = moneyPermissionGroup(features);
+  const all = money ? [...PERMISSION_GROUPS, money] : PERMISSION_GROUPS;
   return all
     .map((group) => ({ ...group, items: group.items.filter((item) => !item.feature || features.has(item.feature)) }))
     .filter((group) => group.items.length > 0);
@@ -77,10 +78,36 @@ export function permissionGroups(features: ReadonlySet<EventFeature>): Permissio
 export const FEE_PERMISSION_GROUP: PermissionGroup = {
   title: "회비",
   items: [
-    { key: "FINANCE_READ", label: "회비 보기", hint: "회비 화면에서 누가 입금했는지 봐요" },
+    { key: "FINANCE_READ", label: "회비 보기", hint: "회비 화면에서 누가 입금했는지 볼 수 있어요" },
     { key: "FINANCE_WRITE", label: "입금 확인", hint: "회비를 정하고 입금 확인을 해요" },
   ],
 };
+
+/**
+ * 지출 (DEC-159) uses the same two keys as 회비: the person who keeps the money is given both. The words name
+ * only the features the event has on.
+ */
+export function moneyPermissionGroup(features: ReadonlySet<EventFeature>): PermissionGroup | null {
+  const fees = features.has("fees");
+  const expenses = features.has("expenses");
+  if (!fees && !expenses) return null;
+  if (!expenses) return FEE_PERMISSION_GROUP;
+  if (!fees)
+    return {
+      title: "지출",
+      items: [
+        { key: "FINANCE_READ", label: "지출 보기", hint: "영수증과 정산표를 봐요" },
+        { key: "FINANCE_WRITE", label: "영수증 올리기", hint: "영수증을 올리고 고쳐요" },
+      ],
+    };
+  return {
+    title: "회비·지출",
+    items: [
+      { key: "FINANCE_READ", label: "회비·지출 보기", hint: "입금 확인과 영수증, 정산표를 봐요" },
+      { key: "FINANCE_WRITE", label: "입금 확인·영수증 올리기", hint: "입금을 확인하고 영수증을 올려요" },
+    ],
+  };
+}
 
 // 회비 keys stay out: on an event without 회비 the editor does not show them, so they never read as 조정됨.
 export const EDITABLE_KEYS = PERMISSION_GROUPS.flatMap((group) => group.items.map((item) => item.key));

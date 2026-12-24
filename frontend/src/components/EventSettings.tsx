@@ -6,6 +6,7 @@ import { ButtonLink } from "./ButtonLink";
 import { Button } from "./Button";
 import { sentenceLines } from "./sentenceLines";
 import { EventInfoForm } from "./EventInfoForm";
+import { EmergencyContactsForm } from "./EmergencyContactsForm";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { useEventOwner } from "./useEventOwner";
@@ -42,6 +43,7 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
     >
       <div className="event-flow">
         <EventInfoForm event={event} />
+        <EmergencyContactsForm event={event} />
         {!owner.isPending && !owner.isError && owner.isOwner ? <PrivacyRetention eventId={event.eventId} /> : null}
         {owner.isPending ? <p className="event-flow__body">불러오는 중이에요.</p> : null}
         {owner.isError ? (

@@ -24,6 +24,8 @@ import java.util.Set;
  * <p>{@code fees} (DEC-132) is present, {@code true}, only while the 회비 feature is on and an amount
  * is set; otherwise the key is left out, so an event without fees answers as before.
  *
+ * <p>{@code questions} (DEC-157) is present, {@code true}, only while the 질문 feature is on.
+ *
  * <p>Every event that existed before #1003 has every feature on (#1004). The answer shape stays.
  */
 public record ParticipantFeatures(
@@ -35,7 +37,8 @@ public record ParticipantFeatures(
     boolean mealOrder,
     boolean checkin,
     boolean wrapup,
-    @JsonInclude(JsonInclude.Include.NON_NULL) Boolean fees) {
+    @JsonInclude(JsonInclude.Include.NON_NULL) Boolean fees,
+    @JsonInclude(JsonInclude.Include.NON_NULL) Boolean questions) {
 
   public static ParticipantFeatures of(
       FeedVersions versions, Set<EventFeature> on, boolean feeSet) {
@@ -48,6 +51,7 @@ public record ParticipantFeatures(
         versions.mealOrder() > 0,
         on.contains(EventFeature.CHECKIN),
         on.contains(EventFeature.WRAPUP),
-        on.contains(EventFeature.FEES) && feeSet ? Boolean.TRUE : null);
+        on.contains(EventFeature.FEES) && feeSet ? Boolean.TRUE : null,
+        on.contains(EventFeature.QUESTIONS) ? Boolean.TRUE : null);
   }
 }

@@ -1,6 +1,6 @@
 # 부하 확인 (J6)
 
-- 상태: **개발 컨테이너에서 측정 (2026-12-03).** 홈서버(Surface)에서 한 번 돌리는 것이 남았다(5절). 이슈 [#594](https://github.com/BeomhyunPark/SCENE/issues/594), 상위 [#386](https://github.com/BeomhyunPark/SCENE/issues/386).
+- 상태: **개발 컨테이너에서 측정 (2026-12-03), 수련회 당일 연습으로 다시 측정 (2026-12-24, 6절).** 홈서버(Surface)에서 한 번 돌리는 것이 남았다(5절). 이슈 [#594](https://github.com/BeomhyunPark/SCENE/issues/594), 상위 [#386](https://github.com/BeomhyunPark/SCENE/issues/386).
 - 스크립트: [`scripts/loadtest/`](../../scripts/loadtest/README.md). 원본 결과: [`docs/test_results/594-load-check/`](../test_results/594-load-check/)
 
 ## 1. 결론
@@ -112,3 +112,30 @@ docker compose down -v
 - Surface에 Node 22가 없으면 `docker run --rm --network host -v "$PWD":/w -w /w node:22-alpine node scene-load.mjs …`로 같은 명령을 돌린다(`monitor.sh`는 호스트에서).
 - `ramp`는 2,000까지만 돌린다. 그 위는 3절의 nginx 포트 한계라 운영 nginx에는 닿지 않지만 같은 기기의 CPU를 오래 쓴다.
 - 확인할 것: 당일 시나리오 오류 0, `updates` p95, 명단 p95, 신청 200명이 끝난 초, CPU 최대. 결과를 #594에 붙이고 이 절에 한 줄로 적는다. 숫자가 1절의 한계보다 크게 나쁘면(예: `updates` p95가 1초를 넘음) `.env`의 `SCENE_PARTICIPANT_POLLAFTERSECONDS`를 40–60으로 올리는 것을 검토한다(home-server.md 5절).
+
+## 6. 수련회 당일 연습 (2026-12-24)
+
+2027-02-25~27 수련회를 앞두고 지금 코드(`cd6b5e4`)로 다시 쟀다. 인원은 지난 여름 수련회 실제 인원 **200명**을 기본으로, 여유를 보려고 **300명**까지 넣었다. 원본 결과: [`docs/test_results/1224-retreat-day/`](../test_results/1224-retreat-day/).
+
+- 기기: 3절과 같은 개발 컨테이너(4 vCPU). Surface가 더 느리다고 보고, 300명 시험은 백엔드·postgres를 **2코어로 묶어**(`docker update --cpus 2`) 돌렸다. 실제 Surface 숫자는 5절로 한 번 재야 한다.
+- 운영 서버·운영 DB에는 요청을 보내지 않았다.
+
+### 결과
+
+| 장면 | 200명 (4코어) | 300명 (2코어) |
+|---|---|---|
+| 신청 오픈 직후 한꺼번에 제출 | 5.9–7.6초 안에 모두 저장, 오류 0 | 13.2초 안에 모두 저장(가장 늦은 사람 12.7초), 오류 0 |
+| 이름·전화·생년월일로 한꺼번에 다시 들어오기 | 4.9초, 오류 0 | 12.6초, 오류 0 |
+| 당일 5분: 화면 열어 둔 참가자 + 접수대 3대 QR 체크인 + 중간에 공지 1건 | 4,538건 오류 0. `updates` p95 7ms, 명단 p95 91ms, 체크인 p95 23ms | 6,356건 오류 0. `updates` p95 6ms, 명단 p95 147ms, 체크인 p95 19ms |
+| CPU·메모리 최대 | 백엔드 213%, postgres 29%, 백엔드 메모리 약 590 MiB | 백엔드 67%, postgres 45%, 백엔드 메모리 약 1 GiB |
+
+- 몰림에서 느린 것은 한꺼번에 신청·다시 들어오기뿐이다. 생년월일 bcrypt가 CPU를 다 써서 그동안 다른 요청도 같이 느려진다. 300명이 같은 1초에 누르는 최악에서도 nginx 30초 안에 끝난다. 2코어 기준 30초에 끝나는 양은 약 650명이다.
+- 화면을 열어 둔 채 25초마다 확인하는 것, 접수대 체크인, 공지 뒤 다시 읽기는 300명에서도 한가하다.
+
+### 같은 와이파이 (`node scene-load.mjs wifi`)
+
+수련회장 와이파이에서는 모든 휴대폰이 서버에 IP 하나로 보인다. 그 상태에서 사람들이 흔히 하는 실수를 섞어 보냈다. 요청 제한 여유가 모자란 곳이 있어 [#1428](https://github.com/BeomhyunPark/SCENE/issues/1428)에서 늘렸다. 짧은 주소 한도는 `.env` `SCENE_ENTRY_MISSLIMIT`로 배포 없이 바꿀 수 있다.
+
+### 그 밖에
+
+- 이 날 `scene-load.mjs`를 지금 규칙에 맞췄다: 6자리 대신 생년월일, 행사 기간을 오늘부터 사흘(운영 시작·체크인이 오늘이 기간 안이어야 한다, DEC-111), 시험용 nginx에 `csp.conf`를 붙임, `wifi` 명령 추가.

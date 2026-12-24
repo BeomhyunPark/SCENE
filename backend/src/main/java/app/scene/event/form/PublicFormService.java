@@ -2,6 +2,7 @@ package app.scene.event.form;
 
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
+import app.scene.event.capacity.CapacityService;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
@@ -30,13 +31,19 @@ public class PublicFormService {
   private final FormRepository forms;
   private final JsonMapper json;
   private final Clock clock;
+  private final CapacityService capacity;
 
   public PublicFormService(
-      EventRepository events, FormRepository forms, JsonMapper json, Clock clock) {
+      EventRepository events,
+      FormRepository forms,
+      JsonMapper json,
+      Clock clock,
+      CapacityService capacity) {
     this.events = events;
     this.forms = forms;
     this.json = json;
     this.clock = clock;
+    this.capacity = capacity;
   }
 
   /**
@@ -94,6 +101,12 @@ public class PublicFormService {
                         profile.days().apartDates()))
             .orElse(new PublicForm.Event(location.name(), null, location.endDate(), null));
     int retentionMonths = stored.map(EventProfile::privacyRetentionMonths).orElse(12);
-    return new PublicForm(form.id(), event, form.startNotice(), fields, retentionMonths);
+    return new PublicForm(
+        form.id(),
+        event,
+        form.startNotice(),
+        fields,
+        retentionMonths,
+        capacity.admission(spaceId, eventId));
   }
 }

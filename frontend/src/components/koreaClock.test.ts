@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockIn, koreaDays, otherClock } from "./koreaClock";
+import { clockIn, fromLocalGrid, koreaDays, onLocalGrid, otherClock } from "./koreaClock";
 
 const PHNOM_PENH = "Asia/Phnom_Penh";
 
@@ -40,5 +40,27 @@ describe("otherClock across a date line (#1411)", () => {
   it("shows both clocks on any item in Korea time", () => {
     const meet = { day: 1, koreaTime: true, startsAt: "2027-02-01T02:30:00+09:00", category: "OTHER" };
     expect(otherClock(meet, PHNOM_PENH, new Set([1]))).toBe("현지 00:30");
+  });
+});
+
+describe("onLocalGrid (#1411)", () => {
+  const row = (startTime: string, endTime: string | null, koreaTime = true) => ({ koreaTime, startTime, endTime, endsNextDay: false });
+
+  it("puts a Korea-time item at its local hour, so it sorts with the local items", () => {
+    const placed = onLocalGrid(row("09:00", "10:00"), PHNOM_PENH, "2027-02-01");
+    expect([placed.startTime, placed.endTime]).toEqual(["07:00", "08:00"]);
+    expect(placed.wall.startTime).toBe("09:00");
+    expect(onLocalGrid(row("08:00", null, false), PHNOM_PENH, "2027-02-01").startTime).toBe("08:00");
+    expect(onLocalGrid(row("09:00", null), "Asia/Seoul", "2027-02-01").startTime).toBe("09:00");
+  });
+
+  it("starts the column when the Korea time is still the day before there", () => {
+    const placed = onLocalGrid(row("01:00", "02:30"), PHNOM_PENH, "2027-02-01");
+    expect([placed.startTime, placed.endTime]).toEqual(["00:00", "01:30"]);
+  });
+
+  it("turns a dragged local minute back into Korea's clock", () => {
+    expect(fromLocalGrid(7 * 60, true, PHNOM_PENH, "2027-02-01")).toBe(9 * 60);
+    expect(fromLocalGrid(7 * 60, false, PHNOM_PENH, "2027-02-01")).toBe(7 * 60);
   });
 });

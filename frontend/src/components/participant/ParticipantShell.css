@@ -495,3 +495,18 @@
   align-items: center;
   gap: 4px 8px;
 }
+
+/* 내 자리 (DEC-158): a person waiting for a seat. */
+.participant-seat__state {
+  margin: 4px 0 0;
+  color: var(--color-warning-fg);
+  font: var(--scene-heading-m);
+  letter-spacing: 0;
+}
+
+.participant-seat__line {
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+  letter-spacing: 0;
+}

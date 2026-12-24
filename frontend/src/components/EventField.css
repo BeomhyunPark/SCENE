@@ -100,6 +100,23 @@
   font: var(--scene-body-s);
 }
 
+.event-field__blocked p {
+  margin: 0;
+}
+
+.event-field__blocked--start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.event-field__start-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .event-field__layout,
 .event-field__queue {
   display: flex;

@@ -5,6 +5,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +52,31 @@ public class PersonalDataLog {
           return size() > GATHER_ENTRIES;
         }
       };
+
+  /** The request attribute that holds {@link #subjects}'s people. */
+  static final String SUBJECTS = "scene.personalData.subjects";
+
+  /**
+   * The people a request worked on that its path does not name, such as a check-in by QR or by a
+   * participant id in the body (#1440). The request's 처리 기록 lists them with the path's.
+   */
+  @SuppressWarnings("unchecked")
+  public static void subjects(Collection<UUID> ids) {
+    if (ids.isEmpty()
+        || !(RequestContextHolder.getRequestAttributes()
+            instanceof ServletRequestAttributes attributes)) {
+      return;
+    }
+    HttpServletRequest request = attributes.getRequest();
+    Object held = request.getAttribute(SUBJECTS);
+    List<UUID> list = held instanceof List<?> found ? (List<UUID>) found : new ArrayList<>();
+    for (UUID id : ids) {
+      if (id != null && !list.contains(id)) {
+        list.add(id);
+      }
+    }
+    request.setAttribute(SUBJECTS, list);
+  }
 
   PersonalDataLog(PersonalDataLogMapper rows, Clock clock) {
     this.rows = rows;

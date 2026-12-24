@@ -11,6 +11,7 @@ import { AiCreditLine } from "./AiCreditLine";
 import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
 import { Button } from "./Button";
 import { EventStartButton } from "./EventStartButton";
+import { AddressButton } from "./ParticipantAddress";
 import { NEXT_STEP_COPY, OFF_TEXT, START_BUTTON } from "./nextStepCopy";
 import { localDate } from "./participant/scheduleNow";
 import { eventTimeZone } from "./eventTimeZone";
@@ -123,6 +124,8 @@ export function NextSteps({ event }: { event: EventDetail }) {
               <div className="next-steps__action">
                 {step.action === "START_EVENT" ? (
                   <EventStartButton event={event} size={32} errorClassName="next-steps__error" />
+                ) : step.action === "SHARE_ADDRESS" ? (
+                  <AddressButton eventId={eventId} variant={variant} size={32} />
                 ) : (
                   <Button
                     type="button"

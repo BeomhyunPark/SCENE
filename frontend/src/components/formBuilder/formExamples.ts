@@ -71,6 +71,8 @@ const many = (label: string, options: readonly string[], required = true): Bundl
   question(label, { answerType: "MULTI_CHOICE", required, config: { ...dropdown(options), allowOther: false, minSelect: 0, maxSelect: null } });
 const list = (label: string, options: readonly string[]): BundleQuestion =>
   question(label, { answerType: "DROPDOWN", required: true, config: dropdown(options) });
+const consent = (label: string): BundleQuestion =>
+  question(label, { answerType: "YES_NO", required: true, config: { style: "CONSENT", yesLabel: null, noLabel: null } });
 const after = (title: string, answer: boolean | string, input: BundleQuestion): BundleQuestion => ({ ...input, after: { title, answer } });
 
 const FAMILY: readonly BundleKey[] = ["GUARDIAN", "CHILD"];
@@ -124,7 +126,8 @@ const CAMP: readonly FormExample[] = [
     summary: "중3·고등학생, 보호자 연락처, 참석 일정",
     cohort: { placeholder: "예: 고1" },
     partial: true,
-    questions: [text("보호자 이름"), phone("보호자 연락처")],
+    // 만 14세 이상이 스스로 동의하는 신청서라, 그 확인을 받으면 보호자 동의를 따로 묻지 않는다 (#1397, #1440).
+    questions: [text("보호자 이름"), phone("보호자 연락처"), consent("만 14세 이상이에요")],
   },
   {
     key: "c5",

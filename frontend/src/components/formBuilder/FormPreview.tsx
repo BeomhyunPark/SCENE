@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { FormField } from "../../api/forms";
 import { Button } from "../Button";
 import { CompletionNotice } from "../CompletionNotice";
@@ -9,6 +9,7 @@ import { prune, type RawAnswer, type RawAnswers } from "../apply/answerModel";
 import { screenFields } from "../apply/screenFields";
 import { optionView } from "../apply/optionView";
 import { consentNotes } from "../apply/consentNotes";
+import { BirthDateField } from "../apply/BirthDateField";
 import "../ParticipantGate.css";
 
 /**
@@ -39,7 +40,12 @@ export function FormPreview({
   const pruned = prune(shownFields, values);
   const shown = screenFields(shownFields, pruned);
   const departureId = departureFieldId(shownFields);
-  const notes = consentNotes(shownFields, retentionMonths);
+  // 카카오 없이 신청하면 동의 위에 생년월일을 묻는다(PublicApply), so the preview shows it too (#1440).
+  const forChild = shown.some((field) => field.kind === "SYSTEM" && field.label === "아이 이름");
+  const birthLabel = forChild ? "아이 생년월일" : "생년월일";
+  const notes = consentNotes(shown, retentionMonths, [birthLabel]);
+  const firstConsent = shown.find((field) => field.answerType === "YES_NO" && field.config.style === "CONSENT")?.fieldId;
+  const [birthDate, setBirthDate] = useState("");
 
   function change(fieldId: string, next: RawAnswer) {
     setValues((current) => prune(shownFields, { ...current, [fieldId]: next }));
@@ -49,7 +55,10 @@ export function FormPreview({
     <section className="registration-setup__panel form-preview" aria-labelledby="form-preview-title">
       <div className="registration-setup__heading">
         <h3 id="form-preview-title">참가자 화면 미리보기</h3>
-        <Button type="button" variant="tertiary" size={32} onClick={() => setValues({})}>
+        <Button type="button" variant="tertiary" size={32} onClick={() => {
+            setValues({});
+            setBirthDate("");
+          }}>
           처음부터
         </Button>
       </div>
@@ -58,16 +67,28 @@ export function FormPreview({
       <CompletionNotice text={noticeText(startNotice)} />
       <div className="participant-gate__fields form-preview__fields">
         {shown.map((field) => (
-          <AnswerInput
-            key={field.fieldId}
-            field={field}
-            {...optionView(field, shownFields, pruned)}
-            value={pruned[field.fieldId]}
-            error={field.fieldId === departureId ? rangeProblem(shownFields, pruned) : null}
-            onChange={(next) => change(field.fieldId, next)}
-            extra={field.fieldId === departureId ? <RangeSummary fields={shownFields} values={pruned} /> : null}
-            consentNote={notes.get(field.fieldId) ?? null}
-          />
+          <Fragment key={field.fieldId}>
+            {field.fieldId === firstConsent ? (
+              <BirthDateField
+                id="preview-birth-date"
+                label={birthLabel}
+                placeholder={forChild ? "예: 20200315" : undefined}
+                required={false}
+                value={birthDate}
+                error={null}
+                onChange={setBirthDate}
+              />
+            ) : null}
+            <AnswerInput
+              field={field}
+              {...optionView(field, shownFields, pruned)}
+              value={pruned[field.fieldId]}
+              error={field.fieldId === departureId ? rangeProblem(shownFields, pruned) : null}
+              onChange={(next) => change(field.fieldId, next)}
+              extra={field.fieldId === departureId ? <RangeSummary fields={shownFields} values={pruned} /> : null}
+              consentNote={notes.get(field.fieldId) ?? null}
+            />
+          </Fragment>
         ))}
       </div>
       <div className="form-preview__done">

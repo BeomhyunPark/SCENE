@@ -1,4 +1,5 @@
 import { CheckInCard } from "./cards/CheckInCard";
+import { EmergencyCard } from "./cards/EmergencyCard";
 import { FamilyCheckInCard } from "./cards/FamilyCheckInCard";
 import { EventHeadCard } from "./cards/EventHeadCard";
 import { EachMember } from "./family";
@@ -10,6 +11,7 @@ import { LatestNoticesCard } from "./cards/LatestNoticesCard";
 import { NowNextCard } from "./cards/NowNextCard";
 import { RideCard } from "./cards/RideCard";
 import { RoomCard } from "./cards/RoomCard";
+import { SeatGate } from "./cards/SeatCard";
 import { SurveyCard } from "./cards/SurveyCard";
 import { useParticipantFeed } from "./participantFeed";
 
@@ -22,7 +24,8 @@ import { useParticipantFeed } from "./participantFeed";
  * `features.mealOrder` and `updates.mealOrder` are ignored even if the server sends them.
  */
 export function HomeTab() {
-  const { features } = useParticipantFeed();
+  const { features, home } = useParticipantFeed();
+  const waiting = Object.keys(home?.seats ?? {}).length > 0;
   const family = useFamily();
   if (family.length > 0) {
     // DEC-130 §5: a guardian's children. Shared cards once, then each child's own cards under the name.
@@ -35,14 +38,17 @@ export function HomeTab() {
         {features?.notices ? <LatestNoticesCard /> : null}
         {/* DEC-135: one 도착 QR for the whole family; each child's own QR opens from its line. */}
         {features?.checkin === false ? null : <FamilyCheckInCard />}
-        {features?.rides || features?.fees || features?.groups || features?.rooms ? (
+        {features?.rides || features?.fees || features?.groups || features?.rooms || waiting ? (
           <EachMember>
-            {features?.rides ? <RideCard /> : null}
-            {features?.fees ? <FeeCard /> : null}
-            {features?.groups ? <GroupCard /> : null}
-            {features?.rooms ? <RoomCard /> : null}
+            <SeatGate>
+              {features?.rides ? <RideCard /> : null}
+              {features?.fees ? <FeeCard /> : null}
+              {features?.groups ? <GroupCard /> : null}
+              {features?.rooms ? <RoomCard /> : null}
+            </SeatGate>
           </EachMember>
         ) : null}
+        <EmergencyCard />
       </div>
     );
   }
@@ -54,11 +60,16 @@ export function HomeTab() {
       {features?.wrapup === false ? null : <SurveyCard />}
       {features?.schedule ? <NowNextCard /> : null}
       {features?.notices ? <LatestNoticesCard /> : null}
-      {features?.rides ? <RideCard /> : null}
-      {features?.fees ? <FeeCard /> : null}
-      {features?.checkin === false ? null : <CheckInCard />}
-      {features?.groups ? <GroupCard /> : null}
-      {features?.rooms ? <RoomCard /> : null}
+      {/* DEC-158: a person waiting for a seat sees 내 자리 in place of their own cards. */}
+      <SeatGate>
+        {features?.rides ? <RideCard /> : null}
+        {features?.fees ? <FeeCard /> : null}
+        {features?.checkin === false ? null : <CheckInCard />}
+        {features?.groups ? <GroupCard /> : null}
+        {features?.rooms ? <RoomCard /> : null}
+      </SeatGate>
+      {/* DEC-160: last, shown only when the operator saved a line. */}
+      <EmergencyCard />
     </div>
   );
 }

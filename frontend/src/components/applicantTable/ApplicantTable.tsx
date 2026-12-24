@@ -53,7 +53,7 @@ import { useSay } from "../eventWordsContext";
 /** A text column offers value checkboxes when it has at most this many distinct answers (또래, 셀). */
 const VALUE_LIST_MAX = 40;
 
-type Panel = "filter" | "withdrawn" | "rules" | "chat" | null;
+type Panel = "filter" | "withdrawn" | "waiting" | "rules" | "chat" | null;
 
 const NO_ROWS: TableRow[] = [];
 const NO_ROWS_REF: SheetRowRef[] = [];
@@ -75,6 +75,8 @@ export function ApplicantTable({
   addAction,
   onEdit,
   withdrawnPanel,
+  waitingPanel,
+  capacityBar,
   mayWrite = false,
   exportXlsx,
 }: {
@@ -91,6 +93,10 @@ export function ApplicantTable({
   onEdit?: (row: TableRow) => void;
   /** 취소된 신청 (DEC-084 §9), opened by the "취소 N" chip; hidden by default and in no count. */
   withdrawnPanel?: ReactNode;
+  /** 대기 (DEC-158), opened by the "대기 N" chip; like 취소, in no count of the table. */
+  waitingPanel?: ReactNode;
+  /** The 정원 line (DEC-158), over the chips; nothing without seats. */
+  capacityBar?: ReactNode;
 }) {
   const t = useSay();
   const navigate = useNavigate();
@@ -305,6 +311,7 @@ export function ApplicantTable({
 
       {openTab ? null : (
       <>
+      {capacityBar}
       <div className="roster__chips">
         {statusChips.map((chip) => (
           <button
@@ -334,9 +341,20 @@ export function ApplicantTable({
             취소 <span className="roster__chip-count">{table.withdrawn.length}</span>
           </button>
         ) : null}
+        {waitingPanel && table.waiting.length > 0 ? (
+          <button
+            type="button"
+            className="roster__chip"
+            aria-expanded={panel === "waiting"}
+            onClick={() => setPanel(panel === "waiting" ? null : "waiting")}
+          >
+            대기 <span className="roster__chip-count">{table.waiting.length}</span>
+          </button>
+        ) : null}
       </div>
 
       {panel === "withdrawn" ? withdrawnPanel : null}
+      {panel === "waiting" ? waitingPanel : null}
       {panel === "filter" ? (
         <FilterPanel
           key={filterFor ?? ""}

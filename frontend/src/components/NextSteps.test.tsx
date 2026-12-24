@@ -45,7 +45,7 @@ describe("지금 할 일 words (DEC-122)", () => {
     for (const action of NEXT_STEP_ACTIONS) {
       const copy = NEXT_STEP_COPY[action];
       expect(copy.button.length).toBeGreaterThan(0);
-      if (action !== "START_EVENT") expect(copy.path).toMatch(/^[a-z]/);
+      if (action !== "START_EVENT" && action !== "SHARE_ADDRESS") expect(copy.path).toMatch(/^[a-z]/);
       for (const count of [null, 3]) {
         const text = copy.text(count, { today: "2027-01-10", startDate: "2027-01-10", place: null });
         // One short sentence, the number once at most, never half-made around a missing number.

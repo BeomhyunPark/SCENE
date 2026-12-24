@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, Route, Routes, useParams } from "react-router";
+import { Link, Navigate, Route, Routes, useParams } from "react-router";
 import { isApiError } from "../../api/errors";
 import { getParticipantNotice, markNoticeRead, type ParticipantNotice } from "../../api/notices";
 import { reloadQuery } from "../../api/queryClient";
@@ -18,15 +18,23 @@ import { LoadMoreButton } from "../LoadMoreButton";
 import { BackLink } from "../BackLink";
 import { sentenceLines } from "../sentenceLines";
 import { useSay } from "../eventWordsContext";
+import { NoticesSwitch, ParticipantQuestions } from "./ParticipantQuestions";
 
 /** 공지 tab (`/participate/{eventId}/notices`, D4): the list, and a notice at `notices/{noticeId}`. */
 export function NoticesTab() {
   return (
     <Routes>
       <Route index element={<NoticeListView />} />
+      {/* 질문 (DEC-157) lives under the 공지 tab; the area is on only while home.features.questions is. */}
+      <Route path="questions/*" element={<QuestionsArea />} />
       <Route path=":noticeId" element={<NoticeDetailView />} />
     </Routes>
   );
+}
+
+function QuestionsArea() {
+  const { eventId, features } = useParticipantFeed();
+  return features?.questions ? <ParticipantQuestions /> : <Navigate to={participantPath(eventId, "notices")} replace />;
 }
 
 function NoticeListView() {
@@ -38,6 +46,7 @@ function NoticeListView() {
       <h1 id="participant-notices-title" className="participant-tab__title">
         공지
       </h1>
+      <NoticesSwitch current="notices" />
       {list.isPending ? <EmptyNote>불러오는 중이에요.</EmptyNote> : null}
       {list.isError && items.length === 0 ? (
         <div className="notices__retry">

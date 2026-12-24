@@ -11,6 +11,9 @@ export function refreshAfterStatusChange(queryClient: QueryClient, eventId: stri
     ["events", eventId, "group-board"],
     ["events", eventId, "groups"],
     ["events", eventId, "check-ins"],
+    ["events", eventId, "capacity"],
+    ["events", eventId, "fees"],
+    ["events", eventId, "roster-sheet"],
   ]) {
     void queryClient.invalidateQueries({ queryKey: key });
   }

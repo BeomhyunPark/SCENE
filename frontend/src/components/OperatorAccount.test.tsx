@@ -79,6 +79,23 @@ describe("operator account menu (#606)", () => {
     expect(within(menu).getByRole("menuitemradio", { name: "드림공동체" })).toHaveFocus();
   });
 
+  it("signs every other browser out, keeps this one and says so in the row (DEC-161)", async () => {
+    let body: unknown = null;
+    server.use(
+      http.post("/api/v1/operator/sessions/sign-out-others", async ({ request }) => {
+        body = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderShell(owner);
+    fireEvent.click(trigger());
+    const menu = screen.getByRole("menu", { name: "계정과 조직" });
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "다른 기기 모두 로그아웃" }));
+    expect(await within(menu).findByText("끝났어요")).toBeInTheDocument();
+    expect(body).toEqual({ keepEndpoint: null });
+    expect(screen.queryByText("/login")).not.toBeInTheDocument();
+  });
+
   it("deletes the account after naming what goes with it, then leaves for sign-in (#1394)", async () => {
     let deleted = false;
     server.use(
@@ -95,6 +112,8 @@ describe("operator account menu (#606)", () => {
     fireEvent.click(within(screen.getByRole("menu", { name: "계정과 조직" })).getByRole("menuitem", { name: "계정 삭제" }));
     const dialog = screen.getByRole("dialog");
     expect(await within(dialog).findByText("드림공동체도 같이 지워져요. 되돌릴 수 없어요.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "삭제" })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText("조직 이름을 적어 주세요"), { target: { value: "드림공동체" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "삭제" }));
     expect(await screen.findByText("/login")).toBeInTheDocument();
     expect(deleted).toBe(true);

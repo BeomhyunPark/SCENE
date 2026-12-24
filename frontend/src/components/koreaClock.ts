@@ -1,4 +1,5 @@
-import { DEFAULT_TIME_ZONE, isLocalTime } from "./eventTimeZone";
+import { DEFAULT_TIME_ZONE, isLocalTime, offsetMinutes } from "./eventTimeZone";
+import { clockOf, DAY_MINUTES, minutesOf } from "./timetable";
 
 /**
  * 해외 행사의 한국 일정 (#1411). An item of an event abroad that happens in Korea (공항 집합, 인천 출발·
@@ -51,19 +52,34 @@ export function otherClock(item: ZonedItem, timeZone: string | null | undefined,
   return `${item.koreaTime ? "현지" : "한국"} ${shift}${clockIn(item.startsAt, other)}`;
 }
 
+type Timed = { koreaTime: boolean; startTime: string; endTime: string | null; endsNextDay: boolean };
+
+/** Minutes Korea's clock is ahead of the event zone's around that date ("YYYY-MM-DD"): 120 in Phnom Penh. */
+export function koreaGap(timeZone: string, date: string | null): number {
+  if (!isLocalTime(timeZone)) return 0;
+  const at = date ? Date.parse(`${date}T03:00:00Z`) : Date.now();
+  return offsetMinutes(DEFAULT_TIME_ZONE, at) - offsetMinutes(timeZone, at);
+}
+
 /**
- * The clock the current-time line follows on a day (#1411): where people are now. On a border day
- * that is the zone of the latest item that has started (the first one before any has), so at 04:00
- * in Incheon the line sits at 04:00 among the Korea-time items, and after landing it moves to the
- * local clock. Any other day keeps the event zone.
+ * Where an item sits on the timetable, whose hours are the event zone's (#1411). An item in Korea time
+ * moves to its local hour, so the order and the current-time line agree with the local items; `wall`
+ * keeps the item as written for what the block says. A Korea time that is still the day before
+ * where the event is starts the column.
  */
-export function lineZone(items: readonly { koreaTime: boolean; startsAt: string | null }[], nowMs: number, timeZone: string): string {
-  const timed = items
-    .filter((item) => item.startsAt)
-    .map((item) => ({ korea: item.koreaTime, at: Date.parse(item.startsAt!) }))
-    .sort((a, b) => a.at - b.at);
-  if (!timed.some((item) => item.korea)) return timeZone;
-  const started = timed.filter((item) => item.at <= nowMs);
-  const where = started.length > 0 ? started[started.length - 1] : timed[0];
-  return where.korea ? DEFAULT_TIME_ZONE : timeZone;
+export function onLocalGrid<T extends Timed>(row: T, timeZone: string, date: string | null): T & { wall: T } {
+  const gap = row.koreaTime ? koreaGap(timeZone, date) : 0;
+  if (gap === 0) return { ...row, wall: row };
+  let start = minutesOf(row.startTime) - gap;
+  let end = row.endTime === null ? null : minutesOf(row.endTime) + (row.endsNextDay ? DAY_MINUTES : 0) - gap;
+  if (start < 0) {
+    if (end !== null) end = Math.max(end - start, 15);
+    start = 0;
+  }
+  return { ...row, startTime: clockOf(start), endTime: end === null ? null : clockOf(end), endsNextDay: end !== null && end >= DAY_MINUTES, wall: row };
+}
+
+/** A minute on the local timetable as the item's own clock (a Korea-time item dragged there). */
+export function fromLocalGrid(minute: number, koreaTime: boolean, timeZone: string, date: string | null): number {
+  return koreaTime ? minute + koreaGap(timeZone, date) : minute;
 }

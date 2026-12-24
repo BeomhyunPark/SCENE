@@ -20,6 +20,7 @@ import "./EventNotifications.css";
 import { RetryButton } from "./RetryButton";
 import { LoadMoreButton } from "./LoadMoreButton";
 import { NotificationSettings } from "./NotificationSettings";
+import { enabledFeatures } from "../api/eventFeatures";
 import { sentenceLines } from "./sentenceLines";
 
 /** 운영자 알림 (#436): this event's list for the signed-in operator, newest first. */
@@ -92,7 +93,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
       }
     >
       <div className="event-notifications">
-        {settingsOpen ? <NotificationSettings eventId={eventId} /> : null}
+        {settingsOpen ? <NotificationSettings eventId={eventId} features={enabledFeatures(event)} /> : null}
         {/* The title and the sidebar already name this event's 알림: only the unread count is new (#495). */}
         {unread > 0 ? (
           <p className="event-notifications__lead">읽지 않은 알림 {unread > 99 ? "99+" : unread}개</p>

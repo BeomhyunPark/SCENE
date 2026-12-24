@@ -27,12 +27,14 @@ import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { ChevronDownIcon, ChevronUpIcon } from "./Icon";
 import { IconButton, IconButtonGroup } from "./IconButton";
+import { AddressButton } from "./ParticipantAddress";
 import { Button } from "./Button";
 import { EditsSwitch } from "./EditsSwitch";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { EventSettingsLink } from "./EventSettingsLink";
 import { OperatorShell } from "./OperatorShell";
+import { CapacitySetting } from "./CapacitySetting";
 import { RegistrationPeriod } from "./RegistrationPeriod";
 import { formatPeriodTime, pastEndDate } from "./registrationPeriod";
 import { eventTimeZone } from "./eventTimeZone";
@@ -122,9 +124,12 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     return () => window.clearTimeout(timer);
   }, [registration, opensAt, closesAt, refetchForm]);
   const canWrite = permissions.data?.effective.includes("FORM_WRITE") ?? false;
+  // 정원 (DEC-158) decides who is in, so it follows the people permissions, not the form's.
+  const canReadPeople = permissions.data?.effective.includes("PARTICIPANT_READ") ?? false;
   const ended = event.lifecycleStatus === "ENDED" || event.lifecycleStatus === "ARCHIVED";
   // The server refuses question and setup edits once the event is ended or archived (#802).
   const canEdit = canWrite && !ended;
+  const canWritePeople = (permissions.data?.effective.includes("PARTICIPANT_WRITE") ?? false) && !ended;
   // DEC-109: past the last day the server takes no applications or edits, though the event still runs.
   // DEC-131: the event's own zone decides its days and shows its times.
   const timeZone = eventTimeZone(event);
@@ -305,16 +310,18 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   }
 
   /** A question bundle (DEC-129): its questions the form lacks, added one by one as custom questions. */
-  async function addBundle(bundle: QuestionBundle) {
-    if (!form.data) return;
-    if (bundleDone(bundle, allFields)) return;
+  async function addBundle(bundle: QuestionBundle): Promise<boolean> {
+    if (!form.data) return false;
+    if (bundleDone(bundle, allFields)) return true;
     setBanner("");
     setFieldError("");
     setPending(true);
     try {
       await applyBundle(eventId, form.data, bundle, remember);
+      return true;
     } catch (caught) {
       await afterFailure(caught);
+      return false;
     } finally {
       setPending(false);
     }
@@ -489,8 +496,10 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   async function addGuardianConsent() {
     if (!form.data) return;
     const fix = guardianFix(form.data.fields);
+    const next = guardianNext;
     setGuardianNext(null);
-    await addBundle(fix);
+    // The operator was opening applications: once the consent is in, the opening goes on (#1440).
+    if ((await addBundle(fix)) && next) next();
   }
 
   async function savePeriod(opensAt: string | null, closesAt: string | null): Promise<boolean> {
@@ -605,13 +614,17 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 신청서 만들기
               </Button>
             ) : null}
-            {applyButton && offersExamples ? (
+            {applyButton && (offersExamples || form.data?.registration === "OPEN") ? (
               <div className="event-home__welcome-actions">
+                {/* Once open, the address is what to do next: send it (#1440). */}
+                {form.data?.registration === "OPEN" ? <AddressButton eventId={eventId} variant="primary" /> : null}
                 {applyButton}
                 {/* Beside 신청 열기, where someone who has not opened applications yet looks first. */}
-                <Button type="button" variant="secondary" size={40} disabled={pending} onClick={() => setExamples("pick")}>
-                  신청서 예시 가져오기
-                </Button>
+                {offersExamples ? (
+                  <Button type="button" variant="secondary" size={40} disabled={pending} onClick={() => setExamples("pick")}>
+                    신청서 예시 가져오기
+                  </Button>
+                ) : null}
               </div>
             ) : (
               applyButton
@@ -633,6 +646,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
               onSave={savePeriod}
             />
           ) : null}
+          {form.data && canReadPeople ? <CapacitySetting eventId={eventId} canWrite={canWritePeople} /> : null}
           {form.data ? (
             <EditsSwitch eventId={eventId} form={form.data} canWrite={canWrite} status={event.lifecycleStatus} pastEnd={pastEnd} onSaved={remember} />
           ) : null}

@@ -15,9 +15,13 @@ import { resetSpaceInvitationStore } from "../mocks/spaceInvitationStore";
 import { resetOperatorStore } from "../mocks/operatorStore";
 import { resetEventFeatures } from "../mocks/handlers/events";
 import { resetFeeStore } from "../mocks/feeStore";
+import { resetQuestionStore } from "../mocks/questionStore";
+import { resetCapacityStore } from "../mocks/capacityStore";
+import { resetExpenseStore } from "../mocks/expenseStore";
 import { resetParticipantStore } from "../mocks/participantStore";
 import { resetPrivacyCleanups } from "../mocks/handlers/privacyCleanup";
 import { resetParticipantFeedStore } from "../mocks/participantFeedStore";
+import { resetEmergencyContactStore } from "../mocks/emergencyContactStore";
 import { resetParticipantRoomStore } from "../mocks/participantRoomStore";
 import { resetParticipantCheckInStore } from "../mocks/participantCheckInStore";
 import { resetRetrospectiveStore } from "../mocks/retrospectiveStore";
@@ -53,12 +57,20 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  // Answers kept on the device by the public form (#1420) must not reach the next test.
+  for (const key of Object.keys(window.localStorage)) {
+    if (key.startsWith("scene.applyDraft.")) window.localStorage.removeItem(key);
+  }
   server.resetHandlers();
   resetOperatorSession();
   resetChosenSpace();
   resetOperatorStore();
   resetEventFeatures();
   resetFeeStore();
+  resetQuestionStore();
+  resetCapacityStore();
+  resetExpenseStore();
+  resetEmergencyContactStore();
   resetTaskStore();
   resetTeamStore();
   resetNameTagTemplateStore();

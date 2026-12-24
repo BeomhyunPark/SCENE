@@ -116,15 +116,26 @@ docker compose exec -T postgres createdb -U scene scene_restore
 ```
 
 ```bash
-age -d -i scene-backup.key scene-YYYYMMDD-HHMMSS.sql.gz.age | gunzip | docker compose exec -T postgres psql -U scene -d scene_restore
+age -d -i scene-backup.key scene-YYYYMMDD-HHMMSS.sql.gz.age | gunzip \
+  | docker compose exec -T postgres psql -U scene -d scene_restore -q -v ON_ERROR_STOP=1 --single-transaction
 ```
+
+- `ON_ERROR_STOP`과 `--single-transaction`: 오류가 하나라도 나면 멈추고 아무것도 남기지 않는다. 그냥 `psql`은 오류를 찍고 끝까지 가서 반쯤 된 DB가 멀쩡해 보인다. 끝에 `exit 0`이 아니면 다시 만든 `scene_restore`에 처음부터 넣는다.
+- 2026-12-24 전 백업에는 GRANT가 들어 있다(그 뒤로는 `--no-privileges`). 없는 계정에 대한 GRANT로 멈추면 그 계정을 먼저 만들고(`CREATE ROLE 이름;`) 다시 넣는다. 보기·고치기 계정은 복구 뒤 다시 만든다.
+- 건수 비교: 두 DB의 모든 표 건수를 뽑아 `diff`한다. 백업 뒤 쌓인 로그·세션·신청만 차이가 나야 한다.
+- 새 기기에 복구할 때는 `docker compose up -d postgres`로 **DB만 먼저** 띄우고 `scene`에 바로 넣은 뒤 나머지를 띄운다. 백엔드가 먼저 뜨면 Flyway가 빈 표를 만들어 복구가 충돌한다.
+- 운영 DB를 바꿀 때는 백엔드를 멈추고(`docker compose stop backend`) 이름만 바꾼다: `ALTER DATABASE scene RENAME TO scene_before_restore;` → `ALTER DATABASE scene_restore RENAME TO scene;`. 옛 DB가 남아 있어 되돌릴 수 있고, 아래 다시 지우기 확인에도 쓴다.
 
 **백업 속 개인정보와 복구 뒤 다시 지우기 (DEC-113):** 행사 OWNER가 참가자 개인정보를 지워도 그 전에 받은 백업에는 남아 있다. 백업은 `BACKUP_KEEP_DAYS`(기본 30일)가 지나면 `prune` 단계가 지우므로, 지운 개인정보는 **최대 30일** 동안 암호화 백업 안에 남는다. 배포 전 로컬 덤프(`pre-deploy-*.sql.gz`)는 암호화되지 않은 채 같은 기간(30일) 뒤 지워진다. 배포 직후와 매일 도는 `backup.sh`가 `local-dumps.sh`로 지우므로 배포가 멈춰도 같다. 암호화는 열린 결정이다(#1032). 복구할 때:
 
 - 가장 최근 백업으로 복구하면 그 백업 전에 한 삭제는 이미 반영돼 있다.
-- 더 오래된 백업을 쓰거나 운영 DB가 살아 있으면, 덮어쓰기 전에 운영 DB에서 삭제 원장을 뽑아 둔다: `SELECT event_id, executed_at FROM event_privacy_cleanups ORDER BY executed_at;` 복구한 DB에서 그중 백업 시각 뒤에 실행된 행사를 서비스 재개 전에 다시 지운다(행사 설정 → 개인정보 삭제, 또는 `POST /api/v1/operator/events/{eventId}/privacy-cleanup`).
+- 운영 DB가 살아 있으면 `deploy/home/restore-check.sh <운영 DB> <복구한 DB>`가 아래 원장을 읽어, 백업 뒤에 지웠는데 복구한 DB에 다시 있는 것만 보여 준다(읽기만 한다). 줄이 하나도 없어야 서비스를 연다. 손으로 볼 때는 덮어쓰기 전에 운영 DB에서 삭제 원장을 뽑아 둔다: `SELECT event_id, executed_at FROM event_privacy_cleanups ORDER BY executed_at;` 복구한 DB에서 그중 백업 시각 뒤에 실행된 행사를 서비스 재개 전에 다시 지운다(행사 설정 → 개인정보 삭제, 또는 `POST /api/v1/operator/events/{eventId}/privacy-cleanup`).
 - 운영 DB를 잃었으면 마지막 백업 뒤(최대 하루)의 삭제 기록도 함께 사라진다. 그 사이 삭제한 행사 OWNER에게 다시 실행을 부탁한다.
 - 계정·참가자 한 명·조직 삭제(#1394, DEC-155)도 같다. 운영 DB에서 `SELECT action, space_id, event_id, detail, occurred_at FROM audit_logs WHERE action IN ('ACCOUNT_DELETED', 'PARTICIPANT_DELETED', 'SPACE_DELETED') ORDER BY occurred_at;`를 뽑아 두고, 복구한 DB에서 백업 시각 뒤의 것을 다시 지운다. 계정은 `POST /api/v1/operator/watch/accounts/{detail.userId}/delete`, 조직은 `…/watch/spaces/{space_id}/delete`(본문에 조직 이름)로 조직 현황 열쇠를 써서 지운다. 참가자는 그 행사 Owner에게 신청자 상세의 참가자 삭제를 다시 부탁한다(`POST /api/v1/operator/events/{event_id}/participants/{detail.participantId}/delete`).
+- 휴지통에 넣은 행사(`EVENT_TRASHED`)와 영구 삭제한 행사(`EVENT_PURGED`)도 원장에 넣는다. 영구 삭제는 그 행사의 `event_privacy_cleanups` 행까지 지우므로, 그 행사의 기록은 감사 기록에만 남는다. 백업 시각 뒤에 휴지통에 넣은 행사는 다시 휴지통에 넣는다. 영구 삭제는 휴지통 30일이 지나면 저절로 다시 된다.
+- 보관 기한이 지나 자동으로 지운 참가자, 휴지통 30일, 로그 보관 기한처럼 **날짜로 지우는 것**은 복구 뒤 한 시간 안에 각 작업이 다시 지운다. 손으로 지운 것만 위처럼 다시 지운다.
+
+**확인한 것 (2026-12-24, 시험 환경, 가짜 참가자 2,700명·답 27,000개):** `backup.sh`와 같은 덤프·압축·암호화 → `scene_restore` 복구 → 표 88개 건수 일치, 백엔드가 복구한 DB로 정상 기동(Flyway 86개 검증). 백업 0.4초, 복구 0.7초. 옛 백업에서 다시 살아난 행사 개인정보 삭제·참가자 삭제·탈퇴·휴지통 행사를 `restore-check.sh`가 모두 찾았고, 앱으로 다시 지우면 목록에서 빠졌다. 잘린 덤프는 `ON_ERROR_STOP`으로 멈추고 표를 하나도 남기지 않았다.
 
 **확인한 것 (2026-11-17, 서버 검증, 임시 키·`scene-test` 폴더):** cron과 같은 짧은 PATH로 `backup.sh` 실행 → R2 업로드 → 내려받아 복호화 → `scene_restore`에 복구 → 운영 DB와 사용자·조직·멤버·Flyway·테이블 수 일치. 확인 뒤 임시 키, 시험 백업, `scene_restore`는 지웠다. **실제 키로 한 백업과 복구 리허설은 아직 하지 않았다.**
 
@@ -150,7 +161,7 @@ age -d -i scene-backup.key scene-YYYYMMDD-HHMMSS.sql.gz.age | gunzip | docker co
 | 공개 신청 POST `/api/v1/public/events/*/forms/*/applications` | 같은 IP 10분 1,000번 초과 → `429 RATE_LIMITED` |
 | 참가자 들어오기 POST `/api/v1/public/events/*/participant-sessions` | 같은 IP 실패 10분 300번 초과 → `429`. 전화번호별 실패 5번마다 → 잠금 5분·30분·24시간·72시간·7일(실패·단계는 14일 동안 조용해야 잊힘, 맞히면 최근 10분 실패만 지움, 운영자 "생년월일로 들어오게 하기"로 풀림, #1021). 세 번째 단계(24시간) 이상·IP 초과는 백엔드 로그 경고(`docker compose logs backend | grep 'over limit\|long stage'`) |
 
-**현장에서 한도 올리기(배포 없이).** 숫자는 `deploy/home/.env`의 `SCENE_PARTICIPANT_*`로 바꾼다(비우면 기본값). 수련회 당일 와이파이에서 여러 사람이 `429`("요청이 너무 많아요", "시도가 너무 많아요")를 보면 `.env`에 예를 들어 `SCENE_PARTICIPANT_IPFAILURELIMIT=1000`, `SCENE_PARTICIPANT_SUBMITIPLIMIT=5000`을 넣고(제출 한도 안의 "이미 신청함" 응답 한도는 `SCENE_PARTICIPANT_ALREADYAPPLIEDIPLIMIT`) `cd ~/scene/deploy/home && docker compose up -d backend`를 실행한다. 백엔드만 다시 뜨고(약 1분) 코드는 바뀌지 않으므로 배포 동결 중에도 된다. 카운터와 잠금은 다시 뜨면서 모두 풀린다. 한 사람의 잠금만 풀려면 운영자가 참가 현황에서 "생년월일로 들어오게 하기"를 한다(DEC-121).
+**현장에서 한도 올리기(배포 없이).** 숫자는 `deploy/home/.env`의 `SCENE_PARTICIPANT_*`로 바꾼다(비우면 기본값). 짧은 주소 `/e/{code}`의 한도는 `SCENE_ENTRY_MISSLIMIT`(#1428)다. 수련회 당일 와이파이에서 여러 사람이 `429`("요청이 너무 많아요", "시도가 너무 많아요")를 보면 `.env`에 예를 들어 `SCENE_PARTICIPANT_IPFAILURELIMIT=1000`, `SCENE_PARTICIPANT_SUBMITIPLIMIT=5000`을 넣고(제출 한도 안의 "이미 신청함" 응답 한도는 `SCENE_PARTICIPANT_ALREADYAPPLIEDIPLIMIT`) `cd ~/scene/deploy/home && docker compose up -d backend`를 실행한다. 백엔드만 다시 뜨고(약 1분) 코드는 바뀌지 않으므로 배포 동결 중에도 된다. 카운터와 잠금은 다시 뜨면서 모두 풀린다. 한 사람의 잠금만 풀려면 운영자가 참가 현황에서 "생년월일로 들어오게 하기"를 한다(DEC-121).
 
 **참가자 화면 갱신 주기(배포 없이).** 참가자 화면은 `GET /api/v1/participant/updates`를 `pollAfterSeconds`(기본 25초, 화면이 ±20%로 불러 20–30초) 안팎마다 부른다(DEC-080, #423, #425). 서버가 느리면 `.env`에 `SCENE_PARTICIPANT_POLLAFTERSECONDS=60`처럼 넣고(10–300, 밖의 값은 가까운 끝으로 맞춘다) `docker compose up -d backend`를 실행한다. 화면은 다음 확인부터 새 주기를 쓴다. 참가자 조회 경로(`/api/v1/participant/**` GET)에는 IP 제한이 없다(서버·nginx·위 Cloudflare 규칙 모두). 200명이 같은 와이파이에서 25초 안팎마다 불러도(초당 8건 안팎) 막히지 않는다. 부하 확인 결과 25초 그대로가 권장이고, 열어 둔 화면 2,000개까지 오류가 없었다([부하 확인](load-check.md), J6).
 
@@ -199,7 +210,7 @@ IP는 nginx가 넘기는 `CF-Connecting-IP`(→ `X-Forwarded-For`, `SERVER_FORWA
 - 끄려면 `ANTHROPIC_API_KEY`를 비우고 `docker compose up -d backend`. 키를 바꿔도 다른 데이터에는 영향이 없다.
 - 로그에는 공지 글이 남지 않는다(행사 id·결과·토큰 수·시간만).
 - 같은 키로 일정표 "AI로 만들기"(DEC-104, DEC-149)도 켜진다. 확인: 일정표 → "AI로 만들기" → "AI로 일정표 짜기" → 줄이 하나씩 나오면 된다. "그대로 옮기기"는 일정표 글을 붙여 넣고 "AI로 표 만들기". 로그는 `grep "schedule draft"`(첫 줄까지 `firstMs`)와 `grep "schedule paste"`, 하루 상한은 같은 설정값을 기능마다 따로 센다.
-- **기능별 모델 (#1182):** 기능 하나만 다른 모델을 쓰려면 `.env`에 `SCENE_AI_MODELS_<기능>=`(모델 ID)을 채우고 `docker compose up -d backend`. 비우면 `SCENE_AI_MODEL`을 따른다. 기능 이름: `NOTICEPOLISH`(공지 다듬기), `TASKSUGGEST`(업무 추천), `TASKCHECKLIST`(체크리스트 추천), `RETRODRAFT`(회고 초안), `NEXTSTEPS`(지금 할 일), `SHEETCHAT`(시트 AI 채팅), `GROUPAUTO`(조 자동 편성), `SCHEDULEPASTE`(일정표 그대로 옮기기), `SCHEDULEDRAFT`(일정표 새로 짜기), `NAMETAGREFERENCE`(명찰 참고 사진), `NAMETAGSUGGEST`(명찰 추천). 예: `SCENE_AI_MODELS_NOTICEPOLISH=claude-haiku-5-5`. 바꾼 뒤에는 그 기능을 몇 번 써 보고 결과가 괜찮은지 본다. 크레딧은 모델 값에 맞춰 덜 깎인다(Opus 5.5 대비 Sonnet 5.5 절반, Haiku 5.5 1/40).
+- **기능별 모델 (#1182):** 기능 하나만 다른 모델을 쓰려면 `.env`에 `SCENE_AI_MODELS_<기능>=`(모델 ID)을 채우고 `docker compose up -d backend`. 비우면 `SCENE_AI_MODEL`을 따른다. 기능 이름: `NOTICEPOLISH`(공지 다듬기), `TASKSUGGEST`(업무 추천), `TASKCHECKLIST`(체크리스트 추천), `RETRODRAFT`(회고 초안), `NEXTSTEPS`(지금 할 일), `SHEETCHAT`(시트 AI 채팅), `GROUPAUTO`(조 자동 편성), `SCHEDULEPASTE`(일정표 그대로 옮기기), `SCHEDULEDRAFT`(일정표 새로 짜기), `NAMETAGREFERENCE`(명찰 참고 사진), `NAMETAGSUGGEST`(명찰 추천), `RECEIPTREAD`(영수증 읽기). 예: `SCENE_AI_MODELS_NOTICEPOLISH=claude-haiku-5-5`. 바꾼 뒤에는 그 기능을 몇 번 써 보고 결과가 괜찮은지 본다. 크레딧은 모델 값에 맞춰 덜 깎인다(Opus 5.5 대비 Sonnet 5.5 절반, Haiku 5.5 1/40).
 - **시간 제한 (#1182):** AI 한 번은 최대 85초, 재시도 없음. nginx는 AI 경로에서 95초를 기다려 Cloudflare(100초)보다 먼저 답한다. 실제로 걸린 시간은 로그 끝의 `ms=`다: `docker compose logs backend | grep "model=.*ms="`.
 - 같은 키로 조 편성판의 "자동 편성"(DEC-103)도 AI를 쓴다. 키가 없으면 자동 편성은 코드 분배로만 동작한다. 확인: `docker compose logs backend | grep "group auto"`의 `method=AI`와 토큰 수.
 

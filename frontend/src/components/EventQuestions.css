@@ -1,0 +1,173 @@
+/*
+ * 질문 (DEC-157). No dedicated Figma frame: 회비's page frame, 공지's text and the SegmentedControl. The list
+ * and the open question sit side by side on a wide screen and stack on a phone.
+ */
+.event-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1120px;
+  padding: 24px 32px 96px;
+  word-break: keep-all;
+}
+
+.event-questions p {
+  margin: 0;
+}
+
+.event-questions__muted {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+.event-questions__blocked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 20px;
+  border-radius: 8px;
+  background: var(--color-bg-brand-subtle);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+}
+
+.event-questions__split {
+  display: grid;
+  grid-template-columns: minmax(260px, 400px) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.event-questions__list,
+.event-questions__faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-questions__row {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.event-questions__row[aria-pressed="true"] {
+  background: var(--color-bg-selected);
+}
+
+.event-questions__text {
+  display: -webkit-box;
+  overflow: hidden;
+  font: var(--scene-body-m-strong);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.event-questions__meta {
+  color: var(--color-text-tertiary);
+  font: var(--scene-body-s);
+}
+
+.event-questions__pane,
+.event-questions__faq {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+}
+
+.event-questions__faq .event-questions__text {
+  display: block;
+}
+
+.event-questions__body {
+  margin: 0;
+  color: var(--color-text-primary);
+}
+
+.event-questions__label {
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+}
+
+.event-questions__textarea,
+.event-questions__input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+}
+
+.event-questions__textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+
+.event-questions__input {
+  min-height: var(--scene-control-height);
+}
+
+.event-questions__textarea:focus-visible,
+.event-questions__input:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.event-questions__faq-question {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 24px;
+}
+
+.event-questions__error {
+  color: var(--color-danger-fg);
+  font: var(--scene-caption-m);
+}
+
+.event-questions__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.event-questions__faqs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 760px;
+}
+
+@media (max-width: 760px) {
+  .event-questions {
+    padding: 16px 16px 96px;
+  }
+
+  .event-questions__split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

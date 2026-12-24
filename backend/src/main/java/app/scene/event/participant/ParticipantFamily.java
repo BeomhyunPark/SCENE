@@ -60,7 +60,8 @@ public class ParticipantFamily {
     List<ParticipantIdentity> people = new ArrayList<>();
     for (ParticipantIdentity person :
         participants.findByKakaoUserId(spaceId, eventId, kakaoUserId)) {
-      if (person.applicationId() != null) {
+      // DEC-158: a waiting person holds no seat, so the family QR does not stand for them.
+      if (person.applicationId() != null && !person.waiting()) {
         people.add(person);
       }
     }

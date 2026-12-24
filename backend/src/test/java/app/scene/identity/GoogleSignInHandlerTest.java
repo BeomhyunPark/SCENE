@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import app.scene.identity.access.AccessLog;
+import app.scene.identity.access.KnownDevices;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -30,11 +31,13 @@ class GoogleSignInHandlerTest {
 
   private final GoogleAccountService accounts = mock(GoogleAccountService.class);
   private final AccessLog access = mock(AccessLog.class);
+  private final KnownDevices devices = mock(KnownDevices.class);
   private final GoogleSignInHandler handler =
       new GoogleSignInHandler(
           accounts,
           access,
-          new OperatorIdleLock(java.time.Duration.ZERO, java.time.Clock.systemUTC()));
+          new OperatorIdleLock(java.time.Duration.ZERO, java.time.Clock.systemUTC()),
+          devices);
 
   @AfterEach
   void clear() {
@@ -61,6 +64,7 @@ class GoogleSignInHandlerTest {
     OperatorPrincipal principal = (OperatorPrincipal) stored.getAuthentication().getPrincipal();
     assertThat(principal.userId()).isEqualTo(userId);
     assertThat(principal.email()).isEqualTo("kim@example.com");
+    verify(devices).signedIn(userId, "kim@example.com", request, response);
     verify(access).signedIn(userId, request);
   }
 

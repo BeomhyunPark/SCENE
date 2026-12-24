@@ -1,0 +1,120 @@
+.emergency-contacts__note {
+  margin: -8px 0 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+.emergency-contacts__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.emergency-contacts__head,
+.emergency-contacts__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.6fr) 32px;
+  gap: 8px;
+  align-items: center;
+}
+
+.emergency-contacts__head {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.emergency-contacts__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.emergency-contacts__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+}
+
+.emergency-contacts__input::placeholder {
+  color: var(--color-text-disabled);
+}
+
+.emergency-contacts__input:hover {
+  border-color: var(--color-border-field-hover);
+}
+
+.emergency-contacts__input:focus-visible {
+  border-color: var(--color-border-selected);
+  outline: 2px solid var(--color-border-selected);
+  outline-offset: -1px;
+}
+
+.emergency-contacts__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.emergency-contacts__remove:hover {
+  background: var(--color-bg-hover-row);
+}
+
+.emergency-contacts__starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.emergency-contacts__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+  .emergency-contacts__head {
+    display: none;
+  }
+
+  .emergency-contacts__list {
+    gap: 0;
+  }
+
+  .emergency-contacts__row {
+    grid-template-columns: minmax(0, 1fr) 32px;
+    padding: 12px 0;
+    border-top: 1px solid var(--color-border-default);
+  }
+
+  .emergency-contacts__row:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .emergency-contacts__row > .emergency-contacts__input:not(:first-child) {
+    grid-column: 1;
+  }
+
+  .emergency-contacts__remove {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}

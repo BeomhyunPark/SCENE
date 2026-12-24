@@ -1,5 +1,8 @@
+import { featuresOf } from "./handlers/events";
+import { seatOf } from "./capacityStore";
 import { parseWordKeys } from "../api/eventWords";
 import { checkInLogsOf, departureLogCount } from "./checkInStore";
+import { homeEmergencyContacts } from "./emergencyContactStore";
 import { feeCardOn, feeVersionOf } from "./feeStore";
 import { completionNoticeOf, eventFormId } from "./formStore";
 import { publicationCount } from "./groupStore";
@@ -64,6 +67,8 @@ export function readFeatures(eventId: string) {
     wrapup: true,
     // 회비 (DEC-132): only while on with an amount, like the server.
     ...(feeCardOn(eventId) ? { fees: true } : {}),
+    // 질문 (DEC-157): only while the feature is on, like the server.
+    ...(featuresOf(eventId).includes("questions") ? { questions: true } : {}),
     // DEC-118 §15: the key appears only once a ride publication exists (`updates.rides` > 0).
     ...(rowOf(eventId).rides > 0 ? { rides: true } : {}),
   };
@@ -112,12 +117,26 @@ export function readHome(eventId: string, participant: { participantId: string; 
     },
     participant: {
       name: participant.name,
-      applicationStatus: currentApplicationRevision(participant.participantId) === null ? "NONE" : "SUBMITTED",
+      applicationStatus:
+        currentApplicationRevision(participant.participantId) === null
+          ? "NONE"
+          : seatOf(eventId, participant.participantId)
+            ? "WAITING"
+            : "SUBMITTED",
     },
     completionNotice: completionNotice(eventId),
     features: readFeatures(eventId),
     updates,
     family: participantFamily() ?? [{ participantId: participant.participantId, name: participant.name }],
     applyFormId: participantApplyFormId(),
+    seats: seatsOf(eventId, (participantFamily() ?? [participant]).map((person) => person.participantId)),
+    emergencyContacts: homeEmergencyContacts(eventId),
   };
+}
+
+function seatsOf(eventId: string, ids: string[]) {
+  return Object.fromEntries(ids.flatMap((id) => {
+    const seat = seatOf(eventId, id);
+    return seat ? [[id, seat]] : [];
+  }));
 }

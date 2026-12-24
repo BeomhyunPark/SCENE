@@ -2318,7 +2318,8 @@ CSRF가 필요하다.
   "features": { "schedule": true, "notices": true, "groups": true, "rooms": true, "mealOrder": false, "checkin": true, "wrapup": true },
   "updates": { "…": "아래 updates와 같은 객체" },
   "family": [{ "participantId": "…", "name": "김" }],
-  "applyFormId": "…"
+  "applyFormId": "…",
+  "emergencyContacts": [{ "name": "담당자 김은혜 전도사", "phone": "010-2345-6789", "address": null }]
 }
 ```
 
@@ -2328,6 +2329,7 @@ CSRF가 필요하다.
 - `features`: 행사 유형이 `RETREAT`·`CAMP`면 `schedule`·`notices`·`groups`·`rooms`, 그 밖과 유형 없음은 `schedule`·`notices`만 켠다. `mealOrder`는 유형 기본값으로 켜지 않는다: 식사 순서는 1월 범위 밖이라(DEC-086 보류, 2026-11-20) **1월에는 쓰지 않는다. 키는 응답에 남는다**(늘 `false`). 그와 상관없이 그 영역의 갱신 값(아래 `participant_feed_versions`)이 0보다 크면(무엇이든 공개된 적이 있으면) 켠다. 다만 운영자가 [행사 기능](#행사-기능)에서 `groups`·`rooms`·`rides`를 끄면 그 영역은 위 규칙과 상관없이 꺼진다(DEC-120). #1003 전에 있던 행사는 모든 기능이 켜져 있어 응답이 전과 같다.
 - `family`(DEC-130 §5): 이 세션이 함께 보는 사람들, 먼저 신청한 순서(자기 자신 포함). 거의 모두 한 명이다. 카카오로 여러 아이를 신청한 보호자는 아이마다 한 줄이고, 화면은 개인 카드를 아이마다 이름 아래에 보인다. [가족](#가족-participantid).
 - `applyFormId`: 행사 신청서가 지금 신청을 받으면 그 id, 아니면 `null`("한 명 더 신청하기", DEC-130 §7).
+- `emergencyContacts`(DEC-160): 운영자가 넣은 [비상 연락](#비상-연락) 줄, 넣은 순서. 없거나 행사가 끝났으면(`ENDED`·`ARCHIVED`, 또는 마지막 날 다음 0시, 행사 시간대) 빈 배열이다.
 - 전화·카카오 회원번호·생년월일·접근 키·가족 밖 다른 참가자 정보는 없다.
 
 ### `GET /api/v1/participant/updates`
@@ -2691,6 +2693,7 @@ data: {}
 | `TASKS_DUE` | 준비 중: 위와 같은 업무 중 마감 지난 것이 없고, 마감일이 오늘~3일 뒤인 것 > 0 | 그 업무 수 | 없음 | `/events/{id}/tasks` |
 | `SET_UP_FORM` | 준비 중: 신청 0명이고 신청서가 없거나 설정 카드로 만들지 않음(신청 집계 `formId: null` 또는 `fromSetup: false`) | `null` | `FORM_WRITE` | `/events/{id}/participants/setup` |
 | `OPEN_REGISTRATION` | 준비 중: 신청 0명, 설정 카드 신청서가 있고 신청 상태가 `CLOSED`(신청서 목록의 `registration`과 같은 계산) | `null` | `FORM_WRITE` | `/events/{id}/participants/setup` |
+| `SHARE_ADDRESS` | 준비 중: 신청 0명, 설정 카드 신청서가 있고 신청 상태가 `OPEN` (#1440). 화면은 이동하지 않고 그 자리에서 주소·QR 창을 연다 | `null` | `FORM_WRITE` | 없음(주소·QR 창) |
 | `ADD_SCHEDULE` | 준비 중: 일정표 항목 0개 | `null` | `SCHEDULE_WRITE` | `/events/{id}/schedule` |
 | `PUBLISH_SCHEDULE` | 준비 중: 일정표에 공개 전 변경 있음 | `pendingChanges.added + changed + removed`(홈 "공개 전 변경 n"과 같음) | `SCHEDULE_WRITE` | `/events/{id}/schedule` |
 | `INVITE_OPERATORS` | 준비 중: 행사 운영진(`event_users`)이 1명이고 대기 중(`PENDING`) 초대가 없음(#1187) | `null` | `EVENT_USER_MANAGE`(행사 OWNER) | `/events/{id}/operators`(운영 멤버) |
@@ -4828,6 +4831,58 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 9. 신청을 취소하면 배정 행이 빠지고, 표·CSV는 공개본 기준이며 공개 전 CSV에는 `차량` 열이 없다.
 10. 항공편 구간(DEC-134): 갈 때·올 때 항공편을 만들고(정원 500, 차량은 도착 값 `400`), 구간마다 한 사람을 배정하며, 기본 구간 판은 그대로고, 공개 수는 구간 합이며, 참가자 `myRides`에 차량·항공편이 구간 순서로 나온다.
 
+## 질문
+
+> 컨트롤러 `event/question/QuestionController`·`ParticipantQuestionController`, 서비스 `QuestionService`·`ParticipantQuestionService`, 스키마 `V88__participant_questions.sql`. 정책은 [DEC-157](../../docs/product/PRODUCT_DECISIONS.md)이다. 운영자 화면 `/events/{eventId}/questions`, 참가자는 공지 탭 안 `/participate/{eventId}/notices/questions`.
+
+행사 기능 `questions`(질문)다. 기존 행사와 새 행사 모두 꺼진 채이고 OWNER가 [행사 기능](#행사-기능)에서 켠다. 운영자 경로는 기능이 꺼져 있어도 막지 않는다(DEC-120 §3). 참가자 경로는 꺼져 있으면 `404 RESOURCE_NOT_FOUND`이고, 참가자 홈 `features.questions`는 켜져 있을 때만 `true`로 있다.
+
+| 동작 | 권한 |
+|---|---|
+| 질문·자주 묻는 질문 조회, 답하기, 자주 묻는 질문 쓰기·고치기·내리기 | 유효한 `PARTICIPANT_READ` |
+
+판정 순서는 행사 없음·멤버 아님 → 권한(`403 FORBIDDEN`) → 형식(`400 VALIDATION_FAILED`) → 행사 상태(쓰기는 `ARCHIVED`에서 `409 EVENT_ARCHIVED`) → 대상(`404`)이다. 새 ErrorCode는 없다. audit detail은 id뿐이고 글은 남기지 않는다.
+
+### `GET /api/v1/operator/events/{eventId}/questions`
+
+`200 { "questions": [ { "questionId", "participantId", "name", "cohort", "body", "answer", "askedAt", "answeredAt", "answeredByName", "faqId" } ], "faqs": [ { "faqId", "question", "answer", "updatedAt" } ] }`
+
+- `questions`는 새 것부터. 답이 없으면 `answer`·`answeredAt`·`answeredByName`이 `null`이다. `cohort`는 지금 `SUBMITTED` 신청의 기수 답이다.
+- `faqs`는 만든 순서다.
+
+### `PUT /api/v1/operator/events/{eventId}/questions/{questionId}/answer`
+
+`{ "answer": "수건은 숙소에 있어요.", "faq": { "question": "수건 챙겨야 하나요?" } }` → `200 { "question": {…}, "faq": {…} | null }`
+
+- `answer` 1–1000자(필수), `faq`는 없거나 `null`이거나 `{ question }`(1–200자, 필드 `faq.question`).
+- `faq`가 있으면 그 질문이 만든 자주 묻는 질문을 고치고, 없으면 새로 만든다. `faq`를 빼도 이미 만든 자주 묻는 질문은 그대로다.
+- 첫 답이면 그 참가자에게 알림 `QUESTION_ANSWERED`(대상 `QUESTION`, 질문 id, 휴대폰 알림)를 보낸다. 고칠 때는 보내지 않는다. audit `QUESTION_ANSWERED`, 자주 묻는 질문을 만들거나 고치면 `FAQ_SAVED`.
+
+### `POST /api/v1/operator/events/{eventId}/faqs`, `PUT …/faqs/{faqId}`, `DELETE …/faqs/{faqId}`
+
+`{ "question": "버스는 몇 시예요?", "answer": "8시에 출발해요." }` → `200 { faq }`. 둘 다 필수(질문 1–200자, 답 1–1000자). 같은 값이면 저장하지 않는다. `DELETE`는 `204`이고, 그 자주 묻는 질문을 만든 질문은 답한 채로 남는다(`faqId`가 `null`). audit `FAQ_SAVED`·`FAQ_DELETED`.
+
+### `GET /api/v1/participant/questions`
+
+참가자 세션(가족은 `?participantId=`). `Cache-Control: no-store`. `200 { "mine": [ { "questionId", "body", "answer", "askedAt", "answeredAt" } ], "faqs": [ … ] }`. 다른 참가자의 질문은 없다.
+
+### `POST /api/v1/participant/questions`
+
+CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
+
+- `body` 1–1000자. 답을 기다리는 질문이 이미 20개면 `400`(필드 `body`).
+- 지금 `SUBMITTED` 신청이 없으면 `403 FORBIDDEN`, `ARCHIVED`면 `409 EVENT_ARCHIVED`.
+- `PARTICIPANT_READ`가 있는 운영자에게 알림 `QUESTION_ASKED`(대상 `QUESTIONS`, id 없음, 본문 없음)를 보낸다. 안 읽은 줄에 합쳐져 숫자만 오른다. 알림 설정 주제는 `QUESTION`이다.
+
+### 시험 조건
+
+1. 질문은 쓴 사람과 운영자만 본다. `PARTICIPANT_READ`가 없는 STAFF는 `403`이고 알림도 없다.
+2. 빈 글·1000자 넘음·답 기다리는 질문 20개·`ARCHIVED`는 막는다.
+3. 기능을 끄면 참가자 경로는 `404`, 홈 `features`에 `questions`가 없다.
+4. 첫 답만 참가자에게 알린다. 자주 묻는 질문은 한 번 만들고 다음 답에서 고친다. 다른 참가자는 이름 없이 읽는다.
+5. 자주 묻는 질문을 쓰고 고치고 내린다.
+6. 참가자 삭제는 그 사람의 질문을 지우고 자주 묻는 질문은 남긴다.
+
 ## 회비
 
 > [#1228](https://github.com/BeomhyunPark/SCENE/issues/1228)(상위 #1223). 컨트롤러 `event/fee/FeeController`·`ParticipantFeeController`, 서비스 `FeeService`·`ParticipantFeeService`, 스키마 `V67__event_fees.sql`. 정책은 [DEC-132](../../docs/product/PRODUCT_DECISIONS.md)이다. 운영자 화면 `/events/{eventId}/fees`, 참가자는 홈 "회비" 카드.
@@ -4916,6 +4971,98 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 4. `FINANCE_READ`·`FINANCE_WRITE`가 없으면 `403`이다. STAFF는 `GRANT`로 받고, 행사 역할 없는 공간 ADMIN은 `403`, `FINANCE_READ`를 `REVOKE`한 MANAGER의 변경 기록에는 회비 줄이 없다.
 5. 참가자는 꺼졌거나 금액이 없으면 `OFF`이고 `features.fees`가 없다. 켜고 금액을 정하면 내 금액·입금 안내·상태가 보이고, 확인하면 `updates.fee`가 바뀐다.
 6. CSV의 `회비 확인` 열은 기능이 켜져 있고 `FINANCE_READ`가 있을 때만 있다.
+
+## 지출
+
+> [#1422](https://github.com/BeomhyunPark/SCENE/issues/1422). 컨트롤러 `event/expense/ExpenseController`, 서비스 `ExpenseService`, 스키마 `V90__event_expenses.sql`. 정책은 [DEC-159](../../docs/product/PRODUCT_DECISIONS.md)이다. 운영자 화면 `/events/{eventId}/expenses`. 참가자 경로는 없다.
+
+행사 기능 `expenses`(지출)다. 기존 행사와 새 행사 모두 꺼진 채이고 OWNER가 [행사 기능](#행사-기능)에서 켠다. 권한과 판정 순서는 [회비](#회비)와 같다: 조회는 `FINANCE_READ`, 영수증 올리기·고치기·지우기·예산과 들어온 돈 저장은 `FINANCE_WRITE`. 쓰기는 `ARCHIVED`에서 `409 EVENT_ARCHIVED`다. 행사 하나에 2,000건까지(`400 VALIDATION_FAILED`, `field: items`).
+
+### `GET /api/v1/operator/events/{eventId}/expenses`
+
+`200`
+
+```json
+{
+  "settings": { "budget": 6000000, "incomes": [{ "label": "교회 지원", "amount": 1000000 }], "version": 2 },
+  "items": [
+    {
+      "id": "…", "clientId": "…", "spentOn": "2027-02-26", "store": "하나로마트", "amount": 284300,
+      "category": "식비", "payer": "김하은", "repaid": false, "memo": null,
+      "needsCheck": true, "hasPhoto": true, "version": 1, "createdAt": "2027-02-26T03:10:00Z"
+    }
+  ],
+  "fee": { "paidCount": 86, "received": 5160000 },
+  "categories": ["식비", "간식", "교통", "숙소", "물품", "인쇄", "기타"],
+  "aiAvailable": true
+}
+```
+
+- `items`는 쓴 날 최근 순(아직 날짜 없는 행 먼저), 같은 날은 최근에 올린 것 먼저다. `payer`가 `null`이면 행사 돈으로 낸 것, 이름이 있으면 그 사람이 먼저 내서 돌려줄 돈이다.
+- `needsCheck`는 AI가 확신하지 못했거나 못 읽은 행이다. 사람이 한 번 고치면 `false`다.
+- `fee`는 회비에서 입금 확인된 사람 수와 금액이다(회비 기능을 꺼도 값은 온다. 화면과 정산표는 회비가 켜졌을 때만 쓴다).
+
+### `POST /api/v1/operator/events/{eventId}/expenses`
+
+```json
+{ "clientId": "…", "image": { "mediaType": "image/jpeg", "data": "<base64>" } }
+```
+
+또는 사진 없이 `spentOn`·`store`·`amount`·`category`·`payer`·`memo`를 직접 보낸다. `clientId`는 기기가 만든 UUID이고, 같은 `clientId`가 다시 오면 새로 만들지 않고 그 행을 `200`으로 돌려준다(약한 연결에서 다시 보내기). 사진은 jpeg·png·webp, 3MB까지이고(화면은 긴 변 1,568px JPEG로 줄여 보낸다) 서버에 저장한다. 저장한 뒤 AI(`RECEIPT_READ`, 행사 하루 제한을 따른다)가 날짜·가게·합계·분류를 읽어 채운다. AI가 없거나 제한을 넘었거나 실패해도 행은 남고 오늘 날짜에 `needsCheck: true`다. nginx는 이 경로만 본문 5MB, 응답 95초까지 기다린다.
+
+### `PATCH /api/v1/operator/events/{eventId}/expenses/{expenseId}`
+
+보낸 칸만 바꾼다: `spentOn`, `store`(60자), `amount`(0–1,000,000,000), `category`(20자), `payer`(30자, `null`은 행사 돈), `repaid`(`payer`가 있을 때만), `memo`(100자). `expectedVersion` 필수, 어긋나면 `409 CONCURRENT_MODIFICATION`(`version`). 고치면 `needsCheck`가 풀린다.
+
+### `DELETE /api/v1/operator/events/{eventId}/expenses/{expenseId}`
+
+`204`. 사진도 함께 지운다.
+
+### `PUT /api/v1/operator/events/{eventId}/expenses/settings`
+
+`{ "budget": 6000000, "incomes": [{ "label": "교회 지원", "amount": 1000000 }], "expectedVersion": 1 }`. 들어온 돈은 10줄까지. `200`은 `settings`.
+
+### 사진과 파일
+
+- `GET …/expenses/{expenseId}/photo`: 저장한 사진 그대로(`Cache-Control: private, max-age=86400`). 사진이 없으면 `404`.
+- `GET …/expenses/export`: `정산표.xlsx`. "정산표" 시트(들어온 돈: 회비 기능이 켜졌을 때 회비, 직접 더한 돈 / 나간 돈: 분류별 / 남은 돈 / 돌려줄 돈: 사람별)와 "지출" 시트(한 건 한 줄).
+- `GET …/expenses/photos`: `영수증.zip`. 이름은 `2027-02-26_284300원_하나로마트.jpg`.
+
+사진(`event_expense_photos`)은 참가자 개인정보 자동 삭제(DEC-153) 때 함께 지운다. 금액·가게 표는 남는다. 행사를 영구 삭제하면 모두 지운다.
+
+## 비상 연락
+
+> 컨트롤러 `event/emergency/EmergencyContactController`, 서비스 `EmergencyContactService`, 스키마 `V91__event_emergency_contacts.sql`. 정책은 [DEC-160](../../docs/product/PRODUCT_DECISIONS.md)이다. 운영자 화면은 행사 설정의 "비상 연락", 참가자는 홈 맨 아래 "비상 연락" 카드.
+
+운영자가 담당자, 숙소, 가까운 병원, 현지 긴급 번호처럼 급할 때 걸 곳을 한 줄씩 넣는다. 서버는 아무것도 찾거나 채우지 않는다. 기능 켜기가 없다: 줄이 하나라도 있으면 참가자 홈에 카드가 생긴다.
+
+| 동작 | 권한 |
+|---|---|
+| 조회 | `EVENT_READ` |
+| 저장 | 유효한 `EVENT_UPDATE` |
+
+판정 순서는 행사 없음·멤버 아님 → 권한(`403 FORBIDDEN`) → 형식(`400 VALIDATION_FAILED`) → 행사 상태(`ARCHIVED`면 `409 EVENT_ARCHIVED`)다. `ENDED`는 막지 않는다. 새 ErrorCode는 없다.
+
+### `GET /api/v1/operator/events/{eventId}/emergency-contacts`
+
+`200 { "contacts": [{ "name": "숙소 한화리조트 산정호수", "phone": "031-534-5500", "address": "경기 포천시 영북면 산정호수로 411번길" }] }`. 없으면 `contacts`가 빈 배열이다.
+
+### `PUT /api/v1/operator/events/{eventId}/emergency-contacts`
+
+`{ "contacts": [{ "name": "…", "phone": "…", "address": "…" }] }` → `200 { GET과 같은 객체 }`.
+
+- 모든 줄을 보낸 순서대로 바꾼다. 빈 배열은 모두 지운다.
+- 값은 앞뒤 공백을 지우고 공백 여러 개를 하나로 줄인다. 빠진 키·`null`·빈 글자는 없음이다.
+- 형식(`400`, 필드): 본문이 객체가 아니거나 `contacts`가 배열이 아니거나 21줄 이상이면 `contacts`. `name` 필수 1–60자. `phone`·`address` 중 하나는 있어야 하고 둘 다 없으면 `phone`. `phone`은 30자까지, 숫자로 시작하고(앞에 `+` 하나는 됨) 숫자·공백·`-`·`.`·괄호만. `address` 200자까지.
+- 같은 줄이면 저장하지 않는다. 바뀌면 audit `EMERGENCY_CONTACTS_UPDATED`(`{"count":N}`, 이름·전화·주소 없음)를 남기고 같은 트랜잭션에서 참가자 피드 `home`을 올린다.
+- 참가자 정보 삭제(DEC-113, 보관 기간 자동 삭제 포함)와 행사 영구 삭제 때 함께 지운다. 행사 복사는 옮기지 않는다.
+
+### 시험 조건
+
+1. 저장은 순서대로 바꾸고 다듬으며, audit은 줄 수만 남기고, 같은 줄은 저장하지 않는다.
+2. 이름이 없거나, 전화·주소가 다 없거나, 전화 모양이 아니거나, 너무 길거나 많으면 `400`(필드).
+3. `STAFF`는 조회만 되고 저장은 `403`. `ARCHIVED`는 `409 EVENT_ARCHIVED`.
+4. 참가자 홈 `emergencyContacts`가 줄을 싣고 저장 때 `home`이 오른다. `ENDED`이거나 마지막 날이 지나면 빈 배열이다.
 
 ## 일정표
 
@@ -5711,6 +5858,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 | `NOTICE_UPDATED` | **발행된** 공지의 제목·본문·중요·대상을 고칠 때. detail은 `noticeId`·`version`·`fields`(바뀐 필드 이름, 고정을 같이 바꿨으면 `pinned` 포함)·`notify`·`notifiedCount` |
 | `NOTICE_ARCHIVED`, `NOTICE_UNARCHIVED` | 보관·보관 해제가 실제로 일어날 때. detail은 `noticeId`·`version` |
 | `FEE_SETTINGS_UPDATED` | 회비 설정 값이 바뀔 때. detail은 `fields`·`version`이고 값은 없다([회비](#회비)) |
+| `EMERGENCY_CONTACTS_UPDATED` | 비상 연락 줄이 바뀔 때. detail은 `count`뿐이고 이름·전화·주소는 없다([비상 연락](#비상-연락)) |
 | `FEE_CONFIRMED`, `FEE_UNCONFIRMED`, `FEE_AMOUNT_CHANGED` | 사람별 입금 확인·취소, 사람별 금액 변경. detail은 `participantId`·`version`이고 금액·메모는 없다 |
 
 이름 상수는 `common/audit/AuditActions`에 있다. 업무 진행의 네 이름은 그 클래스 밖에 있고, `TaskProgressService`가 문자열로 넣는다. `OWNER_TRANSFER_ACCEPTED`도 그 클래스 밖에 있고, `OwnerTransferService`가 문자열로 넣는다. detail은 `transferId`, `toUserId`, `recipientPriorRole`, `deletedOverrides`다. actor는 받는 사람이다.

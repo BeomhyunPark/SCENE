@@ -64,7 +64,7 @@
     WHERE space_id = #{spaceId}
       AND event_id = #{eventId}
       AND form_id = #{formId}
-      AND status IN ('SUBMITTED', 'WITHDRAWN')
+      AND status IN ('SUBMITTED', 'WITHDRAWN', 'WAITING')
   </select>
 
   <!--

@@ -12,6 +12,7 @@ import { useCurrentSpace } from "../api/useCurrentSpace";
 import { AccountDeleteDialog } from "./AccountDeleteDialog";
 import { EditableName } from "./EditableName";
 import { OperatorPushMenuItem } from "./OperatorPushMenuItem";
+import { SignOutOthersMenuItem } from "./SignOutOthersMenuItem";
 import { clearInvitationToken } from "../invitationToken";
 import caretVertical from "../assets/event-nav/caret-vertical.svg";
 import { setOperatorTheme, useOperatorTheme } from "../operatorTheme";
@@ -21,7 +22,7 @@ import "./OperatorAccountMenu.css";
 /**
  * The block under the operator menu (#606): the organization and the signed-in account. Pressing it
  * opens a small menu (SCENE DS Menu 37:47, like RowMenu) with the account, the operator's
- * organizations to switch between, 다른 계정으로 로그인 and 로그아웃. `spaceName` is the
+ * organizations to switch between, 다른 계정으로 로그인, 로그아웃 and 다른 기기 모두 로그아웃. `spaceName` is the
  * organization the page shows (inside an event, the event's own organization). `onNavigate` closes
  * the phone drawer after a switch.
  */
@@ -232,6 +233,7 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
           >
             로그아웃
           </button>
+          <SignOutOthersMenuItem />
           <button
             type="button"
             role="menuitem"

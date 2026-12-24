@@ -31,6 +31,8 @@ export const queryKeys = {
   retrospective: (eventId: string) => ["events", eventId, "retrospective"] as const,
   /** 개인정보 삭제 state of an ended event (DEC-113). */
   privacyCleanup: (eventId: string) => ["events", eventId, "privacy-cleanup"] as const,
+  /** 비상 연락 lines (DEC-160). */
+  emergencyContacts: (eventId: string) => ["events", eventId, "emergency-contacts"] as const,
   survey: (eventId: string) => ["events", eventId, "survey"] as const,
   surveyResults: (eventId: string) => ["events", eventId, "survey", "results"] as const,
   /** Every task list and detail of an event, e.g. after an operator removal clears assignees. */
@@ -67,6 +69,10 @@ export const queryKeys = {
     lane ? (["events", eventId, "ride-board", lane.leg, lane.kind] as const) : (["events", eventId, "ride-board"] as const),
   /** 회비 (DEC-132): settings and the 입금 확인 list. */
   feeBoard: (eventId: string) => ["events", eventId, "fees"] as const,
+  questionBoard: (eventId: string) => ["events", eventId, "questions"] as const,
+  /** 정원과 대기 (DEC-158). */
+  capacity: (eventId: string) => ["events", eventId, "capacity"] as const,
+  expenseBoard: (eventId: string) => ["events", eventId, "expenses"] as const,
   /** 행사 참가자 설정 (DEC-083 §2): 조원 명단 스위치와 숙소 공개 범위. */
   participantSettings: (eventId: string) => ["events", eventId, "participant-settings"] as const,
   /** Schedule working copy (C4). The editor reads the same entry for days, slots and the item. */
@@ -132,6 +138,7 @@ export const queryKeys = {
   participantRides: (eventId: string) => ["participant", "rides", eventId] as const,
   /** 회비 card (DEC-132): reloaded when `updates.fee` changes. */
   participantFee: (eventId: string) => ["participant", "fee", eventId] as const,
+  participantQuestions: (eventId: string) => ["participant", "questions", eventId] as const,
   participantApplication: (eventId: string) => ["participant", "application", eventId] as const,
   participantNotifications: (eventId: string) => ["participant", "notifications", eventId] as const,
   /** D7: whether the server sends web push, and its key. Under `participantAll`, so it leaves with the session. */

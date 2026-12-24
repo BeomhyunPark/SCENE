@@ -45,7 +45,12 @@ import { EventScreen } from "./EventScreen";
 import { eventContext, formatPublishedAt, readAtLabel } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import { pickJosa } from "./josa";
-import { participantLabel } from "./participantLabel";
+import { participantLabelIn } from "./participantLabel";
+import { useEventOwner } from "./useEventOwner";
+import { EventStartButton } from "./EventStartButton";
+import { predictActivationBlock } from "./eventStart";
+import { localDate } from "./participant/scheduleNow";
+import { eventTimeZone } from "./eventTimeZone";
 import {
   isEventBlocked,
   useCheckInQueue,
@@ -181,6 +186,10 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const status: LifecycleStatus = summary.data?.eventStatus ?? event.lifecycleStatus;
   const mayWrite = permissions.data?.effective.includes("CHECKIN_WRITE") ?? false;
   const blocked = blockedReason(status, summary.data ?? null, mayWrite, permissions.isPending);
+  // 준비 중 on an event day, the Owner starts from here instead of going back to the home (#1440).
+  const owner = useEventOwner(eventId);
+  const [today] = useState(() => localDate(Date.now(), eventTimeZone(event)));
+  const startHere = status === "DRAFT" && owner.isOwner && predictActivationBlock(event, today) === null;
   const scanOpen = scanning && !blocked && mayWrite;
 
   // Fetch the QR decoder while online, so "QR 스캔" still opens after the connection drops (#671).
@@ -226,7 +235,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       if (isEventBlocked(delivery.error)) setScanning(false);
       return;
     }
-    setNotice(deliveryNotice(action, delivery));
+    setNotice(deliveryNotice(action, delivery, event.words?.cohort));
   }
 
   const queue = useCheckInQueue(eventId, {
@@ -253,7 +262,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       setPicking(item);
       return;
     }
-    const name = participantLabel(item);
+    const name = participantLabelIn(item, event.words?.cohort);
     const action: CheckInAction =
       mode === "departure"
         ? { kind: "depart", mode: "MANUAL", participantId: item.participantId, name, pickedUpBy: pickedUpBy || undefined }
@@ -263,7 +272,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   }
 
   function cancel(item: RosterItem, reason: string) {
-    const name = participantLabel(item);
+    const name = participantLabelIn(item, event.words?.cohort);
     const departureId = item.departure?.departureId;
     const action: CheckInAction =
       mode === "departure" && departureId
@@ -316,7 +325,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       return;
     }
     const participantIds = people.map((item) => item.participantId);
-    const names = people.map(participantLabel);
+    const names = people.map((person) => participantLabelIn(person, event.words?.cohort));
     const action: CheckInAction =
       mode === "departure"
         ? { kind: "depart-batch", mode: "MANUAL", participantIds, names, pickedUpBy: pickedUpBy || undefined }
@@ -427,9 +436,12 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         </header>
 
         {blocked ? (
-          <p className="event-field__blocked" id="field-blocked" role="note">
-            {sentenceLines(blocked)}
-          </p>
+          <div className={startHere ? "event-field__blocked event-field__blocked--start" : "event-field__blocked"}>
+            <p id="field-blocked" role="note">
+              {sentenceLines(blocked)}
+            </p>
+            {startHere ? <EventStartButton event={event} size={32} errorClassName="event-field__start-error" /> : null}
+          </div>
         ) : null}
 
         <div className="event-field__view-bar">
@@ -691,6 +703,7 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       {cancelling?.checkIn ? (
         <CancelDialog
           item={cancelling}
+          cohortWord={event.words?.cohort}
           departure={mode === "departure" && Boolean(cancelling.departure?.departureId)}
           busy={cancelBusy}
           onClose={() => {
@@ -887,12 +900,14 @@ function PendingList({
 
 function CancelDialog({
   item,
+  cohortWord,
   departure,
   busy,
   onClose,
   onConfirm,
 }: {
   item: RosterItem;
+  cohortWord?: string;
   /** 귀가 취소 (#964) instead of 체크인 취소. */
   departure: boolean;
   busy: boolean;
@@ -902,7 +917,7 @@ function CancelDialog({
   const [reason, setReason] = useState("");
   return (
     <ConfirmDialog
-      title={`${participantLabel(item)} 님의 ${departure ? "귀가를" : "체크인을"} 취소할까요?`}
+      title={`${participantLabelIn(item, cohortWord)} 님의 ${departure ? "귀가를" : "체크인을"} 취소할까요?`}
       onClose={onClose}
       dismiss="돌아가기"
       dismissDisabled={busy}
@@ -991,7 +1006,7 @@ function phaseCopy(phase: PendingRequest["phase"]): string {
   return "응답을 받지 못했어요. 다시 시도해 주세요.";
 }
 
-function deliveryNotice(action: CheckInAction, delivery: Exclude<ActionDelivery, { kind: "refused" }>): Notice {
+function deliveryNotice(action: CheckInAction, delivery: Exclude<ActionDelivery, { kind: "refused" }>, cohortWord?: string): Notice {
   const label = actionLabel(action);
   const object = pickJosa(label, "을/를");
   if (delivery.kind === "offline") {
@@ -1009,11 +1024,11 @@ function deliveryNotice(action: CheckInAction, delivery: Exclude<ActionDelivery,
       ? { tone: "info", text: `${action.name} 님의 귀가는 이미 취소했어요.` }
       : { tone: "success", text: `${action.name} 님의 귀가를 취소했어요.` };
   }
-  if (action.kind === "depart") return departureNotice(delivery.value as DepartureResult);
+  if (action.kind === "depart") return departureNotice(delivery.value as DepartureResult, cohortWord);
   if (action.kind === "check-in-batch" || action.kind === "depart-batch") {
     return batchNotice(delivery.value as BatchCheckInResult | BatchDepartureResult, action.kind === "depart-batch");
   }
-  return checkInNotice(delivery.value as CheckInResult);
+  return checkInNotice(delivery.value as CheckInResult, cohortWord);
 }
 
 /** 여러 명 (DEC-135): the counts only, "도착 3 · 이미 1 · 신청 취소 1". */
@@ -1045,8 +1060,8 @@ function reconnectNotice(settled: Settled[]): Notice {
   return { tone: left + refused > 0 ? "error" : "success", text: `${parts.join(", ")}. 현황을 새로 불러왔어요.` };
 }
 
-function checkInNotice(result: CheckInResult): Notice {
-  const name = participantLabel(result.participant);
+function checkInNotice(result: CheckInResult, cohortWord?: string): Notice {
+  const name = participantLabelIn(result.participant, cohortWord);
   if (result.result === "ALREADY_CHECKED_IN") {
     const by = result.checkIn.checkedInByDisplayName ? ` · ${result.checkIn.checkedInByDisplayName}` : "";
     return {
@@ -1058,8 +1073,8 @@ function checkInNotice(result: CheckInResult): Notice {
   return { tone: "success", text: `${name} 님을 체크인했어요.${roomNoticeSuffix(result.room, result.lodging)}` };
 }
 
-function departureNotice(result: DepartureResult): Notice {
-  const name = participantLabel(result.participant);
+function departureNotice(result: DepartureResult, cohortWord?: string): Notice {
+  const name = participantLabelIn(result.participant, cohortWord);
   if (result.result === "ALREADY_DEPARTED") {
     return { tone: "info", text: `${name} 님은 이미 귀가했어요 (${formatPublishedAt(result.departure.departedAt, new Date())}).` };
   }

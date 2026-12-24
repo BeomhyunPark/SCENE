@@ -28,8 +28,8 @@ import { eventContext, formatPublishedAt } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import { categoryLabel, commonFailure, countsLine, itemTime, publishedText, useScheduleBoard, useSchedulePasteAvailable, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import { initialDay, scheduleNowNext } from "./participant/scheduleNow";
-import { KoreaTimeTag, OtherClock } from "./KoreaTime";
-import { koreaDays, lineZone, otherClock } from "./koreaClock";
+import { GridClock, KoreaTimeTag, OtherClock } from "./KoreaTime";
+import { fromLocalGrid, koreaDays, onLocalGrid, otherClock } from "./koreaClock";
 import { LocalTimeTag } from "./LocalTimeTag";
 import { draftAfterPublish, withDraftOutcome, readBeforePublish, type ScheduleNoticeDraftState } from "./scheduleNoticeDraft";
 import { Timetable, type PickedSpot, type TimetableColumn } from "./Timetable";
@@ -538,6 +538,8 @@ function ItemList({ items, board, eventHref, editable, label }: { items: Schedul
   );
 }
 
+type GridItem = ScheduleItem & { wall: ScheduleItem };
+
 function BoardTimetable({
   board,
   items,
@@ -582,14 +584,16 @@ function BoardTimetable({
   }
   // The current-time line follows the whole board, whatever the view hides.
   const inPeriod = board.items.filter((item) => !item.outOfPeriod);
-  const columns: TimetableColumn<ScheduleItem>[] = days.map((entry) => {
-    const rows = items.filter((item) => item.day === entry.day);
+  // Korea-time items (#1411) sit at their local hour, so the hours, the order and the line agree.
+  const grid = (item: ScheduleItem) => onLocalGrid(item, board.timeZone, item.date);
+  const columns: TimetableColumn<GridItem>[] = days.map((entry) => {
+    const rows = items.filter((item) => item.day === entry.day).map(grid);
     const count = rows.filter((item) => countedIn(audience, item)).length;
     return {
       key: String(entry.day),
       label: entry.dayLabel,
       rows,
-      nowMinute: nowLineMinute(entry.date, inPeriod.filter((item) => item.day === entry.day), now, lineZone(inPeriod.filter((item) => item.day === entry.day), now, board.timeZone)),
+      nowMinute: nowLineMinute(entry.date, inPeriod.filter((item) => item.day === entry.day).map(grid), now, board.timeZone),
       header: (
         <>
           <span>
@@ -601,26 +605,38 @@ function BoardTimetable({
     };
   });
   // Finished items go quiet only while the event is on (some day has the current-time line).
-  const live = board.days.some((entry) => {
-    const rows = inPeriod.filter((item) => item.day === entry.day);
-    return nowLineMinute(entry.date, rows, now, lineZone(rows, now, board.timeZone)) !== null;
-  });
+  const live = board.days.some((entry) => nowLineMinute(entry.date, inPeriod.filter((item) => item.day === entry.day).map(grid), now, board.timeZone) !== null);
   return (
     <Timetable
       columns={columns}
       scrollKey={scrollKey}
       onPick={onPick ? (column, start, end, spot) => onPick(Number(column.key), start, end, spot) : undefined}
-      onMove={onMove ? (item, to) => onMove(item, Number(to.column.key), to.start, to.end) : undefined}
+      onMove={
+        onMove
+          ? (row, to) => {
+              const date = days.find((entry) => String(entry.day) === to.column.key)?.date ?? null;
+              let start = fromLocalGrid(to.start, row.koreaTime, board.timeZone, date);
+              let end = to.end === null ? null : fromLocalGrid(to.end, row.koreaTime, board.timeZone, date);
+              // A Korea clock past midnight would be the next day: the block stops at the day's end.
+              const over = start - (DAY_MINUTES - 15);
+              if (over > 0) {
+                start -= over;
+                if (end !== null) end -= over;
+              }
+              onMove(row.wall, Number(to.column.key), start, end);
+            }
+          : undefined
+      }
       block={(placed, column) => {
-        const item = placed.row;
+        const item = placed.row.wall;
         const date = days.find((entry) => String(entry.day) === column.key)?.date ?? "";
         const classes = ["event-schedule__block"];
         if (item.itemId === nowId) classes.push("event-schedule__block--now");
-        else if (live && (placed.row.koreaTime ? Date.parse(placed.row.endsAt ?? placed.row.startsAt ?? "") <= now : isPast(placed, nowOnDay(date, now, board.timeZone)))) classes.push("event-schedule__block--past");
+        else if (live && isPast(placed, nowOnDay(date, now, board.timeZone))) classes.push("event-schedule__block--past");
         if (item.publishState !== "UNCHANGED") classes.push("event-schedule__block--pending");
         if (item.audience === "STAFF") classes.push("event-schedule__block--staff");
         else if (audience === "staff") classes.push("event-schedule__block--quiet");
-        const body = <ItemSummary item={item} board={board} now={item.itemId === nowId} next={item.itemId === nextId} />;
+        const body = <ItemSummary item={item} board={board} grid={placed.row} now={item.itemId === nowId} next={item.itemId === nextId} />;
         // A narrow block may draw only part of the time; the whole line stays in the tooltip.
         const fullText = [[itemTime(item), item.koreaTime ? "한국 시간" : null, otherClock(item, board.timeZone, koreaDays(board.items))].filter(Boolean).join(" "), item.title, item.place, item.description].filter(Boolean).join(" · ");
         // Every operator opens the item; without SCHEDULE_WRITE it is read-only, so STAFF see the 설명 (C8).
@@ -653,18 +669,24 @@ function itemLinkLabel(item: ScheduleItem, editable: boolean): string {
   return `${item.startTime}${item.koreaTime ? " 한국 시간" : ""} ${item.title} ${editable ? "고치기" : "보기"}`;
 }
 
-function ItemSummary({ item, board, now = false, next = false }: { item: ScheduleItem; board: ScheduleBoard; now?: boolean; next?: boolean }) {
+function ItemSummary({ item, board, grid, now = false, next = false }: { item: ScheduleItem; board: ScheduleBoard; grid?: ScheduleItem; now?: boolean; next?: boolean }) {
   const t = useSay();
   const slot = item.slotId ? (board.slots?.find((entry) => entry.slotId === item.slotId) ?? null) : null;
   return (
     <>
       <span className="event-schedule__when timetable__when">
-        <span className="event-schedule__time timetable__clock">
-          {item.startTime}
-          <span className="timetable__time-end">{itemTime(item).slice(item.startTime.length)}</span>
-        </span>
-        <KoreaTimeTag item={item} />
-        <OtherClock text={otherClock(item, board.timeZone, koreaDays(board.items))} />
+        {grid ? (
+          <GridClock item={item} grid={grid} other={otherClock(item, board.timeZone, koreaDays(board.items))} clockClassName="event-schedule__time timetable__clock" />
+        ) : (
+          <>
+            <span className="event-schedule__time timetable__clock">
+              {item.startTime}
+              <span className="timetable__time-end">{itemTime(item).slice(item.startTime.length)}</span>
+            </span>
+            <KoreaTimeTag item={item} />
+            <OtherClock text={otherClock(item, board.timeZone, koreaDays(board.items))} />
+          </>
+        )}
         {now ? <span className="event-schedule__tag event-schedule__tag--now timetable__badge">지금</span> : null}
         {next ? <span className="event-schedule__tag event-schedule__tag--next timetable__badge">다음</span> : null}
         {/* On the time line so a one-hour block still shows who it is for (C8). */}

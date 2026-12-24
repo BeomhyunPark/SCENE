@@ -1,9 +1,12 @@
 package app.scene.event.home;
 
+import app.scene.event.capacity.CapacityViews;
+import app.scene.event.emergency.EmergencyContact;
 import app.scene.event.lifecycle.EventWords;
 import app.scene.event.participant.kakao.ParticipantPeopleService;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -14,6 +17,11 @@ import java.util.UUID;
  * <p>{@code family} is everyone the session covers, oldest first (DEC-130 §5): the signed-in person
  * alone, or with Kakao every person of the account with a {@code SUBMITTED} application. {@code
  * applyFormId} is the event's form while it takes applications now ("한 명 더 신청하기"), else null.
+ * {@code seats} holds the people of {@code family} who wait for a seat, by participant id
+ * (DEC-158): a person missing there holds one.
+ *
+ * <p>{@code emergencyContacts} are the operator's 비상 연락 lines (DEC-160), in order; empty when none
+ * is saved and once the event has ended (ENDED, ARCHIVED or past its last day).
  */
 public record ParticipantHome(
     HomeEvent event,
@@ -22,10 +30,13 @@ public record ParticipantHome(
     ParticipantFeatures features,
     ParticipantUpdates updates,
     List<ParticipantPeopleService.Person> family,
-    UUID applyFormId) {
+    UUID applyFormId,
+    Map<UUID, CapacityViews.ParticipantSeat> seats,
+    List<EmergencyContact> emergencyContacts) {
 
   public static final String SUBMITTED = "SUBMITTED";
   public static final String NONE = "NONE";
+  public static final String WAITING = "WAITING";
 
   public record HomeEvent(
       UUID eventId,
@@ -38,6 +49,6 @@ public record ParticipantHome(
       EventWords words,
       List<LocalDate> dates) {}
 
-  /** {@code applicationStatus} is {@code SUBMITTED} or {@code NONE}. */
+  /** {@code applicationStatus} is {@code SUBMITTED}, {@code WAITING} (DEC-158) or {@code NONE}. */
   public record HomeParticipant(String name, String applicationStatus) {}
 }

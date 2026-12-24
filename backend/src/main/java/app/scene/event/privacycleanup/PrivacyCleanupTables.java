@@ -13,10 +13,10 @@ final class PrivacyCleanupTables {
   /**
    * Every row of the event is deleted, children before parents so no foreign key blocks a delete.
    * These hold a person: name, phone, PIN, answers, memos, check-ins and departures (with who
-   * picked a child up, #1229), group, room and ride placement, fee payments, the pairs kept apart
-   * in groups, and the published rosters that name them, survey responses, per-person logs and
-   * notifications, sessions and push subscriptions, and the roster sheet whose cells operators
-   * typed per person.
+   * picked a child up, #1229), group, room and ride placement, fee payments, receipt photos, the
+   * pairs kept apart in groups, and the published rosters that name them, survey responses,
+   * per-person logs and notifications, sessions and push subscriptions, the roster sheet whose
+   * cells operators typed per person, and the 비상 연락 phone numbers.
    */
   static final List<String> CLEARED =
       List.of(
@@ -43,7 +43,13 @@ final class PrivacyCleanupTables {
           "ride_publications",
           // 회비 (DEC-132): who paid, their own amount and the operator memo.
           "event_fee_payments",
+          // 지출 (DEC-159): a receipt photo may show a cardholder's name or part of a card number.
+          "event_expense_photos",
+          // 비상 연락 (DEC-160): operators' and hosts' phone numbers go with the participants'.
+          "event_emergency_contacts",
           "event_survey_responses",
+          // 질문 (DEC-157): what a participant asked, which may hold health or family details.
+          "participant_questions",
           "participant_push_subscriptions",
           "participant_sessions",
           "participant_access",
@@ -74,6 +80,13 @@ final class PrivacyCleanupTables {
           "event_features",
           // 회비 설정 (DEC-132): amount, 입금 안내 and deadline, never a participant.
           "event_fee_settings",
+          // 자주 묻는 질문 (DEC-157): operator text without a name.
+          "event_faqs",
+          // 정원 (DEC-158): the seats, the method and who drew, never a participant.
+          "event_capacities",
+          // 지출 (DEC-159): the day, shop, amount and who paid first stay for the 정산표.
+          "event_expense_settings",
+          "event_expenses",
           "event_privacy_cleanups",
           // 팀 (#1273): a team's name, never a participant.
           "event_teams",

@@ -54,6 +54,7 @@ function table(published: boolean): ApplicationTable {
     rows: published ? ROWS : ROWS.map((item) => ({ ...item, room: null })),
     slots: null,
     withdrawn: [],
+    waiting: [],
     roomPublishedAt: published ? "2027-01-20T03:00:00Z" : null,
   };
 }

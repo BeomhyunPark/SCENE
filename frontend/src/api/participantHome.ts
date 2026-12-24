@@ -1,5 +1,7 @@
+import { parseSeats, type ParticipantSeat } from "./capacity";
 import { parseWordKeys, type EventWordKeys } from "./eventWords";
 import { apiRequest } from "./client";
+import { parseEmergencyContacts, type EmergencyContact } from "./emergencyContacts";
 import { ApiError } from "./errors";
 
 /**
@@ -7,18 +9,20 @@ import { ApiError } from "./errors";
  * The screen decides tabs and cards from `features` and `updates` only, never from the event type.
  */
 /** `mealOrder` is not read: meal order is out of the January scope (user decision 2026-11-20). */
-export type ParticipantFeatureKey = "schedule" | "notices" | "groups" | "rooms" | "rides" | "checkin" | "wrapup";
+export type ParticipantFeatureKey = "schedule" | "notices" | "groups" | "rooms" | "rides" | "checkin" | "wrapup" | "questions";
 /**
  * `rides` (DEC-118) is present only when vehicles were published: an event that does not use them has no key and no
  * trace on any participant screen (§15).
  */
-export type ParticipantFeatures = Record<Exclude<ParticipantFeatureKey, "rides" | "checkin" | "wrapup">, boolean> & {
+export type ParticipantFeatures = Record<Exclude<ParticipantFeatureKey, "rides" | "checkin" | "wrapup" | "questions">, boolean> & {
   rides?: boolean;
   /** 도착 QR and 설문 follow the operator's 체크인 and 설문·회고 features (#1028). Absent counts as off. */
   checkin?: boolean;
   wrapup?: boolean;
   /** 회비 card (DEC-132): present only while the feature is on and an amount is set. */
   fees?: boolean;
+  /** 질문 (DEC-157): present only while the feature is on. It shows inside the 공지 tab. */
+  questions?: boolean;
 };
 
 export type ParticipantEventStatus = "DRAFT" | "ACTIVE" | "ENDED" | "ARCHIVED";
@@ -63,7 +67,7 @@ export type ParticipantHome = {
     /** 띄엄띄엄 날짜 (#1324): every event date when a day is left out; else null. */
     dates: string[] | null;
   };
-  participant: { name: string; applicationStatus: "SUBMITTED" | "NONE" };
+  participant: { name: string; applicationStatus: "SUBMITTED" | "WAITING" | "NONE" };
   /** The form's completion notice now, plain text, or null. */
   completionNotice: string | null;
   features: ParticipantFeatures;
@@ -75,6 +79,10 @@ export type ParticipantHome = {
   family: FamilyMember[];
   /** The form while it takes applications now ("한 명 더 신청하기"), else null. */
   applyFormId: string | null;
+  /** 정원 (DEC-158): family members still waiting for a seat, by participant id. Empty when all are in. */
+  seats: Record<string, ParticipantSeat>;
+  /** 비상 연락 (DEC-160): the operator's lines while the event runs. Empty when none or from an older server. */
+  emergencyContacts: EmergencyContact[];
 };
 
 export type FamilyMember = { participantId: string; name: string };
@@ -116,7 +124,8 @@ export function parseHome(value: unknown): ParticipantHome {
     },
     participant: {
       name: typeof participant.name === "string" ? participant.name : "",
-      applicationStatus: participant.applicationStatus === "NONE" ? "NONE" : "SUBMITTED",
+      applicationStatus:
+        participant.applicationStatus === "NONE" ? "NONE" : participant.applicationStatus === "WAITING" ? "WAITING" : "SUBMITTED",
     },
     completionNotice: completionText(value),
     features: {
@@ -129,6 +138,7 @@ export function parseHome(value: unknown): ParticipantHome {
       wrapup: features.wrapup !== false,
       ...(features.rides === true ? { rides: true } : {}),
       ...(features.fees === true ? { fees: true } : {}),
+      ...(features.questions === true ? { questions: true } : {}),
     },
     updates: parseUpdates(value.updates),
     family: Array.isArray(value.family)
@@ -139,6 +149,8 @@ export function parseHome(value: unknown): ParticipantHome {
         )
       : [],
     applyFormId: stringOrNull(value.applyFormId),
+    seats: parseSeats(value.seats),
+    emergencyContacts: parseEmergencyContacts(value.emergencyContacts) ?? [],
   };
 }
 
