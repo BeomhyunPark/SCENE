@@ -8,6 +8,7 @@ import app.scene.common.tenant.OperatorAccess;
 import app.scene.common.tenant.OperatorAccessRepository;
 import app.scene.common.tenant.SpaceMembership;
 import app.scene.space.organization.mapper.SpaceProfileMapper;
+import app.scene.space.terms.TermsAgreements;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -44,10 +45,12 @@ public class SpaceProfileService {
 
   private static final String OWNER = "OWNER";
   private static final String AUTHORITY_CONFIRMED = "authorityConfirmed";
+  private static final String TERMS_AGREED = "termsAgreed";
+  private static final String VERSION = "version";
   private static final List<String> FIELDS =
       List.of("name", "region", "contactPhone", "leaderName");
   private static final Set<String> CREATE_KEYS =
-      Set.of("name", "region", "contactPhone", "leaderName", AUTHORITY_CONFIRMED);
+      Set.of("name", "region", "contactPhone", "leaderName", AUTHORITY_CONFIRMED, TERMS_AGREED);
   private static final Set<String> UPDATE_KEYS = Set.copyOf(FIELDS);
 
   private final SpaceProfileMapper spaces;
@@ -57,6 +60,7 @@ public class SpaceProfileService {
   private final JsonMapper json;
   private final Clock clock;
   private final ApplicationEventPublisher published;
+  private final TermsAgreements terms;
 
   public SpaceProfileService(
       SpaceProfileMapper spaces,
@@ -65,7 +69,8 @@ public class SpaceProfileService {
       AuditLogRepository auditLogs,
       JsonMapper json,
       Clock clock,
-      ApplicationEventPublisher published) {
+      ApplicationEventPublisher published,
+      TermsAgreements terms) {
     this.spaces = spaces;
     this.access = access;
     this.memberships = memberships;
@@ -73,6 +78,7 @@ public class SpaceProfileService {
     this.json = json;
     this.clock = clock;
     this.published = published;
+    this.terms = terms;
   }
 
   /**
@@ -93,15 +99,49 @@ public class SpaceProfileService {
     if (confirmed == null || !confirmed.isBoolean() || !confirmed.asBoolean()) {
       throw field(AUTHORITY_CONFIRMED);
     }
+    if (!isTrue(body.get(TERMS_AGREED))) {
+      throw field(TERMS_AGREED);
+    }
     UUID spaceId = UUID.randomUUID();
     spaces.insertSpace(
         spaceId, values.name(), values.region(), values.contactPhone(), values.leaderName());
     spaces.insertOwner(spaceId, actorId);
+    terms.agree(spaceId, actorId);
     Map<String, Object> detail = new LinkedHashMap<>();
     detail.put(AUTHORITY_CONFIRMED, true);
+    detail.put("termsVersion", TermsAgreements.CURRENT);
     audit(spaceId, actorId, AuditActions.SPACE_CREATED, detail);
     published.publishEvent(new SpaceCreated(spaceId, values.name()));
     return new CreatedSpace(spaceId, values.name(), OWNER);
+  }
+
+  /**
+   * An organization made before the terms (or before their current version) agrees now. Only an
+   * active {@code OWNER}; the body names the version the screen showed, so a screen that showed an
+   * older version cannot agree to a newer one. Agreeing twice writes nothing the second time.
+   */
+  @Transactional
+  public void agreeTerms(UUID actorId, UUID spaceId, JsonNode body) {
+    requireOwner(actorId, spaceId);
+    JsonNode version = body == null || !body.isObject() ? null : body.get(VERSION);
+    if (body == null
+        || body.size() != 1
+        || version == null
+        || !version.isString()
+        || !TermsAgreements.CURRENT.equals(version.asString())) {
+      throw field(VERSION);
+    }
+    if (terms.agree(spaceId, actorId)) {
+      audit(
+          spaceId,
+          actorId,
+          AuditActions.TERMS_AGREED,
+          Map.of("termsVersion", TermsAgreements.CURRENT));
+    }
+  }
+
+  private static boolean isTrue(JsonNode node) {
+    return node != null && node.isBoolean() && node.asBoolean();
   }
 
   @Transactional(readOnly = true)

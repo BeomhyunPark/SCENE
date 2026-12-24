@@ -64,7 +64,7 @@ describe("event survey (DEC-116)", () => {
 
     const results = await screen.findByRole("region", { name: /결과/ });
     expect(await within(results).findByText("저녁 찬양")).toBeInTheDocument();
-    expect(within(results).getByRole("button", { name: "CSV" })).toBeInTheDocument();
+    expect(within(results).getByRole("button", { name: "엑셀" })).toBeInTheDocument();
     expect(results.textContent).not.toMatch(/person-|김|010/);
   });
 

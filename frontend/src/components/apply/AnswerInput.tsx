@@ -19,7 +19,10 @@ export function AnswerInput({
   extra,
   notice = null,
   markOptional = false,
+  consentNote = null,
 }: {
+  /** Under a consent, what 제15조 2항 asks besides the purpose (#1395, consentNotes.ts). */
+  consentNote?: string | null;
   /** Participant screens tag the questions that may stay empty (선택) instead of the required ones (필수). */
   markOptional?: boolean;
   field: FormField;
@@ -79,6 +82,7 @@ export function AnswerInput({
           <span>{heading}</span>
         </label>
         {help}
+        {consentNote ? <p className="participant-gate__help participant-gate__consent-note">{consentNote}</p> : null}
         {errorLine}
       </div>
     );

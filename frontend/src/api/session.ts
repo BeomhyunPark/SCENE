@@ -27,6 +27,23 @@ export async function logout(): Promise<void> {
   return apiRequest<void>("/api/v1/operator/auth/logout", { method: "POST" });
 }
 
+/** What deleting one's own account takes with it and what has to happen first (#1394). */
+export type OwnAccountDeletion = {
+  spaces: { spaceId: string; name: string; role: string; deleted: boolean; events: number }[];
+  blocks: { kind: "SPACE_OWNER" | "EVENT_OWNER" | "RECEIVING" | "RUNNING"; spaceName: string | null; eventName: string | null }[];
+};
+
+export function getOwnAccountDeletion(): Promise<OwnAccountDeletion> {
+  return apiRequest<OwnAccountDeletion>("/api/v1/operator/me/deletion");
+}
+
+/** Deletes the signed-in account; the session ends with it. Push on this browser stops first. */
+export async function deleteOwnAccount(): Promise<void> {
+  clearSignedIn();
+  await Promise.race([turnOperatorPushOff().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 2000))]);
+  return apiRequest<void>("/api/v1/operator/me/delete", { method: "POST" });
+}
+
 /** For the landing and /login: true while the session is alive; a dead one also forgets the mark. */
 export function sessionAlive(): Promise<boolean> {
   return getMe().then(
@@ -36,4 +53,9 @@ export function sessionAlive(): Promise<boolean> {
       return false;
     },
   );
+}
+
+/** The screen says someone is using it (#1406); 403 OPERATOR_LOCKED once the hour has passed. */
+export function pingOperatorActivity(): Promise<void> {
+  return apiRequest<void>("/api/v1/operator/activity", { method: "POST" });
 }

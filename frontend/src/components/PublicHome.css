@@ -425,8 +425,10 @@ html {
 
 .public-home__footer-copy {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 20px;
+  column-gap: 20px;
 }
 
 .public-home__footer-link {
@@ -437,6 +439,10 @@ html {
 
 .public-home__footer-link:hover {
   color: var(--color-text-primary);
+}
+
+.public-home__footer-link--strong {
+  font-weight: 600;
 }
 
 .public-home__footer-brand .scene-wordmark {

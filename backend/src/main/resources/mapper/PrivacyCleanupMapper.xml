@@ -28,10 +28,12 @@
   </select>
 
   <select id="latest" resultType="app.scene.event.privacycleanup.PrivacyCleanupRow">
-    SELECT c.executed_at, member_name(u.id, #{eventId}) AS executed_by_display_name,
+    <!-- executed_by is NULL for the automatic run (#1395): no name then. -->
+    SELECT c.executed_at,
+           CASE WHEN c.executed_by IS NULL THEN NULL
+                ELSE member_name(c.executed_by, #{eventId}) END AS executed_by_display_name,
            c.deleted::text AS deleted, c.kept::text AS kept
     FROM event_privacy_cleanups c
-    JOIN users u ON u.id = c.executed_by
     WHERE c.space_id = #{spaceId} AND c.event_id = #{eventId}
     ORDER BY c.executed_at DESC, c.id DESC
     LIMIT 1
@@ -46,5 +48,43 @@
     VALUES (#{id}, #{spaceId}, #{eventId}, #{executedBy}, #{executedAt},
             CAST(#{deleted} AS jsonb), CAST(#{kept} AS jsonb))
   </insert>
+
+  <!-- #1395, DEC-153 -->
+  <select id="retention" resultType="app.scene.event.privacycleanup.PrivacyRetention">
+    SELECT e.privacy_retention_months AS months, e.end_date,
+           e.privacy_delete_not_before AS not_before, e.time_zone
+    FROM events e
+    WHERE e.space_id = #{spaceId} AND e.id = #{eventId}
+  </select>
+
+  <update id="updateRetention">
+    UPDATE events
+    SET privacy_retention_months = #{months}, privacy_delete_not_before = #{notBefore},
+        privacy_warned_at = NULL
+    WHERE space_id = #{spaceId} AND id = #{eventId}
+  </update>
+
+  <!-- The same day as PrivacyRetention.deleteOn: end_date + months (month ends clamp alike),
+       never before privacy_delete_not_before, compared with today in the event's own zone. With
+       warnedBy, only events whose OWNERs were told by then: no delete without a week's notice. -->
+  <select id="due" resultType="app.scene.event.privacycleanup.PrivacyDueEvent">
+    SELECT e.id AS event_id, e.space_id
+    FROM events e
+    WHERE e.deleted_at IS NULL
+      AND e.end_date IS NOT NULL
+      <if test="unwarned">AND e.privacy_warned_at IS NULL</if>
+      <if test="warnedBy != null">AND e.privacy_warned_at &lt;= #{warnedBy}</if>
+      AND greatest((e.end_date + make_interval(months => e.privacy_retention_months))::date,
+                   coalesce(e.privacy_delete_not_before, e.end_date))
+          &lt;= (CAST(#{now} AS timestamptz) AT TIME ZONE e.time_zone)::date + #{aheadDays}
+      AND EXISTS (SELECT 1 FROM participants p
+                  WHERE p.space_id = e.space_id AND p.event_id = e.id)
+    ORDER BY e.end_date, e.id
+  </select>
+
+  <update id="markWarned">
+    UPDATE events SET privacy_warned_at = #{at}
+    WHERE space_id = #{spaceId} AND id = #{eventId}
+  </update>
 
 </mapper>

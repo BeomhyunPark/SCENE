@@ -316,3 +316,8 @@
     grid-template-columns: max-content max-content;
   }
 }
+
+.schedule-paste__hint {
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+}

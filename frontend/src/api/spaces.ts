@@ -7,7 +7,12 @@ export type SpaceListItem = {
   spaceId: string;
   name: string;
   role: SpaceRole;
+  /** Whether the organization agreed to the current 이용약관 (V82). An OWNER is asked when false. */
+  termsAgreed?: boolean;
 };
+
+/** The version of /terms the screen shows; the server takes only this one (TermsAgreements.CURRENT). */
+export const TERMS_VERSION = "2026-12-24";
 
 /** Only an active space OWNER or ADMIN creates events; a MEMBER joins as an operator (DEC-077). */
 export function mayCreateEvents(role: SpaceRole | undefined): boolean {
@@ -39,7 +44,15 @@ export type SpaceProfile = {
 export function createSpace(values: SpaceProfileValues): Promise<SpaceListItem> {
   return apiRequest<SpaceListItem>("/api/v1/operator/spaces", {
     method: "POST",
-    body: { ...values, authorityConfirmed: true },
+    body: { ...values, authorityConfirmed: true, termsAgreed: true },
+  });
+}
+
+/** An organization made before the current terms agrees now. Active OWNER only. */
+export function agreeTerms(spaceId: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/operator/spaces/${spaceId}/terms-agreement`, {
+    method: "POST",
+    body: { version: TERMS_VERSION },
   });
 }
 

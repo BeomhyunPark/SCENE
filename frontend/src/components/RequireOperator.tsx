@@ -8,6 +8,7 @@ import { getMe } from "../api/session";
 import { clearSignedIn, markSignedIn } from "../api/signedInHint";
 import { useApplyOperatorTheme } from "../operatorTheme";
 import { addOperatorManifest } from "../pwa/operatorPwa";
+import { OperatorIdleGate } from "./OperatorIdleGate";
 import { OperatorShell } from "./OperatorShell";
 import { loadingTitle } from "./operatorMenu";
 import "./OperatorStatus.css";
@@ -53,7 +54,11 @@ export function RequireOperator() {
       />
     );
   }
-  return <Outlet />;
+  return (
+    <OperatorIdleGate>
+      <Outlet />
+    </OperatorIdleGate>
+  );
 }
 
 export function OperatorStatus({

@@ -6,7 +6,7 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
-import app.scene.event.application.ApplicationCsv;
+import app.scene.common.sheet.ProtectedSheet;
 import app.scene.event.audience.Audience;
 import app.scene.event.audience.AudienceType;
 import app.scene.event.audience.ParticipantAudience;
@@ -22,6 +22,7 @@ import app.scene.event.notification.NotificationDraft;
 import app.scene.event.notification.Notifications;
 import app.scene.event.participant.ParticipantSessionRepository;
 import app.scene.event.survey.mapper.SurveyMapper;
+import app.scene.identity.access.PersonalDataLog;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -63,6 +64,7 @@ public class SurveyService {
   private final Notifications notifications;
   private final ParticipantFeedVersions feedVersions;
   private final AuditLogRepository auditLogs;
+  private final PersonalDataLog downloads;
   private final JsonMapper json;
   private final Clock clock;
 
@@ -76,6 +78,7 @@ public class SurveyService {
       Notifications notifications,
       ParticipantFeedVersions feedVersions,
       AuditLogRepository auditLogs,
+      PersonalDataLog downloads,
       JsonMapper json,
       Clock clock) {
     this.gate = gate;
@@ -87,6 +90,7 @@ public class SurveyService {
     this.notifications = notifications;
     this.feedVersions = feedVersions;
     this.auditLogs = auditLogs;
+    this.downloads = downloads;
     this.json = json;
     this.clock = clock;
   }
@@ -218,7 +222,8 @@ public class SurveyService {
    * random id order. Each download stores one audit row with the count only.
    */
   @Transactional
-  public ExportFile export(UUID actorId, UUID eventId) {
+  public ExportFile export(UUID actorId, UUID eventId, String purpose, String password) {
+    ProtectedSheet.check(purpose, password);
     EventAccessGate.Opened opened = openForRead(actorId, eventId);
     UUID spaceId = opened.location().spaceId();
     SurveyRow row = surveys.find(spaceId, eventId);
@@ -235,12 +240,19 @@ public class SurveyService {
         eventId,
         actorId,
         AuditActions.EVENT_SURVEY_EXPORTED,
-        "{\"count\":" + responses.size() + "}",
+        "{\"count\":" + responses.size() + ",\"protected\":true}",
         now);
-    return new ExportFile(ApplicationCsv.write(rows), responses.size());
+    downloads.downloaded(
+        actorId,
+        spaceId,
+        eventId,
+        "POST /api/v1/operator/events/{eventId}/survey/export",
+        List.of(),
+        purpose.strip());
+    return new ExportFile(ProtectedSheet.write("설문", rows, List.of(), password), responses.size());
   }
 
-  /** The CSV bytes and how many responses it holds. */
+  /** The protected .xlsx bytes and how many responses it holds (#1406). */
   public record ExportFile(byte[] body, int count) {}
 
   private SurveyView view(UUID spaceId, UUID eventId, String eventStatus) {

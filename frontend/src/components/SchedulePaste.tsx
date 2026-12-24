@@ -341,6 +341,7 @@ function PasteForm({ event, board }: { event: EventDetail; board: ScheduleBoard 
             >
               사진 고르기
             </Button>
+            <span className="schedule-paste__hint">이름, 연락처 등 개인정보는 가리고 올려 주세요.</span>
             {photoNote ? <span className="event-schedule__field-error">{photoNote}</span> : null}
           </div>
           {editing

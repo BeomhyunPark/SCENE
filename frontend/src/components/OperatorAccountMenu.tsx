@@ -9,7 +9,9 @@ import { getSpaceName, setSpaceName } from "../api/ownName";
 import { queryKeys } from "../api/queryKeys";
 import { getMe, logout } from "../api/session";
 import { useCurrentSpace } from "../api/useCurrentSpace";
+import { AccountDeleteDialog } from "./AccountDeleteDialog";
 import { EditableName } from "./EditableName";
+import { OperatorPushMenuItem } from "./OperatorPushMenuItem";
 import { clearInvitationToken } from "../invitationToken";
 import caretVertical from "../assets/event-nav/caret-vertical.svg";
 import { setOperatorTheme, useOperatorTheme } from "../operatorTheme";
@@ -39,6 +41,7 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
     enabled: open && Boolean(spaceId),
   });
   const [failed, setFailed] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const theme = useOperatorTheme();
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -201,6 +204,7 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
               </span>
             </span>
           </button>
+          <OperatorPushMenuItem />
           <div className="operator-account__divider" role="separator" />
           <button
             type="button"
@@ -228,7 +232,28 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
           >
             로그아웃
           </button>
+          <button
+            type="button"
+            role="menuitem"
+            tabIndex={-1}
+            className="operator-account__item operator-account__item--danger scene-press scene-press--row scene-press--inset"
+            onClick={() => {
+              setOpen(false);
+              setDeletingAccount(true);
+            }}
+          >
+            계정 삭제
+          </button>
         </div>
+      ) : null}
+      {deletingAccount ? (
+        <AccountDeleteDialog
+          onClose={() => setDeletingAccount(false)}
+          onDeleted={() => {
+            setDeletingAccount(false);
+            leave(false);
+          }}
+        />
       ) : null}
       <button
         ref={triggerRef}

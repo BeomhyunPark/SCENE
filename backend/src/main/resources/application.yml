@@ -88,6 +88,9 @@ scene:
     enforce-limits: ${SCENE_PLANS_ENFORCELIMITS:false}
   # The app owner's overview of every organization (#1390, DEC-151). It opens only for this account at
   # the address that ends in this key (24+ characters). Either one blank (default): it does not exist.
+  operator:
+    # #1406: the operator screen locks after this long without use; a Google sign-in opens it.
+    idle-lock: ${SCENE_OPERATOR_IDLE_LOCK:1h}
   watch:
     email: ${SCENE_WATCH_EMAIL:}
     key: ${SCENE_WATCH_KEY:}

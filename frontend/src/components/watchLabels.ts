@@ -68,3 +68,24 @@ export function agoLabel(at: string, now: number): string {
   const hours = Math.floor(minutes / 60);
   return hours < 24 ? `${hours}시간 전` : `${Math.floor(hours / 24)}일 전`;
 }
+
+const ACCESS_LABEL: Record<string, string> = {
+  SIGN_IN: "로그인",
+  SIGN_IN_FAILED: "로그인 실패",
+  SIGN_OUT: "로그아웃",
+  APPLICANT_CONTACTS_VIEWED: "연락처 보기",
+  APPLICATIONS_EXPORTED: "명단 내려받기",
+  NAME_TAGS_READ: "명찰 출력",
+  EVENT_SURVEY_EXPORTED: "설문 내려받기",
+};
+
+const FAILURE_LABEL: Record<string, string> = {
+  GOOGLE_ERROR: "Google 오류",
+  EMAIL_UNVERIFIED: "확인 안 된 이메일",
+};
+
+/** One 접속 기록 row as the owner reads it (#1396). */
+export function accessLabel(row: { kind: string; reason: string | null }): string {
+  const label = ACCESS_LABEL[row.kind] ?? row.kind;
+  return row.reason ? `${label} (${FAILURE_LABEL[row.reason] ?? row.reason})` : label;
+}

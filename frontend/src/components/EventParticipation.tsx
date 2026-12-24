@@ -36,12 +36,10 @@ export function EventParticipation() {
 
 function Applicants({
   eventId,
-  eventName,
   eventStatus,
   empty,
 }: {
   eventId: string;
-  eventName: string;
   eventStatus: LifecycleStatus;
   empty: ReactNode;
 }) {
@@ -104,7 +102,7 @@ function Applicants({
         eventId={eventId}
         table={table.data}
         mayWrite={effective.includes("PARTICIPANT_WRITE") && eventStatus !== "ENDED" && eventStatus !== "ARCHIVED"}
-        exportXlsx={effective.includes("DATA_EXPORT") ? { eventName } : undefined}
+        exportXlsx={effective.includes("DATA_EXPORT")}
         onEdit={mayEdit ? (row: TableRow) => setEditing(row.applicationId) : undefined}
         withdrawnPanel={
           <WithdrawnList
@@ -184,7 +182,6 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
             The "참가자를 받는 방법" cards are gone (#656): they all led to the same 신청서 설정. */}
         <Applicants
           eventId={eventId}
-          eventName={event.name}
           eventStatus={event.lifecycleStatus}
           empty={
             <>

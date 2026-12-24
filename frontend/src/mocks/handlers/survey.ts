@@ -1,3 +1,4 @@
+import { downloadLock } from "./applications";
 import { http, HttpResponse } from "msw";
 import { currentOperator } from "./session";
 import { csrfMatches } from "../csrf";
@@ -25,14 +26,18 @@ export const surveyHandlers = [
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     return answer(writeSurveyQuestions(String(params.eventId), operator.userId, await request.json().catch(() => null)));
   }),
-  http.post("/api/v1/operator/events/:eventId/survey/:action", ({ request, params, cookies }) => {
+  http.post("/api/v1/operator/events/:eventId/survey/:action", async ({ request, params, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     const action = String(params.action);
     if (action === "export") {
-      return new HttpResponse("﻿전체 만족도\r\n5\r\n", {
-        headers: { "Content-Type": "text/csv; charset=UTF-8", "Content-Disposition": 'attachment; filename="survey.csv"' },
+      if (!(await downloadLock(request))) return problem(400, "VALIDATION_FAILED");
+      return new HttpResponse("전체 만족도\r\n5\r\n", {
+        headers: {
+          "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Disposition": 'attachment; filename="survey.xlsx"',
+        },
       });
     }
     if (action !== "open" && action !== "close") return problem(404, "RESOURCE_NOT_FOUND");

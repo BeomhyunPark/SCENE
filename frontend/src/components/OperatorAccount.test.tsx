@@ -1,7 +1,9 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it } from "vitest";
+import { server } from "../mocks/server";
 import { createQueryClient } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import type { OperatorSession } from "../api/session";
@@ -75,6 +77,40 @@ describe("operator account menu (#606)", () => {
     expect(within(menu).getByRole("menuitem", { name: "다른 계정으로 로그인" })).toBeInTheDocument();
     expect(within(menu).getByRole("menuitem", { name: "로그아웃" })).toBeInTheDocument();
     expect(within(menu).getByRole("menuitemradio", { name: "드림공동체" })).toHaveFocus();
+  });
+
+  it("deletes the account after naming what goes with it, then leaves for sign-in (#1394)", async () => {
+    let deleted = false;
+    server.use(
+      http.get("/api/v1/operator/me/deletion", () =>
+        HttpResponse.json({ spaces: [{ spaceId: dream.spaceId, name: "드림공동체", role: "OWNER", deleted: true, events: 2 }], blocks: [] }),
+      ),
+      http.post("/api/v1/operator/me/delete", () => {
+        deleted = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderShell(owner);
+    fireEvent.click(trigger());
+    fireEvent.click(within(screen.getByRole("menu", { name: "계정과 조직" })).getByRole("menuitem", { name: "계정 삭제" }));
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByText("드림공동체도 같이 지워져요. 되돌릴 수 없어요.")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "삭제" }));
+    expect(await screen.findByText("/login")).toBeInTheDocument();
+    expect(deleted).toBe(true);
+  });
+
+  it("keeps 삭제 off while the account still owns an organization others are in (#1394)", async () => {
+    server.use(
+      http.get("/api/v1/operator/me/deletion", () =>
+        HttpResponse.json({ spaces: [], blocks: [{ kind: "SPACE_OWNER", spaceName: "드림공동체", eventName: null }] }),
+      ),
+    );
+    renderShell(owner);
+    fireEvent.click(trigger());
+    fireEvent.click(within(screen.getByRole("menu", { name: "계정과 조직" })).getByRole("menuitem", { name: "계정 삭제" }));
+    expect(await screen.findByText("드림공동체 대표를 먼저 넘겨야 해요")).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "삭제" })).toBeDisabled();
   });
 
   it("turns 다크 모드 on and off for this browser and keeps the menu open (#1192)", () => {

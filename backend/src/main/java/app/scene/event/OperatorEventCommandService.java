@@ -447,7 +447,8 @@ public class OperatorEventCommandService {
         profile.zone().getId(),
         profile.checkInDaily(),
         profile.words(),
-        profile.days().apartDates());
+        profile.days().apartDates(),
+        profile.privacyRetentionMonths());
   }
 
   private static EventType eventType(String raw) {

@@ -815,8 +815,8 @@ class OperatorLeaveHttpIT {
 
   private UUID assignee(UUID taskId) {
     return jdbc.query(
-            "SELECT (SELECT min(a.user_id::text) FROM task_assignees a WHERE a.task_id = t.id)::uuid"
-                + " FROM tasks t WHERE t.id = ?",
+            "SELECT (SELECT min(a.user_id::text) FROM task_assignees a WHERE a.task_id ="
+                + " t.id)::uuid FROM tasks t WHERE t.id = ?",
             (rs, row) -> rs.getObject(1, UUID.class),
             taskId)
         .getFirst();
@@ -851,18 +851,20 @@ class OperatorLeaveHttpIT {
     return jdbc.queryForObject("SELECT count(*) FROM spaces WHERE id = ?", Integer.class, spaceId);
   }
 
-  /** Rows with this {@code space_id} in every table but the audit trail. */
+  /** Rows with this {@code space_id} in every table but the ones kept on purpose. */
   private int rowsWithSpace(UUID spaceId) {
     List<String> tables =
         jdbc.queryForList(
             """
             SELECT table_name FROM information_schema.columns
             WHERE table_schema = 'public' AND column_name = 'space_id'
-              AND table_name <> 'audit_logs'
             """,
             String.class);
     int total = 0;
     for (String table : tables) {
+      if (SpaceDeletion.KEPT.contains(table)) {
+        continue;
+      }
       total +=
           jdbc.queryForObject(
               "SELECT count(*) FROM " + table + " WHERE space_id = ?", Integer.class, spaceId);

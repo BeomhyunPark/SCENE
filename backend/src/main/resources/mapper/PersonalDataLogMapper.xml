@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.identity.access.PersonalDataLogMapper">
+
+  <insert id="save">
+    INSERT INTO personal_data_logs
+      (id, actor_user_id, space_id, event_id, action, route, status, subject_ids, subject_count,
+       purpose, ip, user_agent, occurred_at)
+    VALUES
+      (#{id}, #{actorUserId}, #{spaceId}, #{eventId}, #{action}, #{route}, #{status},
+       <foreach collection="subjectIds" item="s" open="ARRAY[" separator="," close="]::uuid[]">#{s}</foreach>
+       <if test="subjectIds.isEmpty()">'{}'::uuid[]</if>,
+       #{subjectCount}, #{purpose}, #{ip}, #{userAgent}, #{at})
+  </insert>
+
+  <delete id="deleteBefore">
+    DELETE FROM personal_data_logs WHERE occurred_at &lt; #{before}
+  </delete>
+
+</mapper>

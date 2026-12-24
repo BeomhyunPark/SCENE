@@ -11,6 +11,8 @@ spotless = "8.12.0"
 google-java-format = "1.36.1"
 # Anthropic Java SDK for notice polish (DEC-099). Pinned to a release at least two weeks old.
 anthropic-java = "3.21.0"
+# Password-protected download files (#1406, 제7조 ⑤). Released 2026-12-10.
+poi = "6.0.1"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -35,6 +37,7 @@ testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgr
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 anthropic-java = { module = "com.anthropic:anthropic-java", version.ref = "anthropic-java" }
+poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
 
 [plugins]

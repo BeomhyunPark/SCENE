@@ -2,6 +2,7 @@ package app.scene;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.scene.space.terms.TermsAgreements;
 import app.scene.support.PostgresTestcontainer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +36,14 @@ class LocalSeedIT {
     assertThat(count("event_user_permissions")).isZero();
     assertThat(flywayVersion()).isEqualTo("1");
     assertThat(seedApplied()).isEqualTo(1);
+    // The seed space agreed to the terms the app asks for now, so no local screen opens with the
+    // agreement dialog. A new TermsAgreements.CURRENT needs the seed row bumped too.
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT version FROM terms_agreements WHERE space_id = ?::uuid",
+                String.class,
+                SPACE))
+        .isEqualTo(TermsAgreements.CURRENT);
   }
 
   private int count(String table) {

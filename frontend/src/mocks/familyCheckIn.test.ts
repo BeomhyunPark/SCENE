@@ -40,10 +40,16 @@ describe("mock family QR (DEC-135)", () => {
     const forged = [
       familyCodeFor(EVENT, first, "mock-kakao-someone-else"),
       familyCodeFor("00000000-0000-4000-8000-000000000999", first, "mock-kakao-01054000001"),
-      `${familyCodeFor(EVENT, first, "mock-kakao-01054000001").slice(0, -2)}AA`,
+      changedTag(familyCodeFor(EVENT, first, "mock-kakao-01054000001")),
     ];
     for (const code of forged) {
       expect(checkInBatch(EVENT, STAFF, `x-${code}`, { mode: "QR", code })).toMatchObject({ status: 404 });
     }
   });
 });
+
+/** The last two characters swapped for two others: "AA" alone matched a tag that already ended so. */
+function changedTag(code: string): string {
+  const tail = code.slice(-2) === "AA" ? "BB" : "AA";
+  return `${code.slice(0, -2)}${tail}`;
+}

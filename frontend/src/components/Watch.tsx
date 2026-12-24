@@ -5,7 +5,9 @@ import { useApplyOperatorTheme } from "../operatorTheme";
 import { ChoiceChips } from "./ChoiceChips";
 import { eventDateRange, formatPublishedAt, lifecycleLabel } from "./eventFormat";
 import { LastActive } from "./LastActive";
+import { WatchAccessLog } from "./WatchAccessLog";
 import { WatchActivity } from "./WatchActivity";
+import { WatchDeletion, WatchSpaceDelete } from "./WatchDeletion";
 import { watchAttention, type Attention } from "./watchAttention";
 import { agoLabel, aiLabel, featureUse } from "./watchLabels";
 import { WATCH_STEPS, eventSteps, matchesWatch, spaceStage, stageLabel } from "./watchSteps";
@@ -17,7 +19,8 @@ const NO_SPACE = "조직 만들기 전";
 
 /**
  * 조직 현황 (#1390, #1392): what to look at now comes first, then every organization, then what is used.
- * Only the app's owner reaches it, by an address no screen links to. Read-only; people's names come masked.
+ * Only the app's owner reaches it, by an address no screen links to. People's names come masked. 삭제 요청 (#1394)
+ * is the one place that changes anything.
  */
 export function Watch({ view, watchKey }: { view: WatchView; watchKey: string }) {
   useApplyOperatorTheme();
@@ -43,6 +46,7 @@ export function Watch({ view, watchKey }: { view: WatchView; watchKey: string })
       </section>
       <Spaces spaces={view.spaces} newcomers={view.newcomers} watchKey={watchKey} />
       <div className="watch__section watch__section--use">
+        <WatchDeletion watchKey={watchKey} />
         <AiUse ai={view.ai} />
         <section aria-labelledby="watch-features">
           <h2 id="watch-features" className="watch__section-title">
@@ -58,6 +62,7 @@ export function Watch({ view, watchKey }: { view: WatchView; watchKey: string })
           </ul>
         </section>
       </div>
+      <WatchAccessLog watchKey={watchKey} />
     </main>
   );
 }
@@ -208,7 +213,12 @@ function SpaceCard({ space, watchKey }: { space: WatchSpace; watchKey: string })
           .filter(Boolean)
           .join(" · ")}
       </p>
-      {open ? <WatchActivity spaceId={space.spaceId} watchKey={watchKey} /> : null}
+      {open ? (
+        <>
+          <WatchActivity spaceId={space.spaceId} watchKey={watchKey} />
+          <WatchSpaceDelete watchKey={watchKey} spaceId={space.spaceId} name={space.name} />
+        </>
+      ) : null}
       {space.events.length > 0 ? (
         <ul className="watch__events">
           {space.events.map((event) => (
