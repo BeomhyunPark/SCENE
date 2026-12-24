@@ -81,9 +81,9 @@ public class PublicFormService {
         fields.add(field.publicView());
       }
     }
-    Optional<EventProfile> profile = events.findProfile(eventId);
+    Optional<EventProfile> stored = events.findProfile(eventId);
     PublicForm.Event event =
-        profile
+        stored
             .map(
                 profile ->
                     new PublicForm.Event(
@@ -93,7 +93,7 @@ public class PublicFormService {
                         profile.place(),
                         profile.days().apartDates()))
             .orElse(new PublicForm.Event(location.name(), null, location.endDate(), null));
-    int retentionMonths = profile.map(EventProfile::privacyRetentionMonths).orElse(12);
+    int retentionMonths = stored.map(EventProfile::privacyRetentionMonths).orElse(12);
     return new PublicForm(form.id(), event, form.startNotice(), fields, retentionMonths);
   }
 }
