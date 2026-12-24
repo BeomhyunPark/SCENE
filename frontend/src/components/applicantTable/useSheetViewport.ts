@@ -9,7 +9,8 @@ export const OVERSCAN = 480;
  * half the overscan), and the measured height of the column header (`headH`).
  */
 export function useSheetViewport(sheet: RefObject<HTMLDivElement | null>, head: RefObject<HTMLTableSectionElement | null>, density: Density, columnCount: number) {
-  const [port, setPort] = useState({ top: 0, height: 0 });
+  // Until the sheet is measured it counts as tall as the window, not as every row: a long list is not drawn whole first.
+  const [port, setPort] = useState(() => ({ top: 0, height: window.innerHeight }));
   const [headH, setHeadH] = useState(36);
 
   useEffect(() => {

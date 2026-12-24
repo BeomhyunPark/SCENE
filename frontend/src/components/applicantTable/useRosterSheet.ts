@@ -85,13 +85,15 @@ export function useRosterSheet({
   }
 
   const server = sheet.data ?? EMPTY_SHEET;
+  // A sheet nobody has written in is the empty one drawn while it loads: the table is not drawn twice.
+  const saved = server.version === 0 ? EMPTY_SHEET.doc : server.doc;
   const doc: SheetDoc = useMemo(() => {
     try {
-      return applyOps(server.doc, pending.flat());
+      return applyOps(saved, pending.flat());
     } catch {
-      return server.doc;
+      return saved;
     }
-  }, [server.doc, pending]);
+  }, [saved, pending]);
 
   const enqueue = useCallback(
     (job: () => Promise<unknown>) => {

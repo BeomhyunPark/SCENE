@@ -1033,14 +1033,14 @@ export function SheetGrid({
   }, []);
   const choose = useCallback((text: string) => handlers.current.choose(text), []);
 
-  // Frozen columns stay put at these offsets from the row numbers.
-  const widthKey = columns.map(width).join();
-  // One array while the widths stay, so a memoized row is not drawn again.
+  // Frozen columns stay put at these offsets from the row numbers; no other column's place is read.
+  const widthKey = columns.slice(0, frozenCols).map(width).join();
+  // One array while the frozen widths stay, so a memoized row is not drawn again.
   const lefts = useMemo(() => {
     const out = [GUTTER];
-    widthKey.split(",").forEach((own, c) => out.push(out[c] + (c < frozenCols ? Number(own) : 0)));
+    if (widthKey) widthKey.split(",").forEach((own, c) => out.push(out[c] + Number(own)));
     return out;
-  }, [widthKey, frozenCols]);
+  }, [widthKey]);
   // Every column's total reads every row, so it is worked out again only when they change.
   const summaries = useMemo(() => new Map(free ? [] : columns.map((column) => [column.id, summarize(summaryRows, column, t)] as const)), [free, columns, summaryRows, t]);
   const frozenStyle = (c: number) => (c < frozenCols ? { left: lefts[c] } : undefined);
@@ -1284,7 +1284,7 @@ export function SheetGrid({
                   filtered={filtered.has(column.id)}
                   width={width(column)}
                   frozen={c < frozenCols}
-                  left={lefts[c]}
+                  left={c < frozenCols ? lefts[c] : undefined}
                   selected={c >= range.left && c <= range.right && range.top === 0 && range.bottom === lastRow}
                   dragging={dragColumn === column.id}
                   onSort={(add) => onSort(column.id, add)}
