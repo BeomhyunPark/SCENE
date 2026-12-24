@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Navigate, Route, createRoutesFromChildren, matchRoutes, useLocation, useParams, useRoutes, type RouteObject } from "react-router";
+import { PullToRefresh } from "./pwa/PullToRefresh";
 import { isApiError } from "./api/errors";
 import { createQueryClient, reloadQuery } from "./api/queryClient";
 import { queryKeys } from "./api/queryKeys";
@@ -218,6 +219,7 @@ export function App() {
       <GlassFilter />
       <MockBanner />
       <AppRoutes routes={routes} />
+      <PullToRefresh />
     </QueryClientProvider>
   );
 }
