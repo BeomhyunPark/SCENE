@@ -26,7 +26,10 @@ class AnthropicScheduleDraftModelTest {
         reference.isEmpty() ? List.of() : List.of("꼭 넣을 것: 특강", "하루 일정: 여유 있게"),
         reference,
         images,
-        "");
+        "",
+        reference.isEmpty() ? List.of() : List.of("강사 섭외"),
+        reference.isEmpty() ? "" : "2026 비전트립",
+        reference.isEmpty() ? "" : "쉬는 시간이 짧았다.");
   }
 
   @Test
@@ -52,7 +55,14 @@ class AnthropicScheduleDraftModelTest {
         .contains("조를 부르는 말: 팀")
         .contains("2일차 2027-02-02")
         .contains("이미 있는 일정: 없음")
-        .doesNotContain("대상:", "날마다 모였다", "<answers>", "<reference>", "참고 사진");
+        .doesNotContain(
+            "대상:",
+            "날마다 모였다",
+            "<answers>",
+            "<reference>",
+            "참고 사진",
+            "준비하는 할 일",
+            "last_retrospective");
   }
 
   @Test
@@ -71,6 +81,8 @@ class AnthropicScheduleDraftModelTest {
         .contains("날마다 모였다 돌아가는 행사")
         .contains("- 1일차 18:00~19:00 저녁")
         .contains("참고 사진: 위 1장")
+        .contains("준비하는 할 일:\n- 강사 섭외\n</event>")
+        .contains("<last_retrospective>\n지난 행사명: 2026 비전트립\n\n쉬는 시간이 짧았다.\n</last_retrospective>")
         .contains("</event>\n<answers>\n- 꼭 넣을 것: 특강\n- 하루 일정: 여유 있게\n</answers>")
         .contains("<reference>\n작년 1일차 14:00 도착\n</reference>");
   }

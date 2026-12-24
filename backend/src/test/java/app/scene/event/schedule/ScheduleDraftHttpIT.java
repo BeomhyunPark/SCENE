@@ -14,6 +14,7 @@ import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -96,6 +97,46 @@ class ScheduleDraftHttpIT {
     assertThat(sent.existing()).containsExactly("1일차 18:00 저녁 문의 [연락처1]");
     assertThat(w.count("SELECT count(*) FROM schedule_items WHERE event_id = ?")).isEqualTo(1);
     assertThat(charged()).isEqualTo(1);
+  }
+
+  @Test
+  void tasksAndTheLastRetrospectiveGoOutWhenThereAreAny() throws Exception {
+    // DEC-163
+    model.rows = List.of(row("1", "14:00", "", "도착", ""));
+    events(Map.of());
+    assertThat(model.requests.getLast().tasks()).isEmpty();
+    assertThat(model.requests.getLast().lastRetrospective()).isEmpty();
+
+    jdbc.update("UPDATE events SET event_type = 'RETREAT' WHERE id = ?", w.eventId);
+    jdbc.update(
+        "INSERT INTO tasks (id, space_id, event_id, title, status)"
+            + " VALUES (?, ?, ?, '강사 섭외 010-1111-2222', 'TODO')",
+        UUID.randomUUID(),
+        w.spaceId,
+        w.eventId);
+    UUID past = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO events (id, space_id, name, lifecycle_status, event_type, start_date,"
+            + " end_date) VALUES (?, ?, '지난 행사', 'ENDED', 'RETREAT', DATE '2026-01-10',"
+            + " DATE '2026-01-11')",
+        past,
+        w.spaceId);
+    UUID owner =
+        jdbc.queryForObject(
+            "SELECT user_id FROM members WHERE space_id = ? AND role = 'OWNER'",
+            UUID.class,
+            w.spaceId);
+    jdbc.update(
+        "INSERT INTO event_retrospectives (event_id, space_id, body, version, updated_by,"
+            + " updated_at) VALUES (?, ?, '쉬는 시간이 짧았다. 010-3333-4444', 1, ?, now())",
+        past,
+        w.spaceId,
+        owner);
+    events(Map.of());
+    ScheduleDraftModel.Request sent = model.requests.getLast();
+    assertThat(sent.tasks()).containsExactly("강사 섭외");
+    assertThat(sent.lastEventName()).isEqualTo("지난 행사");
+    assertThat(sent.lastRetrospective()).startsWith("쉬는 시간이 짧았다.").doesNotContain("3333");
   }
 
   @Test

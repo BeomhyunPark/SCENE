@@ -24,7 +24,9 @@ class AnthropicTaskSuggestModelTest {
             "",
             "",
             "",
-            "");
+            "",
+            List.of(),
+            0);
     MessageCreateParams params =
         AnthropicTaskSuggestModel.params("claude-opus-5-5", request).rawParams();
 
@@ -46,7 +48,9 @@ class AnthropicTaskSuggestModelTest {
         .contains("- 차량 배차")
         .doesNotContain("last_retrospective")
         .doesNotContain("목적:")
-        .doesNotContain("예산:");
+        .doesNotContain("예산:")
+        .doesNotContain("일정표")
+        .doesNotContain("신청한 인원");
   }
 
   @Test
@@ -63,14 +67,22 @@ class AnthropicTaskSuggestModelTest {
             "",
             "청년부 결속",
             "청년 40명",
-            "약 300만 원");
+            "약 300만 원",
+            List.of("1일차 20:00 캠프파이어 (운동장)"),
+            23);
     String sent =
         AnthropicTaskSuggestModel.params("claude-opus-5-5", request)
             .rawParams()
             .messages()
             .getFirst()
             .toString();
-    assertThat(sent).contains("목적: 청년부 결속").contains("대상: 청년 40명").contains("예산: 약 300만 원");
+    assertThat(sent)
+        .contains("목적: 청년부 결속")
+        .contains("대상: 청년 40명")
+        .contains("예산: 약 300만 원")
+        .contains("지금까지 신청한 인원: 23명")
+        .contains("일정표:")
+        .contains("- 1일차 20:00 캠프파이어 (운동장)");
   }
 
   /** The prompt names no one kind as the default, and keeps the limits the server checks. */
@@ -109,7 +121,9 @@ class AnthropicTaskSuggestModelTest {
             "숙소 예약이 늦어 방이 모자랐다.",
             "",
             "",
-            "");
+            "",
+            List.of(),
+            0);
     String sent =
         AnthropicTaskSuggestModel.params("claude-opus-5-5", request)
             .rawParams()

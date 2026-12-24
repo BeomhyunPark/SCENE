@@ -30,7 +30,8 @@ import tools.jackson.databind.json.JsonMapper;
 class TaskSuggestStreamTest {
 
   private static final TaskSuggestModel.Request REQUEST =
-      new TaskSuggestModel.Request("바자회", "기타", "1일간", "날짜 미정", "", List.of(), "", "", "", "", "");
+      new TaskSuggestModel.Request(
+          "바자회", "기타", "1일간", "날짜 미정", "", List.of(), "", "", "", "", "", List.of(), 0);
 
   private final JsonMapper json = JsonMapper.builder().build();
   private final CountDownLatch firstSeen = new CountDownLatch(1);

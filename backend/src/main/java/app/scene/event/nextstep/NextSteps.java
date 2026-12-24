@@ -39,6 +39,7 @@ import app.scene.event.schedule.ScheduleResponses;
 import app.scene.event.schedule.ScheduleService;
 import app.scene.event.survey.SurveyService;
 import app.scene.event.survey.SurveyView;
+import app.scene.event.task.DueTask;
 import app.scene.event.task.DueTaskCounts;
 import app.scene.event.task.TaskRepository;
 import app.scene.event.team.TeamScope;
@@ -97,6 +98,9 @@ public class NextSteps {
    */
   static final int TASK_DUE_DAYS = 3;
 
+  /** How many late or due tasks an ask names to the model (DEC-163). */
+  static final int DUE_TASKS_SENT = 5;
+
   /**
    * Days before the start from which a preparing event with applicants and no participant notice
    * published since then is offered one (#1187).
@@ -121,7 +125,7 @@ public class NextSteps {
 
   /**
    * What the rules saw, also what the model is told: every candidate (not only the first three),
-   * the features that are on and the applicant total.
+   * the features that are on, the applicant total and, for an ask, the tasks behind the task step.
    */
   record State(
       UUID spaceId,
@@ -130,7 +134,8 @@ public class NextSteps {
       List<String> features,
       long applicants,
       List<Step> candidates,
-      boolean askAllowed) {}
+      boolean askAllowed,
+      List<DueTask> dueTasks) {}
 
   private final EventAccessGate gate;
   private final EventRepository events;
@@ -267,7 +272,8 @@ public class NextSteps {
         featureKeys,
         forAsk ? rules.applicants() : 0,
         List.copyOf(candidates),
-        rules.effective.contains(Permission.EVENT_LIFECYCLE));
+        rules.effective.contains(Permission.EVENT_LIFECYCLE),
+        forAsk ? rules.dueTasks() : List.of());
   }
 
   /** One pass of the rule table for one actor and event. Reads happen once, when first needed. */
@@ -521,6 +527,27 @@ public class NextSteps {
       } else if (due.soon() > 0) {
         add(NextStepAction.TASKS_DUE, (long) due.soon());
       }
+    }
+
+    /** The tasks {@link #taskSteps} counted, earliest due first; empty when it gave no step. */
+    List<DueTask> dueTasks() {
+      boolean given =
+          steps.stream()
+              .anyMatch(
+                  step ->
+                      step.action().equals(NextStepAction.TASKS_OVERDUE.name())
+                          || step.action().equals(NextStepAction.TASKS_DUE.name()));
+      if (!given) {
+        return List.of();
+      }
+      return tasks.listDue(
+          spaceId,
+          eventId,
+          actorId,
+          team,
+          effective.contains(Permission.TASK_WRITE),
+          today.plusDays(TASK_DUE_DAYS),
+          DUE_TASKS_SENT);
     }
 
     /**

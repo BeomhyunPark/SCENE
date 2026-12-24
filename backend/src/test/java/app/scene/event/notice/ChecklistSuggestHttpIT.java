@@ -141,6 +141,43 @@ class ChecklistSuggestHttpIT {
   }
 
   @Test
+  void otherTasksGoOutOnlyWhenTheAskerSeesThem() throws Exception {
+    // DEC-163: a team STAFF never sees the 준비팀's tasks, so neither does the model for them.
+    UUID team = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO event_teams (id, space_id, event_id, name, created_by, created_at)"
+            + " VALUES (?, ?, ?, '방송팀', ?, now())",
+        team,
+        w.spaceId,
+        w.eventId,
+        w.owner.id());
+    Operator staff = w.operator("STAFF");
+    jdbc.update(
+        "UPDATE event_users SET team_id = ? WHERE event_id = ? AND user_id = ?",
+        team,
+        w.eventId,
+        staff.id());
+    task("{\"title\":\"준비팀비밀\"}");
+    UUID other = task("{\"title\":\"마이크 점검\"}");
+    UUID mine = task("{\"title\":\"영상 준비\"}");
+    jdbc.update("UPDATE tasks SET team_id = ? WHERE id IN (?, ?)", team, other, mine);
+    jdbc.update(
+        "INSERT INTO task_assignees (space_id, event_id, task_id, user_id, is_primary)"
+            + " VALUES (?, ?, ?, ?, true)",
+        w.spaceId,
+        w.eventId,
+        mine,
+        staff.id());
+    model.answer = r -> new ChecklistSuggestModel.Reply(List.of("출력"), 1, 1);
+
+    suggest(staff, mine).andExpect(status().isOk());
+    suggest(w.owner, mine).andExpect(status().isOk());
+
+    assertThat(model.requests.get(0).otherTasks()).containsExactly("마이크 점검");
+    assertThat(model.requests.get(1).otherTasks()).containsExactly("마이크 점검");
+  }
+
+  @Test
   void theSamePeopleWhoAddItemsMayAskAndBlockedTasksNeverReachTheModel() throws Exception {
     Operator assignee = w.operator("STAFF");
     Operator other = w.operator("STAFF");

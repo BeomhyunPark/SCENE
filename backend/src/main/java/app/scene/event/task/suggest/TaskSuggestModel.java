@@ -17,7 +17,8 @@ public interface TaskSuggestModel {
    * TaskSuggest#RETRO_MAX} characters ({@link RetrospectiveCut}), and {@code lastEventName} (#1359)
    * that event's name, contacts masked; both empty when there is none. {@code purpose}, {@code
    * audience} and {@code budget} (#1208) are the event overview, contacts masked, the budget as
-   * words ("약 300만 원"); each empty when not given.
+   * words ("약 300만 원"); each empty when not given. {@code schedule} and {@code applicants}
+   * (DEC-163) are {@link app.scene.event.aicontext.EventContext}'s, empty and 0 when there is none.
    */
   record Request(
       String eventName,
@@ -30,7 +31,9 @@ public interface TaskSuggestModel {
       String lastRetrospective,
       String purpose,
       String audience,
-      String budget) {}
+      String budget,
+      List<String> schedule,
+      long applicants) {}
 
   /** One candidate. {@code daysBefore} is -1 when the task has no deadline. */
   record Candidate(String title, List<String> checklist, int daysBefore) {}

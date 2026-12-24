@@ -60,12 +60,7 @@
     ORDER BY a.task_id, a.is_primary DESC, member_name(u.id, #{eventId}), a.user_id
   </select>
 
-  <!-- #1187 지금 할 일: open tasks due by #{until}, the actor's, and with withUnassigned also the
-       ones nobody has. -->
-  <select id="countDue" resultType="app.scene.event.task.DueTaskCounts">
-    SELECT (count(*) FILTER (WHERE t.due_date &lt; #{today}))::int AS overdue,
-           (count(*) FILTER (WHERE t.due_date &gt;= #{today}))::int AS soon
-    FROM tasks t
+  <sql id="dueWhere">
     WHERE t.space_id = #{spaceId} AND t.event_id = #{eventId}
       AND t.due_date IS NOT NULL AND t.due_date &lt;= #{until}
       AND t.team_id IS NOT DISTINCT FROM #{teamId}
@@ -84,6 +79,24 @@
             WHERE a.space_id = t.space_id AND a.event_id = t.event_id AND a.task_id = t.id)
         </if>
       )
+  </sql>
+
+  <!-- #1187 지금 할 일: open tasks due by #{until}, the actor's, and with withUnassigned also the
+       ones nobody has. -->
+  <select id="countDue" resultType="app.scene.event.task.DueTaskCounts">
+    SELECT (count(*) FILTER (WHERE t.due_date &lt; #{today}))::int AS overdue,
+           (count(*) FILTER (WHERE t.due_date &gt;= #{today}))::int AS soon
+    FROM tasks t
+    <include refid="dueWhere"/>
+  </select>
+
+  <!-- DEC-163: the tasks countDue counts, for the ask. -->
+  <select id="findDue" resultType="app.scene.event.task.DueTask">
+    SELECT t.title, t.due_date
+    FROM tasks t
+    <include refid="dueWhere"/>
+    ORDER BY t.due_date, t.id
+    LIMIT #{limit}
   </select>
 
   <select id="countOpen" resultType="int">

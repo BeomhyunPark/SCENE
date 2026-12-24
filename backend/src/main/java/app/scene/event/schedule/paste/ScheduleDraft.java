@@ -2,6 +2,7 @@ package app.scene.event.schedule.paste;
 
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
+import app.scene.event.aicontext.EventContext;
 import app.scene.event.lifecycle.EventDays;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.notice.polish.AiDailyCalls;
@@ -9,8 +10,11 @@ import app.scene.event.notice.polish.AiProperties;
 import app.scene.event.notice.polish.ContactMask;
 import app.scene.event.overview.EventOverview;
 import app.scene.event.overview.EventOverviewService;
+import app.scene.event.retrospective.PastRetrospective;
+import app.scene.event.retrospective.RetrospectiveRepository;
 import app.scene.event.schedule.ScheduleItemRow;
 import app.scene.event.schedule.ScheduleService;
+import app.scene.event.task.suggest.RetrospectiveCut;
 import app.scene.event.task.suggest.TaskSuggest;
 import java.util.List;
 import java.util.Map;
@@ -25,15 +29,19 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * "새로 짜기" on the AI timetable screen (DEC-149): the model drafts the whole timetable from the event
- * (name, kind, place, days, overview, the items already there), from what the operator tapped
- * ({@link DraftAnswers}) and, when there is any, from an earlier event's timetable or notes. Every
- * row passes the same check as a pasted one ({@link PasteRows}) and goes to the screen as soon as
- * it is written; nothing is saved until "작업본에 추가". No participant goes out; phones and emails are
- * masked, and any the model still wrote are taken out. Only a whole answer is charged. Logs carry
- * counts, tokens and times, never the text or photos.
+ * (name, kind, place, days, overview, the items already there, the task titles and the last
+ * retrospective of the same kind, DEC-163), from what the operator tapped ({@link DraftAnswers})
+ * and, when there is any, from an earlier event's timetable or notes. Every row passes the same
+ * check as a pasted one ({@link PasteRows}) and goes to the screen as soon as it is written;
+ * nothing is saved until "작업본에 추가". No participant goes out; phones and emails are masked, and any
+ * the model still wrote are taken out. Only a whole answer is charged. Logs carry counts, tokens
+ * and times, never the text or photos.
  */
 @Service
 public class ScheduleDraft {
+
+  /** Shorter than the task suggestion's: only how the days went matters here (DEC-163). */
+  static final int RETRO_MAX = 800;
 
   static final String FEATURE = "SCHEDULE_DRAFT";
   static final int EXISTING_SENT = 100;
@@ -45,18 +53,24 @@ public class ScheduleDraft {
   private final ScheduleService schedule;
   private final EventOverviewService overviews;
   private final AiDailyCalls daily;
+  private final EventContext context;
+  private final RetrospectiveRepository retrospectives;
 
   public ScheduleDraft(
       AiProperties properties,
       ScheduleDraftModel model,
       ScheduleService schedule,
       EventOverviewService overviews,
-      AiDailyCalls daily) {
+      AiDailyCalls daily,
+      EventContext context,
+      RetrospectiveRepository retrospectives) {
     this.properties = properties;
     this.model = model;
     this.schedule = schedule;
     this.overviews = overviews;
     this.daily = daily;
+    this.context = context;
+    this.retrospectives = retrospectives;
   }
 
   /**
@@ -79,7 +93,7 @@ public class ScheduleDraft {
 
     ContactMask mask = new ContactMask();
     ScheduleDraftModel.Request request =
-        request(target, eventId, answers, mask.mask(reference), images);
+        request(actorId, target, eventId, answers, mask.mask(reference), images);
     EventProfile event = target.event();
     EventDays period = event.days();
     AtomicInteger kept = new AtomicInteger();
@@ -132,6 +146,7 @@ public class ScheduleDraft {
   }
 
   private ScheduleDraftModel.Request request(
+      UUID actorId,
       ScheduleService.DraftTarget target,
       UUID eventId,
       DraftAnswers answers,
@@ -139,6 +154,10 @@ public class ScheduleDraft {
       List<PasteModel.Image> images) {
     EventProfile event = target.event();
     EventOverview overview = overviews.stored(target.spaceId(), eventId);
+    PastRetrospective last =
+        retrospectives
+            .latestOfTypeWithoutNames(target.spaceId(), eventId, event.eventType())
+            .orElse(null);
     return new ScheduleDraftModel.Request(
         masked(event.name()),
         TaskSuggest.typeWord(event.eventType()),
@@ -153,7 +172,10 @@ public class ScheduleDraft {
         answers.lines(event, target.days(), ScheduleDraft::masked),
         reference,
         images,
-        SchedulePaste.abroad(event.zone(), target.days()));
+        SchedulePaste.abroad(event.zone(), target.days()),
+        context.taskTitles(actorId, eventId, null, null),
+        last == null ? "" : masked(last.eventName()),
+        last == null ? "" : RetrospectiveCut.cut(masked(last.body()), RETRO_MAX));
   }
 
   /** {@code 1일차 18:00~19:00 저녁 식사}. */

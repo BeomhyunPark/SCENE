@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  * "다음에는" and "아쉬운 점" are kept first, each sure of half the room, and what is left goes to the rest.
  * A text without those headings keeps its beginning.
  */
-final class RetrospectiveCut {
+public final class RetrospectiveCut {
 
   private enum Part {
     REST,
@@ -29,7 +29,7 @@ final class RetrospectiveCut {
 
   private RetrospectiveCut() {}
 
-  static String cut(String text, int max) {
+  public static String cut(String text, int max) {
     if (text.length() <= max) {
       return text;
     }

@@ -177,6 +177,91 @@ class RetrospectiveDraftHttpIT {
   }
 
   @Test
+  void whatTheWrapUpScreensKnowGoesOutAndMoneyOnlyToWhoMaySeeIt() throws Exception {
+    // DEC-163
+    World w = world();
+    UUID ownerId =
+        jdbc.queryForObject(
+            "SELECT user_id FROM members WHERE space_id = ?", UUID.class, w.spaceId);
+    UUID managerId = w.operator(OPERATOR, "MANAGER");
+    Person a = w.participant(PERSON, PHONE);
+    w.task("간식 주문 " + NOTICE_PHONE, "TODO");
+    w.task(TASK, "TODO");
+    jdbc.update(
+        "UPDATE tasks SET due_date = DATE '2026-01-05' WHERE event_id = ? AND title LIKE '간식%'",
+        w.eventId);
+    jdbc.update(
+        "INSERT INTO event_surveys (event_id, space_id, status, questions, version, opened_at,"
+            + " updated_by, updated_at) VALUES (?, ?, 'OPEN', '[]'::jsonb, 1, now(), ?, now())",
+        w.eventId,
+        w.spaceId,
+        ownerId);
+    jdbc.update(
+        "INSERT INTO event_survey_responses (id, space_id, event_id, participant_id, answers,"
+            + " submitted_at, updated_at) VALUES (?, ?, ?, ?, '[]'::jsonb, now(), now())",
+        UUID.randomUUID(),
+        w.spaceId,
+        w.eventId,
+        a.id);
+    jdbc.update(
+        "INSERT INTO event_expense_settings (space_id, event_id, budget, version, updated_by,"
+            + " updated_at) VALUES (?, ?, 500000, 1, ?, now())",
+        w.spaceId,
+        w.eventId,
+        ownerId);
+    jdbc.update(
+        "INSERT INTO event_expenses (space_id, event_id, id, client_id, store, amount, category,"
+            + " payer, memo, version, created_by, created_at, updated_by, updated_at)"
+            + " VALUES (?, ?, ?, ?, ?, 620000, '식비', ?, ?, 1, ?, now(), ?, now())",
+        w.spaceId,
+        w.eventId,
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        PLACE,
+        OPERATOR,
+        MEMO,
+        ownerId,
+        ownerId);
+    jdbc.update(
+        "INSERT INTO event_faqs (id, space_id, event_id, question, answer, created_by, created_at,"
+            + " updated_by, updated_at) VALUES (?, ?, ?, '주차 되나요?', ?, ?, now(), ?, now())",
+        UUID.randomUUID(),
+        w.spaceId,
+        w.eventId,
+        ANSWER,
+        ownerId,
+        ownerId);
+    jdbc.update(
+        "INSERT INTO event_user_permissions (space_id, event_id, user_id, permission, effect,"
+            + " granted_by, granted_at) VALUES (?, ?, ?, 'FINANCE_READ', 'REVOKE', ?, now())",
+        w.spaceId,
+        w.eventId,
+        managerId,
+        ownerId);
+    w.end();
+    model.answer = m -> new DraftModel.Reply(List.of("좋았어요."), List.of(), List.of(), 1, 1);
+
+    draft(w, w.owner).andExpect(status().isOk());
+    draft(w, login(managerId)).andExpect(status().isOk());
+
+    assertThat(model.materials.get(0))
+        .contains("- 마감을 넘긴 일: 간식 주문 [연락처")
+        .contains("설문: 1명 응답")
+        .contains("지출: 모두 620,000원, 예산 500,000원보다 120,000원 많음\n- 식비 620,000원")
+        .contains("자주 묻는 질문으로 올린 것: 1개\n- 주차 되나요?");
+    assertThat(model.materials.get(1))
+        .contains("설문: 1명 응답")
+        .contains("- 주차 되나요?")
+        .doesNotContain("지출")
+        .doesNotContain("예산");
+    for (String sent : model.materials) {
+      for (String secret : List.of(PERSON, NOTICE_PHONE, TASK, PLACE, OPERATOR, MEMO, ANSWER)) {
+        assertThat(sent).doesNotContain(secret);
+      }
+    }
+  }
+
+  @Test
   void afterPrivacyCleanupTheMaterialSaysNothingOfPeopleInsteadOfZeroes() throws Exception {
     World w = world();
     UUID managerId = w.operator(OPERATOR, "MANAGER");

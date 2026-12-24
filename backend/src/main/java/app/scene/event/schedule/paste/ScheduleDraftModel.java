@@ -17,7 +17,9 @@ public interface ScheduleDraftModel {
    * {@code answers} is one line per question the operator answered ({@link DraftAnswers#lines}).
    * {@code reference} and {@code images} are what the operator put in: an earlier event's
    * timetable, notes for this one, or nothing. {@code abroad} is empty in Korea, else as in {@link
-   * PasteModel.Request} (#1411).
+   * PasteModel.Request} (#1411). {@code tasks} are the titles of the tasks already made, and {@code
+   * lastEventName} and {@code lastRetrospective} as in the task suggestion (DEC-163); each empty
+   * when there is none.
    */
   record Request(
       String eventName,
@@ -33,7 +35,10 @@ public interface ScheduleDraftModel {
       List<String> answers,
       String reference,
       List<PasteModel.Image> images,
-      String abroad) {
+      String abroad,
+      List<String> tasks,
+      String lastEventName,
+      String lastRetrospective) {
 
     public Request {
       abroad = abroad == null ? "" : abroad;

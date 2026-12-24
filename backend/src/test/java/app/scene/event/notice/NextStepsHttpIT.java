@@ -519,6 +519,7 @@ class NextStepsHttpIT {
     assertThat(sent.eventType()).isEqualTo("수련회");
     assertThat(sent.status()).isEqualTo("준비 중");
     assertThat(sent.applicants()).isEqualTo(1);
+    assertThat(sent.urgentTasks()).isEmpty();
     assertThat(sent.candidates())
         .extracting(NextStepModel.Candidate::action)
         .contains("EVENT_INFO");
@@ -531,6 +532,21 @@ class NextStepsHttpIT {
     assertThat(output.getAll()).contains("next steps ask ok").doesNotContain("조로 나눠요");
     // Nothing changed: the feature is still off.
     assertThat(step(w.owner, "ASSIGN_GROUPS").get("feature").asString()).isEqualTo("groups");
+  }
+
+  @Test
+  void openTasksThatAreLateOrDueSoonGoOutByTitle() throws Exception {
+    // DEC-163
+    turnOn("tasks");
+    task(-2, null, "TODO");
+    task(-3, null, "DONE");
+    task(60, null, "TODO");
+    model.answer =
+        r -> new NextStepModel.Reply(List.of(new NextStepModel.Pick("EVENT_INFO", "먼저 정해요")), 1, 1);
+
+    ask(w.owner).andExpect(status().isOk());
+
+    assertThat(model.requests.getFirst().urgentTasks()).containsExactly("할 일 (마감 2일 지남)");
   }
 
   @Test
