@@ -20,6 +20,7 @@ export type WatchEvent = {
 export type WatchSpace = {
   spaceId: string;
   name: string;
+  /** Masked by the server, like every person here (#1392). */
   ownerNames: string[];
   memberCount: number;
   lastActiveAt: string | null;
@@ -29,9 +30,46 @@ export type WatchSpace = {
   events: WatchEvent[];
 };
 
-/** Every organization, for the one account the server is set to. Anyone else gets 404. The key goes in a header, out of the access log. */
-export function getWatch(key: string, signal?: AbortSignal): Promise<WatchSpace[]> {
-  return apiRequest<{ spaces: WatchSpace[] }>("/api/v1/operator/watch", { headers: { "X-Watch-Key": encodeURIComponent(key) }, signal }).then(
-    (view) => view.spaces,
-  );
+/** Signed in and belongs to no organization yet. The name is masked. */
+export type WatchNewcomer = { name: string; signedUpAt: string; lastActiveAt: string | null };
+
+/** One place where the server failed in the last 7 days (#1392). */
+export type WatchFailure = {
+  errorId: string;
+  spaceId: string | null;
+  spaceName: string | null;
+  eventName: string | null;
+  method: string;
+  route: string;
+  error: string;
+  place: string;
+  times: number;
+  lastAt: string;
+};
+
+export type WatchView = {
+  spaces: WatchSpace[];
+  newcomers: WatchNewcomer[];
+  /** This month's AI by feature, most expensive first. */
+  ai: { feature: string; calls: number; costUsd: number }[];
+  /** Events a person turned each feature on for. A feature nobody chose is missing. */
+  features: { feature: string; events: number }[];
+  errors: WatchFailure[];
+};
+
+export type WatchStep = { at: string; kind: string; eventName: string | null; detail: string | null };
+
+/** The key goes in a header, out of the access log. */
+function watchRequest<T>(path: string, key: string, signal?: AbortSignal): Promise<T> {
+  return apiRequest<T>(path, { headers: { "X-Watch-Key": encodeURIComponent(key) }, signal });
+}
+
+/** The overview, for the one account the server is set to. Anyone else gets 404. */
+export function getWatch(key: string, signal?: AbortSignal): Promise<WatchView> {
+  return watchRequest("/api/v1/operator/watch", key, signal);
+}
+
+/** What one organization did, oldest first. */
+export function getWatchActivity(key: string, spaceId: string, signal?: AbortSignal): Promise<WatchStep[]> {
+  return watchRequest<{ steps: WatchStep[] }>(`/api/v1/operator/watch/spaces/${spaceId}/activity`, key, signal).then((view) => view.steps);
 }

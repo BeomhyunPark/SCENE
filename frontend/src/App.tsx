@@ -155,9 +155,9 @@ function NotFound() {
  */
 function WatchRoute() {
   const { key = "" } = useParams();
-  const watch = useQuery({ queryKey: queryKeys.watch(key), queryFn: ({ signal }) => getWatch(key, signal) });
+  const watch = useQuery({ queryKey: queryKeys.watch(key), queryFn: ({ signal }) => getWatch(key, signal), refetchInterval: 60_000 });
   if (isApiError(watch.error) && watch.error.status >= 400 && watch.error.status < 500) return <NotFound />;
-  if (watch.data) return <Watch spaces={watch.data} />;
+  if (watch.data) return <Watch view={watch.data} watchKey={key} />;
   if (watch.isPending) return null;
   return (
     <main>

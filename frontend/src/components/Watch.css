@@ -1,33 +1,212 @@
-/* 조직 현황 (#1390): 앱을 만든 사람만 여는 화면. 행사 목록과 같은 토큰을 쓴다. */
+/* 조직 현황 (#1390, #1392): 앱을 만든 사람만 여는 화면. 챙길 곳이 맨 위다. 행사 목록과 같은 토큰을 쓴다. */
 .watch {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  grid-template-areas:
+    "title title"
+    "now now"
+    "spaces use";
+  gap: 28px 24px;
+  align-items: start;
   box-sizing: border-box;
-  max-width: 960px;
+  max-width: 1120px;
   margin: 0 auto;
   padding: 32px 20px 48px;
 }
 
-.watch__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-}
-
 .watch__title {
+  grid-area: title;
   margin: 0;
   font: var(--scene-heading-m);
   letter-spacing: 0;
 }
 
-.watch__cost,
-.watch__none,
+.watch__section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.watch__section--now {
+  grid-area: now;
+}
+
+.watch__section--spaces {
+  grid-area: spaces;
+}
+
+.watch__section--use {
+  grid-area: use;
+  gap: 28px;
+}
+
+.watch__section-title {
+  margin: 0;
+  font: var(--scene-title);
+  letter-spacing: 0;
+}
+
+.watch__section--use .watch__section-title {
+  margin-bottom: 12px;
+}
+
 .watch__facts {
   margin: 0;
   color: var(--color-text-secondary);
   font: var(--scene-body-s);
+}
+
+.watch__panel {
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  list-style: none;
+}
+
+.watch__panel > li + li {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.watch__now-row,
+.watch__newcomer {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 0;
+}
+
+.watch__newcomer {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.watch__open {
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.watch__open:hover .watch__now-name,
+.watch__space-open:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.watch__open:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.watch__tag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font: var(--scene-label-s);
+}
+
+.watch__tag--error {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-fg);
+}
+
+.watch__now-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.watch__now-name {
+  font: var(--scene-body-m-strong);
+  overflow-wrap: anywhere;
+}
+
+.watch__now-at {
+  flex: none;
+}
+
+.watch__code {
+  color: var(--color-text-tertiary);
+  font: 400 12px/18px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.watch__count {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  font: var(--scene-body-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.watch__count--none {
+  color: var(--color-text-tertiary);
+}
+
+.watch__activity {
+  margin: 0 0 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+  list-style: none;
+}
+
+.watch__space .watch__activity {
+  margin: 12px 0 0;
+}
+
+.watch__did {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 0 8px;
+  padding: 3px 0;
+  font: var(--scene-body-s);
+}
+
+.watch__did-day {
+  grid-column: 1 / -1;
+  font: var(--scene-body-s-strong);
+}
+
+.watch__did:not(:first-child) > .watch__did-day {
+  margin-top: 8px;
+}
+
+.watch__did-gap {
+  grid-column: 2;
+  padding-bottom: 6px;
+  color: var(--color-warning-fg);
+  font: var(--scene-label-s);
+}
+
+.watch__did-time {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.watch__did-what {
+  overflow-wrap: anywhere;
+}
+
+.watch__did-event {
+  color: var(--color-text-secondary);
+}
+
+.watch__did--error .watch__did-what {
+  color: var(--color-danger-fg);
 }
 
 .watch__search {
@@ -170,6 +349,13 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+@media (max-width: 1023px) {
+  .watch {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "now" "spaces" "use";
+  }
 }
 
 @media (max-width: 767px) {

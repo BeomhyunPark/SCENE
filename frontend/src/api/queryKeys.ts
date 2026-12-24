@@ -3,6 +3,7 @@ export const queryKeys = {
   spaces: ["operator", "spaces"] as const,
   /** The app owner's overview (#1390). Under "operator" so a login clear resets it. */
   watch: (key: string) => ["operator", "watch", key] as const,
+  watchActivity: (key: string, spaceId: string) => ["operator", "watch", key, "activity", spaceId] as const,
   events: (spaceId: string, page: number) => ["spaces", spaceId, "events", page] as const,
   eventTrash: (spaceId: string) => ["spaces", spaceId, "event-trash"] as const,
   /** Events I operate in any organization (#387). Under "operator" so a login clear resets it. */

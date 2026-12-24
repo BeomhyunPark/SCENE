@@ -29,9 +29,9 @@ export function stageLabel(stage: WatchStage): string {
   return stage === WATCH_STEPS.length ? "다 마침" : `${WATCH_STEPS[stage]} 전`;
 }
 
-/** Organization, owner or event name, ignoring spaces and case. */
+/** Organization or event name, ignoring spaces and case. */
 export function matchesWatch(space: WatchSpace, query: string): boolean {
   const plain = (text: string) => text.normalize("NFC").replace(/\s+/g, "").toLowerCase();
   const wanted = plain(query);
-  return [space.name, ...space.ownerNames, ...space.events.map((event) => event.name)].some((name) => plain(name).includes(wanted));
+  return [space.name, ...space.events.map((event) => event.name)].some((name) => plain(name).includes(wanted));
 }
