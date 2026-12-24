@@ -61,6 +61,8 @@ class AnthropicPasteModel implements PasteModel {
       title: 일정 이름. 짧게, 글에 적힌 말로. 뜻을 풀거나 다른 말로 바꾸지 않는다.
       place: 장소. 없으면 빈 문자열.
       category: WORSHIP(예배·집회·찬양·기도회), MEAL(아침·점심·저녁·간식), PROGRAM(강의·특강·세미나·레크리에이션·체험·봉사·관광), GROUP(조·반·셀·팀 모임, 나눔), FREE(자유 시간·취침·휴식), MOVE(이동·출발·도착·집합·해산), OTHER 중 하나. 이름만으로 알 수 없으면 OTHER.
+      koreaTime: 해외 행사에서 한국 시각으로 적힌 일정(한국에서 모이고 출발하는 일, 한국 도착)이면 true. 그 밖에는 false. 시각을 바꿔 적지 않는다. 해외 행사가 아니면 늘 false.
+        한 줄에 두 나라 시각이 같이 있으면("12:00 도착(한국 14:00)") 그 일이 일어나는 곳의 시각을 쓴다.
       """;
 
   /** The structured output. Descriptions become the JSON schema the model must follow. */
@@ -72,7 +74,8 @@ class AnthropicPasteModel implements PasteModel {
       @JsonPropertyDescription("끝 시각 HH:mm, 없으면 빈 문자열") String endTime,
       @JsonPropertyDescription("일정 이름") String title,
       @JsonPropertyDescription("장소, 없으면 빈 문자열") String place,
-      @JsonPropertyDescription("분류") String category) {}
+      @JsonPropertyDescription("분류") String category,
+      @JsonPropertyDescription("한국 시각으로 적은 일정이면 true, 아니면 false") Boolean koreaTime) {}
 
   private final AiProperties properties;
   private final AnthropicClients clients;
@@ -117,7 +120,8 @@ class AnthropicPasteModel implements PasteModel {
                               r.endTime(),
                               r.title(),
                               r.place(),
-                              r.category()))
+                              r.category(),
+                              r.koreaTime()))
                   .toList();
       return new Reply(rows, message.usage().inputTokens(), message.usage().outputTokens());
     } catch (AnthropicException e) {
@@ -164,6 +168,9 @@ class AnthropicPasteModel implements PasteModel {
             .append(request.eventName())
             .append("\n행사 기간:\n")
             .append(String.join("\n", request.days()));
+    if (!request.abroad().isEmpty()) {
+      text.append("\n해외 행사, 현지 시간대: ").append(request.abroad());
+    }
     if (!request.images().isEmpty()) {
       text.append("\n일정표 사진: 위 ").append(request.images().size()).append("장");
     }

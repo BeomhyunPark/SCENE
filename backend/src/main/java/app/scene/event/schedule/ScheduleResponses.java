@@ -20,7 +20,8 @@ public final class ScheduleResponses {
 
   /**
    * One working-copy item for operators. {@code autoFilled}: the server put it in for a form slot
-   * (DEC-090 §1).
+   * (DEC-090 §1). {@code koreaTime}: the times are Korea's, and {@code startsAt}/{@code endsAt}
+   * follow (#1411).
    */
   public record OperatorItem(
       UUID itemId,
@@ -45,7 +46,8 @@ public final class ScheduleResponses {
       String publishState,
       boolean outOfPeriod,
       boolean autoFilled,
-      List<UUID> teamIds) {}
+      List<UUID> teamIds,
+      boolean koreaTime) {}
 
   /** {@code PUT …/schedule/items/{itemId}/teams} (#1273). */
   public record ItemTeams(UUID itemId, List<UUID> teamIds) {}
@@ -134,7 +136,8 @@ public final class ScheduleResponses {
       String slotId,
       int sortOrder,
       boolean leadersOnly,
-      Change change) {}
+      Change change,
+      boolean koreaTime) {}
 
   /** Change mark shown for 24 hours. */
   public record Change(
@@ -172,7 +175,8 @@ public final class ScheduleResponses {
       boolean leadersOnly,
       String slotId,
       int sortOrder,
-      Change change) {}
+      Change change,
+      boolean koreaTime) {}
 
   public record PublishedRemoved(
       UUID itemId,

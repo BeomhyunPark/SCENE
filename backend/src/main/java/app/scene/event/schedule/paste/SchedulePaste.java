@@ -3,12 +3,15 @@ package app.scene.event.schedule.paste;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.event.lifecycle.EventDays;
+import app.scene.event.lifecycle.EventZone;
 import app.scene.event.notice.polish.AiDailyCalls;
 import app.scene.event.notice.polish.AiProperties;
 import app.scene.event.notice.polish.ContactMask;
 import app.scene.event.schedule.ScheduleService;
 import app.scene.event.schedule.ScheduleViews;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -89,7 +92,12 @@ public class SchedulePaste {
     ContactMask mask = new ContactMask();
     List<String> days = dayLines(target.days());
     PasteModel.Request request =
-        new PasteModel.Request(target.eventName(), days, mask.mask(text), images);
+        new PasteModel.Request(
+            target.eventName(),
+            days,
+            mask.mask(text),
+            images,
+            abroad(target.zone(), target.days()));
     int imageBytes = images.stream().mapToInt(PasteModel.Image::bytes).sum();
     // #1324: the target's days are the event days, which on days apart skip the gaps.
     EventDays period =
@@ -104,8 +112,10 @@ public class SchedulePaste {
                   .limit(ROWS_MAX)
                   .map(
                       row ->
-                          PasteRows.check(
-                              unmasked(images.isEmpty() ? row : stripped(row), mask), period))
+                          inZone(
+                              PasteRows.check(
+                                  unmasked(images.isEmpty() ? row : stripped(row), mask), period),
+                              target.zone()))
                   .toList();
       long problems = rows.stream().filter(r -> !r.problems().isEmpty()).count();
       log.info(
@@ -146,7 +156,8 @@ public class SchedulePaste {
         row.endTime(),
         row.title() == null ? null : ContactMask.strip(row.title()),
         row.place() == null ? null : ContactMask.strip(row.place()),
-        row.category());
+        row.category(),
+        row.koreaTime());
   }
 
   /** Placeholders go back to the real values in the title and the place. */
@@ -157,7 +168,47 @@ public class SchedulePaste {
         row.endTime(),
         row.title() == null ? null : mask.unmask(row.title()),
         row.place() == null ? null : mask.unmask(row.place()),
-        row.category());
+        row.category(),
+        row.koreaTime());
+  }
+
+  /**
+   * For the model (#1411): empty for an event in Korea, else the event zone and how far its clock
+   * is from Korea's on the first day ({@code Asia/Phnom_Penh, 한국보다 2시간 늦음}).
+   */
+  static String abroad(ZoneId zone, List<ScheduleViews.Day> days) {
+    if (EventZone.DEFAULT.equals(zone)) {
+      return "";
+    }
+    LocalDate first = days.isEmpty() ? LocalDate.now(zone) : LocalDate.parse(days.get(0).date());
+    LocalDateTime noon = first.atTime(12, 0);
+    int minutes =
+        (EventZone.DEFAULT.getRules().getOffset(noon).getTotalSeconds()
+                - zone.getRules().getOffset(noon).getTotalSeconds())
+            / 60;
+    if (minutes == 0) {
+      return zone.getId() + ", 한국과 같은 시각";
+    }
+    int abs = Math.abs(minutes);
+    String gap = abs / 60 + "시간" + (abs % 60 == 0 ? "" : " " + abs % 60 + "분");
+    return zone.getId() + ", 한국보다 " + gap + (minutes > 0 ? " 늦음" : " 빠름");
+  }
+
+  /** A row in Korea time only where the event is abroad: in Korea every time is Korea's. */
+  static PasteRows.Draft inZone(PasteRows.Draft row, ZoneId zone) {
+    if (!row.koreaTime() || !EventZone.DEFAULT.equals(zone)) {
+      return row;
+    }
+    return new PasteRows.Draft(
+        row.day(),
+        row.startTime(),
+        row.endTime(),
+        row.title(),
+        row.place(),
+        row.category(),
+        row.problems(),
+        row.original(),
+        false);
   }
 
   /** One line per event day for the model: {@code 1일차 2027-02-26 2월 26일 (금)}. */
