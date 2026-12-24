@@ -194,30 +194,36 @@
   color: var(--color-danger-fg);
 }
 
-/* On the smallest phones the clock icon would cover the minutes. */
-@container (max-width: 340px) {
+/* Where the fields are this narrow the clock icon would cover the minutes or eat the title. */
+@container (max-width: 340px) or ((min-width: 580px) and (max-width: 899px)) {
   .schedule-paste__time::-webkit-calendar-picker-indicator {
     display: none;
   }
 }
 
-@container (min-width: 560px) {
+/* Fields are as wide as what they hold; only the title takes what is left. */
+@container (min-width: 580px) {
   .schedule-paste__row {
-    grid-template-columns: 28px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: 28px 200px 104px 104px minmax(0, 1fr);
     grid-template-areas:
-      "check day start end"
-      ". title place category"
-      ". note note note";
+      "check day start end title"
+      ". place category category note";
+    gap: 6px 8px;
+    padding: 8px 10px;
+  }
+
+  .schedule-paste__check {
+    min-height: 0;
   }
 }
 
-@container (min-width: 880px) {
+@container (min-width: 780px) {
   .schedule-paste__row {
-    grid-template-columns: 28px minmax(200px, 210px) repeat(2, minmax(126px, 140px)) minmax(120px, 1fr) minmax(90px, 0.6fr) minmax(108px, 120px);
+    grid-template-columns: 24px 190px 104px 104px minmax(0, 1.4fr) minmax(0, 1fr) 114px;
     grid-template-areas:
       "check day start end title place category"
       ". note note note note note note";
-    gap: 6px 8px;
+    gap: 6px;
     padding: 6px 10px;
     border-radius: 8px;
   }
@@ -261,6 +267,12 @@
 
   .schedule-paste__note:empty {
     display: none;
+  }
+}
+
+@container (min-width: 900px) {
+  .schedule-paste__row {
+    grid-template-columns: 28px 200px 134px 134px minmax(0, 1.4fr) minmax(0, 1fr) 120px;
   }
 }
 
