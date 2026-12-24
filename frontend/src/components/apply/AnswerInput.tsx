@@ -1,6 +1,7 @@
 import type { FieldOption, FormField } from "../../api/forms";
 import type { ReactNode } from "react";
 import type { RawAnswer } from "./answerModel";
+import { formatPhoneInput, keepPhoneCharacters } from "./phoneText";
 import { groupedByDay, isRangeField } from "./attendanceRange";
 import { Select } from "../Select";
 import { sentenceLines } from "../sentenceLines";
@@ -132,11 +133,18 @@ export function AnswerInput({
           id={id}
           className="participant-gate__input"
           type={config.format === "PHONE" ? "tel" : "text"}
-          inputMode={config.format === "DIGITS" || config.format === "PHONE" ? "numeric" : undefined}
+          inputMode={config.format === "PHONE" ? "tel" : config.format === "DIGITS" ? "numeric" : undefined}
           autoComplete={field.systemKey === "PHONE" ? "tel" : field.systemKey === "NAME" ? "name" : "off"}
           value={answer.text ?? ""}
           placeholder={config.placeholder ?? undefined}
-          onChange={(change) => onChange({ text: change.target.value })}
+          onChange={(change) => {
+            const { value, selectionStart } = change.target;
+            if (config.format !== "PHONE") return onChange({ text: value });
+            // Re-hyphenating in the middle would throw the cursor to the end; that waits for blur.
+            const atEnd = selectionStart === null || selectionStart === value.length;
+            onChange({ text: atEnd ? formatPhoneInput(value) : keepPhoneCharacters(value) });
+          }}
+          onBlur={config.format === "PHONE" && answer.text ? () => onChange({ text: formatPhoneInput(answer.text ?? "") }) : undefined}
           {...common}
         />
       ) : null}

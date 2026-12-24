@@ -51,7 +51,7 @@ import {
   type QuestionBundle,
 } from "./formBuilder/questionBundles";
 import {
-  TYPE_LABELS,
+  typeLabel,
   conditionSummary,
   draftFromField,
   emptyDraft,
@@ -633,7 +633,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                         {field.required ? <span className="registration-setup__chip registration-setup__chip--required">필수</span> : null}
                       </span>
                       <span className="registration-setup__cell registration-setup__cell--type">
-                        {field.kind === "SYSTEM" ? null : <span className="registration-setup__chip">{TYPE_LABELS[field.answerType]}</span>}
+                        {field.kind === "SYSTEM" ? null : <span className="registration-setup__chip">{typeLabel(field)}</span>}
                       </span>
                       <span className="registration-setup__cell">
                         {field.showWhen ? (
