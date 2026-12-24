@@ -284,12 +284,15 @@
   .schedule-paste__text {
     max-width: 760px;
   }
+}
 
+/* Off the phone the buttons are as wide as their words. */
+@media (min-width: 600px) {
   .schedule-paste__bar:not(.event-schedule__actions) {
-    max-width: 240px;
+    align-items: flex-start;
   }
 
   .schedule-paste__bar .event-schedule__buttons {
-    max-width: 480px;
+    grid-template-columns: max-content max-content;
   }
 }
