@@ -173,6 +173,16 @@
   background: var(--color-bg-subtle);
 }
 
+/* The box behind them is the track's own color, which would leave the choices as bare words. */
+.form-preview__fields .participant-gate__choices--segmented {
+  background: var(--color-bg-surface);
+}
+
+.form-preview__fields .participant-gate__choices--segmented .participant-gate__choice:has(input:checked) {
+  background: var(--color-bg-selected);
+  box-shadow: none;
+}
+
 .registration-setup__manual {
   display: flex;
   flex-wrap: wrap;
@@ -553,7 +563,8 @@
 @media (min-width: 1024px) {
   .registration-setup__status {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+    /* The last cell is as wide as the right panel, so its divider runs on into the panel's edge. */
+    grid-template-columns: minmax(290px, 1.2fr) minmax(0, 1fr) max(320px, calc((100% - 16px) * 0.385));
     align-items: stretch;
   }
 
@@ -572,12 +583,28 @@
   .registration-setup__status > .registration-setup__edits {
     align-content: center;
   }
+
+  /* The copy wraps before the switch drops under it. */
+  .registration-setup__status > .registration-setup__edits:not(.registration-period) > .registration-setup__edits-copy {
+    flex: 1 1 160px;
+  }
+
+  /* Two buttons go under the copy, as 기간 정하기 does beside them. */
+  .registration-setup__status > .event-home__welcome:has(.event-home__welcome-actions) {
+    flex-wrap: wrap;
+    align-content: center;
+  }
+
+  .registration-setup__status .event-home__welcome-copy:has(~ .event-home__welcome-actions),
+  .registration-setup__status .event-home__welcome-actions {
+    flex-basis: 100%;
+  }
 }
 
 /* #1253: the question list on the left, one line per question in groups; the right panel edits or previews. */
 .registration-setup__workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 0.9fr);
+  grid-template-columns: minmax(0, 1fr) max(320px, calc((100% - 16px) * 0.385));
   gap: 16px;
   align-items: start;
 }
@@ -618,11 +645,6 @@
 .registration-setup__group-count {
   color: var(--color-text-tertiary);
   font: var(--scene-body-m);
-}
-
-.registration-setup__group-tools {
-  display: flex;
-  gap: 4px;
 }
 
 .registration-setup__group-setup {
@@ -746,6 +768,8 @@ span.registration-setup__open {
   min-width: 0;
   max-height: calc(100vh - 32px);
   overflow-y: auto;
+  scrollbar-color: var(--color-border-hover-row) transparent;
+  scrollbar-width: thin;
 }
 
 .registration-setup__side--open {
@@ -759,13 +783,23 @@ span.registration-setup__open {
 
 .registration-setup__side > .form-preview {
   position: static;
+  align-self: stretch;
   max-height: none;
   overflow: visible;
 }
 
-.registration-setup__side--open > .registration-setup__panel {
+.registration-setup__side--open > .registration-setup__panel,
+.registration-setup__side--open > .form-notice-editor {
   padding: 0;
   border: 0;
+}
+
+/* The editor and the preview share both edges, divided by a line. */
+.registration-setup__side--open > .form-notice-editor + .form-preview,
+.registration-setup__side--open > .form-preview + .form-notice-editor {
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border-default);
+  border-radius: 0;
 }
 
 .registration-setup__side-head {
@@ -788,6 +822,16 @@ span.registration-setup__open {
   font: var(--scene-title-s, var(--scene-label-l));
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A text button's words end where the fields and switches below them end. */
+.registration-setup__side-head > .scene-button--tertiary,
+.form-preview .registration-setup__heading > .scene-button--tertiary {
+  margin-right: -10px;
+}
+
+.registration-setup__group-head > .registration-setup__group-setup {
+  margin-right: -8px;
 }
 
 .registration-setup__side-foot {

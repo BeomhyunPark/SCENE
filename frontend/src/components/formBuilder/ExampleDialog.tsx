@@ -41,7 +41,7 @@ export function ExampleDialog({
         scroll
         actions={
           <DialogAction className="form-examples__use" variant="primary" loading={pending} onClick={() => onUse(example)}>
-            이 신청서 쓰기
+            확인
           </DialogAction>
         }
       >
