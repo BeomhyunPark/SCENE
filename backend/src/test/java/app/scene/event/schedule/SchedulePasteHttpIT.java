@@ -17,18 +17,14 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.context.WebApplicationContext;
@@ -46,14 +42,14 @@ import tools.jackson.databind.json.JsonMapper;
       "scene.ai.event-daily-limit=3",
       "scene.ai.space-daily-limit=100"
     })
-@Import({PostgresTestcontainer.class, SchedulePasteHttpIT.Fake.class})
+@Import({PostgresTestcontainer.class, ScheduleAiFakes.class})
 @ExtendWith(OutputCaptureExtension.class)
 class SchedulePasteHttpIT {
 
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
-  @Autowired FakeModel model;
+  @Autowired ScheduleAiFakes.FakePaste model;
 
   ScheduleFixture f;
   World w;
@@ -326,35 +322,5 @@ class SchedulePasteHttpIT {
     batch(w.operator("STAFF"), List.of(item(1, "14:00", null, "a")))
         .andExpect(status().isForbidden());
     assertThat(w.count("SELECT count(*) FROM schedule_items WHERE event_id = ?")).isZero();
-  }
-
-  /** Answers with {@link #answer}; records what it was asked. */
-  static class FakeModel implements PasteModel {
-    final List<Request> requests = Collections.synchronizedList(new ArrayList<>());
-    volatile Function<Request, Reply> answer = r -> new Reply(List.of(), 0, 0);
-
-    @Override
-    public Reply read(Request request) throws Failure {
-      requests.add(request);
-      try {
-        return answer.apply(request);
-      } catch (RuntimeException e) {
-        throw new Failure("fake", e);
-      }
-    }
-
-    void reset() {
-      requests.clear();
-      answer = r -> new Reply(List.of(), 0, 0);
-    }
-  }
-
-  @TestConfiguration(proxyBeanMethods = false)
-  static class Fake {
-    @Bean
-    @Primary
-    FakeModel fakePasteModel() {
-      return new FakeModel();
-    }
   }
 }

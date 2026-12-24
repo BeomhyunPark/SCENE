@@ -12,21 +12,16 @@ import app.scene.event.schedule.paste.ScheduleDraftModel;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.context.WebApplicationContext;
@@ -42,14 +37,14 @@ import tools.jackson.databind.json.JsonMapper;
       "scene.ai.event-daily-limit=3",
       "scene.ai.space-daily-limit=100"
     })
-@Import({PostgresTestcontainer.class, ScheduleDraftHttpIT.Fake.class})
+@Import({PostgresTestcontainer.class, ScheduleAiFakes.class})
 @ExtendWith(OutputCaptureExtension.class)
 class ScheduleDraftHttpIT {
 
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
-  @Autowired FakeModel model;
+  @Autowired ScheduleAiFakes.FakeDraft model;
 
   ScheduleFixture f;
   World w;
@@ -151,37 +146,5 @@ class ScheduleDraftHttpIT {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.reason").value("EVENT_PERIOD_REQUIRED"));
     assertThat(model.requests).isEmpty();
-  }
-
-  /** Gives {@link #rows} one by one, then ends well, or with {@link #failure}. */
-  static class FakeModel implements ScheduleDraftModel {
-    final List<Request> requests = new ArrayList<>();
-    List<PasteModel.Row> rows = List.of();
-    String failure;
-
-    @Override
-    public Reply draft(Request request, Consumer<PasteModel.Row> onRow) throws PasteModel.Failure {
-      requests.add(request);
-      rows.forEach(onRow);
-      if (failure != null) {
-        throw new PasteModel.Failure(failure);
-      }
-      return new Reply(rows.size(), 2000, 1000);
-    }
-
-    void reset() {
-      requests.clear();
-      rows = List.of();
-      failure = null;
-    }
-  }
-
-  @TestConfiguration(proxyBeanMethods = false)
-  static class Fake {
-    @Bean
-    @Primary
-    FakeModel fakeScheduleDraftModel() {
-      return new FakeModel();
-    }
   }
 }
