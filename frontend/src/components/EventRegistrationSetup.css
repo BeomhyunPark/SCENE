@@ -585,7 +585,7 @@
   }
 
   /* The copy wraps before the switch drops under it. */
-  .registration-setup__status > .registration-setup__edits > .registration-setup__edits-copy {
+  .registration-setup__status > .registration-setup__edits:not(.registration-period) > .registration-setup__edits-copy {
     flex: 1 1 160px;
   }
 

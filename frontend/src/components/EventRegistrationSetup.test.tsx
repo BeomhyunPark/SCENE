@@ -46,7 +46,7 @@ function openSetup() {
 async function startForm(example?: string) {
   fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
   if (example) fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${example}`) }));
-  fireEvent.click(await screen.findByRole("button", { name: "이 예시 가져오기" }));
+  fireEvent.click(await screen.findByRole("button", { name: "확인" }));
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "신청서 예시" })).not.toBeInTheDocument(), { timeout: 4000 });
 }
 
@@ -1404,7 +1404,7 @@ describe("신청 기간 (DEC-095, #574)", () => {
     fireEvent.click(dialog.getByRole("button", { name: /^선택 특강과 티셔츠가 있는 수련회/ }));
     expect(dialog.getByRole("region", { name: "선택 특강과 티셔츠가 있는 수련회 미리보기" })).toHaveTextContent("듣고 싶은 특강을 골라 주세요");
     expect((await listForms(retreat.eventId, { page: 0, size: 50 })).items).toHaveLength(0);
-    fireEvent.click(dialog.getByRole("button", { name: "이 예시 가져오기" }));
+    fireEvent.click(dialog.getByRole("button", { name: "확인" }));
     const list = await questionList();
     expect(await list.findByText("티셔츠 사이즈")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -1413,7 +1413,7 @@ describe("신청 기간 (DEC-095, #574)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "신청서 예시 가져오기" }));
     fireEvent.click(await screen.findByRole("button", { name: /^각자 모이는 수련회/ }));
-    fireEvent.click(screen.getByRole("button", { name: "이 예시 가져오기" }));
+    fireEvent.click(screen.getByRole("button", { name: "확인" }));
     // The operator's questions go, so it asks once.
     const sure = within(await screen.findByRole("dialog", { name: "이 신청서로 바꿀까요?" }));
     expect(list.getByText("티셔츠 사이즈")).toBeInTheDocument();
