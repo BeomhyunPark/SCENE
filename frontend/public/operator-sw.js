@@ -14,7 +14,8 @@ self.addEventListener("push", (event) => {
     message = {};
   }
   const text = (value) => (typeof value === "string" ? value : "");
-  const url = text(message.url).startsWith("/events/") ? message.url : "/events";
+  // /x/ is the app owner's 조직 현황 (#1392).
+  const url = /^\/(events|x)\//.test(text(message.url)) ? message.url : "/events";
   const options = { body: text(message.body), icon: "/icons/icon-192.png", lang: "ko", data: { url } };
   if (text(message.tag)) options.tag = message.tag;
   event.waitUntil(self.registration.showNotification(text(message.title) || "SCENE", options));

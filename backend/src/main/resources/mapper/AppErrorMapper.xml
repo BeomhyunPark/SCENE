@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.common.error.AppErrorMapper">
+
+  <!-- The ids come from the address, so only ones that exist are kept. The organization is the event's. -->
+  <insert id="record">
+    INSERT INTO app_errors (
+      id, space_id, event_id, method, route, error, place, times, first_at, last_at)
+    SELECT #{id}, coalesce(e.space_id, s.id), e.id, #{method}, #{route}, #{error}, #{place}, 1,
+           #{now}, #{now}
+    FROM (SELECT 1) one
+    LEFT JOIN events e ON e.id = CAST(#{eventId,jdbcType=OTHER} AS uuid)
+    LEFT JOIN spaces s ON s.id = CAST(#{spaceId,jdbcType=OTHER} AS uuid)
+    ON CONFLICT ON CONSTRAINT app_errors_one
+    DO UPDATE SET times = app_errors.times + 1, last_at = excluded.last_at
+  </insert>
+
+  <delete id="deleteBefore">
+    DELETE FROM app_errors WHERE last_at &lt; #{before}
+  </delete>
+
+</mapper>

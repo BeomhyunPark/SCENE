@@ -22,6 +22,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
@@ -136,6 +137,36 @@ public class ParticipantPush implements DisposableBean {
       return;
     }
     afterCommit(() -> submit(() -> deliverToOperators(spaceId, eventId, ids, draft)));
+  }
+
+  /**
+   * One message that belongs to no event, for the app owner (#1392). Same after-commit rule; {@code
+   * userIds} is asked on the sending thread, so it cannot fail the caller's transaction.
+   */
+  public void operatorsTold(
+      Supplier<List<UUID>> userIds, String title, String body, String url, String tag) {
+    if (keys.isEmpty()) {
+      return;
+    }
+    afterCommit(
+        () ->
+            submit(
+                () -> {
+                  List<UUID> ids = userIds.get();
+                  if (ids.isEmpty()) {
+                    return;
+                  }
+                  Map<String, Object> message = new LinkedHashMap<>();
+                  message.put("title", cut(title));
+                  message.put("body", cut(body));
+                  message.put("url", url);
+                  message.put("tag", tag);
+                  byte[] payload =
+                      json.writeValueAsString(message).getBytes(StandardCharsets.UTF_8);
+                  for (PushSubscriptionRow row : operatorSubscriptions.findForUsers(ids)) {
+                    submit(() -> send(row, payload, operatorSubscriptions::deleteGone));
+                  }
+                }));
   }
 
   private void afterCommit(Runnable job) {

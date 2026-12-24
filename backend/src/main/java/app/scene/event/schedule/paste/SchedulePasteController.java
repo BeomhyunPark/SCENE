@@ -1,8 +1,10 @@
 package app.scene.event.schedule.paste;
 
 import app.scene.ai.AiEventStream;
+import app.scene.common.error.AppErrors;
 import app.scene.common.error.SceneException;
 import app.scene.identity.OperatorPrincipal;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
@@ -35,11 +37,14 @@ public class SchedulePasteController {
   private final SchedulePaste paste;
   private final ScheduleDraft draft;
   private final JsonMapper json;
+  private final AppErrors errors;
 
-  public SchedulePasteController(SchedulePaste paste, ScheduleDraft draft, JsonMapper json) {
+  public SchedulePasteController(
+      SchedulePaste paste, ScheduleDraft draft, JsonMapper json, AppErrors errors) {
     this.paste = paste;
     this.draft = draft;
     this.json = json;
+    this.errors = errors;
   }
 
   record Availability(boolean available) {}
@@ -63,6 +68,7 @@ public class SchedulePasteController {
   void draft(
       @PathVariable UUID eventId,
       @RequestBody(required = false) JsonNode body,
+      HttpServletRequest request,
       HttpServletResponse response) {
     AiEventStream stream = new AiEventStream(response, json);
     try {
@@ -72,6 +78,7 @@ public class SchedulePasteController {
       if (!stream.started()) {
         throw e;
       }
+      errors.record(e, request);
       stream.failed(e.code().name());
     }
   }

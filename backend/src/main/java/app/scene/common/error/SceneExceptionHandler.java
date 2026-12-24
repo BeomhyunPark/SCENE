@@ -36,8 +36,15 @@ public class SceneExceptionHandler {
 
   private static final Logger log = LoggerFactory.getLogger(SceneExceptionHandler.class);
 
+  private final AppErrors failures;
+
+  SceneExceptionHandler(AppErrors failures) {
+    this.failures = failures;
+  }
+
   @ExceptionHandler(SceneException.class)
   ResponseEntity<ProblemDetail> scene(SceneException exception, HttpServletRequest request) {
+    failures.record(exception, request);
     ProblemDetail problem = ProblemBodies.of(exception.code(), request);
     List<Map<String, String>> errors = new ArrayList<>();
     for (Map.Entry<String, Object> entry : exception.details().entrySet()) {
@@ -110,6 +117,7 @@ public class SceneExceptionHandler {
       return clientError(errorResponse, request);
     }
     log.error("Unhandled request failure", exception);
+    failures.record(exception, request);
     ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.INTERNAL_SERVER_ERROR);
     problem.setType(URI.create("urn:scene:problem:unexpected"));
     problem.setTitle("Unexpected error");

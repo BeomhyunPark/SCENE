@@ -1,8 +1,10 @@
 package app.scene.event.task.suggest;
 
 import app.scene.ai.AiEventStream;
+import app.scene.common.error.AppErrors;
 import app.scene.common.error.SceneException;
 import app.scene.identity.OperatorPrincipal;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
@@ -35,11 +37,14 @@ public class TaskSuggestController {
   private final TaskSuggest suggest;
   private final ChecklistSuggest checklist;
   private final JsonMapper json;
+  private final AppErrors errors;
 
-  public TaskSuggestController(TaskSuggest suggest, ChecklistSuggest checklist, JsonMapper json) {
+  public TaskSuggestController(
+      TaskSuggest suggest, ChecklistSuggest checklist, JsonMapper json, AppErrors errors) {
     this.suggest = suggest;
     this.checklist = checklist;
     this.json = json;
+    this.errors = errors;
   }
 
   record Availability(boolean available) {}
@@ -61,7 +66,8 @@ public class TaskSuggestController {
    * #1363. A failure before the first task is a problem response; after it, a {@code failed} event.
    */
   @PostMapping("/api/v1/operator/events/{eventId}/task-suggest/stream")
-  void suggestOneByOne(@PathVariable UUID eventId, HttpServletResponse response) {
+  void suggestOneByOne(
+      @PathVariable UUID eventId, HttpServletRequest request, HttpServletResponse response) {
     AiEventStream stream = new AiEventStream(response, json);
     try {
       suggest.suggest(actor(), eventId, task -> stream.item("task", task));
@@ -70,6 +76,7 @@ public class TaskSuggestController {
       if (!stream.started()) {
         throw e;
       }
+      errors.record(e, request);
       stream.failed(e.code().name());
     }
   }

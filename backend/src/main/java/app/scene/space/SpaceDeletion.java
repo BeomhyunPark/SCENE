@@ -17,6 +17,7 @@ public class SpaceDeletion {
 
   public static final List<String> TABLES =
       List.of(
+          "app_errors",
           "space_notifications",
           "space_invitations",
           "ai_usage",

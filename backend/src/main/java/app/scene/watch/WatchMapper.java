@@ -30,7 +30,15 @@ interface WatchMapper {
       long applications,
       boolean schedulePublished) {}
 
-  record AiRow(UUID spaceId, String model, long calls, long inputTokens, long outputTokens) {}
+  record AiRow(
+      UUID spaceId,
+      String feature,
+      String model,
+      long calls,
+      long inputTokens,
+      long outputTokens) {}
+
+  record NewcomerRow(String name, Instant signedUpAt, Instant lastActiveAt) {}
 
   List<SpaceRow> findSpaces();
 
@@ -38,6 +46,20 @@ interface WatchMapper {
 
   List<EventRow> findEvents();
 
-  /** Answered AI calls since {@code since}, per space and model. */
+  /** Answered AI calls since {@code since}, per space, feature and model. */
   List<AiRow> findAiUsage(@Param("since") Instant since);
+
+  /** Google accounts that never belonged to a space and operate no event. */
+  List<NewcomerRow> findNewcomers();
+
+  /** How many live events someone turned each feature on for. */
+  List<WatchView.FeatureUse> findFeatureUse();
+
+  List<WatchView.Failure> findErrors(@Param("since") Instant since);
+
+  /** The space's latest steps, newest first. */
+  List<WatchActivity.Step> findActivity(@Param("spaceId") UUID spaceId, @Param("limit") int limit);
+
+  /** The account with this verified email. */
+  List<UUID> findUserByEmail(@Param("email") String email);
 }

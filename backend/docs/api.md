@@ -2748,7 +2748,7 @@ data: {}
 
 ## 조직 현황
 
-#1390, DEC-151. 앱을 만든 사람만 여는 보기 전용 조회다. 컨트롤러는 `watch/WatchController`다. 화면 주소는 `/x/{열쇠}`이고 앱 어디에도 링크가 없다.
+#1390, #1392, DEC-151, DEC-152. 앱을 만든 사람만 여는 보기 전용 조회다. 컨트롤러는 `watch/WatchController`다. 화면 주소는 `/x/{열쇠}`이고 앱 어디에도 링크가 없다.
 
 ### `GET /api/v1/operator/watch`
 
@@ -2760,7 +2760,7 @@ data: {}
     {
       "spaceId": "…",
       "name": "사랑교회 청년부",
-      "ownerNames": ["김대표"],
+      "ownerNames": ["김*표"],
       "memberCount": 2,
       "lastActiveAt": "2026-12-20T01:00:00Z",
       "aiCalls": 4,
@@ -2774,16 +2774,45 @@ data: {}
         }
       ]
     }
+  ],
+  "newcomers": [{ "name": "정*우", "signedUpAt": "2026-12-24T05:00:00Z", "lastActiveAt": "2026-12-24T05:20:00Z" }],
+  "ai": [{ "feature": "TASK_SUGGEST", "calls": 4, "costUsd": 0.42 }],
+  "features": [{ "feature": "rooms", "events": 2 }],
+  "errors": [
+    {
+      "errorId": "…", "spaceId": "…", "spaceName": "사랑교회 청년부", "eventName": "겨울 행사",
+      "method": "POST", "route": "/api/v1/operator/events/{eventId}/groups/auto",
+      "error": "AI_FAILED", "place": "GroupAutoAssign.ask:210", "times": 2, "lastAt": "2026-12-24T05:10:00Z"
+    }
   ]
 }
 ```
 
 - 세션의 검증된 이메일이 `SCENE_WATCH_EMAIL`과 같고 열쇠가 `SCENE_WATCH_KEY`(24자 이상)와 같을 때만 답한다. 다른 계정, 틀린 열쇠, 설정이 없는 서버는 없는 경로와 같은 `404`다(`code` 없음). 세션이 없으면 없는 경로와 같은 `401`이다.
-- 참가자 이름·연락처·답변은 읽지 않는다. 조직·행사·조직 대표 이름과 개수만 준다. 휴지통에 있는 행사는 빠진다.
+- 참가자 이름·연락처·답변은 읽지 않는다. 조직·행사 이름과 개수만 준다. 사람 이름(조직 대표, 가입자)은 서버가 `김*늘`처럼 가려서 준다. 이메일은 주지 않는다. 휴지통에 있는 행사는 빠진다.
 - `lastActiveAt`은 활성 멤버가 앱을 마지막으로 쓴 때다. 여러 조직에 속한 멤버는 모든 조직에 잡힌다.
 - `formOpened`는 신청을 받는 중이거나 한 번이라도 신청이 들어왔으면 `true`다. `applications`는 취소한 신청을 빼고 센다.
 - `aiCalls`·`aiCostUsd`는 이번 달(1일 0시부터, Asia/Seoul) 답을 받은 AI 호출과 토큰으로 계산한 어림값이다. 크레딧을 받지 않은 호출도 센다. 조직의 크레딧 기간(결제일부터)과 다르다.
+- `newcomers`는 Google로 가입했지만 어느 조직에도 속한 적이 없고 맡은 행사도 없는 사람이다.
+- `features`는 사람이 직접 켠 행사 수다. V55가 한꺼번에 켠 것과 모든 새 행사에 켜지는 `tasks`는 세지 않는다. 아무도 켜지 않은 기능은 빠진다.
+- `errors`는 서버가 5xx로 답한 것 중 지난 7일 안의 것이고, 최근 50개까지다. 같은 조직·행사·자리의 같은 오류는 한 줄이고 `times`가 는다. `route`는 주소가 아니라 경로 모양이다. 오류 문장은 값이 섞일 수 있어 저장하지 않는다. 90일 동안 다시 나지 않으면 지운다(`app_errors`).
 - 응답은 `Cache-Control: no-store`.
+
+### `GET /api/v1/operator/watch/spaces/{spaceId}/activity`
+
+한 조직이 한 일을 시간순으로 준다. 여는 조건과 `404`는 위와 같다.
+
+```json
+{ "steps": [{ "at": "2026-12-24T05:31:00Z", "kind": "FORM_CREATED", "eventName": "겨울 행사", "detail": null }] }
+```
+
+- 최근 200개까지다. 누가 했는지와 누구에게 했는지는 주지 않는다.
+- `kind`는 정해 둔 감사 기록 action, 또는 `EVENT_CREATED`·`FORM_CREATED`·`FORM_OPENED`·`FIRST_SCHEDULE_ITEM`·`FIRST_APPLICATION`·`AI`·`ERROR`다. `detail`은 기능 이름, AI 기능, 오류 이름이거나 `null`이다.
+- 행사와 신청서를 만든 때는 V81부터 남는다. 그 전 것은 나오지 않는다.
+
+### 새 조직 알림
+
+조직이 만들어지면 `SCENE_WATCH_EMAIL` 계정이 "이 기기에서 받기"를 켠 기기로 푸시를 보낸다. 제목 "새 조직", 본문은 조직 이름이고, 누르면 이 화면이 열린다. 사람 이름은 넣지 않는다. 설정이 비어 있거나 푸시가 꺼진 서버는 보내지 않는다.
 
 ## 공지 다듬기
 
