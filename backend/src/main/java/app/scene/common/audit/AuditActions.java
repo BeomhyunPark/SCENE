@@ -48,6 +48,12 @@ public final class AuditActions {
   public static final String EVENT_PRIVACY_CLEANED = "EVENT_PRIVACY_CLEANED";
 
   /**
+   * The OWNER changed how long participants are kept after the event (#1395, DEC-153). Details are
+   * {@code from} and {@code to} in months.
+   */
+  public static final String EVENT_PRIVACY_RETENTION_CHANGED = "EVENT_PRIVACY_RETENTION_CHANGED";
+
+  /**
    * A new event was made from a past event's settings (#965, DEC-115). Written on the new event.
    * Details are {@code sourceEventId} and the copied counts {@code fields}, {@code scheduleItems},
    * {@code tasks}, {@code groups} and {@code rooms}.

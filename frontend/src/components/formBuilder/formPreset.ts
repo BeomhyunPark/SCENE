@@ -156,7 +156,7 @@ function affiliation(
   }
 }
 
-const RETREAT_CONSENT = "적은 정보는 신청 접수와 행사 운영(조 배정, 숙박·식사·이동 준비, 현장 확인)에만 써요.";
+const RETREAT_CONSENT = "적은 정보는 신청 접수와 행사 운영(조 배정, 숙박·식사·이동 준비, 현장 확인)에만 사용해요.";
 
 /** Mock copy of the server's `ConsentWording` (DEC-146): only what this event does. */
 export function consentWording(
@@ -177,7 +177,7 @@ export function consentWording(
     prepared.length > 0 ? `${prepared.join("·")} 준비` : "",
     "현장 확인",
   ].filter(Boolean);
-  return `적은 정보는 신청 접수와 행사 운영(${uses.join(", ")} 등)에만 써요.`;
+  return `적은 정보는 신청 접수와 행사 운영(${uses.join(", ")} 등)에만 사용해요.`;
 }
 
 export function generatePreset(

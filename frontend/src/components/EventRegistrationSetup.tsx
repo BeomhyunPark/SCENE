@@ -891,7 +891,12 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                       onSaved={remember}
                     />
                   ) : null}
-                  <FormPreview fields={fields} startNotice={startNotice} completionNotice={completionNotice} />
+                  <FormPreview
+                    fields={fields}
+                    startNotice={startNotice}
+                    completionNotice={completionNotice}
+                    retentionMonths={event.privacyRetentionMonths}
+                  />
                   {panel === "completion" ? (
                     <FormNoticeEditor
                       kind="completion"

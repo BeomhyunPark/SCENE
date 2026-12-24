@@ -12,6 +12,8 @@ export type PublicForm = {
   /** The operator's plain text above the questions (#1374). Null when there is none. */
   startNotice: string | null;
   fields: FormField[];
+  /** 보관 기간 (#1395): answers go this many months after the last day; 12 from an older server. */
+  retentionMonths: number;
 };
 
 /** Name, period (`YYYY-MM-DD`), and place of the event the form is for. */
@@ -544,6 +546,7 @@ function parseForm(value: unknown): PublicForm {
     event: parseFormEvent(value.event),
     startNotice: typeof value.startNotice === "string" && value.startNotice.trim() !== "" ? value.startNotice : null,
     fields: parseFormFields(value.fields),
+    retentionMonths: [1, 3, 6, 12].includes(value.retentionMonths as number) ? (value.retentionMonths as number) : 12,
   };
 }
 
