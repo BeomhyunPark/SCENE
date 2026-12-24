@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.identity.passkey.PasskeyMapper">
+
+  <resultMap id="row" type="app.scene.identity.passkey.PasskeyRow">
+    <constructor>
+      <arg column="credential_id" javaType="_byte[]"/>
+      <arg column="user_id" javaType="java.util.UUID"/>
+      <arg column="public_key_cose" javaType="_byte[]"/>
+      <arg column="signature_count" javaType="_long"/>
+      <arg column="label" javaType="String"/>
+      <arg column="created_at" javaType="java.time.Instant"/>
+      <arg column="last_used_at" javaType="java.time.Instant"/>
+    </constructor>
+  </resultMap>
+
+  <select id="findByUser" resultMap="row">
+    SELECT credential_id, user_id, public_key_cose, signature_count, label, created_at, last_used_at
+      FROM operator_passkeys WHERE user_id = #{userId} ORDER BY created_at
+  </select>
+
+  <select id="find" resultMap="row">
+    SELECT credential_id, user_id, public_key_cose, signature_count, label, created_at, last_used_at
+      FROM operator_passkeys WHERE credential_id = #{credentialId}
+  </select>
+
+  <insert id="insert">
+    INSERT INTO operator_passkeys
+      (credential_id, user_id, public_key_cose, signature_count, label, created_at)
+    VALUES (#{credentialId}, #{userId}, #{publicKeyCose}, #{signatureCount}, #{label}, #{createdAt})
+  </insert>
+
+  <update id="used">
+    UPDATE operator_passkeys SET signature_count = #{signatureCount}, last_used_at = #{at}
+     WHERE credential_id = #{credentialId}
+  </update>
+
+  <delete id="delete">
+    DELETE FROM operator_passkeys WHERE user_id = #{userId} AND credential_id = #{credentialId}
+  </delete>
+
+  <delete id="deleteAll">
+    DELETE FROM operator_passkeys WHERE user_id = #{userId}
+  </delete>
+
+</mapper>

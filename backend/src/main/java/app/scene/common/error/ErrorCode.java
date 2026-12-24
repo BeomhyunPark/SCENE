@@ -56,7 +56,10 @@ public enum ErrorCode {
   PERMISSION_OWNER_NOT_OVERRIDABLE(
       422, "Owner permissions are not overridable", "Owner 권한은 따로 정할 수 없어요."),
   PERMISSION_OWNER_ONLY(422, "Owner only permission", "소유자만 가질 수 있는 권한입니다."),
-  PERMISSION_NOT_OVERRIDABLE(422, "Permission not overridable", "이 권한은 따로 뺄 수 없어요.");
+  PERMISSION_NOT_OVERRIDABLE(422, "Permission not overridable", "이 권한은 따로 뺄 수 없어요."),
+  /** #1406: the session has not confirmed a passkey, or 30 minutes passed without input. */
+  PASSKEY_REQUIRED(403, "Passkey required", "패스키로 확인해 주세요."),
+  PASSKEY_FAILED(400, "Passkey failed", "확인하지 못했어요. 다시 시도해 주세요.");
 
   private final int httpStatus;
   private final String title;

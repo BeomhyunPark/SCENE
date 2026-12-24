@@ -86,6 +86,13 @@ scene:
   # refused for the plan. true: an organization at its plan's limit of events in progress gets 409.
   plans:
     enforce-limits: ${SCENE_PLANS_ENFORCELIMITS:false}
+  # Operator passkey and 30-minute lock (#1406, 안전성 확보조치 기준 제6조 ②·④). rp-id is the site's host
+  # name, origins the addresses it is served from (comma-separated). required=false turns the step off.
+  passkey:
+    required: ${SCENE_PASSKEY_REQUIRED:true}
+    rp-id: ${SCENE_PASSKEY_RPID:localhost}
+    origins: ${SCENE_PASSKEY_ORIGINS:http://localhost:5173}
+    idle: 30m
   # The app owner's overview of every organization (#1390, DEC-151). It opens only for this account at
   # the address that ends in this key (24+ characters). Either one blank (default): it does not exist.
   watch:

@@ -10,5 +10,8 @@ spring:
 
 # Local only. Real environments set SCENE_CHECKIN_CODE_SECRET.
 scene:
+  # #1406: local sign-in skips the passkey step. Turn it on with SCENE_PASSKEY_REQUIRED=true.
+  passkey:
+    required: ${SCENE_PASSKEY_REQUIRED:false}
   checkin:
     code-secret: local-checkin-code-secret-not-for-real-use

@@ -246,5 +246,10 @@ public final class AuditActions {
   /** An operator added a participant (DEC-088). Details carry ids, never the temporary number. */
   public static final String PARTICIPANT_ADDED = "PARTICIPANT_ADDED";
 
+  /** An operator registered or removed a passkey (#1406). No key material in the detail. */
+  public static final String PASSKEY_ADDED = "PASSKEY_ADDED";
+
+  public static final String PASSKEY_REMOVED = "PASSKEY_REMOVED";
+
   private AuditActions() {}
 }
