@@ -114,6 +114,8 @@ export type ApplicationDetail = {
   contactVisible: boolean;
   answers: ApplicationAnswer[];
   operation: ApplicationOperation;
+  /** The applicant, for 참가자 삭제 (#1394). Empty from an older server. */
+  participantId: string;
   /** Set while this is the participant's latest, withdrawn application (DEC-084 §9). */
   withdrawal: ApplicationWithdrawal | null;
   /** Counts edits from 1 (DEC-078 §4). 1 from an older server. */
@@ -423,6 +425,14 @@ export function withdrawApplication(
   });
 }
 
+/**
+ * 참가자 삭제 (#1394): one person and every record of them in this event, for a deletion request.
+ * The event's Owner (or the organization's) only; anyone else is `403`. Cannot be undone.
+ */
+export function deleteParticipant(eventId: string, participantId: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/operator/events/${eventId}/participants/${participantId}/delete`, { method: "POST" });
+}
+
 export type RestoreResult = {
   result: "RESTORED" | "ALREADY_SUBMITTED";
   previousGroup: { groupId: string; name: string } | null;
@@ -652,6 +662,7 @@ function parseDetail(value: unknown): ApplicationDetail {
     contactVisible: value.contactVisible !== false,
     answers,
     operation: parseOperation(value.operation) ?? EMPTY_OPERATION,
+    participantId: typeof value.participantId === "string" ? value.participantId : "",
     withdrawal: parseWithdrawal(value.withdrawal),
     revision: typeof value.revision === "number" ? value.revision : 1,
     previousSeenRevision: typeof value.previousSeenRevision === "number" ? value.previousSeenRevision : null,

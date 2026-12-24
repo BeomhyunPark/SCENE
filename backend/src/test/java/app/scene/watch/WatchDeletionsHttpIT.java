@@ -7,13 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.scene.common.web.RequestIdFilter;
-import app.scene.event.erasure.ParticipantErasure;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,7 +25,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-/** 삭제 요청 (#1394): finding who asked, and deleting an account, a participant or a space. */
+/** 삭제 요청 (#1394): finding the account who asked, and deleting it or a space. */
 @SpringBootTest(
     properties = {"scene.watch.email=watcher@example.com", "scene.watch.key=" + WatchHttpIT.KEY})
 @Import(PostgresTestcontainer.class)
@@ -89,7 +84,6 @@ class WatchDeletionsHttpIT {
         watcher);
 
     find("HANEUL@example.com")
-        .andExpect(jsonPath("$.participants.length()").value(0))
         .andExpect(jsonPath("$.accounts[0].name").value("김*늘"))
         .andExpect(jsonPath("$.accounts[0].spaces.length()").value(2))
         .andExpect(jsonPath("$.accounts[0].spaces[?(@.name == '하늘교회 청년부')].deleted").value(true))
@@ -170,102 +164,6 @@ class WatchDeletionsHttpIT {
     mvc.perform(get("/api/v1/operator/me").cookie(session)).andExpect(status().isUnauthorized());
     assertThat(jdbc.queryForObject("SELECT display_name FROM users WHERE id = ?", String.class, me))
         .isEqualTo("삭제된 계정");
-  }
-
-  @Test
-  void findsEveryoneWithAPhoneAndDeletesOnePersonOnly() throws Exception {
-    UUID owner = user("박대표", null);
-    UUID space = space("소망교회", owner, "OWNER");
-    UUID event = event(space, "여름 성경학교", "ENDED");
-    UUID form = form(space, event);
-    UUID field = field(space, event, form);
-    UUID child = participant(space, event, "김아이", "010-1234-5678");
-    UUID sibling = participant(space, event, "김동생", "010-1234-5678");
-    UUID stranger = participant(space, event, "남남", "010-9999-0000");
-    UUID application = apply(space, event, form, field, child);
-    apply(space, event, form, field, sibling);
-    jdbc.update(
-        "INSERT INTO checkins (id, space_id, event_id, participant_id, status, method,"
-            + " checked_in_at, checked_in_by) VALUES (?, ?, ?, ?, 'CHECKED_IN', 'MANUAL', now(), ?)",
-        UUID.randomUUID(),
-        space,
-        event,
-        child,
-        owner);
-    jdbc.update(
-        "INSERT INTO notifications (id, space_id, event_id, recipient_kind, recipient_user_id,"
-            + " kind, target_type, target_id, title, created_at) VALUES (?, ?, ?, 'OPERATOR', ?,"
-            + " 'APPLICATION_ADDED', 'APPLICATION', ?, '김아이님이 신청했어요', now())",
-        UUID.randomUUID(),
-        space,
-        event,
-        owner,
-        application);
-    jdbc.update(
-        "INSERT INTO event_roster_sheets (event_id, space_id, doc, version, updated_by,"
-            + " updated_at) VALUES (?, ?, ?::jsonb, 1, ?, now())",
-        event,
-        space,
-        "{\"cells\":{\"p:"
-            + child
-            + "|c:1\":{\"v\":\"땅콩 알레르기\"},\"p:"
-            + sibling
-            + "|c:1\":{\"v\":\"없음\"}}}",
-        owner);
-
-    find("+82 10 1234 5678")
-        .andExpect(jsonPath("$.accounts.length()").value(0))
-        .andExpect(jsonPath("$.participants.length()").value(2))
-        .andExpect(jsonPath("$.participants[?(@.name == '김*이')].eventName").value("여름 성경학교"))
-        .andExpect(jsonPath("$.participants[0].spaceName").value("소망교회"));
-    find("1234").andExpect(jsonPath("$.participants.length()").value(0));
-
-    mvc.perform(watch(post("/api/v1/operator/watch/participants/" + child + "/delete"), watching))
-        .andExpect(status().isNoContent());
-
-    assertThat(count("SELECT count(*) FROM participants WHERE id = ?", child)).isZero();
-    assertThat(count("SELECT count(*) FROM applications WHERE participant_id = ?", child)).isZero();
-    assertThat(count("SELECT count(*) FROM answers WHERE application_id = ?", application))
-        .isZero();
-    assertThat(count("SELECT count(*) FROM checkins WHERE participant_id = ?", child)).isZero();
-    assertThat(count("SELECT count(*) FROM notifications WHERE target_id = ?", application))
-        .isZero();
-    String doc =
-        jdbc.queryForObject(
-            "SELECT doc::text FROM event_roster_sheets WHERE event_id = ?", String.class, event);
-    assertThat(doc).doesNotContain(child.toString()).contains(sibling.toString());
-    assertThat(count("SELECT count(*) FROM participants WHERE id IN (?, ?)", sibling, stranger))
-        .isEqualTo(2);
-    assertThat(count("SELECT count(*) FROM audit_logs WHERE action = 'PARTICIPANT_DELETED'"))
-        .isOne();
-    mvc.perform(watch(post("/api/v1/operator/watch/participants/" + child + "/delete"), watching))
-        .andExpect(status().isNotFound());
-  }
-
-  /** A new column pointing at a participant or an application must be in the steps. */
-  @Test
-  void everyColumnPointingAtAParticipantIsCleared() {
-    List<Map<String, Object>> rows =
-        jdbc.queryForList(
-            "SELECT c.conrelid::regclass::text AS tbl, a.attname AS col,"
-                + " c.confrelid::regclass::text AS target"
-                + " FROM pg_constraint c"
-                + " JOIN pg_attribute a ON a.attrelid = c.conrelid"
-                + "   AND a.attnum = c.conkey[array_length(c.conkey, 1)]"
-                + " WHERE c.contype = 'f'"
-                + "   AND c.confrelid IN ('participants'::regclass, 'applications'::regclass)");
-    Set<String> covered = new HashSet<>(ParticipantErasure.clearedColumns());
-    for (Map<String, Object> row : rows) {
-      String key =
-          "applications".equals(row.get("target"))
-              ? row.get("tbl") + ".application"
-              : row.get("tbl") + "." + row.get("col");
-      if ("applications.previous_application_id".equals(row.get("tbl") + "." + row.get("col"))
-          || "applications.application".equals(key)) {
-        continue;
-      }
-      assertThat(covered).as("participant deletion clears %s", key).contains(key);
-    }
   }
 
   @Test

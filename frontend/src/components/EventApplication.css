@@ -19,3 +19,10 @@
 .application-panel .event-home {
   padding: 0;
 }
+
+/* 참가자 삭제 (#1394): last on the detail, apart from the answers. */
+.participant-delete {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+}

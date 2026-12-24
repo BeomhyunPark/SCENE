@@ -93,27 +93,13 @@ export type DeletionAccount = {
   blocks: DeletionBlock[];
 };
 
-export type DeletionParticipant = {
-  participantId: string;
-  name: string;
-  spaceName: string;
-  eventName: string;
-  startDate: string | null;
-  endDate: string | null;
-  appliedAt: string | null;
-};
-
-/** An email finds accounts, a phone number finds people who applied. Sent in the body, out of the access log. */
-export function findDeletion(key: string, query: string): Promise<{ accounts: DeletionAccount[]; participants: DeletionParticipant[] }> {
+/** An email finds accounts. Sent in the body, out of the access log. */
+export function findDeletion(key: string, query: string): Promise<{ accounts: DeletionAccount[] }> {
   return watchRequest("/api/v1/operator/watch/deletions/find", key, undefined, { query });
 }
 
 export function deleteWatchAccount(key: string, userId: string): Promise<{ deletedSpaces: number }> {
   return watchRequest(`/api/v1/operator/watch/accounts/${userId}/delete`, key, undefined, {});
-}
-
-export function deleteWatchParticipant(key: string, participantId: string): Promise<void> {
-  return watchRequest(`/api/v1/operator/watch/participants/${participantId}/delete`, key, undefined, {});
 }
 
 /** The organization's name typed back. */

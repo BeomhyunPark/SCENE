@@ -1648,6 +1648,13 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 `revisedBy`는 첫 신청이면 `null`, 참가자가 고쳤으면 `PARTICIPANT`, 운영자가 고쳤으면 `OPERATOR`다. 운영자가 직접 추가한 첫 revision도 `OPERATOR`다(DEC-088 §3). `revisedByDisplayName`은 `OPERATOR`일 때 그 운영자의 표시 이름이다(탈퇴 등으로 없으면 `null`). `changes`는 바뀐 질문을 그 revision을 저장할 때의 질문 제목으로 담는다. 이름이 바뀌었으면 `key: NAME`이다. 답 값은 없다. 변경 전후 값은 각 `applicationId`의 한 건 조회로 읽는다(연락처 규칙도 그대로). 신청 상세 화면은 revision을 펼칠 때 그 revision과 바로 앞 revision을 한 건씩 읽어 `changes`의 질문만 비교한다(#437).
 
+### `POST /api/v1/operator/events/{eventId}/participants/{participantId}/delete`
+
+참가자 삭제(#1394, DEC-155 §5). 한 사람이 교회에 삭제를 요청했을 때 그 사람과 이 행사의 모든 기록을 지운다. [참가자 개인정보 삭제](#참가자-개인정보-삭제)와 같은 사람만 쓴다: 넘김이 끝나지 않은 행사 `OWNER`, 또는 조직 대표. 그 밖에는 `403 FORBIDDEN`, 그 행사의 참가자가 아니거나 이미 지웠으면 `404 RESOURCE_NOT_FOUND`. 본문 없이 `204`. CSRF 머리말이 필요하다.
+
+- 한 transaction에서 신청·답변·처리 기록·체크인·귀가·조·방·차량·회비·설문·푸시 구독·세션·접근 기록, 그 사람을 대상으로 한 알림, 명단 시트에서 그 사람 줄의 칸을 지운다. 공개한 편성은 id만 들고 있어 그 사람이 빠져 보인다.
+- audit `PARTICIPANT_DELETED` — details `{ "participantId", "rows", "sheetCells" }`. 이름·전화번호는 없다. 되돌릴 수 없다.
+
 ### `PUT /api/v1/operator/events/{eventId}/participants/{participantId}/sign-in`
 
 "생년월일로 들어오게 하기"([DEC-121](../../docs/product/PRODUCT_DECISIONS.md) §8). 운영자가 본인에게 들은 생년월일을 넣는다. CSRF가 필요하다. effective `PARTICIPANT_WRITE`가 필요하다.
@@ -2842,11 +2849,9 @@ data: {}
 
 #1394, DEC-155. 조직 현황과 같은 열쇠와 계정 검사를 한다. 다른 계정은 없는 경로와 같은 `404`다. 모두 `POST`라 CSRF 머리말이 필요하다.
 
-- `POST /api/v1/operator/watch/deletions/find` `{ "query": "haneul@example.com" }` → `{ "accounts": [...], "participants": [] }`. `@`가 있으면 Google 이메일로 계정을, 없으면 전화번호(숫자 9자 이상, `+82`는 `0`으로 본다)로 모든 행사의 참가자를 찾는다. 이메일·전화번호는 경로에 넣지 않는다.
+- `POST /api/v1/operator/watch/deletions/find` `{ "query": "haneul@example.com" }` → `{ "accounts": [...] }`. Google 이메일로 계정을 찾는다. 이메일은 경로에 넣지 않는다. 참가자는 여기서 찾지 않는다. 그 교회의 행사 Owner가 [참가자 삭제](#post-apiv1operatoreventseventidparticipantsparticipantiddelete)로 지운다.
   - 계정: `{ "userId", "name": "김*늘", "signedUpAt", "lastActiveAt", "spaces": [{ "spaceId", "name", "role", "deleted", "events" }], "blocks": [{ "kind", "spaceName", "eventName" }] }`. `deleted`는 계정과 같이 지워지는 조직이다. `kind`는 `SPACE_OWNER`(다른 멤버가 있는 조직의 유일한 대표), `EVENT_OWNER`(다른 Owner가 없는 행사), `RECEIVING`(넘겨받는 중), `RUNNING`(같이 지워질 조직에 진행 중 행사), `SELF`(현황을 여는 계정)다. `blocks`가 비어야 지울 수 있다.
-  - 참가자: `{ "participantId", "name": "김*이", "spaceName", "eventName", "startDate", "endDate", "appliedAt" }`.
 - `POST /api/v1/operator/watch/accounts/{userId}/delete` → `200 { "deletedSpaces": 1 }`. 막히면 `409 CONFLICT`와 `blocks`, 현황을 여는 계정이면 `403`.
-- `POST /api/v1/operator/watch/participants/{participantId}/delete` → `204`. 없으면 `404 RESOURCE_NOT_FOUND`.
 - `POST /api/v1/operator/watch/spaces/{spaceId}/delete` `{ "name": "사랑교회" }` → `200 { "deletedEvents": 3 }`. 이름이 다르면 `400 VALIDATION_FAILED`(`field: name`), 진행 중 행사가 있으면 `409 ACTIVE_EVENT`.
 
 ## 공지 다듬기

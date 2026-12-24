@@ -40,8 +40,8 @@ public class WatchController {
   record SpaceDeleteRequest(String name) {}
 
   /**
-   * Finds who a deletion request is about, by email or phone. A POST, so the address or number
-   * stays out of the access log.
+   * Finds the account a deletion request is about. A POST, so the address stays out of the access
+   * log.
    */
   @PostMapping("/api/v1/operator/watch/deletions/find")
   ResponseEntity<WatchDeletions.Found> find(
@@ -64,17 +64,6 @@ public class WatchController {
     OperatorPrincipal watcher = requireOpen(key, request);
     int spaces = deletions.deleteAccount(id(userId, request), watcher.userId());
     return ResponseEntity.ok(Map.of("deletedSpaces", spaces));
-  }
-
-  @PostMapping("/api/v1/operator/watch/participants/{participantId}/delete")
-  ResponseEntity<Void> deleteParticipant(
-      @PathVariable String participantId,
-      @RequestHeader(name = "X-Watch-Key", defaultValue = "") String key,
-      HttpServletRequest request)
-      throws NoResourceFoundException {
-    OperatorPrincipal watcher = requireOpen(key, request);
-    deletions.deleteParticipant(id(participantId, request), watcher.userId());
-    return ResponseEntity.noContent().build();
   }
 
   /** The organization's name typed back in {@code name}. */

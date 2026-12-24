@@ -4,26 +4,24 @@ import app.scene.common.audit.AuditActions;
 import app.scene.common.audit.AuditLogRepository;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
+import app.scene.common.tenant.SpaceMembership;
 import app.scene.event.erasure.mapper.ParticipantErasureMapper;
-import app.scene.event.participant.ParticipantSecrets;
+import app.scene.event.lifecycle.EventAccessGate;
 import java.time.Clock;
-import java.time.Instant;
-import java.time.LocalDate;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Deletes one participant of one event (#1394), the rows 개인정보 삭제 (DEC-113) deletes for a whole
- * event but only theirs, and their cells in the roster sheet. Published group, room and ride
- * snapshots hold ids only, so they stay; the person drops out of them because the id names no one.
- * The event, its counts of other people and the audit trail stay. It cannot be undone.
+ * 참가자 삭제 (#1394): the church's operator deletes one participant of one event, the rows 개인정보 삭제
+ * (DEC-113) deletes for a whole event but only theirs, and their cells in the roster sheet.
+ * Published group, room and ride snapshots hold ids only, so they stay; the person drops out of
+ * them because the id names no one. The event, its counts of other people and the audit trail stay.
+ * It cannot be undone.
  */
 @Service
 public class ParticipantErasure {
@@ -86,23 +84,19 @@ public class ParticipantErasure {
     }
   }
 
-  /** One person in one event. {@code name} is as stored: mask it before it leaves the server. */
-  public record Found(
-      UUID participantId,
-      String name,
-      String spaceName,
-      String eventName,
-      LocalDate startDate,
-      LocalDate endDate,
-      Instant appliedAt) {}
-
+  private final EventAccessGate gate;
   private final ParticipantErasureMapper mapper;
   private final AuditLogRepository auditLogs;
   private final JsonMapper json;
   private final Clock clock;
 
   public ParticipantErasure(
-      ParticipantErasureMapper mapper, AuditLogRepository auditLogs, JsonMapper json, Clock clock) {
+      EventAccessGate gate,
+      ParticipantErasureMapper mapper,
+      AuditLogRepository auditLogs,
+      JsonMapper json,
+      Clock clock) {
+    this.gate = gate;
     this.mapper = mapper;
     this.auditLogs = auditLogs;
     this.json = json;
@@ -110,30 +104,25 @@ public class ParticipantErasure {
   }
 
   /**
-   * Everyone who applied or was added with this phone, in every event. A Korean number written as
-   * +82 10… finds the same people as 010…. Fewer than nine digits finds no one.
-   */
-  @Transactional(readOnly = true)
-  public List<Found> findByPhone(String phone) {
-    String digits = ParticipantSecrets.digits(phone);
-    if (digits.length() < 9) {
-      return List.of();
-    }
-    Set<String> keys = new LinkedHashSet<>();
-    keys.add(ParticipantSecrets.phoneKey(digits));
-    if (digits.startsWith("82") && digits.length() >= 11) {
-      keys.add(ParticipantSecrets.phoneKey("0" + digits.substring(2)));
-    }
-    return mapper.findByPhoneKeys(List.copyOf(keys));
-  }
-
-  /**
-   * Deletes the participant. {@code RESOURCE_NOT_FOUND} when there is none. Returns rows deleted.
+   * Deletes one participant of the event, as the church's operator does on a deletion request. Who
+   * may: as 개인정보 삭제 (DEC-113), the event's OWNER whose handover has not ended or an active
+   * organization OWNER, on an event in any state. 404 → 403, then 404 when the person is not in
+   * this event. Returns rows deleted.
    */
   @Transactional
-  public int delete(UUID participantId, UUID actorUserId) {
+  public int delete(UUID actorUserId, UUID eventId, UUID participantId) {
+    EventAccessGate.Opened opened = gate.open(actorUserId, eventId);
+    boolean eventOwner = "OWNER".equals(opened.eventRole()) && !opened.authorityEnded();
+    SpaceMembership membership = opened.membership();
+    boolean spaceOwner =
+        membership.kind() == SpaceMembership.Kind.ACTIVE && "OWNER".equals(membership.role());
+    if (!eventOwner && !spaceOwner) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
     ParticipantErasureMapper.Location at = mapper.lock(participantId);
-    if (at == null) {
+    if (at == null
+        || !at.eventId().equals(eventId)
+        || !at.spaceId().equals(opened.location().spaceId())) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     int sheets = mapper.dropSheetCells(at.spaceId(), at.eventId(), "p:" + participantId + "|");

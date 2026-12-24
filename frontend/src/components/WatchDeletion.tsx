@@ -4,30 +4,27 @@ import { isApiError } from "../api/errors";
 import { queryKeys } from "../api/queryKeys";
 import {
   deleteWatchAccount,
-  deleteWatchParticipant,
   deleteWatchSpace,
   findDeletion,
   type DeletionAccount,
-  type DeletionParticipant,
 } from "../api/watch";
 import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
-import { eventDateRange, formatPublishedAt } from "./eventFormat";
+import { formatPublishedAt } from "./eventFormat";
 import { withJosa } from "./josa";
 import { blockLabel } from "./watchDeletionLabels";
 
-type Found = { accounts: DeletionAccount[]; participants: DeletionParticipant[] };
-type Asking = { kind: "account"; account: DeletionAccount } | { kind: "participant"; participant: DeletionParticipant };
+type Found = { accounts: DeletionAccount[] };
 
 /**
- * 삭제 요청 (#1394): an email finds the account, a phone number finds who applied with it. Names come
- * masked from the server. Every delete asks once more and cannot be undone.
+ * 삭제 요청 (#1394): an email finds the operator's account. Names come masked from the server. A
+ * participant is deleted by the church in its own event, not here. Every delete asks once more.
  */
 export function WatchDeletion({ watchKey }: { watchKey: string }) {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{ query: string; result: Found } | null>(null);
-  const [asking, setAsking] = useState<Asking | null>(null);
+  const [asking, setAsking] = useState<DeletionAccount | null>(null);
   const [done, setDone] = useState(false);
 
   const finding = useMutation({
@@ -35,11 +32,7 @@ export function WatchDeletion({ watchKey }: { watchKey: string }) {
     onSuccess: (next) => setFound(next),
   });
   const deleting = useMutation({
-    mutationFn: (what: Asking) =>
-      (what.kind === "account"
-        ? deleteWatchAccount(watchKey, what.account.userId)
-        : deleteWatchParticipant(watchKey, what.participant.participantId)
-      ).then(() => undefined),
+    mutationFn: (what: DeletionAccount) => deleteWatchAccount(watchKey, what.userId).then(() => undefined),
     onSuccess: () => {
       setAsking(null);
       setDone(true);
@@ -57,7 +50,7 @@ export function WatchDeletion({ watchKey }: { watchKey: string }) {
   }
 
   const result = found?.result;
-  const empty = result && result.accounts.length === 0 && result.participants.length === 0;
+  const empty = result && result.accounts.length === 0;
   return (
     <section className="watch__section watch__section--delete" aria-labelledby="watch-delete">
       <h2 id="watch-delete" className="watch__section-title">
@@ -67,8 +60,8 @@ export function WatchDeletion({ watchKey }: { watchKey: string }) {
         <input
           className="watch__search-input watch__find-input"
           type="text"
-          aria-label="이메일 또는 전화번호"
-          placeholder="이메일 또는 전화번호"
+          aria-label="이메일"
+          placeholder="이메일"
           autoComplete="off"
           value={query}
           onChange={(change) => setQuery(change.target.value)}
@@ -111,7 +104,7 @@ export function WatchDeletion({ watchKey }: { watchKey: string }) {
                 variant="danger-outline"
                 size={32}
                 disabled={account.blocks.length > 0}
-                onClick={() => setAsking({ kind: "account", account })}
+                onClick={() => setAsking(account)}
               >
                 계정 지우기
               </Button>
@@ -119,30 +112,9 @@ export function WatchDeletion({ watchKey }: { watchKey: string }) {
           ))}
         </ul>
       ) : null}
-      {result && result.participants.length > 0 ? (
-        <ul className="watch__panel">
-          {result.participants.map((person) => (
-            <li key={person.participantId} className="watch__found">
-              <span className="watch__now-main">
-                <span className="watch__now-name">{person.name}</span>
-                <span className="watch__facts">
-                  {[person.spaceName, person.eventName, eventDateRange(person)].filter(Boolean).join(" · ")}
-                </span>
-              </span>
-              <Button variant="danger-outline" size={32} onClick={() => setAsking({ kind: "participant", participant: person })}>
-                지우기
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
       {asking ? (
         <ConfirmDialog
-          title={
-            asking.kind === "account"
-              ? `${withJosa(asking.account.name, "을/를")} 지울까요?`
-              : `${asking.participant.eventName}의 ${withJosa(asking.participant.name, "을/를")} 지울까요?`
-          }
+          title={`${withJosa(asking.name, "을/를")} 지울까요?`}
           dismiss="취소"
           onClose={() => setAsking(null)}
           actions={
@@ -152,8 +124,8 @@ export function WatchDeletion({ watchKey }: { watchKey: string }) {
           }
         >
           <p>
-            {asking.kind === "account" && asking.account.spaces.some((space) => space.deleted)
-              ? `${asking.account.spaces
+            {asking.spaces.some((space) => space.deleted)
+              ? `${asking.spaces
                   .filter((space) => space.deleted)
                   .map((space) => space.name)
                   .join(", ")}도 같이 지워져요. 되돌릴 수 없어요.`
