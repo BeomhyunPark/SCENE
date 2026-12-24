@@ -16,7 +16,8 @@ public interface ScheduleDraftModel {
    * {@code existing} is one line per item already on the board ({@code 1일차 18:00~19:00 저녁 식사}).
    * {@code answers} is one line per question the operator answered ({@link DraftAnswers#lines}).
    * {@code reference} and {@code images} are what the operator put in: an earlier event's
-   * timetable, notes for this one, or nothing.
+   * timetable, notes for this one, or nothing. {@code abroad} is empty in Korea, else as in {@link
+   * PasteModel.Request} (#1411).
    */
   record Request(
       String eventName,
@@ -31,7 +32,13 @@ public interface ScheduleDraftModel {
       List<String> existing,
       List<String> answers,
       String reference,
-      List<PasteModel.Image> images) {}
+      List<PasteModel.Image> images,
+      String abroad) {
+
+    public Request {
+      abroad = abroad == null ? "" : abroad;
+    }
+  }
 
   record Reply(int rows, long inputTokens, long outputTokens) {}
 

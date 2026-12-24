@@ -1,0 +1,20 @@
+/* "한국 시간" (#1411): the info pill, so it reads apart from the grey category and state tags. */
+.korea-time-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-info-bg);
+  color: var(--color-info-fg);
+  font: var(--scene-label-s);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* The other country's clock on a border-day move: quiet, after the time. */
+.korea-time-other {
+  color: var(--color-text-tertiary, var(--color-text-secondary));
+  font: var(--scene-label-s);
+  white-space: nowrap;
+}

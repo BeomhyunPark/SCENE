@@ -58,6 +58,8 @@ export type ScheduleItem = {
   outOfPeriod: boolean;
   /** 팀 (#1273): the teams that see the item; absent for the 준비팀 only. */
   teamIds?: string[];
+  /** #1411: the times are Korea's (공항 집합, 인천 도착 on an event abroad), and so are `startsAt`·`endsAt`. */
+  koreaTime: boolean;
 };
 
 export type ScheduleSlot = {
@@ -119,6 +121,8 @@ export type ScheduleItemInput = {
   category: ScheduleCategory;
   audience: ScheduleAudience;
   slotId: string | null;
+  /** #1411: the times are Korea's. Only an event abroad offers the choice. */
+  koreaTime: boolean;
 };
 
 export type PublishOptions = { publish: boolean; confirmOtherChanges: boolean; notify: boolean };
@@ -280,6 +284,7 @@ export function inputOf(item: ScheduleItem): ScheduleItemInput {
     category: item.category,
     audience: item.audience,
     slotId: item.slotId,
+    koreaTime: item.koreaTime,
   };
 }
 
@@ -353,6 +358,7 @@ function parseItem(value: unknown): ScheduleItem | null {
     updatedByDisplayName: stringOrNull(value.updatedByDisplayName),
     publishState: value.publishState === "ADDED" || value.publishState === "CHANGED" ? value.publishState : "UNCHANGED",
     outOfPeriod: value.outOfPeriod === true,
+    koreaTime: value.koreaTime === true,
     ...(Array.isArray(value.teamIds) && value.teamIds.length > 0
       ? { teamIds: value.teamIds.filter((one): one is string => typeof one === "string") }
       : {}),

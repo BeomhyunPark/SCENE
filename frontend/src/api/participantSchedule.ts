@@ -27,6 +27,8 @@ export type ParticipantScheduleItem = {
   category: ScheduleCategory;
   sortOrder: number;
   leadersOnly: boolean;
+  /** #1411: the times are Korea's. */
+  koreaTime: boolean;
   change: {
     kind: "ADDED" | "CHANGED";
     changedAt: string | null;
@@ -105,6 +107,7 @@ function parseItem(value: unknown): ParticipantScheduleItem | null {
     category: (typeof value.category === "string" ? value.category : "OTHER") as ScheduleCategory,
     sortOrder: isCount(value.sortOrder) ? value.sortOrder : 0,
     leadersOnly: value.leadersOnly === true,
+    koreaTime: value.koreaTime === true,
     change: parseChange(value.change),
   };
 }

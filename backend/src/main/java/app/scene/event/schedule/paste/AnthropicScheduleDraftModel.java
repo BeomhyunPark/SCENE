@@ -51,8 +51,8 @@ class AnthropicScheduleDraftModel implements ScheduleDraftModel {
       2. 운영자가 고른 답과 참고 자료를 가장 먼저 따른다.
       - <answers>의 답은 반드시 지킨다. 참고 자료와 다르면 답을 따른다. 답이 없는 것은 행사에 맞게 정한다.
       - "모이는 시각"에 첫 일정을 시작하고 "마치는 시각"에 마지막 일정을 끝낸다.
-      - "가는 비행기"와 "오는 비행기"의 시각은 공항에서 떠나는 시각이지 도착하는 시각이 아니다. 일정의 시각은 현지 시각으로 적는다. 떠나기 전에 공항에 모이는 시간을 두고, 도착 시각은 적혀 있지 않으면 단정하지 않고 이동에 넉넉히 시간을 준다. 오는 비행기가 떠난 뒤에는 현지 일정을 넣지 않는다.
-      - 가는 비행기의 현지 시각이 "전날"이면 출발은 적지 않고 첫날을 이동과 도착으로 시작한다.
+      - "가는 비행기"와 "오는 비행기"의 시각은 공항에서 떠나는 시각이지 도착하는 시각이 아니다. 한국에서 떠나는 비행기는 한국 시간으로, 현지에서 떠나는 비행기는 현지 시각으로 적는다. 함께 적힌 다른 나라 시각은 앞뒤 일정의 순서를 맞출 때만 쓴다.
+      - 비행기가 떠나기 전에 공항에 모이는 시간을 둔다. 오는 비행기가 떠난 뒤에는 현지 일정을 넣지 않는다.
       - "꼭 넣을 것"은 하나도 빠뜨리지 않고 알맞은 날과 시간에 적힌 이름 그대로 넣는다.
       - "하루 일정"이 "여유 있게"면 큰 일정을 줄이고 쉬는 시간과 자유 시간을 넉넉히 둔다. "알차게"면 오전, 오후, 저녁을 모두 채우되 식사와 쉬는 시간은 남긴다.
       - 이번 행사에 대한 메모는 그대로 지킨다. 메모와 지난 일정표가 다르면 메모를 따른다.
@@ -81,6 +81,10 @@ class AnthropicScheduleDraftModel implements ScheduleDraftModel {
       title: 일정 이름. 짧은 명사구, 15자 안팎. 행사명을 되풀이하지 않는다. 행사 정보에 적힌 "모임을 부르는 말"과 "조를 부르는 말"을 쓴다.
       place: 자료에 적힌 장소만 쓴다. 없으면 빈 문자열.
       category: WORSHIP(예배·집회·찬양·기도회), MEAL(아침·점심·저녁·간식), PROGRAM(강의·특강·세미나·레크리에이션·체험·봉사·관광), GROUP(조·반·셀·팀 모임, 나눔), FREE(자유 시간·취침·휴식), MOVE(이동·출발·도착·집합·해산), OTHER 중 하나.
+      koreaTime: 행사 정보에 "해외 행사"가 없으면 늘 false.
+        해외 행사이면 한국에서 하는 일정(공항 집합, 한국 출발, 한국 도착)은 true로 하고 시각을 한국 시각으로 쓴다. 현지에서 하는 일정(현지 공항 도착과 출발 포함)은 false로 하고 현지 시각으로 쓴다.
+        자료에 "한국 시간"이라고 적힌 시각은 바꾸지 않고 그대로 한국 시각으로 쓴다. "현지 시간"이나 "거기 시간"은 현지 시각이다. 두 나라 시각을 서로 바꿔 계산해 적지 않는다.
+        비행기 도착 시각은 자료에 적힌 현지 시각으로 쓴다. 모르면 한국 출발 시각에 비행시간과 시차를 더해 어림하지 않고, 출발 다음 일정을 "이동"으로 넉넉히 둔다.
 
       5. 모든 글에 지킬 것
       - 전화번호, 이메일, [연락처1] 같은 자리표시는 옮겨 적지 않는다.
@@ -137,7 +141,7 @@ class AnthropicScheduleDraftModel implements ScheduleDraftModel {
   private static PasteModel.Row parse(String item) {
     AnthropicPasteModel.DraftRow r = JSON.readValue(item, AnthropicPasteModel.DraftRow.class);
     return new PasteModel.Row(
-        r.day(), r.startTime(), r.endTime(), r.title(), r.place(), r.category());
+        r.day(), r.startTime(), r.endTime(), r.title(), r.place(), r.category(), r.koreaTime());
   }
 
   /** The request body (no network); tests read it to check what goes out. */
@@ -185,6 +189,9 @@ class AnthropicScheduleDraftModel implements ScheduleDraftModel {
     text.append("\n모임을 부르는 말: ").append(request.meetingWord());
     text.append("\n조를 부르는 말: ").append(request.groupWord());
     text.append("\n일차:\n").append(String.join("\n", request.days()));
+    if (!request.abroad().isEmpty()) {
+      text.append("\n해외 행사, 현지 시간대: ").append(request.abroad());
+    }
     if (request.daily()) {
       text.append("\n날마다 모였다 돌아가는 행사");
     }

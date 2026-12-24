@@ -25,7 +25,8 @@ class AnthropicScheduleDraftModelTest {
         existing,
         reference.isEmpty() ? List.of() : List.of("꼭 넣을 것: 특강", "하루 일정: 여유 있게"),
         reference,
-        images);
+        images,
+        "");
   }
 
   @Test
