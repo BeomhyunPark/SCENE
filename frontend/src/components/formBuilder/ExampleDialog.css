@@ -1,0 +1,147 @@
+/* 신청서 예시 (#1385): 왼쪽 목록, 오른쪽 참가자 화면. 휴대폰은 목록을 보고 하나를 누르면 미리보기로 넘어간다. */
+.form-examples .confirm-dialog__panel {
+  box-sizing: border-box;
+  width: min(960px, 100%);
+  height: min(760px, calc(100dvh - 48px));
+}
+
+.form-examples .confirm-dialog__body {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  overflow: hidden;
+}
+
+.form-examples__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 2px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.form-examples__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 10px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  text-align: left;
+  word-break: keep-all;
+  cursor: pointer;
+}
+
+.form-examples__item:hover {
+  border-color: var(--color-border-strong);
+}
+
+.form-examples__item[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.form-examples__name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font: var(--scene-label-l);
+  letter-spacing: 0;
+}
+
+.form-examples__name span {
+  flex: none;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-s);
+}
+
+.form-examples__summary {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.form-examples__side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.form-examples__back {
+  display: none;
+}
+
+.form-examples__preview {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--color-bg-canvas);
+  color: var(--color-text-primary);
+  overflow-y: auto;
+  word-break: keep-all;
+}
+
+.form-examples__preview .apply-card {
+  flex: none;
+}
+
+.form-examples__error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-danger-fg);
+}
+
+.form-examples .confirm-dialog__body:has(.form-examples__error) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+@media (max-width: 767px) {
+  .form-examples .confirm-dialog {
+    padding: 12px;
+  }
+
+  .form-examples .confirm-dialog__panel {
+    height: calc(100dvh - 24px);
+    max-height: none;
+    padding: 16px;
+  }
+
+  .form-examples .confirm-dialog__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-examples:not(.form-examples--opened) .form-examples__side,
+  .form-examples:not(.form-examples--opened) .form-examples__use,
+  .form-examples--opened .form-examples__list {
+    display: none;
+  }
+
+  /* Pressing one opens it, so none is marked in the list. */
+  .form-examples__item[aria-pressed="true"] {
+    border-color: var(--color-border-default);
+    box-shadow: none;
+  }
+
+  .form-examples__back {
+    display: block;
+    align-self: flex-start;
+    padding: 6px 0;
+    border: 0;
+    background: none;
+    color: var(--color-text-brand);
+    font: var(--scene-label-m);
+    cursor: pointer;
+  }
+}

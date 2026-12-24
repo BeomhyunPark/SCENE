@@ -384,6 +384,20 @@ public class ScheduleService {
    */
   @Transactional(readOnly = true)
   public PasteTarget openForPaste(UUID actorId, UUID eventId) {
+    DraftTarget target = openForDraft(actorId, eventId);
+    return new PasteTarget(target.spaceId(), target.event().name(), target.days());
+  }
+
+  /** What a drafted timetable (DEC-149) starts from: the event, its days, and what is there. */
+  public record DraftTarget(
+      UUID spaceId,
+      EventProfile event,
+      List<ScheduleViews.Day> days,
+      List<ScheduleItemRow> items) {}
+
+  /** The same checks as {@link #openForPaste}, with the event and its working copy. */
+  @Transactional(readOnly = true)
+  public DraftTarget openForDraft(UUID actorId, UUID eventId) {
     UUID spaceId = openForWrite(actorId, eventId);
     EventRow event =
         events
@@ -402,7 +416,7 @@ public class ScheduleService {
     if (days.isEmpty()) {
       throw new SceneException(ErrorCode.CONFLICT, Map.of("reason", "EVENT_PERIOD_REQUIRED"));
     }
-    return new PasteTarget(spaceId, profile.name(), days);
+    return new DraftTarget(spaceId, profile, days, schedule.items(spaceId, eventId));
   }
 
   /** {@code PATCH …/schedule/items/{itemId}}: only the sent fields change. */

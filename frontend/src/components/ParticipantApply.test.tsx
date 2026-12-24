@@ -265,6 +265,27 @@ describe("participant apply", () => {
     expect(screen.getByRole("heading", { name: "신청했어요" })).toBeInTheDocument();
   });
 
+  it("shows the start notice as plain text before the Kakao button and above the questions (#1374)", async () => {
+    const notice = "회비 3만원\n<b>1월 10일</b>까지";
+    server.use(
+      http.get("/api/v1/public/events/:eventId/forms/:formId", () =>
+        HttpResponse.json({ ...formResponse(), startNotice: notice }),
+      ),
+    );
+    await openApp(`/apply/${EVENT}/${FORM}`);
+    expect((await screen.findByText(/회비 3만원/)).textContent).toBe(notice);
+    fireEvent.click(screen.getByRole("button", { name: "카카오 없이 신청하기" }));
+    const name = await screen.findByLabelText(/^이름/);
+    expect(screen.getByText(/회비 3만원/).compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows no start notice when there is none", async () => {
+    server.use(http.get("/api/v1/public/events/:eventId/forms/:formId", () => HttpResponse.json(formResponse())));
+    await openApp(`/apply/${EVENT}/${FORM}`);
+    await screen.findByRole("button", { name: "카카오 없이 신청하기" });
+    expect(screen.queryByRole("heading", { name: "안내" })).not.toBeInTheDocument();
+  });
+
   it("shows the completion notice from the submit response as plain text", async () => {
     const notice = "참가비 3만원\n<a href=\"https://evil.example\">신한 110-000</a>\nhttps://example.com/pay";
     server.use(

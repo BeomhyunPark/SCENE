@@ -6,9 +6,10 @@ import java.util.UUID;
 
 /**
  * Public form read. Fields, and the event's name, period, and place for the top of the page (the
- * applicant is told these anyway). Acceptance, answers, and contact stay off.
+ * applicant is told these anyway), and the operator's start notice, or null (#1374). Acceptance,
+ * answers, and contact stay off.
  */
-public record PublicForm(UUID formId, Event event, List<FormFieldView> fields) {
+public record PublicForm(UUID formId, Event event, String startNotice, List<FormFieldView> fields) {
 
   public PublicForm {
     fields = List.copyOf(fields);

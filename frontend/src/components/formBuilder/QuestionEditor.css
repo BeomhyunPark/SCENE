@@ -56,6 +56,11 @@
   min-height: 40px;
 }
 
+/* On its own line in the form the box stays as wide as its words. */
+.question-editor > .question-editor__check {
+  align-self: flex-start;
+}
+
 .question-editor__options,
 .question-editor__condition {
   display: flex;

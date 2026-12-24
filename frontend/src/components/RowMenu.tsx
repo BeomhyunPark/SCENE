@@ -3,6 +3,8 @@ import "./RowMenu.css";
 
 export type RowMenuItem = {
   label: string;
+  /** What choosing the item brings, one line each, under its name. Not part of the item's name. */
+  details?: readonly string[];
   onSelect: () => void;
   danger?: boolean;
   disabled?: boolean;
@@ -44,12 +46,18 @@ export function RowMenu({
 
   useEffect(() => {
     if (!open) return;
-    buttonsIn()[0]?.focus();
+    buttonsIn()[0]?.focus({ preventScroll: true });
+    // A tall menu opened near the bottom of the screen would be cut off: bring all of it into view,
+    // after the click that opened it is done.
+    const frame = requestAnimationFrame(() => menuRef.current?.scrollIntoView?.({ block: "nearest" }));
     function onPointer(event: PointerEvent) {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
     }
     document.addEventListener("pointerdown", onPointer);
-    return () => document.removeEventListener("pointerdown", onPointer);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("pointerdown", onPointer);
+    };
   }, [open]);
 
   function close() {
@@ -85,6 +93,8 @@ export function RowMenu({
         type="button"
         role="menuitem"
         tabIndex={-1}
+        aria-label={item.details ? item.label : undefined}
+        aria-describedby={item.details ? `${menuId}-${item.label}` : undefined}
         disabled={item.disabled}
         className={item.danger ? "row-menu__item row-menu__item--danger scene-press scene-press--row scene-press--inset" : "row-menu__item scene-press scene-press--row scene-press--inset"}
         onClick={() => {
@@ -93,6 +103,13 @@ export function RowMenu({
         }}
       >
         {item.label}
+        {item.details ? (
+          <span className="row-menu__details" id={`${menuId}-${item.label}`}>
+            {item.details.map((detail) => (
+              <span key={detail}>{detail}</span>
+            ))}
+          </span>
+        ) : null}
       </button>
     );
     if (!item.separated || index === 0) return button;
@@ -128,7 +145,7 @@ export function RowMenu({
         )}
       </button>
       {open ? (
-        <div ref={menuRef} id={menuId} className={!trigger ? "row-menu__menu" : trigger.align === "end" ? "row-menu__menu row-menu__menu--compact" : "row-menu__menu row-menu__menu--start"} role="menu" aria-label={label} onKeyDown={onMenuKey}>
+        <div ref={menuRef} id={menuId} className={[!trigger ? "row-menu__menu" : trigger.align === "end" ? "row-menu__menu row-menu__menu--compact" : "row-menu__menu row-menu__menu--start", items.some((item) => item.details) ? "row-menu__menu--detailed" : ""].join(" ").trim()} role="menu" aria-label={label} onKeyDown={onMenuKey}>
           {plain.map(render)}
           {plain.length > 0 && danger.length > 0 ? <div className="row-menu__divider" role="separator" /> : null}
           {danger.map(render)}

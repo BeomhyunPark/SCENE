@@ -5,12 +5,14 @@ import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
 import { queryKeys } from "../api/queryKeys";
 import { CATEGORY_LABEL, conflictReason, SCHEDULE_CATEGORIES, type ScheduleBoard, type ScheduleCategory } from "../api/schedule";
-import { addScheduleItems, readSchedulePaste } from "../api/schedulePaste";
+import { addScheduleItems, draftSchedule, readSchedulePaste, type PasteDraftRow } from "../api/schedulePaste";
 import { AiCreditLine } from "./AiCreditLine";
 import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
 import { AiButton } from "./AiButton";
+import { AiPendingRow } from "./AiPendingRow";
 import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
+import { SegmentedControl } from "./SegmentedControl";
 import { Select } from "./Select";
 import { ScheduleShell, type ScheduleNotice } from "./EventSchedule";
 import { commonFailure, useScheduleBoard, useSchedulePasteAvailable, useScheduleWrite, writeBlocked } from "./scheduleAccess";
@@ -26,8 +28,10 @@ import { useSay } from "./eventWordsContext";
 export const PASTE_TEXT_MAX = 6000;
 
 /**
- * 일정표 붙여넣기 (DEC-104). The operator pastes a timetable from 한글·엑셀·카톡 and presses "AI로 표 만들기";
- * the server reads it once and checks each row's day and times. Rows the code marked, and rows that repeat
+ * AI로 일정표 만들기. "새로 짜기" (DEC-149) drafts the timetable from the event, with an earlier timetable,
+ * photos or notes as a reference when there are any; its rows appear one by one. "그대로 옮기기" (DEC-104)
+ * turns a timetable from 한글·엑셀·카톡 into rows and adds nothing of its own. The server checks each
+ * row's day and times. Rows the code marked, and rows that repeat
  * an item already on the board (식사·집회 above all, DEC-090), start unchecked. Only "작업본에 추가"
  * writes, all rows at once and without publishing; the board then says to publish as usual.
  */
@@ -57,7 +61,7 @@ function PasteLoader({ event }: { event: EventDetail }) {
     return (
       <div className="event-schedule__empty">
         <p className="event-groups__blocked" role="note">
-          {sentenceLines(blocked ?? "지금은 붙여넣기를 쓸 수 없어요.")}
+          {sentenceLines(blocked ?? "지금은 AI로 만들 수 없어요.")}
         </p>
         <Link className="event-schedule__link scene-press scene-press--text" to={`/events/${event.eventId}/schedule`}>
           일정표로
@@ -77,9 +81,17 @@ const FAILURE_TEXT: Record<Failure, string> = {
   empty: "일정을 찾지 못했어요.",
 };
 
+type Mode = "draft" | "paste";
+
+const MODES: { value: Mode; label: string }[] = [
+  { value: "draft", label: "새로 짜기" },
+  { value: "paste", label: "그대로 옮기기" },
+];
+
 function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [mode, setMode] = useState<Mode>("draft");
   const [text, setText] = useState("");
   const [photos, setPhotos] = useState<PastePhoto[]>([]);
   const [photoNote, setPhotoNote] = useState<string | null>(null);
@@ -136,27 +148,32 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
     setPhotoNote(null);
   }
 
+  function newRow(draft: PasteDraftRow, index: number): PasteRow {
+    const row = rowOf(draft, `${Date.now()}-${index}`);
+    return { ...row, include: rowProblems(row, board.days).length === 0 && existingMatch(row, board.items) === null };
+  }
+
   async function read() {
     setReading(true);
     setFailure(null);
     setAddError(null);
+    const images = photos.map((photo) => ({ mediaType: photo.mediaType, data: photo.data }));
     try {
-      const drafts = await readSchedulePaste(
-        eventId,
-        text.trim(),
-        photos.map((photo) => ({ mediaType: photo.mediaType, data: photo.data })),
-      );
+      if (mode === "draft") {
+        let count = 0;
+        await draftSchedule(eventId, text.trim(), images, (draft) => {
+          const row = newRow(draft, count);
+          count += 1;
+          setRows((current) => [...(current ?? []), row]);
+        });
+        return;
+      }
+      const drafts = await readSchedulePaste(eventId, text.trim(), images);
       if (drafts.length === 0) {
         setFailure("empty");
         return;
       }
-      setRows(
-        drafts.map((draft, index) => {
-          const row = rowOf(draft, `${Date.now()}-${index}`);
-          const ok = rowProblems(row, board.days).length === 0 && existingMatch(row, board.items) === null;
-          return { ...row, include: ok };
-        }),
-      );
+      setRows(drafts.map(newRow));
     } catch (error) {
       setFailure(isApiError(error, "AI_CREDITS_EXHAUSTED") ? "credits" : isApiError(error, "AI_DAILY_LIMIT") ? "limit" : "failed");
     } finally {
@@ -202,11 +219,22 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
   const hasInput = text.trim().length > 0 || photos.length > 0;
   return (
     <div className="schedule-paste">
-      <h2 className="event-groups__title">일정표 붙여넣기</h2>
+      <h2 className="event-groups__title">AI로 일정표 만들기</h2>
       {rows === null ? (
         <>
+          <SegmentedControl
+            className="schedule-paste__mode"
+            label="만드는 방법"
+            options={MODES}
+            value={mode}
+            onChange={(next) => {
+              if (reading) return;
+              setMode(next);
+              setFailure(null);
+            }}
+          />
           <label className="event-schedule__field">
-            <span className="event-schedule__label">복사한 일정표나 사진</span>
+            <span className="event-schedule__label">{mode === "draft" ? "참고할 예전 일정표나 메모 (선택)" : "복사한 일정표나 사진"}</span>
             <textarea
               className="event-schedule__input event-schedule__textarea schedule-paste__text"
               rows={12}
@@ -282,19 +310,24 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
             : null}
           {failure ? (
             <p className="event-groups__notice event-groups__notice--error" role="alert">
-              {sentenceLines(`${FAILURE_TEXT[failure]} ${photos.length > 0 ? "글과 사진은 그대로예요." : "붙여 넣은 글은 그대로예요."}`)}
+              {sentenceLines(
+                [
+                  mode === "draft" && failure === "failed" ? "일정표를 짜지 못했어요." : FAILURE_TEXT[failure],
+                  photos.length > 0 ? "글과 사진은 그대로예요." : hasInput ? "붙여 넣은 글은 그대로예요." : "",
+                ].join(" ").trim(),
+              )}
             </p>
           ) : null}
           <div className="schedule-paste__bar">
-            <AiButton type="button" variant="primary" size={40} loading={reading} disabled={reading || shrinking || !hasInput || tooLong} onClick={() => void read()}>
-              AI로 표 만들기
+            <AiButton type="button" variant="primary" size={40} loading={reading} disabled={reading || shrinking || (mode === "paste" && !hasInput) || tooLong} onClick={() => void read()}>
+              {mode === "draft" ? "AI로 일정표 짜기" : "AI로 표 만들기"}
             </AiButton>
           </div>
           <AiCreditLine eventId={eventId} />
         </>
       ) : (
         <>
-          <ol className="schedule-paste__rows" aria-label="붙여 넣은 일정">
+          <ol className="schedule-paste__rows" aria-label={mode === "draft" ? "짠 일정" : "붙여 넣은 일정"}>
             <li className="schedule-paste__row schedule-paste__row--head" aria-hidden="true">
               <span />
               <span>일차</span>
@@ -307,7 +340,13 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
             {rows.map((row, index) => (
               <RowEditor key={row.key} row={row} index={index} board={board} onChange={(patch) => update(row.key, patch)} />
             ))}
+            {reading ? <AiPendingRow label="일정을 짜는 중이에요" /> : null}
           </ol>
+          {failure ? (
+            <p className="event-groups__notice event-groups__notice--error" role="alert">
+              일정표를 끝까지 짜지 못했어요.
+            </p>
+          ) : null}
           {addError ? (
             <p className="event-groups__notice event-groups__notice--error" role="alert">
               {sentenceLines(addError)}
@@ -315,11 +354,16 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
           ) : null}
           <div className="schedule-paste__bar event-schedule__actions">
             <div className="event-schedule__buttons">
-              <Button type="button" variant="primary" size={40} loading={adding} disabled={adding || chosen.length === 0} onClick={() => void add()}>
+              <Button type="button" variant="primary" size={40} loading={adding} disabled={reading || adding || chosen.length === 0} onClick={() => void add()}>
                 작업본에 추가 {chosen.length}건
               </Button>
-              <Button type="button" variant="secondary" size={40} disabled={adding} onClick={() => setRows(null)}>
-                글 고치기
+              <Button type="button" variant="secondary" size={40} disabled={reading || adding}
+                onClick={() => {
+                  setRows(null);
+                  setFailure(null);
+                }}
+              >
+                {mode === "draft" ? "다시 짜기" : "글 고치기"}
               </Button>
             </div>
           </div>

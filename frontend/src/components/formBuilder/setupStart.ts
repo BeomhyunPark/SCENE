@@ -9,7 +9,10 @@ export type SetupScope = { eventType: EventType | null; features: ReadonlySet<Ev
 
 /** The kind asks who is not sleeping there: always, or only while 숙소 is on. */
 export function asksLodging({ eventType, features }: SetupScope): boolean {
-  return eventKind(eventType).form.lodging === "ALWAYS" || features.has("rooms");
+  const kind = eventKind(eventType);
+  // Everyone on a trip abroad sleeps where the trip does (#1384).
+  if (kind.abroad) return false;
+  return kind.form.lodging === "ALWAYS" || features.has("rooms");
 }
 
 /** The kind asks 구분 (#1303), or this form already has it on. */
@@ -17,12 +20,18 @@ export function asksRoles({ eventType }: SetupScope, setup: FormSetup): boolean 
   return eventKind(eventType).form.roles || setup.roles === true;
 }
 
+/** The kind takes partial attendance. Choosing days needs more than one (#1384). */
+function takesPartial(eventType: EventType | null, days: number): boolean {
+  const way = eventKind(eventType).form.attendance;
+  return way !== "NONE" && !(way === "DAYS" && days <= 1);
+}
+
 /**
  * The card shows 참석 방식 (#1328): the kind takes partial attendance, or this form already asks it,
  * so the operator can still turn it off.
  */
 export function asksAttendance({ eventType }: SetupScope, setup: FormSetup): boolean {
-  return eventKind(eventType).form.attendance !== "NONE" || setup.attendance.partial || setup.attendance.worshipOnly;
+  return takesPartial(eventType, setup.schedule.length) || setup.attendance.partial || setup.attendance.worshipOnly;
 }
 
 /**
@@ -128,7 +137,7 @@ export function initialSetup(saved: FormSetup | null, days: number, scope: Setup
     middleGroups: [],
     cells: [],
     attendance: {
-      partial: start.attendance !== "NONE" && start.partial && fewDays,
+      partial: takesPartial(scope.eventType, days) && start.partial && fewDays,
       worshipOnly: false,
       mode: partialWay,
       noLodging: asksLodging(scope),
@@ -140,7 +149,7 @@ export function initialSetup(saved: FormSetup | null, days: number, scope: Setup
       car: own,
       publicTransit: own,
       support: false,
-      partialByTime: own,
+      partialByTime: travels,
     },
     // Left out unless the kind asks it, so a 수련회 setup is what it always was.
     ...(start.roles ? { roles: true } : {}),

@@ -1385,11 +1385,14 @@ curl -sS \
   ],
   "locked": false,
   "setup": null,
+  "startNotice": null,
   "completionNotice": null
 }
 ```
 
 `acceptingApplications`는 저장된 "신청 받기" 스위치다. 신청 열기(`acceptingApplications: true`)와 열림 예약(`opensAt`·`closesAt` 저장)은 행사에 시작일·종료일이 **둘 다** 있어야 하고, 없으면 `409 CONFLICT`에 `reason: "EVENT_PERIOD_REQUIRED"`다(일정표와 같은 코드, #907). 이미 열려 있는 신청서(이 규칙 전에 날짜 없이 열린 것)는 닫히지 않고, 그 신청서의 닫는 시각 저장·수정 받기 스위치·닫기는 그대로 된다. `opensAt`·`closesAt`은 신청 기간의 여는 시각·닫는 시각이고 행사 시간대의 오프셋이 붙은 시각 문자열(서울이면 `+09:00`, 예: `"2026-12-15T09:00:00+09:00"`, 프놈펜이면 `+07:00`, DEC-131) 또는 `null`이다. 보낼 때는 어느 오프셋이든 받고 그 순간으로 저장한다. `registration`은 서버가 **요청 시점**에 계산한 열림 상태다([DEC-095](../../docs/product/PRODUCT_DECISIONS.md)): 스위치가 켜졌고 (`opensAt`이 없거나 지났고) (`closesAt`이 없거나 아직 안 왔으면) `OPEN`, 스위치가 켜졌고 `opensAt` 전이면 `SCHEDULED`, 그 밖은 `CLOSED`다. 행사가 `ENDED`·`ARCHIVED`이거나 행사 종료일 다음 날 0시(행사 시간대)가 지났으면 스위치와 기간과 상관없이 `CLOSED`다([DEC-109](../../docs/product/PRODUCT_DECISIONS.md)). 공개 신청서와 제출이 같은 판단을 쓴다.
+
+`startNotice`는 신청 화면의 행사 이름 아래, 첫 질문 위에 보이는 시작 안내다(#1374). 없으면 `null`이다. 아래 `PUT …/start-notice`로 쓴다.
 
 `completionNotice`는 신청을 마친 사람에게 보이는 완료 안내다(참가비 계좌, 문의처, 다음에 할 일). 없으면 `null`이다. 아래 `PUT …/completion-notice`로 쓴다.
 
@@ -1443,7 +1446,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 보낸 키만 바꾼다. 키는 추가와 같고 빈 객체는 `400`이다.
 
-- **SYSTEM 필드**는 `label`, `description`, `config`, `hidden`만 받는다. `config`에는 `placeholder`만 올 수 있고(다른 키는 `400`, 필드 `config`) 길이·형식은 그대로다. `hidden: true`는 `COHORT`만 되고 `NAME`·`PHONE`은 `409 CONFLICT`다. `required`·`answerType`·`showWhen`은 `400`이고 필드는 그 키다.
+- **SYSTEM 필드**는 `label`, `description`, `config`, `hidden`만 받는다. `showWhen`은 구분이 켜진 신청서의 `COHORT`만 갖고 서버가 정한다(DEC-150). `config`에는 `placeholder`만 올 수 있고(다른 키는 `400`, 필드 `config`) 길이·형식은 그대로다. `hidden: true`는 `COHORT`만 되고 `NAME`·`PHONE`은 `409 CONFLICT`다. `required`·`answerType`·`showWhen`은 `400`이고 필드는 그 키다.
 - **자동 질문**(`presetKey`가 있는 필드)은 문구만 바꾼다: `label`, `description`, `required`, `hidden`, 그리고 `config`의 `placeholder`와 보기 `label`. `config`를 보낼 때는 받은 설정 전체를 문구만 고쳐 보낸다. 유형, `showWhen`, 보기의 수·순서·`group`·`hidden`·`showWhen`이 달라지면 `409 CONFLICT`다. 설정이 끈 질문(`presetActive: false`)에 `hidden: false`를 보내도 `409 CONFLICT`다.
  `config`를 보내면 그 유형의 설정 전체를 바꾼다(보기 목록도 전체). `answerType`을 바꾸고 `config`를 빼면 새 유형의 기본값이 된다. 선택형으로 바꿀 때는 `options`가 있어야 한다. 바뀐 뒤 다른 질문의 `showWhen`이 맞지 않으면 `400`이다. 잠금은 위와 같다. `200`은 신청서 상세다. 필드가 없으면 `404 RESOURCE_NOT_FOUND`다.
 
@@ -1458,6 +1461,10 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 ### `DELETE /api/v1/operator/events/{eventId}/forms/{formId}/fields/{fieldId}`
 
 운영자가 직접 만든 CUSTOM 필드를 지운다. `204`이고 본문이 없다. SYSTEM 필드와 자동 질문 삭제는 `409 CONFLICT`다. 자동 질문은 `hidden`으로 끄거나 설정에서 뺀다. 다른 질문이나 보기의 `showWhen`이 가리키는 필드도 `409 CONFLICT`다. 신청이 들어온 신청서는 `409 FIELD_LOCKED`이고, 대신 `hidden: true`로 숨긴다. 없는 필드는 `404 RESOURCE_NOT_FOUND`다.
+
+### `PUT /api/v1/operator/events/{eventId}/forms/{formId}/start-notice`
+
+시작 안내를 쓰거나 지운다([#1374](https://github.com/BeomhyunPark/SCENE/issues/1374)). 본문은 `{ "startNotice": "회비 3만원\n신청은 1월 10일까지" }`이고, 권한·글자 규칙·길이·잠금·응답은 아래 `PUT …/completion-notice`와 같다(필드 이름만 `startNotice`). 공개 신청서 `GET`이 이 값을 싣는다. 참가자 홈에는 없어서 `updates.home`은 오르지 않는다.
 
 ### `PUT /api/v1/operator/events/{eventId}/forms/{formId}/completion-notice`
 
@@ -1496,6 +1503,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 }
 ```
 
+- `version`은 이 신청서의 질문을 만든 규칙이다(DEC-150). 처음 저장하면 `2`이고, 키가 없으면 `1`(그 전에 만든 신청서)이다. 신청 전인 신청서에 `"version": 2`를 보내면 지금 규칙으로 다시 만든다. 보내지 않거나 신청이 들어온 뒤면 저장된 값 그대로다.
 - 모든 키가 필수이고 값은 boolean이다. 다만 `middleGroups`·`cells`(이름 목록)는 없어도 되고 없으면 빈 목록이다. `attendance.mode`와 `transport.partialByTime`도 없어도 된다(아래). 응답의 `setup`에는 늘 있다. 모르는 키나 다른 타입은 `400`이고 필드는 `setup`, `attendance`, `schedule`, `transport`, `middleGroups`, `cells` 중 해당 묶음이다. 응답의 `generatedFor`는 다시 보내도 무시한다. 예전 `newcomer` 스위치(같은 날 대체됨)는 보내도 무시하고 응답·저장에서 빠진다.
 - 중그룹·셀과 새가족(DEC-070 Follow-up 2026-11-17 "새가족은 중그룹·셀 보기로", [#333](https://github.com/BeomhyunPark/SCENE/issues/333)).
   - `middleGroups`·`cells`는 문자열 배열이다. 앞뒤 공백을 자르고, 빈 항목은 빼고, 같은 이름은 한 번만 둔다. 이름은 50자, 목록은 49개까지이고 넘으면 `400`이다.
@@ -1505,7 +1513,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
   - 신청이 들어온 신청서(`locked`)에서도 목록에 이름을 더하고 빼고 문구를 고칠 수 있다. 뺀 보기는 숨긴다. `CELL` 조건은 이전 보기 id를 그대로 두고 새 id만 더한다. 자유 입력 ↔ 목록 전환(목록을 처음 채우거나 다 비우기)과 중그룹 스위치를 켜고 끄는 것(셀 조건이 생기거나 없어짐)은 `409 FIELD_LOCKED`다. 목록은 접수 전에 정한다.
   - 중그룹·셀이 둘 다 꺼졌거나 둘 다 목록이 없으면 새가족을 알 수 없다(편성판 `newcomer`는 모두 `null`).
 - 만들어지는 질문 중 장소를 말하는 문구는 행사 유형을 따른다(DEC-128). `RETREAT`와 유형 없는 행사는 "수련회장", `CAMP`는 "캠프장"이고, 나머지 유형은 장소를 빼고 묻는다: `ARRIVAL_SLOT` "언제부터 참석하나요?", `DEPARTURE_SLOT` "언제까지 참석하나요?", `ARRIVAL_AT` "언제부터 참석할 예정인가요?", `DEPARTURE_AT` "언제까지 참석할 예정인가요?", `opt_no_lodging` "숙박하지 않아요", `PARTIAL_NOTE` 설명 "중간에 나갔다가 다시 오거나 숙박하지 않는다면 적어 주세요.", `TRANSPORT_IN` "갈 때 어떻게 가세요?", `TRANSPORT_OUT` "올 때 어떻게 오세요?", `SHUTTLE_IN`·`SHUTTLE_OUT` 설명 "교회에서 출발하는 차량입니다. …"·"교회로 돌아오는 차량입니다. …". 질문 키·보기 id·조건·유형은 유형과 상관없이 같다. 아래 따옴표 문구는 수련회 기준이다. 문구 표는 `PresetWording.java`(서버)와 `presetWording.ts`(화면 예시·목업) 두 곳에 같게 있다.
-- `roles`(참가자·교사 구분, DEC-143)는 **없어도 된다**: 저장된 값을 쓰고, 없으면 `false`다. 응답의 `setup.roles`에는 늘 있다. `true`면 `ROLE`("구분", `SINGLE_CHOICE`·`BUTTONS`·필수, 보기 `opt_participant` "참가자"·`opt_staff` "교사·스태프")이 자동 질문 맨 앞(이름·전화·또래 뒤)에 생긴다. 끄면 직접 만든 질문 중 `ROLE`을 가리키는 조건을 지운다(그 질문은 모두에게 다시 보인다). 신청이 들어온 신청서에서 그런 질문이 있는데 끄면 `409 FIELD_LOCKED`다.
+- `roles`(참가자·교사 구분, DEC-143)는 **없어도 된다**: 저장된 값을 쓰고, 없으면 `false`다. 응답의 `setup.roles`에는 늘 있다. `true`면 `ROLE`("구분", `SINGLE_CHOICE`·`BUTTONS`·필수, 보기 `opt_participant` "참가자"·`opt_staff` "교사·스태프")이 생긴다. 자리는 신청서 맨 앞이고 또래(`COHORT`)는 참가자에게만 묻는다(`showWhen` = `ROLE ∈ {opt_participant}`). `version`이 없는 예전 설정은 전처럼 이름·전화·또래 뒤에 두고 또래를 모두에게 묻는다. 끄면 직접 만든 질문 중 `ROLE`을 가리키는 조건을 지운다(그 질문은 모두에게 다시 보인다). 신청이 들어온 신청서에서 그런 질문이 있는데 끄면 `409 FIELD_LOCKED`다.
 - `newcomerOption`(boolean, DEC-145)은 **없어도 된다**: 없으면 `true`이고, `false`면 소속 목록에 `opt_newcomer`("새가족")를 붙이지 않는다. `false`일 때만 응답·저장에 있다.
 - `middleGroupWord`·`cellWord`·`columns`(DEC-145, #1320)는 **없어도 된다**. 단위 이름은 20자까지, 비우면 `null`(중그룹·셀)이다. `columns`는 `{ key, label, kind, start }` 목록(1~6칸, 시각 `HH:mm` 순으로 저장)이다. 기본 키 `breakfast`·`lunch`·`dinner`·`worship`은 종류가 `BREAKFAST`·`LUNCH`·`DINNER`·`WORSHIP`로 정해져 있고 `label`이 `null`이면 기본 이름이다. 운영자 칸은 키 `c[a-z0-9]{1,11}`, 종류 `MEAL` 또는 `WORSHIP`, 이름 필수다. 없으면 기본 네 칸이다. `schedule`의 각 날은 칸 키만 쓸 수 있고 없는 키는 `false`다. 체크한 칸은 모두 합쳐 50개까지다. 틀리면 `400`이고 필드는 `columns`·`schedule`·`middleGroupWord`·`cellWord`다. 기본값과 같으면 응답·저장에 이 키들이 없다. 칸 보기 id는 `opt_d<일차>_<칸 키>`이고, 식수·편성판·일정표 칸의 `meal`은 운영자 식사 칸이면 `MEAL`이다.
 - `attendance.noLodging`(통근자 숙박 제외, DEC-074 Follow-up 2026-11-17)은 **없어도 된다**: 저장된 값을 쓰고, 없으면 `false`다. 응답의 `setup.attendance.noLodging`에는 늘 있다. `true`이고 행사가 이틀 이상이며 `RANGE`이거나 참석 방식 질문이 없으면 `NO_LODGING`(`MULTI_CHOICE`, 보기 `opt_no_lodging` "수련회장에서 숙박하지 않아요" 하나, 선택, `minSelect` 0)이 `LODGING` 자리(도착·출발 뒤, `MEALS` 앞)에 생긴다. 참석 방식 질문이 있으면 `ATTENDANCE ∈ {opt_full, opt_partial}`일 때만 보인다. 답은 `{ "optionIds": ["opt_no_lodging"] }`이다. 신청이 들어온 뒤에도 켜고 끌 수 있다.
@@ -1514,12 +1522,13 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
   - `SLOTS`: 지금까지와 같다(`ARRIVAL_AT`·`DEPARTURE_AT`·`LODGING`·`MEALS`). `MEALS` 설명 기본 문구는 "참석하는 일정에 포함되는 식사와 프로그램을 모두 선택해 주세요. ※ 식사는 실제 식사 여부와 관계없이 참석 일정에 포함된 경우 신청 인원에 반영됩니다."다.
   - `DAYS`(#1328): 부분 참석자는 `MEALS`에서 날짜(`opt_d<일차>`)만 고르고, 고른 날의 모든 칸에 참석한 것으로 센다. `DAY_SLOTS`(DEC-147): 같은 행사에서 날마다 참석할 칸(`opt_d<일차>_<칸>`)을 `MEALS`로 고르고, 고른 칸만 센다. 둘 다 `ARRIVAL_*`·`DEPARTURE_*`·`LODGING`이 없고 부분 참석자는 숙박 0박이며, `worshipOnly: true`와 함께 보내면 `400`이다.
   - 신청이 들어온 신청서(`locked`)에서 저장된 방식과 다른 `mode`를 보내면 `409 FIELD_LOCKED`이고 아무것도 저장하지 않는다. 같은 방식이거나 키를 빼면 저장된다.
-- `transport`의 이동 보기(#324, DEC-070 Follow-up 2026-11-17 이동 수단 분기). `TRANSPORT_IN` 보기는 `opt_group`(단체 이동 차량), `opt_shuttle`(집회 차량), `opt_car`(자차 (직접 운전)), `opt_ride`(카풀 (다른 사람 차를 타요)), `opt_public`, `opt_support` 순서다. `opt_car`·`opt_ride`는 `car`로 같이 켜고 끈다. 동승 질문(`CARPOOL_*`)은 `opt_car`일 때만 묻는다. `TRANSPORT_OUT`은 가는 길이 `opt_car`·`opt_ride`면 묻지 않는다(조건은 전과 같은 `opt_group`·`opt_shuttle`·`opt_public`·`opt_support`).
+- `transport`의 이동 보기(#324, DEC-070 Follow-up 2026-11-17 이동 수단 분기). `TRANSPORT_IN` 보기는 `opt_group`(단체 이동 차량), `opt_shuttle`(집회 차량), `opt_car`(자차 (직접 운전)), `opt_ride`(카풀 (다른 사람 차를 타요)), `opt_public`, `opt_support` 순서다. `opt_car`·`opt_ride`는 `car`로 같이 켜고 끈다. 동승 질문(`CARPOOL_*`)은 `opt_car`일 때만 묻는다. `TRANSPORT_OUT`은 가는 길이 `opt_car`면 묻지 않고, 카풀(`opt_ride`)로 온 사람에게는 묻는다. 오는 길 보기에도 `opt_ride`가 있다(DEC-150). `version`이 없는 예전 설정은 가는 길이 `opt_ride`여도 묻지 않고 오는 길 보기에 `opt_ride`가 없다.
+  - 자차·대중교통 없이 단체 이동 차량이나 집회 차량만 받으면 마지막에 `opt_own`("따로 이동해요")이 붙는다. 단체 이동 차량만 받으면 그 차량을 탈 수 있는 사람에게만 이동 질문을 묻는다(질문의 `showWhen` = `opt_group`의 `showWhen`).
   - `partialByTime`(부분 참석자 차량을 도착·출발 시점에 맞춤)은 **없어도 된다**: 저장된 값을 쓰고, 저장된 값이 없으면(처음 저장, 또는 키가 생기기 전 설정) `false`다. 응답의 `setup.transport.partialByTime`에는 늘 있다.
   - `false`이거나 부분 참석이 꺼져 있거나 일정표에 칸이 없으면 지금까지와 같다: `opt_group`은 `ATTENDANCE ∈ {opt_full, opt_partial}`, `opt_shuttle`은 `ATTENDANCE ∈ {opt_partial, opt_worship}`(가는 길·오는 길 같음).
   - `true`이고 `RANGE`면: 가는 길 `opt_group` = `anyOf[ATTENDANCE ∈ {opt_full}, ARRIVAL_SLOT ∈ {첫 칸}]`, `opt_shuttle` = `anyOf[ATTENDANCE ∈ {opt_worship}, ARRIVAL_SLOT ∈ {집회 칸 전부}]`. 오는 길은 `DEPARTURE_SLOT`과 마지막 칸·집회 칸으로 같다. 그래서 중간에 오는 부분 참석자에게는 자차·카풀·대중교통·이동 지원만 보인다.
   - `true`이고 `SLOTS`면: `opt_group`만 바뀐다. 가는 길 `anyOf[ATTENDANCE ∈ {opt_full}, MEALS ∈ {첫 칸}]`, 오는 길 `anyOf[ATTENDANCE ∈ {opt_full}, MEALS ∈ {마지막 칸}]`. `opt_shuttle`은 위의 기본 조건 그대로다.
-  - 이 조건은 일정표의 첫·마지막·집회 칸에 따라 정해진다. 신청이 들어온 신청서에서 `partialByTime`을 바꾸거나, 켜진 상태에서 부분 참석을 켜고 끄거나, 첫·마지막·집회 칸이 바뀌는 일정 변경은 조건이 바뀌므로 `409 FIELD_LOCKED`다. 보기 켜고 끄기(`publicTransit` 등)는 보기를 숨길 뿐이라 된다.
+  - 이 조건은 일정표의 첫·마지막·집회 칸에 따라 정해진다. 신청이 들어온 신청서에서 `partialByTime`을 바꾸거나, 켜진 상태에서 부분 참석을 켜고 끄거나, 첫·마지막·집회 칸이 바뀌는 일정 변경은 조건이 바뀌므로 `409 FIELD_LOCKED`다. 보기 켜고 끄기(`publicTransit` 등)는 보기를 숨길 뿐이라 된다. 다만 단체 이동 차량·집회 차량만 남거나 다른 수단이 처음 더해지는 저장은 이동 질문의 조건이 바뀌므로(DEC-150) `409 FIELD_LOCKED`다.
 - `schedule`은 행사 기간의 하루마다 한 항목이고 날짜순이다. 항목 수가 행사 일수와 다르면 `400`이고 필드는 `schedule`이다.
 - 행사에 `startDate`·`endDate`가 없거나 기간이 10일을 넘으면 `400`이고 필드는 `eventPeriod`다.
 - 서버는 이 설정과 행사 기간으로 질문을 만들어 저장된 질문과 맞춘다: 없는 질문은 추가하고, 더는 필요 없는 질문은 삭제하거나(신청이 없고, 운영자가 손대지 않았고, 다른 질문이 가리키지 않을 때) 숨기고 `presetActive: false`로 둔다. 운영자가 고친 문구와 순서는 유지한다.
@@ -1905,8 +1914,8 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
   - 보이는 `NO_LODGING`에서 `opt_no_lodging`을 체크한 전체·부분 참석자는 어느 밤에도 세지 않고 `unanswered`에도 넣지 않는다(DEC-074 Follow-up 2026-11-17).
 - `transport`: `TRANSPORT_IN`이 없거나 꺼졌으면 `null`이다.
   - `in`은 가는 길 보기 순서다.
-  - `out`도 같은 순서다. **가는 길이 자차(`opt_car`)·카풀(`opt_ride`)이면 오는 길도 같은 보기로 센다**(DEC-070 §3). 이 두 행의 문구는 가는 길 질문의 것이고, 다른 행은 `TRANSPORT_OUT`의 것이다.
-  - `noAnswer`는 답이 없는 신청 수다. 오는 길에서는 가는 길 답이 없는 사람과, 자차·카풀이 아니면서 오는 길 답이 없는 사람을 센다.
+  - `out`도 같은 순서다. **가는 길이 자차(`opt_car`)면 오는 길도 자차로 센다**(DEC-070 §3). 카풀(`opt_ride`)은 오는 길 답으로 세고, 오는 길 보기에 카풀이 없는 예전 신청서에서만 같은 카풀로 센다(DEC-150). 묻지 않은 사람은 `opt_own`이 있으면 거기에 센다. 이 두 행의 문구는 가는 길 질문의 것이고, 다른 행은 `TRANSPORT_OUT`의 것이다.
+  - `noAnswer`는 답이 없는 신청 수다. 오는 길에서는 가는 길 답이 없는 사람과, 오는 길을 물었는데 답이 없는 사람을 센다.
 - `shuttle`: `in`·`out`은 각각 `SHUTTLE_IN`·`SHUTTLE_OUT` 회차별 인원이다. 질문이 없거나 꺼졌으면 그쪽만 `null`이고, 둘 다 `null`이면 `shuttle`이 `null`이다. 한 사람이 여러 회차를 고를 수 있어 합이 인원보다 클 수 있다. `noAnswer`는 집회 차량을 골랐는데 회차 답이 없는 사람이다.
 - `carpool`: `CARPOOL_OFFER`가 보일 때만 있다.
   - `offers`는 동승을 "예"라고 답한 사람을 이름순(같으면 `applicationId`순)으로 나열한다.
@@ -2057,7 +2066,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 신청을 받는 신청서의 필드 목록이다. 행사가 없으면 `404 RESOURCE_NOT_FOUND`다. 그 행사의 신청서가 아니면 `404 FORM_NOT_FOUND`다. 열림 상태(`registration`, [DEC-095](../../docs/product/PRODUCT_DECISIONS.md))가 `OPEN`이 아니면 `409 FORM_CLOSED`다. `SCHEDULED`(여는 시각 전)이면 오류 본문에 `"opensAt": "2026-12-15T09:00:00+09:00"`이 붙어 화면이 언제 열리는지 보인다.
 
-`200`은 `{ "formId", "fields" }`다. `fields` 항목의 모양은 운영자 상세의 필드와 같다(`presetKey` 포함, `presetActive`는 자동 질문이면 `true`). 숨긴 질문은 빠지고, 남은 질문의 `config.options`에서도 숨긴 보기가 빠진다. `hidden`은 늘 `false`다. `showWhen`은 그대로 있어서 화면이 답에 따라 질문과 보기를 보이고 숨긴다. `acceptingApplications` 키는 없다.
+`200`은 `{ "formId", "event", "startNotice", "fields" }`다. `event`는 행사 이름·기간·장소이고, `startNotice`는 운영자가 쓴 시작 안내 글자 그대로이며 없으면 `null`이다. `fields` 항목의 모양은 운영자 상세의 필드와 같다(`presetKey` 포함, `presetActive`는 자동 질문이면 `true`). 숨긴 질문은 빠지고, 남은 질문의 `config.options`에서도 숨긴 보기가 빠진다. `hidden`은 늘 `false`다. `showWhen`은 그대로 있어서 화면이 답에 따라 질문과 보기를 보이고 숨긴다. `acceptingApplications` 키는 없다.
 
 ### `POST /api/v1/public/events/{eventId}/forms/{formId}/applications`
 
@@ -5172,7 +5181,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 { "available": true }
 ```
 
-- 서버에 `ANTHROPIC_API_KEY`가 없으면 `false`다. 화면은 이때 "붙여넣기"를 보이지 않는다. 응답은 `Cache-Control: no-store`.
+- 서버에 `ANTHROPIC_API_KEY`가 없으면 `false`다. 화면은 이때 "AI로 만들기"를 보이지 않는다("새로 짜기"도 같은 값을 본다). 응답은 `Cache-Control: no-store`.
 
 ### `POST /api/v1/operator/events/{eventId}/schedule-paste`
 
@@ -5208,6 +5217,28 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 - 하루 상한은 공지 다듬기와 같은 설정값(행사 30·공간 100번)을 기능 `SCHEDULE_PASTE`로 따로 센다. 모델을 부르기 전에 센다(실패도 센다). 사진 장수와 관계없이 한 번이 1회다.
 - `502 AI_FAILED`: 시간 초과(90초), API 오류, 거절·출력 잘림, 읽을 수 없는 출력.
 - 로그에는 행사 id·모델·사진 장수와 바이트 수·결과·줄 수·문제 줄 수·토큰 수·걸린 시간만 남는다. 글과 사진은 남기지 않는다.
+
+### `POST /api/v1/operator/events/{eventId}/schedule-draft/stream`
+
+"새로 짜기"([DEC-149](../../docs/product/PRODUCT_DECISIONS.md), #1376). 행사 정보로 일정표 초안을 짜서 한 줄씩 보낸다. 저장하는 것이 없다. 권한·행사 상태·기간·입력 검사는 `schedule-paste`와 같고, 본문은 모두 없어도 된다.
+
+```json
+{ "text": "작년 일정표나 이번 행사 메모", "images": [ { "mediaType": "image/jpeg", "data": "/9j/4AAQSkZJRg…" } ] }
+```
+
+`200 text/event-stream`:
+
+```
+event: item
+data: {"day":1,"startTime":"14:00","endTime":"15:00","title":"도착","place":null,"category":"MOVE","problems":[],"original":{"day":"1","startTime":"14:00","endTime":"15:00"}}
+
+event: done
+data: {}
+```
+
+- `item`은 `schedule-paste`의 한 줄과 같다(같은 코드 검사). 100줄까지.
+- 첫 줄 앞의 실패는 보통의 오류 응답이다(`404`·`403`·`409`·`400`·`429`·`502 AI_FAILED`). 첫 줄 뒤에 끊기면 `event: failed`, `data: {"code":"AI_FAILED"}`로 끝나고 받은 줄은 그대로 쓸 수 있다.
+- 크레딧은 끝까지 받았을 때만 차감한다. 하루 상한은 `SCHEDULE_DRAFT`로 따로 센다.
 
 ## 회고
 

@@ -30,14 +30,14 @@ public final class FormSetupPlan {
   private final List<FieldDefinition> fields;
   private final Set<UUID> added;
   private final Set<UUID> removed;
-  private final Set<UUID> released;
+  private final Set<UUID> rescoped;
 
   private FormSetupPlan(
-      List<FieldDefinition> fields, Set<UUID> added, Set<UUID> removed, Set<UUID> released) {
+      List<FieldDefinition> fields, Set<UUID> added, Set<UUID> removed, Set<UUID> rescoped) {
     this.fields = fields;
     this.added = added;
     this.removed = removed;
-    this.released = released;
+    this.rescoped = rescoped;
   }
 
   /** Every kept field in its new order, positions renumbered from 0. */
@@ -56,11 +56,11 @@ public final class FormSetupPlan {
   }
 
   /**
-   * Hand-made questions whose condition on 구분 was dropped because 구분 was turned off (#1303): they
-   * are asked of everyone again, as before 구분 was on.
+   * Questions the setup does not make whose condition on 구분 changed: dropped because 구분 was turned
+   * off, so they are asked of everyone again (#1303), or 또래 narrowed to 참가자 (#1384).
    */
-  public Set<UUID> released() {
-    return released;
+  public Set<UUID> rescoped() {
+    return rescoped;
   }
 
   public static FormSetupPlan of(
@@ -68,6 +68,16 @@ public final class FormSetupPlan {
       List<FormPreset.Question> ideal,
       boolean locked,
       Function<String, UUID> ids) {
+    return of(current, ideal, locked, ids, 1);
+  }
+
+  /** {@code version} is the setup's: from 2 on, 또래 is asked of 참가자 only while 구분 is asked. */
+  public static FormSetupPlan of(
+      List<FieldDefinition> current,
+      List<FormPreset.Question> ideal,
+      boolean locked,
+      Function<String, UUID> ids,
+      int version) {
     Map<String, FieldDefinition> byKey = new HashMap<>();
     for (FieldDefinition field : current) {
       if (field.isPreset()) {
@@ -89,7 +99,7 @@ public final class FormSetupPlan {
 
     // #1303: 구분 turned off. A question asked only of 참가자 is asked of everyone again; with
     // applications in, a stored condition cannot change.
-    Set<UUID> released = new HashSet<>();
+    Set<UUID> rescoped = new HashSet<>();
     FieldDefinition role = byKey.get(ROLE);
     if (role != null && !wanted.contains(ROLE)) {
       for (FieldDefinition field : current) {
@@ -101,7 +111,17 @@ public final class FormSetupPlan {
           throw new SceneException(ErrorCode.FIELD_LOCKED);
         }
         next.put(field.fieldId(), field.withShowWhen(without(condition, role.fieldId())));
-        released.add(field.fieldId());
+        rescoped.add(field.fieldId());
+      }
+    }
+
+    // #1384: 또래 of a form for children is the child's age or grade, so a 교사 is not asked it.
+    if (version >= 2 && wanted.contains(ROLE) && !locked) {
+      for (FieldDefinition field : current) {
+        if (COHORT.equals(field.systemKey()) && field.showWhen() == null) {
+          next.put(field.fieldId(), field.withShowWhen(ofParticipants(ids.apply(ROLE))));
+          rescoped.add(field.fieldId());
+        }
       }
     }
 
@@ -140,18 +160,49 @@ public final class FormSetupPlan {
       ordered.add(insertIndex(ordered, field), field);
       added.add(field.fieldId());
     }
-    List<FieldDefinition> numbered = renumber(ordered);
+    List<FieldDefinition> numbered = renumber(roleFirst(ordered));
     if (!valid(numbered)) {
-      numbered = renumber(canonical(ordered));
+      numbered = renumber(roleFirst(canonical(ordered)));
       if (!valid(numbered)) {
         // A hand-made question depends on something this setup takes away.
         throw new SceneException(ErrorCode.CONFLICT);
       }
     }
-    return new FormSetupPlan(numbered, added, removable, released);
+    return new FormSetupPlan(numbered, added, removable, rescoped);
   }
 
   private static final String ROLE = "ROLE";
+  private static final String COHORT = "COHORT";
+
+  private static JsonNode ofParticipants(UUID role) {
+    ObjectNode out = JsonNodeFactory.instance.objectNode();
+    out.put("fieldId", role.toString());
+    out.putArray("optionIds").add(FormPreset.ROLE_PARTICIPANT);
+    return out;
+  }
+
+  /**
+   * 구분 leads the form when a basic question before it is asked by it (#1384): who is applying is
+   * settled before their name.
+   */
+  private static List<FieldDefinition> roleFirst(List<FieldDefinition> ordered) {
+    FieldDefinition role = null;
+    boolean late = false;
+    for (FieldDefinition field : ordered) {
+      if (ROLE.equals(field.presetKey())) {
+        role = field;
+      } else if (role == null && field.isSystem() && field.showWhen() != null) {
+        late = true;
+      }
+    }
+    if (role == null || !late) {
+      return ordered;
+    }
+    List<FieldDefinition> out = new ArrayList<>(ordered);
+    out.remove(role);
+    out.add(0, role);
+    return out;
+  }
 
   private static boolean pointsAt(JsonNode condition, UUID target) {
     for (JsonNode clause : FieldRules.clauses(condition)) {

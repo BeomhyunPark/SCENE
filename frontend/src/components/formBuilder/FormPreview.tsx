@@ -5,7 +5,8 @@ import { CompletionNotice } from "../CompletionNotice";
 import { AnswerInput } from "../apply/AnswerInput";
 import { RangeSummary } from "../apply/RangeSummary";
 import { departureFieldId, rangeProblem } from "../apply/attendanceRange";
-import { prune, visibleFields, type RawAnswer, type RawAnswers } from "../apply/answerModel";
+import { prune, type RawAnswer, type RawAnswers } from "../apply/answerModel";
+import { screenFields } from "../apply/screenFields";
 import { optionView } from "../apply/optionView";
 import "../ParticipantGate.css";
 
@@ -13,7 +14,15 @@ import "../ParticipantGate.css";
  * The form as a participant sees it right now. Answers stay in this component and are never
  * sent, so the operator can click through each branch.
  */
-export function FormPreview({ fields, completionNotice = null }: { fields: FormField[]; completionNotice?: string | null }) {
+export function FormPreview({
+  fields,
+  startNotice,
+  completionNotice,
+}: {
+  fields: FormField[];
+  startNotice: string;
+  completionNotice: string;
+}) {
   // Same view the public form gets: hidden questions and hidden options are left out.
   const shownFields = fields
     .filter((field) => !field.hidden)
@@ -24,7 +33,7 @@ export function FormPreview({ fields, completionNotice = null }: { fields: FormF
     );
   const [values, setValues] = useState<RawAnswers>({});
   const pruned = prune(shownFields, values);
-  const shown = visibleFields(shownFields, pruned);
+  const shown = screenFields(shownFields, pruned);
   const departureId = departureFieldId(shownFields);
 
   function change(fieldId: string, next: RawAnswer) {
@@ -41,6 +50,7 @@ export function FormPreview({ fields, completionNotice = null }: { fields: FormF
       </div>
       {/* One line (#498): the count of waiting questions was a calculation, not something to act on. */}
       <p className="registration-setup__note">여기서 고른 답은 저장하지 않아요.</p>
+      <CompletionNotice text={noticeText(startNotice)} />
       <div className="participant-gate__fields form-preview__fields">
         {shown.map((field) => (
           <AnswerInput
@@ -56,12 +66,17 @@ export function FormPreview({ fields, completionNotice = null }: { fields: FormF
       </div>
       <div className="form-preview__done">
         <h4>신청을 마친 화면</h4>
-        {completionNotice?.trim() ? (
-          <CompletionNotice text={completionNotice.replace(/\r\n?/g, "\n").trim()} />
+        {noticeText(completionNotice) ? (
+          <CompletionNotice text={noticeText(completionNotice)} />
         ) : (
           <p className="registration-setup__note">완료 안내를 쓰면 여기에 보여요.</p>
         )}
       </div>
     </section>
   );
+}
+
+/** A draft as the server will store it. */
+function noticeText(draft: string): string {
+  return draft.replace(/\r\n?/g, "\n").trim();
 }

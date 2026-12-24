@@ -11,10 +11,18 @@ import type { FieldInput, FormField, ShowWhen } from "../../api/forms";
  * (hidden without contact permission, #332), and the labels carry 보호자·연락처·알레르기·복용약·여권 so
  * the sheet AI never sees their values (SheetContext.PRIVATE_LABELS). 여권번호 is not asked.
  */
+export type BundleQuestion = FieldInput & {
+  /**
+   * Asked only after this answer (#1384): 예 or 아니요 to the question with that title, or one of its
+   * options by label. Without that question on the form, it is asked of everyone.
+   */
+  after?: { title: string; answer: boolean | string };
+};
+
 export type QuestionBundle = {
   key: BundleKey;
   name: string;
-  questions: readonly FieldInput[];
+  questions: readonly BundleQuestion[];
   /**
    * The base question (이름·전화) this bundle says whose it is (#1298): reworded while it still has the
    * server's default title, so an operator's own wording stays.
@@ -22,19 +30,31 @@ export type QuestionBundle = {
   base?: { systemKey: "NAME" | "PHONE"; from: string; to: string };
 };
 
-function question(label: string, input: Omit<FieldInput, "label" | "description" | "showWhen" | "hidden">): FieldInput {
+export function question(label: string, input: Omit<BundleQuestion, "label" | "description" | "showWhen" | "hidden">): BundleQuestion {
   return { label, description: null, showWhen: null, hidden: false, ...input };
 }
 
-function dropdown(labels: readonly string[]) {
+export function yesNo(label: string): BundleQuestion {
+  return question(label, { answerType: "YES_NO", required: true, config: { style: "YES_NO", yesLabel: null, noLabel: null } });
+}
+
+export function dropdown(labels: readonly string[]) {
   return { options: labels.map((label) => ({ label, group: null, hidden: false, showWhen: null })) };
 }
 
-const EMERGENCY_CONTACT = question("비상 연락처", {
-  answerType: "SHORT_TEXT",
-  required: true,
-  config: { maxLength: 50, format: "PHONE", placeholder: null },
-});
+export function phone(label: string): BundleQuestion {
+  return question(label, { answerType: "SHORT_TEXT", required: true, config: { maxLength: 50, format: "PHONE", placeholder: null } });
+}
+
+/** Whose number it is comes with the number (#1384). */
+export const EMERGENCY_CONTACT: readonly BundleQuestion[] = [
+  question("비상 연락처 이름", { answerType: "SHORT_TEXT", required: true, config: { format: "NONE", placeholder: null } }),
+  question("비상 연락처 관계", { answerType: "DROPDOWN", required: true, config: dropdown(["부모", "배우자", "형제자매", "기타"]) }),
+  phone("비상 연락처"),
+];
+
+const HAS_ALLERGY = "알레르기나 복용약이 있나요?";
+const HAS_PASSPORT = "여권이 있나요?";
 
 /**
  * Consent for a child under 14 and for health information (#1301). 개인정보 보호법 제22조의2 asks the
@@ -42,14 +62,21 @@ const EMERGENCY_CONTACT = question("비상 연락처", {
  * information to be agreed separately from the rest. So these are two questions of their own, never
  * folded into the general 개인정보 consent the form already has.
  */
-const consent = (label: string, required: boolean): FieldInput =>
+const consent = (label: string, required: boolean): BundleQuestion =>
   question(label, { answerType: "YES_NO", required, config: { style: "CONSENT", yesLabel: null, noLabel: null } });
 
 /** 유치부 by age, then school grades (#1298). */
 const AGES_AND_GRADES = ["4세", "5세", "6세", "7세", "초1", "초2", "초3", "초4", "초5", "초6", "중1", "중2", "중3"];
 
 /** Titles that ask the same thing, a former title or the base 나이·학년 question, so it is not asked twice. */
-const SAME_TITLES: Readonly<Record<string, readonly string[]>> = { "나이·학년": ["학년", "나이"] };
+const SAME_TITLES: Readonly<Record<string, readonly string[]>> = {
+  "나이·학년": ["학년", "나이"],
+  // A form made before #1384 asks these without the question that opens them.
+  [HAS_ALLERGY]: ["알레르기·복용약"],
+  [HAS_PASSPORT]: ["여권 영문 이름", "여권 만료일"],
+  "비상 연락처 이름": ["비상 연락처"],
+  "비상 연락처 관계": ["비상 연락처"],
+};
 
 export const QUESTION_BUNDLES: readonly QuestionBundle[] = [
   {
@@ -68,13 +95,11 @@ export const QUESTION_BUNDLES: readonly QuestionBundle[] = [
     name: "아이 정보",
     questions: [
       question("나이·학년", { answerType: "DROPDOWN", required: true, config: dropdown(AGES_AND_GRADES) }),
-      question("알레르기·복용약", { answerType: "LONG_TEXT", required: false, config: { placeholder: null } }),
-      consent("건강 정보 수집·이용에 동의해요", false),
-      question("사진 촬영·게시 동의", {
-        answerType: "YES_NO",
-        required: true,
-        config: { style: "YES_NO", yesLabel: null, noLabel: null },
-      }),
+      // Health is asked, and agreed to, only of a child who has something to tell (#1384).
+      yesNo(HAS_ALLERGY),
+      { ...question("알레르기·복용약", { answerType: "LONG_TEXT", required: true, config: { placeholder: null } }), after: { title: HAS_ALLERGY, answer: true } },
+      { ...consent("건강 정보 수집·이용에 동의해요", true), after: { title: HAS_ALLERGY, answer: true } },
+      yesNo("사진 촬영·게시 동의"),
     ],
     base: { systemKey: "NAME", from: "이름", to: "아이 이름" },
   },
@@ -82,13 +107,17 @@ export const QUESTION_BUNDLES: readonly QuestionBundle[] = [
     key: "OVERSEAS",
     name: "해외",
     questions: [
-      question("여권 영문 이름", {
-        answerType: "SHORT_TEXT",
-        required: true,
-        config: { format: "NONE", placeholder: "예: HONG GILDONG" },
-      }),
-      question("여권 만료일", { answerType: "DATE", required: true, config: { includeTime: false, min: null, max: null } }),
-      EMERGENCY_CONTACT,
+      ...EMERGENCY_CONTACT,
+      // A passport can still be on its way when someone applies (#1384).
+      yesNo(HAS_PASSPORT),
+      {
+        ...question("여권 영문 이름", { answerType: "SHORT_TEXT", required: true, config: { format: "NONE", placeholder: "예: HONG GILDONG" } }),
+        after: { title: HAS_PASSPORT, answer: true },
+      },
+      {
+        ...question("여권 만료일", { answerType: "DATE", required: true, config: { includeTime: false, min: null, max: null } }),
+        after: { title: HAS_PASSPORT, answer: true },
+      },
     ],
   },
 ];
@@ -106,7 +135,7 @@ const titleKey = (label: string) => label.normalize("NFC").replace(/\s+/g, "");
  * The bundle's questions the form does not have yet. A question counts as there when any question,
  * hidden or turned off included, has the same title (spaces ignored).
  */
-export function missingQuestions(bundle: QuestionBundle, fields: readonly FormField[]): FieldInput[] {
+export function missingQuestions(bundle: QuestionBundle, fields: readonly FormField[]): BundleQuestion[] {
   const titles = new Set(fields.map((field) => titleKey(field.label)));
   return bundle.questions.filter((input) => {
     const label = input.label ?? "";
@@ -130,14 +159,13 @@ export function bundleDone(bundle: QuestionBundle, fields: readonly FormField[])
 /** The ROLE option a 참가자 picks (#1303). The server keeps the id when the operator rewords it. */
 export const ROLE_PARTICIPANT = "opt_participant";
 
-/** Asked of a 교사 too: their own emergency contact, what they cannot eat, and consent to keep that. */
-const ASKED_OF_EVERYONE = new Set(["비상 연락처", "알레르기·복용약", "건강 정보 수집·이용에 동의해요"].map(titleKey));
+/** Health titles a form made before #1384 asks of a 교사 too: it goes on doing so. */
+const HEALTH = new Set(["알레르기·복용약", "건강 정보 수집·이용에 동의해요"].map(titleKey));
 
 /** 보호자 and 아이 정보 questions are about the child: a 교사·스태프 is not asked them (#1303). */
 const FOR_PARTICIPANTS = new Set(
   QUESTION_BUNDLES.filter((bundle) => bundle.key === "GUARDIAN" || bundle.key === "CHILD")
-    .flatMap((bundle) => bundle.questions.map((input) => titleKey(input.label ?? "")))
-    .filter((title) => !ASKED_OF_EVERYONE.has(title)),
+    .flatMap((bundle) => bundle.questions.map((input) => titleKey(input.label ?? ""))),
 );
 
 export function forParticipants(label: string): boolean {
@@ -151,18 +179,20 @@ export function participantsOnly(fields: readonly FormField[]): ShowWhen | null 
 }
 
 /**
- * A bundle's questions as added to this form: the ones about the child are asked of 참가자 only
- * while the form asks 구분.
+ * One question as added to this form: after the answer that opens it, or, when it is about the child,
+ * asked of 참가자 only while the form asks 구분. The opening question carries that condition itself.
  */
-export function bundleInputs(bundle: QuestionBundle, fields: readonly FormField[]): FieldInput[] {
-  const when = participantsOnly(fields);
-  return missingQuestions(bundle, fields).map((input) =>
-    when && forParticipants(input.label ?? "") ? { ...input, showWhen: when } : input,
-  );
+export function questionInput({ after, ...input }: BundleQuestion, fields: readonly FormField[], children = forParticipants(input.label ?? "")): FieldInput {
+  const opener = after && fields.find((field) => titleKey(field.label) === titleKey(after.title) && !field.hidden);
+  if (opener && typeof after.answer === "boolean") return { ...input, showWhen: { fieldId: opener.fieldId, equals: after.answer } };
+  const option = opener?.config.options?.find((item) => item.label === after?.answer);
+  if (opener && option) return { ...input, showWhen: { fieldId: opener.fieldId, optionIds: [option.optionId] } };
+  const when = children ? participantsOnly(fields) : null;
+  return when ? { ...input, showWhen: when } : input;
 }
 
 /** Questions about the child that 구분, just turned on, should hide from 교사·스태프. */
 export function childQuestionsToNarrow(fields: readonly FormField[]): FormField[] {
   if (!participantsOnly(fields)) return [];
-  return fields.filter((field) => field.presetKey === null && field.showWhen === null && forParticipants(field.label));
+  return fields.filter((field) => field.presetKey === null && field.showWhen === null && forParticipants(field.label) && !HEALTH.has(titleKey(field.label)));
 }

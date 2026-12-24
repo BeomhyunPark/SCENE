@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -65,8 +65,9 @@ describe("일정표 붙여넣기 (DEC-104)", () => {
   it("turns a pasted timetable into a table, keeps marked and repeated rows out, and adds the rest to the working copy", async () => {
     seedScheduleItem(EVENT, { day: 1, startTime: "18:00", title: "저녁", category: "MEAL" });
     await open();
-    fireEvent.click(await screen.findByRole("link", { name: "붙여넣기" }, WAIT));
-    fireEvent.change(await screen.findByLabelText("복사한 일정표나 사진", {}, WAIT), { target: { value: PASTED } });
+    fireEvent.click(await screen.findByRole("link", { name: "AI로 만들기" }, WAIT));
+    fireEvent.click(await screen.findByRole("button", { name: "그대로 옮기기" }, WAIT));
+    fireEvent.change(screen.getByLabelText("복사한 일정표나 사진"), { target: { value: PASTED } });
     fireEvent.click(screen.getByRole("button", { name: "AI로 표 만들기" }));
 
     const rows = await screen.findByRole("list", { name: "붙여 넣은 일정" }, WAIT);
@@ -92,7 +93,8 @@ describe("일정표 붙여넣기 (DEC-104)", () => {
 
   it("keeps the pasted text and says one line when the model fails", async () => {
     await open(`/events/${EVENT}/schedule/paste`);
-    const text = await screen.findByLabelText("복사한 일정표나 사진", {}, WAIT);
+    fireEvent.click(await screen.findByRole("button", { name: "그대로 옮기기" }, WAIT));
+    const text = screen.getByLabelText("복사한 일정표나 사진");
     fireEvent.change(text, { target: { value: "실패할 일정표" } });
     fireEvent.click(screen.getByRole("button", { name: "AI로 표 만들기" }));
     expect(await screen.findByText("표로 만들지 못했어요. 붙여 넣은 글은 그대로예요.", {}, WAIT)).toBeInTheDocument();
@@ -103,7 +105,59 @@ describe("일정표 붙여넣기 (DEC-104)", () => {
     server.use(http.get("/api/v1/operator/schedule-paste", () => HttpResponse.json({ available: false })));
     await open();
     expect(await screen.findByRole("button", { name: "일정 추가" }, WAIT)).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "붙여넣기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "AI로 만들기" })).not.toBeInTheDocument();
+  });
+});
+
+describe("AI로 새로 짜기 (DEC-149)", () => {
+  const LABEL = "참고할 예전 일정표나 메모 (선택)";
+
+  it("drafts from nothing, keeps rows that repeat the board out, and adds the rest without publishing", async () => {
+    seedScheduleItem(EVENT, { day: 1, startTime: "12:00", title: "점심", category: "MEAL" });
+    await open(`/events/${EVENT}/schedule/paste`);
+    fireEvent.click(await screen.findByRole("button", { name: "AI로 일정표 짜기" }, WAIT));
+
+    const add = await screen.findByRole("button", { name: /^작업본에 추가 \d+건$/ }, WAIT);
+    await waitFor(() => expect(add).toBeEnabled(), WAIT);
+    const items = within(screen.getByRole("list", { name: "짠 일정" })).getAllByRole("listitem");
+    expect(screen.getByText("이미 있음 · 12:00 점심")).toBeInTheDocument();
+    expect(add).toHaveTextContent(`작업본에 추가 ${items.length - 1}건`);
+
+    fireEvent.click(add);
+    expect(await screen.findByText(/^일정 \d+건을 작업본에 추가했어요/, {}, WAIT)).toBeInTheDocument();
+    expect(board().items).toHaveLength(items.length);
+    expect(board().publication.lastPublishedAt).toBeNull();
+  });
+
+  it("sends an earlier timetable as the reference and brings it back with 다시 짜기", async () => {
+    let sent: unknown = null;
+    server.events.on("request:start", async ({ request }) => {
+      if (request.url.endsWith("/schedule-draft/stream")) sent = await request.clone().json();
+    });
+    await open(`/events/${EVENT}/schedule/paste`);
+    fireEvent.change(await screen.findByLabelText(LABEL, {}, WAIT), { target: { value: "1일차\n14:00 도착" } });
+    fireEvent.click(screen.getByRole("button", { name: "AI로 일정표 짜기" }));
+    const again = await screen.findByRole("button", { name: "다시 짜기" }, WAIT);
+    await waitFor(() => expect(again).toBeEnabled(), WAIT);
+    expect(sent).toEqual({ text: "1일차\n14:00 도착" });
+    fireEvent.click(again);
+    expect(screen.getByLabelText(LABEL)).toHaveValue("1일차\n14:00 도착");
+    server.events.removeAllListeners();
+  });
+
+  it("keeps the rows it got when the answer stops midway", async () => {
+    await open(`/events/${EVENT}/schedule/paste`);
+    fireEvent.change(await screen.findByLabelText(LABEL, {}, WAIT), { target: { value: "끊김" } });
+    fireEvent.click(screen.getByRole("button", { name: "AI로 일정표 짜기" }));
+    expect(await screen.findByText("일정표를 끝까지 짜지 못했어요.", {}, WAIT)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "작업본에 추가 2건" })).toBeEnabled();
+  });
+
+  it("says one line when nothing came", async () => {
+    await open(`/events/${EVENT}/schedule/paste`);
+    fireEvent.change(await screen.findByLabelText(LABEL, {}, WAIT), { target: { value: "실패" } });
+    fireEvent.click(screen.getByRole("button", { name: "AI로 일정표 짜기" }));
+    expect(await screen.findByText("일정표를 짜지 못했어요. 붙여 넣은 글은 그대로예요.", {}, WAIT)).toBeInTheDocument();
   });
 });
 
@@ -142,6 +196,7 @@ describe("붙여넣기 줄 검사", () => {
     });
     await open(`/events/${EVENT}/schedule/paste`);
     const pick = await screen.findByRole("button", { name: "사진 고르기" }, WAIT);
+    fireEvent.click(screen.getByRole("button", { name: "그대로 옮기기" }));
     expect(screen.getByRole("button", { name: "AI로 표 만들기" })).toBeDisabled();
 
     choose(photoFiles("day1.jpg", "day2.jpg", "day3.jpg"));

@@ -1,21 +1,22 @@
 import { useState, type FormEvent } from "react";
-import type { AnswerType, FormField } from "../../api/forms";
+import type { FormField } from "../../api/forms";
 import { Button } from "../Button";
 import { FieldPrivacyWarning } from "../FieldPrivacyWarning";
 import { Select } from "../Select";
 import { sentenceLines } from "../sentenceLines";
 import { ConditionPicker } from "./ConditionPicker";
 import {
-  TYPE_LABELS,
-  TYPE_ORDER,
+  TYPE_CHOICES,
   draftProblem,
   hasOptions,
   newOption,
-  withAnswerType,
+  typeChoice,
   withIncludeTime,
+  withTypeChoice,
   type EventPeriod,
   type OptionDraft,
   type QuestionDraft,
+  type TypeChoice,
 } from "./questionDraft";
 
 /** "신청이" for the registration form, "응답이" for the survey: the same lock, said in the form's own words. */
@@ -69,8 +70,8 @@ export function QuestionEditor({
     if (!draftProblem(draft)) onSave(draft);
   }
 
-  function changeType(type: AnswerType) {
-    setDraft((current) => withAnswerType(current, type, period));
+  function changeType(choice: TypeChoice) {
+    setDraft((current) => withTypeChoice(current, choice, period));
   }
 
   function updateOption(key: string, patch: Partial<OptionDraft>) {
@@ -108,11 +109,11 @@ export function QuestionEditor({
           <label htmlFor={`${idBase}-type`}>답변 유형</label>
           <Select
             id={`${idBase}-type`}
-            value={draft.answerType}
+            value={typeChoice(draft)}
             disabled={lockExisting}
             title={lockExisting ? lockedType : undefined}
-            options={TYPE_ORDER.map((type) => ({ value: type, label: TYPE_LABELS[type] }))}
-            onChange={(value) => changeType(value as AnswerType)}
+            options={TYPE_CHOICES}
+            onChange={(value) => changeType(value as TypeChoice)}
           />
         </div>
         <label className="question-editor__check">
@@ -270,6 +271,7 @@ function TypeSettings({
   );
   switch (draft.answerType) {
     case "SHORT_TEXT":
+      if (draft.format === "PHONE") return null;
       return (
         <div className="question-editor__inline">
           <div className="question-editor__row">
@@ -279,7 +281,6 @@ function TypeSettings({
               value={draft.format}
               options={[
                 { value: "NONE", label: "제한 없음" },
-                { value: "PHONE", label: "전화번호" },
                 { value: "DIGITS", label: "숫자만" },
               ]}
               onChange={(value) => set("format", value as QuestionDraft["format"])}
@@ -328,11 +329,13 @@ function TypeSettings({
     case "DATE_RANGE": {
       const type = draft.includeTime ? "datetime-local" : "date";
       return (
-        <div className="question-editor__inline">
+        <>
           <IncludeTime draft={draft} locked={stored !== null} lockedSetting={lockedSetting} set={set} />
-          {field("min", "고를 수 있는 처음", undefined, type)}
-          {field("max", "고를 수 있는 끝", undefined, type)}
-        </div>
+          <div className="question-editor__inline">
+            {field("min", "고를 수 있는 처음", undefined, type)}
+            {field("max", "고를 수 있는 끝", undefined, type)}
+          </div>
+        </>
       );
     }
     case "NUMBER":

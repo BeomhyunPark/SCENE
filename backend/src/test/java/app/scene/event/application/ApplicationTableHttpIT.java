@@ -134,16 +134,16 @@ class ApplicationTableHttpIT {
     JsonNode columns = table.get("columns");
     assertThat(labels(columns))
         .containsExactly(
-            "이름", "전화", "참석 방식", "식사", "이동", "도착", "기간", "인원", "동의", "메모", "보호자 연락처", "옛 질문");
+            "이름", "전화", "참석 방식", "식사", "이동", "도착", "기간", "인원", "메모", "보호자 연락처", "옛 질문", "동의");
     assertThat(columns.get(0).get("systemKey").asString()).isEqualTo("NAME");
     assertThat(columns.get(0).get("presetKey").isNull()).isTrue();
     assertThat(columns.get(0).get("contact").asBoolean()).isFalse();
     assertThat(columns.get(1).get("contact").asBoolean()).isTrue();
-    assertThat(columns.get(10).get("contact").asBoolean()).isTrue();
+    assertThat(columns.get(9).get("contact").asBoolean()).isTrue();
     assertThat(columns.get(3).get("answerType").asString()).isEqualTo("MULTI_CHOICE");
     assertThat(columns.get(3).get("config").get("options").get(1).get("hidden").asBoolean())
         .isTrue();
-    assertThat(columns.get(11).get("hidden").asBoolean()).isTrue();
+    assertThat(columns.get(10).get("hidden").asBoolean()).isTrue();
 
     JsonNode rows = table.get("rows");
     assertThat(rows).hasSize(2);

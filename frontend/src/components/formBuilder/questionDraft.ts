@@ -34,6 +34,24 @@ export const TYPE_ORDER: AnswerType[] = [
   "YES_NO",
 ];
 
+/** What 답변 유형 offers: 전화번호 is stored as a 단답형 with `format: PHONE`. */
+export type TypeChoice = AnswerType | "PHONE";
+
+const PHONE_LABEL = "전화번호";
+
+export const TYPE_CHOICES: { value: TypeChoice; label: string }[] = TYPE_ORDER.flatMap((type) => {
+  const choice = { value: type, label: TYPE_LABELS[type] };
+  return type === "LONG_TEXT" ? [choice, { value: "PHONE" as const, label: PHONE_LABEL }] : [choice];
+});
+
+export function typeChoice(draft: QuestionDraft): TypeChoice {
+  return draft.answerType === "SHORT_TEXT" && draft.format === "PHONE" ? "PHONE" : draft.answerType;
+}
+
+export function typeLabel(field: FormField): string {
+  return field.answerType === "SHORT_TEXT" && field.config.format === "PHONE" ? PHONE_LABEL : TYPE_LABELS[field.answerType];
+}
+
 export function hasOptions(type: AnswerType): boolean {
   return type === "SINGLE_CHOICE" || type === "MULTI_CHOICE" || type === "DROPDOWN";
 }
@@ -171,6 +189,15 @@ export function withAnswerType(draft: QuestionDraft, type: AnswerType, period: E
   if (kind === rangeKind(draft.answerType)) return next;
   if (kind === "date") return { ...next, includeTime: false, min: period.startDate ?? "", max: period.endDate ?? "" };
   return { ...next, includeTime: false, min: "", max: "" };
+}
+
+/** Picking from 답변 유형. 전화번호 has no settings of its own, so a length or example does not carry into it. */
+export function withTypeChoice(draft: QuestionDraft, choice: TypeChoice, period: EventPeriod): QuestionDraft {
+  if (choice === "PHONE") {
+    return { ...withAnswerType(draft, "SHORT_TEXT", period), format: "PHONE", maxLength: "", placeholder: "" };
+  }
+  const next = withAnswerType(draft, choice, period);
+  return draft.format === "PHONE" ? { ...next, format: "NONE" } : next;
 }
 
 /** Switching "시간 포함" keeps the bounds valid for the new format. */

@@ -7,6 +7,7 @@ import app.scene.event.notice.polish.AiDailyCalls;
 import app.scene.event.notice.polish.AiProperties;
 import app.scene.event.notice.polish.ContactMask;
 import app.scene.event.schedule.ScheduleService;
+import app.scene.event.schedule.ScheduleViews;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -86,8 +87,7 @@ public class SchedulePaste {
     daily.take(FEATURE, target.spaceId(), eventId);
 
     ContactMask mask = new ContactMask();
-    List<String> days =
-        target.days().stream().map(d -> d.day() + "일차 " + d.date() + " " + d.dayLabel()).toList();
+    List<String> days = dayLines(target.days());
     PasteModel.Request request =
         new PasteModel.Request(target.eventName(), days, mask.mask(text), images);
     int imageBytes = images.stream().mapToInt(PasteModel.Image::bytes).sum();
@@ -160,7 +160,12 @@ public class SchedulePaste {
         row.category());
   }
 
-  private static String text(JsonNode body) {
+  /** One line per event day for the model: {@code 1일차 2027-02-26 2월 26일 (금)}. */
+  static List<String> dayLines(List<ScheduleViews.Day> days) {
+    return days.stream().map(d -> d.day() + "일차 " + d.date() + " " + d.dayLabel()).toList();
+  }
+
+  static String text(JsonNode body) {
     if (body == null || body.get("text") == null || body.get("text").isNull()) {
       return "";
     }
@@ -177,7 +182,7 @@ public class SchedulePaste {
    * like the type it claims. Anything else is {@code 400} on {@code images}; the bytes are dropped
    * when the request ends.
    */
-  private static List<PasteModel.Image> images(JsonNode body) {
+  static List<PasteModel.Image> images(JsonNode body) {
     JsonNode value = body == null ? null : body.get("images");
     if (value == null || value.isNull()) {
       return List.of();

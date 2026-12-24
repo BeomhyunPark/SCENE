@@ -155,10 +155,10 @@ class ApplicationExportHttpIT {
             "도착",
             "기간",
             "인원",
-            "동의",
             "메모",
             "공식",
             "옛 질문 (숨김)",
+            "동의",
             "방");
     assertThat(rows.get(1))
         .containsExactly(
@@ -171,10 +171,10 @@ class ApplicationExportHttpIT {
             "2027. 1. 22. 14:30",
             "2027. 1. 22. ~ 2027. 1. 24.",
             "3 명",
-            "동의함",
             "첫 줄, 쉼표\n둘째 줄 \"따옴표\"",
             "'=HYPERLINK(\"http://x\",\"y\")",
             "숨긴답",
+            "동의함",
             "");
     assertThat(rows.get(2))
         .containsExactly(
@@ -187,10 +187,10 @@ class ApplicationExportHttpIT {
             "2027. 1. 22.",
             "",
             "'-2 명",
-            "동의 안 함",
             "",
             "'+82 @x",
             "",
+            "동의 안 함",
             "");
     assertThat(text).contains("\"첫 줄, 쉼표\n둘째 줄 \"\"따옴표\"\"\"");
 

@@ -13,6 +13,7 @@ import {
   deleteField,
   getForm,
   listForms,
+  pinnedConsents,
   reorderFields,
   setAccepting,
   setPeriod,
@@ -37,12 +38,13 @@ import { formatPeriodTime, pastEndDate } from "./registrationPeriod";
 import { eventTimeZone } from "./eventTimeZone";
 import { Switch } from "./Switch";
 import { RowMenu } from "./RowMenu";
-import { CompletionNoticeEditor } from "./formBuilder/CompletionNoticeEditor";
+import { FormNoticeEditor, type FormNoticeKind } from "./formBuilder/FormNoticeEditor";
 import { FormPreview } from "./formBuilder/FormPreview";
 import { QuestionEditor } from "./formBuilder/QuestionEditor";
 import { SetupCard } from "./formBuilder/SetupCard";
-import { initialSetup } from "./formBuilder/setupStart";
 import { applyBundle, applySetup, asksConsent, startQuestions } from "./formBuilder/startForm";
+import { ExampleDialog } from "./formBuilder/ExampleDialog";
+import { applyExample, type FormExample } from "./formBuilder/formExamples";
 import { WordingEditor } from "./formBuilder/WordingEditor";
 import { enabledFeatures } from "../api/eventFeatures";
 import {
@@ -51,7 +53,7 @@ import {
   type QuestionBundle,
 } from "./formBuilder/questionBundles";
 import {
-  TYPE_LABELS,
+  typeLabel,
   conditionSummary,
   draftFromField,
   emptyDraft,
@@ -134,23 +136,32 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   // A generated question the setup turned off stays stored but is not listed (DEC-070).
   const fields = allFields.filter((field) => field.presetActive !== false);
   const cohort = allFields.find((field) => field.systemKey === "COHORT");
+  // 동의 questions stay at the end, so nothing moves them or past them (DEC-148).
+  const pinned = new Set(pinnedConsents(allFields).map((field) => field.fieldId));
   const locked = form.data?.locked ?? false;
   const [editing, setEditing] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState("");
   const [banner, setBanner] = useState("");
   const [setupError, setSetupError] = useState("");
   const [pending, setPending] = useState(false);
+  /** 신청서 예시: open, or asking before the picked one replaces the form's questions. */
+  const [examples, setExamples] = useState<null | "pick" | FormExample>(null);
+  const [exampleError, setExampleError] = useState("");
   /** The question whose 사용 switch is saving, so only its switch spins. */
   const [saving, setSaving] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | "open" | { remove: FormField }>(null);
   // A period saved on a DRAFT event waits here while the operator confirms opening (#907 line).
   const [pendingPeriod, setPendingPeriod] = useState<Period | null>(null);
-  // Unsaved completion notice text, so the preview follows the editor. Null until it is edited.
-  const [noticeDraft, setNoticeDraft] = useState<string | null>(null);
-  const notice = noticeDraft ?? form.data?.completionNotice ?? "";
+  // Unsaved notice texts, so the preview follows the editor. Null until edited.
+  const [startDraft, setStartDraft] = useState<string | null>(null);
+  const [completionDraft, setCompletionDraft] = useState<string | null>(null);
+  const startNotice = startDraft ?? form.data?.startNotice ?? "";
+  const completionNotice = completionDraft ?? form.data?.completionNotice ?? "";
+  /** Presses of 시작 안내·완료 안내; each one brings the editor into view, also when it is open already. */
+  const [noticeOpened, setNoticeOpened] = useState(0);
   const context = eventContext(event);
-  /** The right panel (#1253): a question's editor (`editing`), the setup, the completion notice, or else the preview. */
-  const [panel, setPanel] = useState<null | "setup" | "notice">(null);
+  /** The right panel (#1253): a question's editor (`editing`), the setup, a notice, or else the preview. */
+  const [panel, setPanel] = useState<null | "setup" | FormNoticeKind>(null);
   const sideRef = useRef<HTMLElement>(null);
   const narrow = useNarrow();
   const editingField = editing && editing !== "new" ? (fields.find((field) => field.fieldId === editing) ?? null) : null;
@@ -160,9 +171,11 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       ? "새 질문"
       : panel === "setup"
         ? "신청서 설정"
-        : panel === "notice"
-          ? "완료 안내"
-          : "참가자 화면 미리보기";
+        : panel === "start"
+          ? "시작 안내"
+          : panel === "completion"
+            ? "완료 안내"
+            : "참가자 화면 미리보기";
 
   // A form not set up yet opens on its setup (#1253): that is the first thing to do with it.
   const unsetFormId = form.data && form.data.setup === null && canEdit ? form.data.formId : null;
@@ -173,7 +186,8 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     setPanel("setup");
   }
 
-  function openPanel(next: "setup" | "notice") {
+  function openPanel(next: "setup" | FormNoticeKind) {
+    if (next !== "setup") setNoticeOpened((count) => count + 1);
     setEditing(null);
     setFieldError("");
     setPanel(next);
@@ -184,6 +198,17 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     setFieldError("");
     setPanel(null);
   }
+
+  const noticeButtons = (
+    <span className="registration-setup__notices">
+      <Button type="button" variant="tertiary" size={32} onClick={() => openPanel("start")}>
+        시작 안내
+      </Button>
+      <Button type="button" variant="tertiary" size={32} onClick={() => openPanel("completion")}>
+        완료 안내
+      </Button>
+    </span>
+  );
 
   function remember(detail: FormDetail) {
     queryClient.setQueryData(queryKeys.form(eventId, detail.formId), detail);
@@ -215,33 +240,40 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     if (isMissing(caught)) await reloadQuery(forms);
   }
 
-  /**
-   * 신청서 만들기 makes the questions of the event's kind too (DEC-146), so no form can take
-   * applications without the 개인정보 동의. The setup stays open beside the list to adjust them; on a
-   * phone, where it covers the list, the list shows. Without dates there is no setup to save yet.
-   */
-  async function makeForm() {
+  /** 신청서 만들기: pick an example first. Without dates there is nothing to make questions for yet. */
+  function makeForm() {
     setBanner("");
     setFieldError("");
+    if (eventDays(event).length > 0) setExamples("pick");
+    else void saveExample(null);
+  }
+
+  /**
+   * The picked example becomes the form (#1385): a new one, or in place of the questions a form without
+   * applications has. Every example asks the 개인정보 동의 (DEC-146).
+   */
+  async function saveExample(example: FormExample | null) {
+    setExampleError("");
     setPending(true);
-    let made: FormDetail | null = null;
+    let made: FormDetail | null = form.data ?? null;
     try {
-      made = await createForm(eventId);
-      const days = eventDays(event).length;
-      if (days > 0) {
-        const setup = initialSetup(null, days, { eventType: event.eventType, features: enabledFeatures(event) });
-        await startQuestions(eventId, made.formId, event.eventType, setup, (detail) => {
+      made ??= await createForm(eventId);
+      if (example) {
+        await applyExample(eventId, made, example, event, (detail) => {
           made = detail;
         });
-        if (!narrow) openPanel("setup");
       }
       remember(made);
+      setExamples(null);
+      closePanel();
     } catch (caught) {
       if (made) remember(made);
-      if (isApiError(caught, "CONFLICT")) {
+      if (isApiError(caught, "CONFLICT") && !made) {
+        setExamples(null);
         await reloadQuery(forms);
         return;
       }
+      if (example) setExampleError(failureCopy(caught));
       await afterFailure(caught);
     } finally {
       setPending(false);
@@ -516,7 +548,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
               {status.lead ? <p>{sentenceLines(status.lead)}</p> : null}
             </div>
             {!form.data && canWrite ? (
-              <Button type="button" variant="primary" size={40} loading={pending} onClick={() => void makeForm()}>
+              <Button type="button" variant="primary" size={40} loading={pending} onClick={makeForm}>
                 신청서 만들기
               </Button>
             ) : null}
@@ -583,14 +615,27 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                   <span id="registration-fields-title">질문</span> <span className="registration-setup__group-count">{fields.length}</span>
                 </h3>
                 {canEdit ? (
-                  <button
-                    type="button"
-                    className="registration-setup__group-setup scene-press scene-press--text"
-                    aria-label="신청서 설정"
-                    onClick={() => openPanel("setup")}
-                  >
-                    설정
-                  </button>
+                  <span className="registration-setup__group-tools">
+                    {!locked && eventDays(event).length > 0 ? (
+                      <button
+                        type="button"
+                        className="registration-setup__group-setup scene-press scene-press--text"
+                        aria-label="신청서 예시"
+                        disabled={pending}
+                        onClick={() => setExamples("pick")}
+                      >
+                        예시
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="registration-setup__group-setup scene-press scene-press--text"
+                      aria-label="신청서 설정"
+                      onClick={() => openPanel("setup")}
+                    >
+                      설정
+                    </button>
+                  </span>
                 ) : null}
               </div>
               <ul className="registration-setup__fields">
@@ -633,7 +678,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                         {field.required ? <span className="registration-setup__chip registration-setup__chip--required">필수</span> : null}
                       </span>
                       <span className="registration-setup__cell registration-setup__cell--type">
-                        {field.kind === "SYSTEM" ? null : <span className="registration-setup__chip">{TYPE_LABELS[field.answerType]}</span>}
+                        {field.kind === "SYSTEM" ? null : <span className="registration-setup__chip">{typeLabel(field)}</span>}
                       </span>
                       <span className="registration-setup__cell">
                         {field.showWhen ? (
@@ -651,7 +696,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                             size={32}
                             label={`${field.label} 위로`}
                             icon={<ChevronUpIcon />}
-                            disabled={pending || index === 0}
+                            disabled={pending || index === 0 || pinned.has(field.fieldId)}
                             onClick={() => void move(field, fields[index - 1])}
                           />
                           <IconButton
@@ -659,7 +704,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                             size={32}
                             label={`${field.label} 아래로`}
                             icon={<ChevronDownIcon />}
-                            disabled={pending || index === fields.length - 1}
+                            disabled={pending || index === fields.length - 1 || pinned.has(field.fieldId) || pinned.has(fields[index + 1]!.fieldId)}
                             onClick={() => void move(field, fields[index + 1])}
                           />
                         </IconButtonGroup>
@@ -698,22 +743,19 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                     trigger={{ className: "scene-button scene-button--secondary scene-button--size-32", content: "질문 묶음 추가" }}
                     items={[...bundles.fitting, ...bundles.others].map((bundle, index) => ({
                       label: bundle.name,
+                      details: bundle.questions.map((input) => input.label ?? ""),
                       disabled: bundleDone(bundle, allFields),
                       separated: bundles.fitting.length > 0 && index === bundles.fitting.length,
                       onSelect: () => void addBundle(bundle),
                     }))}
                   />
                   <span className="registration-setup__spacer" />
-                  <Button type="button" variant="tertiary" size={32} onClick={() => openPanel("notice")}>
-                    완료 안내
-                  </Button>
+                  {noticeButtons}
                 </div>
               ) : (
                 <div className="registration-setup__manual">
                   <span className="registration-setup__spacer" />
-                  <Button type="button" variant="tertiary" size={32} onClick={() => openPanel("notice")}>
-                    완료 안내
-                  </Button>
+                  {noticeButtons}
                 </div>
               )}
             </section>
@@ -806,25 +848,66 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                     if (cohort) void toggleCohort(cohort, on);
                   }}
                 />
-              ) : panel === "notice" ? (
-                <>
-                  <CompletionNoticeEditor
-                    eventId={eventId}
-                    form={form.data}
-                    canWrite={canEdit}
-                    draft={notice}
-                    onDraft={setNoticeDraft}
-                    onSaved={remember}
-                  />
-                  <FormPreview fields={fields} completionNotice={notice} />
-                </>
               ) : (
-                <FormPreview fields={fields} completionNotice={notice} />
+                <>
+                  {panel === "start" ? (
+                    <FormNoticeEditor
+                      kind="start"
+                      opened={noticeOpened}
+                      eventId={eventId}
+                      form={form.data}
+                      canWrite={canEdit}
+                      draft={startNotice}
+                      onDraft={setStartDraft}
+                      onSaved={remember}
+                    />
+                  ) : null}
+                  <FormPreview fields={fields} startNotice={startNotice} completionNotice={completionNotice} />
+                  {panel === "completion" ? (
+                    <FormNoticeEditor
+                      kind="completion"
+                      opened={noticeOpened}
+                      eventId={eventId}
+                      form={form.data}
+                      canWrite={canEdit}
+                      draft={completionNotice}
+                      onDraft={setCompletionDraft}
+                      onSaved={remember}
+                    />
+                  ) : null}
+                </>
               )}
             </aside>
           </div>
         ) : null}
       </div>
+      {examples === "pick" ? (
+        <ExampleDialog
+          event={event}
+          pending={pending}
+          error={exampleError}
+          onClose={() => setExamples(null)}
+          onUse={(example) => {
+            if (form.data) setExamples(example);
+            else void saveExample(example);
+          }}
+        />
+      ) : examples ? (
+        <ConfirmDialog
+          title="이 신청서로 바꿀까요?"
+          onClose={() => setExamples("pick")}
+          dismiss="닫기"
+          dismissDisabled={pending}
+          actions={
+            <DialogAction variant="primary" loading={pending} onClick={() => void saveExample(examples)}>
+              바꾸기
+            </DialogAction>
+          }
+        >
+          <p>지금 있는 질문은 지우고 &lsquo;{examples.name}&rsquo; 질문으로 바꿔요.</p>
+          {exampleError ? <p role="alert">{exampleError}</p> : null}
+        </ConfirmDialog>
+      ) : null}
       {dialog === "open" ? (
         <ConfirmDialog
           title="신청을 열까요?"

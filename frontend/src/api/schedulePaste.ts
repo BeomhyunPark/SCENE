@@ -1,4 +1,4 @@
-import { apiRequest } from "./client";
+import { apiEvents, apiRequest } from "./client";
 import { ApiError } from "./errors";
 import { SCHEDULE_CATEGORIES, type ScheduleCategory } from "./schedule";
 
@@ -55,6 +55,24 @@ export function readSchedulePaste(eventId: string, text: string, images: PasteIm
     if (!Array.isArray(items)) throw new ApiError({ status: 200, code: "UNEXPECTED" });
     return items.map(parseRow);
   });
+}
+
+/**
+ * "새로 짜기" (DEC-149): the AI drafts the whole timetable, from the event alone or with an earlier
+ * timetable or notes, and hands each checked row to `onRow` as soon as it is written. Rejects when
+ * the answer did not come whole, also after some rows; those stay usable.
+ */
+export async function draftSchedule(eventId: string, text: string, images: PasteImage[], onRow: (row: PasteDraftRow) => void): Promise<void> {
+  let whole = false;
+  await apiEvents(
+    `/api/v1/operator/events/${eventId}/schedule-draft/stream`,
+    ({ event, data }) => {
+      if (event === "item") onRow(parseRow(data));
+      if (event === "done") whole = true;
+    },
+    { method: "POST", body: images.length > 0 ? { text, images } : { text } },
+  );
+  if (!whole) throw new ApiError({ status: 200, code: "AI_FAILED" });
 }
 
 export function addScheduleItems(eventId: string, items: PasteAddItem[]): Promise<{ added: number; boardVersion: number }> {

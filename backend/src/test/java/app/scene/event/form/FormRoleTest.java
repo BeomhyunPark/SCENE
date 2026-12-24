@@ -68,7 +68,7 @@ class FormRoleTest {
 
     FormSetupPlan plan = FormSetupPlan.of(stored, generate(setup(false)), false, idOf);
 
-    assertThat(plan.released()).containsExactly(guardian);
+    assertThat(plan.rescoped()).containsExactly(guardian);
     FieldDefinition kept = find(plan.fields(), guardian);
     assertThat(kept.showWhen()).isNull();
     // Nothing points at 구분 any more and nobody applied: it goes.
@@ -92,8 +92,59 @@ class FormRoleTest {
 
     FormSetupPlan plan = FormSetupPlan.of(stored, generate(setup(true)), true, idOf);
 
-    assertThat(plan.released()).isEmpty();
+    assertThat(plan.rescoped()).isEmpty();
     assertThat(find(plan.fields(), guardian).showWhen()).isEqualTo(forParticipants());
+  }
+
+  @Test
+  void cohortIsAskedOfParticipantsOnlyAndRoleLeadsFromVersionTwo() {
+    List<FieldDefinition> stored =
+        List.of(system("NAME", 0), system("PHONE", 1), system("COHORT", 2));
+
+    FormSetupPlan before = FormSetupPlan.of(stored, generate(setup(true)), false, idOf, 1);
+    assertThat(before.fields().get(2).showWhen()).isNull();
+    assertThat(before.rescoped()).isEmpty();
+
+    FormSetupPlan plan = FormSetupPlan.of(stored, generate(setup(true)), false, idOf, 2);
+    assertThat(plan.fields().getFirst().presetKey()).isEqualTo("ROLE");
+    UUID cohort = stored.getLast().fieldId();
+    assertThat(find(plan.fields(), cohort).showWhen()).isEqualTo(forParticipants());
+    assertThat(plan.rescoped()).containsExactly(cohort);
+
+    // 구분 off again asks everyone.
+    FormSetupPlan off = FormSetupPlan.of(plan.fields(), generate(setup(false)), false, idOf, 2);
+    assertThat(find(off.fields(), cohort).showWhen()).isNull();
+  }
+
+  @Test
+  void aLockedFormKeepsTheCohortCondition() {
+    List<FieldDefinition> stored =
+        List.of(system("NAME", 0), system("PHONE", 1), system("COHORT", 2));
+    List<FieldDefinition> made =
+        FormSetupPlan.of(stored, generate(setup(true)), false, idOf, 2).fields();
+
+    FormSetupPlan plan = FormSetupPlan.of(made, generate(setup(true)), true, idOf, 2);
+
+    assertThat(find(plan.fields(), stored.getLast().fieldId()).showWhen())
+        .isEqualTo(forParticipants());
+    assertThat(plan.rescoped()).isEmpty();
+  }
+
+  private static FieldDefinition system(String key, int position) {
+    return new FieldDefinition(
+        UUID.randomUUID(),
+        FieldDefinition.SYSTEM,
+        key,
+        key,
+        position,
+        AnswerType.SHORT_TEXT,
+        true,
+        null,
+        JSON.createObjectNode(),
+        null,
+        false,
+        null,
+        null);
   }
 
   /** The generated questions with roles on, then 보호자 이름 asked only of 참가자. */

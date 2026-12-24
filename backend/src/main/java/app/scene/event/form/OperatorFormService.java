@@ -419,7 +419,7 @@ public class OperatorFormService {
               body.has("config")
                   ? FieldRules.systemPlaceholder(before.config(), body.get("config"))
                   : before.config(),
-              null,
+              before.showWhen(),
               body.has("hidden") ? hide : before.hidden(),
               null,
               null);
@@ -637,13 +637,16 @@ public class OperatorFormService {
 
   private static FormSetup parse(JsonNode body, EventDays days, JsonNode stored) {
     FormSetup.Mode storedMode = stored == null ? null : MealSlots.mode(stored);
-    return FormSetup.parse(
-        body,
-        days.count(),
-        storedMode == null ? FormSetup.Mode.RANGE : storedMode,
-        FormSetup.partialByTime(stored),
-        FormSetup.noLodging(stored),
-        FormSetup.roles(stored));
+    FormSetup setup =
+        FormSetup.parse(
+            body,
+            days.count(),
+            storedMode == null ? FormSetup.Mode.RANGE : storedMode,
+            FormSetup.partialByTime(stored),
+            FormSetup.noLodging(stored),
+            FormSetup.roles(stored));
+    // A stored setup keeps the rules its questions were made with (#1384).
+    return setup.withVersion(stored == null ? FormSetup.VERSION : FormSetup.version(stored));
   }
 
   /** DEC-128: the place in the generated wording follows the event type. Wording only (DEC-003). */
@@ -697,7 +700,7 @@ public class OperatorFormService {
               true,
               cohort.description,
               FieldRules.cohortConfig(cohort),
-              null,
+              field.showWhen(),
               field.hidden(),
               null,
               null);
@@ -750,6 +753,10 @@ public class OperatorFormService {
     FormSetup.Mode storedMode = stored == null ? null : MealSlots.mode(stored);
     FormSetup setup = parse(body, days, stored);
     boolean locked = forms.countSubmitted(spaceId, eventId, formId) > 0;
+    if (!locked && FormSetup.version(body) == FormSetup.VERSION) {
+      // A form replaced by an example before applications takes the current rules (#1384).
+      setup = setup.withVersion(FormSetup.VERSION);
+    }
     if (locked && storedMode != null && storedMode != setup.mode()) {
       // DEC-074: stored answers were given under one mode, so the mode stays once one arrives.
       throw new SceneException(ErrorCode.FIELD_LOCKED);
@@ -776,7 +783,7 @@ public class OperatorFormService {
       // #1336: more slots, days or worship days than one question lists.
       throw FieldRules.invalid("slots");
     }
-    FormSetupPlan plan = FormSetupPlan.of(current, questions, locked, idOf);
+    FormSetupPlan plan = FormSetupPlan.of(current, questions, locked, idOf, setup.version());
     if (plan.fields().size() > FieldRules.FIELDS_MAX) {
       throw FieldRules.invalid("fields");
     }
@@ -803,9 +810,9 @@ public class OperatorFormService {
         }
         continue;
       }
-      if (plan.released().contains(id)
+      if (plan.rescoped().contains(id)
           && forms.update(spaceId, eventId, formId, id, field.label(), values(field)) != 1) {
-        throw new IllegalStateException("released field was not updated");
+        throw new IllegalStateException("rescoped field was not updated");
       }
       if (field.isPreset()
           && (forms.update(spaceId, eventId, formId, id, field.label(), values(field)) != 1
@@ -827,11 +834,36 @@ public class OperatorFormService {
   }
 
   /**
+   * Saves or clears the start notice (#1374): the same rules as the completion notice below. Only
+   * the apply page shows it, so the participant home is not told.
+   */
+  @Transactional
+  public FormDetail putStartNotice(UUID actorId, UUID eventId, UUID formId, JsonNode body) {
+    UUID spaceId = openForNotice(actorId, eventId, formId);
+    String notice = FormNotice.parse(body, FormNotice.START);
+    if (forms.updateStartNotice(spaceId, eventId, formId, notice) != 1) {
+      throw new IllegalStateException("start notice was not stored");
+    }
+    return detail(spaceId, eventId, formId);
+  }
+
+  /**
    * Saves or clears the completion notice (#406, DEC-070 follow-up). {@code FORM_WRITE}. Submitted
    * applications do not lock it, It is closed once the event is ENDED or ARCHIVED (#802).
    */
   @Transactional
   public FormDetail putCompletionNotice(UUID actorId, UUID eventId, UUID formId, JsonNode body) {
+    UUID spaceId = openForNotice(actorId, eventId, formId);
+    String notice = FormNotice.parse(body, FormNotice.COMPLETION);
+    if (forms.updateCompletionNotice(spaceId, eventId, formId, notice) != 1) {
+      throw new IllegalStateException("completion notice was not stored");
+    }
+    // DEC-080 §4: the participant home shows the current notice.
+    feedVersions.bump(spaceId, eventId, FeedArea.HOME);
+    return detail(spaceId, eventId, formId);
+  }
+
+  private UUID openForNotice(UUID actorId, UUID eventId, UUID formId) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     UUID spaceId = opened.location().spaceId();
     if (forms.find(spaceId, eventId, formId).isEmpty()) {
@@ -839,13 +871,7 @@ public class OperatorFormService {
     }
     requireFormWrite(opened, actorId);
     requireDataOpen(spaceId, eventId);
-    String notice = CompletionNotice.parse(body);
-    if (forms.updateCompletionNotice(spaceId, eventId, formId, notice) != 1) {
-      throw new IllegalStateException("completion notice was not stored");
-    }
-    // DEC-080 §4: the participant home shows the current notice.
-    feedVersions.bump(spaceId, eventId, FeedArea.HOME);
-    return detail(spaceId, eventId, formId);
+    return spaceId;
   }
 
   private void saveSystem(
@@ -979,6 +1005,7 @@ public class OperatorFormService {
         fields,
         forms.countSubmitted(spaceId, eventId, formId) > 0,
         form.setup() == null ? null : json.readTree(form.setup()),
+        form.startNotice(),
         form.completionNotice());
   }
 

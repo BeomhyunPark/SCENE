@@ -452,6 +452,104 @@ class FormPresetTest {
         false);
   }
 
+  @Test
+  void aRiderAndAnEarlyLeaverAreAskedTheWayBackFromVersionTwo() {
+    List<FormPreset.Question> before =
+        generate(
+            transportSetup(FormSetup.Mode.RANGE, true).withVersion(1),
+            LocalDate.of(2027, 1, 22),
+            LocalDate.of(2027, 1, 22).plusDays(2));
+    List<FormPreset.Question> now =
+        generate(
+            transportSetup(FormSetup.Mode.RANGE, true).withVersion(FormSetup.VERSION),
+            LocalDate.of(2027, 1, 22),
+            LocalDate.of(2027, 1, 22).plusDays(2));
+
+    assertThat(optionIds(question(before, "TRANSPORT_OUT"))).doesNotContain("opt_ride");
+    assertThat(question(before, "TRANSPORT_OUT").showWhen().toString()).doesNotContain("opt_ride");
+    assertThat(optionIds(question(now, "TRANSPORT_OUT"))).contains("opt_ride");
+    // A driver takes the car home, so only 자차 is not asked.
+    assertThat(question(now, "TRANSPORT_OUT").showWhen().toString())
+        .contains("opt_ride")
+        .doesNotContain("opt_car");
+    assertThat(optionIds(question(now, "TRANSPORT_IN"))).doesNotContain("opt_own");
+    passesTheRules(now);
+  }
+
+  @Test
+  void thePartialNoteLeavesTheNightsToTheLodgingQuestionFromVersionTwo() {
+    FormSetup setup =
+        new FormSetup(
+            false,
+            false,
+            false,
+            List.of(),
+            List.of(),
+            true,
+            false,
+            FormSetup.Mode.RANGE,
+            days(3, true),
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            true);
+    for (int version : List.of(1, 2)) {
+      List<FormPreset.Question> questions =
+          generate(
+              setup.withVersion(version),
+              LocalDate.of(2027, 1, 22),
+              LocalDate.of(2027, 1, 22).plusDays(2));
+      assertThat(question(questions, "NO_LODGING")).isNotNull();
+      String note = question(questions, "PARTIAL_NOTE").description();
+      if (version == 1) {
+        assertThat(note).contains("자지 않는다면");
+      } else {
+        assertThat(note).isEqualTo("중간에 나갔다가 다시 온다면 적어 주세요.");
+      }
+    }
+  }
+
+  @Test
+  void theGroupBusAloneIsAskedOnlyOfThoseWhoCanTakeIt() {
+    FormSetup setup =
+        new FormSetup(
+                false,
+                false,
+                false,
+                List.of(),
+                List.of(),
+                true,
+                false,
+                FormSetup.Mode.RANGE,
+                days(3, true),
+                true,
+                false,
+                false,
+                false,
+                false,
+                true,
+                false)
+            .withVersion(FormSetup.VERSION);
+    List<FormPreset.Question> questions =
+        generate(setup, LocalDate.of(2027, 1, 22), LocalDate.of(2027, 1, 22).plusDays(2));
+
+    FormPreset.Question in = question(questions, "TRANSPORT_IN");
+    FormPreset.Question out = question(questions, "TRANSPORT_OUT");
+    assertThat(optionIds(in)).endsWith("opt_own");
+    assertThat(in.showWhen()).isEqualTo(in.config().get("options").get(0).get("showWhen"));
+    assertThat(out.showWhen()).isEqualTo(out.config().get("options").get(0).get("showWhen"));
+    assertThat(in.showWhen().toString()).contains(ids.get("ARRIVAL_SLOT").toString());
+    assertThat(out.showWhen().toString()).contains(ids.get("DEPARTURE_SLOT").toString());
+    passesTheRules(questions);
+  }
+
+  private static FormPreset.Question question(List<FormPreset.Question> questions, String key) {
+    return questions.stream().filter(item -> key.equals(item.key())).findFirst().orElseThrow();
+  }
+
   /** The generated settings are in FieldRules' normalized shape and pass the condition rules. */
   private void passesTheRules(List<FormPreset.Question> questions) {
     List<FieldDefinition> fields = new ArrayList<>();

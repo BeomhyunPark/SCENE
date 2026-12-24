@@ -7,7 +7,7 @@ import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { QuestionEditor } from "./formBuilder/QuestionEditor";
-import { TYPE_LABELS, draftFromField, emptyDraft, isConditionTarget, toInput, type QuestionDraft } from "./formBuilder/questionDraft";
+import { typeLabel, draftFromField, emptyDraft, isConditionTarget, toInput, type QuestionDraft } from "./formBuilder/questionDraft";
 import { RetryButton } from "./RetryButton";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
@@ -223,7 +223,7 @@ function SurveyBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
                     <li key={field.fieldId} className="registration-setup__question">
                       <div className="registration-setup__summary">
                         <span className="registration-setup__label">{field.label}</span>
-                        <span className="registration-setup__chip">{TYPE_LABELS[field.answerType]}</span>
+                        <span className="registration-setup__chip">{typeLabel(field)}</span>
                         {field.required ? <span className="registration-setup__chip">필수</span> : null}
                       </div>
                       {canEdit && editing === null ? (

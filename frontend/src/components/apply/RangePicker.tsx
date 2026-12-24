@@ -58,6 +58,7 @@ export function RangePicker({
   }
 
   const id = `field-${arrival.fieldId}`;
+  // Coming with everyone and leaving early is partial attendance too, so the ends say so (#1384).
   const short = (index: number) => {
     const slot = slots[index];
     return slot.day ? `${splitDay(slot.day)} ${slot.slot}` : slot.slot;
@@ -74,9 +75,9 @@ export function RangePicker({
       <legend className="apply-visually-hidden">{`${arrival.label} ${departure.label}`}</legend>
       {from >= 0 ? (
         <p className="apply-range__picked" role="status">
-          <span>{short(from)}</span>
+          <span>{from === 0 ? "처음부터" : short(from)}</span>
           <span aria-hidden="true">→</span>
-          <span className={to >= 0 ? undefined : "apply-range__open"}>{to >= 0 ? short(to) : "…"}</span>
+          <span className={to >= 0 ? undefined : "apply-range__open"}>{to < 0 ? "…" : to === slots.length - 1 ? "끝까지" : short(to)}</span>
         </p>
       ) : null}
       <div className="apply-range__days">

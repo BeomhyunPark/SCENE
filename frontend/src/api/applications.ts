@@ -9,6 +9,8 @@ export type PublicForm = {
   formId: string;
   /** The page's heading. Null from a server that does not send it yet. */
   event: PublicFormEvent | null;
+  /** The operator's plain text above the questions (#1374). Null when there is none. */
+  startNotice: string | null;
   fields: FormField[];
 };
 
@@ -537,7 +539,12 @@ function parseForm(value: unknown): PublicForm {
   if (!isRecord(value) || typeof value.formId !== "string" || !Array.isArray(value.fields)) {
     throw new ApiError({ status: 200, code: "UNEXPECTED" });
   }
-  return { formId: value.formId, event: parseFormEvent(value.event), fields: parseFormFields(value.fields) };
+  return {
+    formId: value.formId,
+    event: parseFormEvent(value.event),
+    startNotice: typeof value.startNotice === "string" && value.startNotice.trim() !== "" ? value.startNotice : null,
+    fields: parseFormFields(value.fields),
+  };
 }
 
 function parseFormEvent(value: unknown): PublicFormEvent | null {

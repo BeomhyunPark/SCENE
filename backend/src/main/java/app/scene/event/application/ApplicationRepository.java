@@ -26,7 +26,8 @@ public class ApplicationRepository {
   static final String LIST_ORDER = "app.submitted_at ASC, app.id ASC";
 
   /** Answer order follows the field, then the field id. */
-  static final String ANSWER_ORDER = "f.position ASC, f.id ASC";
+  static final String ANSWER_ORDER =
+      "(f.preset_key IS NOT DISTINCT FROM 'CONSENT') ASC, f.position ASC, f.id ASC";
 
   private static final Set<String> STATUSES = Set.of("SUBMITTED", "SUPERSEDED", "WITHDRAWN");
 

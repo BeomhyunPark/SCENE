@@ -1,4 +1,5 @@
 import {
+  pinnedConsents,
   conditionClauses,
   DEFAULT_COLUMNS,
   setupColumns,
@@ -50,6 +51,7 @@ type StoredForm = {
   /** Submitted applications. One or more locks type changes (DEC-068). */
   submitted: number;
   setup: FormSetup | null;
+  startNotice: string | null;
   completionNotice: string | null;
 };
 
@@ -147,6 +149,7 @@ export function createForm(eventId: string, actorId: string, body: unknown): For
     fields: [systemField("NAME", "이름", 0), systemField("PHONE", "전화", 1), cohortField(eventId)],
     submitted: 0,
     setup: null,
+    startNotice: null,
     completionNotice: null,
   };
   if (typeof customLabel === "string") {
@@ -492,6 +495,10 @@ function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetai
   setup.transport = { ...setup.transport, partialByTime: byTime };
   // #1303: roles keeps the stored value when missing, false on a first save.
   setup.roles = setup.roles ?? found.setup?.roles ?? false;
+  // #1384: a stored setup keeps the rules its questions were made with.
+  const version = found.setup && !(setup.version === 2 && !locked) ? (found.setup.version ?? 1) : 2;
+  if (version > 1) setup.version = version;
+  else delete setup.version;
   if (locked && found.setup) {
     const before = found.setup;
     const wasByTime = before.transport.partialByTime ?? false;
@@ -572,6 +579,15 @@ function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetai
       presetActive: true,
       presetDefaults: defaultsOf(question),
     });
+  }
+  if (version > 1 && wanted.has("ROLE") && !locked) {
+    // #1384: 또래 is asked of 참가자 only, so 구분 leads the form.
+    const role = idOf("ROLE");
+    const cohort = kept.findIndex((field) => field.systemKey === "COHORT");
+    if (cohort >= 0) kept[cohort] = { ...kept[cohort], showWhen: { fieldId: role, optionIds: ["opt_participant"] } };
+    if (cohort < kept.findIndex((field) => field.fieldId === role)) {
+      kept.unshift(...kept.splice(kept.findIndex((field) => field.fieldId === role), 1));
+    }
   }
   const numbered = kept.map((field, position) => ({ ...field, position }));
   if (checkConditions(numbered)) return { status: 409, code: "CONFLICT" };
@@ -731,6 +747,7 @@ function readSetup(body: unknown, days: number): FormSetup | FormFailure {
     schedule: (schedule as Record<string, boolean>[]).map((day) => Object.fromEntries(keys.map((key) => [key, day[key] === true]))),
     transport,
     roles: body.roles,
+    ...(typeof body.version === "number" ? { version: body.version } : {}),
   }) as FormSetup;
 }
 
@@ -786,8 +803,9 @@ export function deleteField(eventId: string, formId: string, fieldId: string, ac
   return null;
 }
 
-/** Mock of PUT /completion-notice (#406). Not locked by submitted applications. */
-export function putCompletionNotice(
+/** Mock of PUT /start-notice (#1374) and /completion-notice (#406). Not locked by submitted applications. */
+export function putNotice(
+  key: "startNotice" | "completionNotice",
   eventId: string,
   formId: string,
   actorId: string,
@@ -797,14 +815,14 @@ export function putCompletionNotice(
   if (!found) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   const gate = requireWrite(eventId, actorId);
   if (gate) return gate;
-  if (!isRecord(body) || !("completionNotice" in body)) return invalid("completionNotice");
-  const extra = Object.keys(body).find((key) => key !== "completionNotice");
+  if (!isRecord(body) || !(key in body)) return invalid(key);
+  const extra = Object.keys(body).find((name) => name !== key);
   if (extra) return invalid(extra);
-  const value = body.completionNotice;
-  if (value !== null && typeof value !== "string") return invalid("completionNotice");
+  const value = body[key];
+  if (value !== null && typeof value !== "string") return invalid(key);
   const text = value === null ? "" : value.replace(/\r\n?/g, "\n").trim();
-  if ([...text].length > 1000) return invalid("completionNotice");
-  found.completionNotice = text === "" ? null : text;
+  if ([...text].length > 1000) return invalid(key);
+  found[key] = text === "" ? null : text;
   return toDetail(found);
 }
 
@@ -1006,7 +1024,10 @@ function isFormFailure(value: unknown): value is FormFailure {
 }
 
 function toDetail(form: StoredForm): FormDetail {
-  const fields = [...form.fields].sort((left, right) => left.position - right.position);
+  const stored = [...form.fields].sort((left, right) => left.position - right.position);
+  const consents = pinnedConsents(stored);
+  const fields = [...stored.filter((field) => !consents.includes(field as (typeof consents)[number])), ...(consents as StoredField[])]
+    .map((field, position) => ({ ...field, position }));
   return {
     formId: form.formId,
     acceptingApplications: form.acceptingApplications,
@@ -1020,6 +1041,7 @@ function toDetail(form: StoredForm): FormDetail {
     }),
     locked: form.submitted > 0,
     setup: structuredClone(form.setup),
+    startNotice: form.startNotice,
     completionNotice: form.completionNotice,
   };
 }

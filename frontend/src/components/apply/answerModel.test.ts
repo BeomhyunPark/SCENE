@@ -102,7 +102,9 @@ describe("answer model", () => {
     expect(problemFor(seats, { number: "5" })).toBe("1–4 사이로 적어 주세요.");
     expect(problemFor(seats, { number: "1.5" })).toBe("정수로 적어 주세요.");
     const phone = field("phone", "SHORT_TEXT", { maxLength: 50, format: "PHONE" });
-    expect(problemFor(phone, { text: "12" })).toBe("전화번호는 숫자를 4자리 이상 적어 주세요.");
+    expect(problemFor(phone, { text: "12" })).toBe("전화번호 형식을 확인해 주세요. 예: 010-1234-5678");
+    expect(problemFor(phone, { text: "01012345678" })).toBeNull();
+    expect(problemFor(phone, { text: "+1 415 555 0100" })).toBeNull();
     const meals = field("meals", "MULTI_CHOICE", { options: [option("a"), option("b"), option("c")], minSelect: 1, maxSelect: 2 });
     expect(problemFor(meals, { optionIds: ["a", "b", "c"] })).toBe("2개까지 고를 수 있어요.");
     const consent = field("consent", "YES_NO", { style: "CONSENT" }, { required: true });

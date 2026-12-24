@@ -1,6 +1,7 @@
 package app.scene.event.task.suggest;
 
 import app.scene.ai.AnthropicClients;
+import app.scene.ai.FinishedItems;
 import app.scene.event.notice.polish.AiProperties;
 import com.anthropic.core.http.StreamResponse;
 import com.anthropic.errors.AnthropicException;
@@ -100,7 +101,7 @@ class AnthropicTaskSuggestModel implements TaskSuggestModel {
     StructuredMessageCreateParams<Draft> params =
         params(properties.model(TaskSuggest.FEATURE), request);
     MessageAccumulator whole = MessageAccumulator.create();
-    FinishedTasks finished = new FinishedTasks();
+    FinishedItems finished = new FinishedItems();
     List<TaskSuggestModel.Candidate> tasks = new ArrayList<>();
     try (StreamResponse<RawMessageStreamEvent> stream =
         clients.get().messages().createStreaming(params)) {

@@ -291,9 +291,11 @@ class FormSetupHttpIT {
         .isEqualTo("[\"opt_full\",\"opt_partial\"]");
     assertThat(optionIds(preset(form, "SHUTTLE_IN"))).containsExactly("opt_d1", "opt_d2");
     JsonNode out = preset(form, "TRANSPORT_OUT");
-    assertThat(optionIds(out)).doesNotContain("opt_car", "opt_ride");
+    // A driver drives back; a rider may ride back or take something else (#1384).
+    assertThat(optionIds(out)).contains("opt_ride").doesNotContain("opt_car");
     assertThat(out.get("showWhen").get("optionIds").toString())
-        .doesNotContain("opt_car", "opt_ride");
+        .contains("opt_ride")
+        .doesNotContain("opt_car");
     assertThat(preset(form, "ARRIVAL_AT").get("config").get("max").asString())
         .isEqualTo("2027-01-24T23:59");
 
@@ -573,7 +575,7 @@ class FormSetupHttpIT {
 
     JsonNode on = json.readTree(ok(write(put(setupPath), event, rolesSetup(true))));
     assertThat(on.get("setup").get("roles").booleanValue()).isTrue();
-    assertThat(keys(on)).containsExactly("NAME", "PHONE", "COHORT", "ROLE", "CONSENT");
+    assertThat(keys(on)).containsExactly("ROLE", "NAME", "PHONE", "COHORT", "CONSENT");
     String roleId = id(on, "ROLE");
     assertThat(optionIds(preset(on, "ROLE"))).containsExactly("opt_participant", "opt_staff");
     JsonNode withGuardian =
@@ -586,11 +588,11 @@ class FormSetupHttpIT {
                         + "\"showWhen\":{\"fieldId\":\""
                         + roleId
                         + "\",\"optionIds\":[\"opt_participant\"]}}")));
-    String guardianId = withGuardian.get("fields").get(5).get("fieldId").asString();
+    String guardianId = withGuardian.get("fields").get(4).get("fieldId").asString();
 
     // Turned off before anyone applied: the question is asked of everyone and 구분 goes.
     JsonNode off = json.readTree(ok(write(put(setupPath), event, rolesSetup(false))));
-    assertThat(keys(off)).containsExactly("NAME", "PHONE", "COHORT", "CONSENT", "CUSTOM");
+    assertThat(keys(off)).containsExactly("NAME", "PHONE", "COHORT", "CUSTOM", "CONSENT");
     assertThat(field(off, guardianId).get("showWhen").isNull()).isTrue();
     // A body without the key keeps what is stored.
     JsonNode kept =
@@ -620,6 +622,22 @@ class FormSetupHttpIT {
             + value(id(again, "CONSENT"), "{\"value\":true}");
     submit(submitPath, base + "," + value(roleAgain, "{\"optionId\":\"opt_participant\"}"), 400);
     submit(submitPath, base + "," + value(roleAgain, "{\"optionId\":\"opt_staff\"}"), 201);
+    // 또래 is about the 참가자 too, so a 교사 applies without it (#1384).
+    String withoutCohort =
+        answer(id(again, "NAME"), "박교사")
+            + ","
+            + answer(id(again, "PHONE"), "010-1234-5679")
+            + ","
+            + value(id(again, "CONSENT"), "{\"value\":true}");
+    submit(submitPath, withoutCohort + "," + value(roleAgain, "{\"optionId\":\"opt_staff\"}"), 201);
+    submit(
+        submitPath,
+        withoutCohort
+            + ","
+            + value(roleAgain, "{\"optionId\":\"opt_participant\"}")
+            + ","
+            + answer(guardianId, "박보호"),
+        400);
 
     // With an application in, the condition is stored with it: 구분 stays on.
     problem(write(put(setupPath), event, rolesSetup(false)), 409, "FIELD_LOCKED");

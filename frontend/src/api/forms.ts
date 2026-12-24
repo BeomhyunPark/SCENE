@@ -71,6 +71,24 @@ export function answerEnds(field: FormField, answer: Record<string, unknown> | n
   return ids.some((id) => typeof id === "string" && ending.has(id));
 }
 
+/**
+ * The 동의 questions that close the form (DEC-148), as ConsentOrder on the server: every 동의 체크
+ * question no condition points at, the general 개인정보 one after the others.
+ */
+export function pinnedConsents(fields: readonly FormField[]): FormField[] {
+  const targets = new Set<string>();
+  const collect = (value: unknown): void => {
+    if (typeof value !== "object" || value === null) return;
+    if ("fieldId" in value && typeof value.fieldId === "string") targets.add(value.fieldId);
+    Object.values(value).forEach(collect);
+  };
+  for (const field of fields) collect([field.showWhen, field.config]);
+  const rank = (field: FormField) => (field.presetKey === "CONSENT" ? 1 : 0);
+  return fields
+    .filter((field) => field.answerType === "YES_NO" && field.config.style === "CONSENT" && !targets.has(field.fieldId))
+    .sort((left, right) => rank(left) - rank(right));
+}
+
 /** Questions still asked after an ending answer: the basic ones and consents (#1341). */
 export function askedAfterEnd(field: FormField): boolean {
   return field.kind === "SYSTEM" || (field.answerType === "YES_NO" && field.config.style === "CONSENT");
@@ -225,6 +243,11 @@ export type FormSetup = {
    * it reads as false; leaving it out keeps the stored value.
    */
   roles?: boolean;
+  /**
+   * Which rules made the questions (#1384). The server sets it on a form's first setup and keeps it;
+   * one saved before it has none, and its questions keep their conditions.
+   */
+  version?: number;
   /** The event period the questions were generated for. Set by the server. */
   generatedFor?: { startDate: string; endDate: string; dates?: string[] };
 };
@@ -253,15 +276,17 @@ export type FormDetail = FormListItem & {
   locked: boolean;
   /** Null until the first setup is saved. */
   setup: FormSetup | null;
+  /** Plain text above the questions on the apply page (#1374). Null when there is none. Never locked. */
+  startNotice: string | null;
   /** Plain text shown after submit (#406). Null when there is none. Never locked. */
   completionNotice: string | null;
 };
 
-/** Same limit as the server, counted in code points after line breaks become LF. */
-export const COMPLETION_NOTICE_MAX = 1000;
+/** The limit of both notices, same as the server: code points after line breaks become LF. */
+export const FORM_NOTICE_MAX = 1000;
 
 /** The length the server counts: CRLF and CR become LF, and outer blank space is dropped. */
-export function completionNoticeLength(text: string): number {
+export function formNoticeLength(text: string): number {
   return [...text.replace(/\r\n?/g, "\n").trim()].length;
 }
 
@@ -378,6 +403,14 @@ export function reorderFields(eventId: string, formId: string, fieldIds: string[
 export function deleteField(eventId: string, formId: string, fieldId: string): Promise<void> {
   return apiRequest(`/api/v1/operator/events/${eventId}/forms/${formId}/fields/${fieldId}`, {
     method: "DELETE",
+  });
+}
+
+/** Saves or clears the start notice (#1374). Blank text clears it. */
+export function putStartNotice(eventId: string, formId: string, startNotice: string | null): Promise<FormDetail> {
+  return apiRequest(`/api/v1/operator/events/${eventId}/forms/${formId}/start-notice`, {
+    method: "PUT",
+    body: { startNotice },
   });
 }
 

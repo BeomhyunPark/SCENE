@@ -385,7 +385,12 @@
   letter-spacing: 0;
 }
 
-.completion-notice-editor textarea {
+/* Clear of the panel's sticky heading and its bottom edge when the editor scrolls into view. */
+.form-notice-editor {
+  scroll-margin: 60px 0 18px;
+}
+
+.form-notice-editor textarea {
   width: 100%;
   box-sizing: border-box;
   padding: 8px 10px;
@@ -396,23 +401,23 @@
   resize: vertical;
 }
 
-.completion-notice-editor__footer {
+.form-notice-editor__footer {
   justify-content: space-between;
   width: 100%;
 }
 
-.completion-notice-editor__count {
+.form-notice-editor__count {
   color: var(--color-text-secondary);
   font: var(--scene-label-s);
   letter-spacing: 0;
 }
 
-.completion-notice-editor__count--over,
-.registration-setup__inert .completion-notice-editor__error {
+.form-notice-editor__count--over,
+.registration-setup__inert .form-notice-editor__error {
   color: var(--color-danger-fg);
 }
 
-.registration-setup__inert .completion-notice-editor__readonly {
+.registration-setup__inert .form-notice-editor__readonly {
   color: var(--color-text-primary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -615,6 +620,11 @@
   font: var(--scene-body-m);
 }
 
+.registration-setup__group-tools {
+  display: flex;
+  gap: 4px;
+}
+
 .registration-setup__group-setup {
   padding: 6px 8px;
   border: 0;
@@ -716,6 +726,11 @@ span.registration-setup__open {
 .registration-setup__list .registration-setup__manual {
   padding: 12px 16px;
   border-top: 1px solid var(--color-border-default);
+}
+
+.registration-setup__notices {
+  display: inline-flex;
+  gap: 8px;
 }
 
 .registration-setup__spacer {
