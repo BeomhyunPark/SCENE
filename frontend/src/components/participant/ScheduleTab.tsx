@@ -10,8 +10,8 @@ import { useMinuteClock } from "../useMinuteClock";
 import { useParticipantFeed } from "./participantFeed";
 import { initialDay, scheduleNowNext } from "./scheduleNow";
 import { eventTimeZone } from "../eventTimeZone";
-import { KoreaTimeTag, OtherClock } from "../KoreaTime";
-import { koreaDays, lineZone, otherClock } from "../koreaClock";
+import { GridClock } from "../KoreaTime";
+import { koreaDays, onLocalGrid, otherClock } from "../koreaClock";
 import { LocalTimeTag } from "../LocalTimeTag";
 import { useParticipantScheduleQuery } from "./scheduleQuery";
 import { previousLines, timeRange } from "./scheduleView";
@@ -71,21 +71,33 @@ export function ScheduleTab() {
   const rows = useMemo<Row[]>(() => {
     if (day === null) return [];
     // A cancelled item keeps its start; it has no end, so its block stops at the next start (or an hour).
-    const list: Row[] = items.filter((item) => item.day === day).map((item) => ({ kind: "item" as const, item, startTime: item.startTime, endTime: item.endTime, endsNextDay: item.endsNextDay }));
+    // A Korea-time item (#1411) sits at its local hour, so the order and the line agree with the rest.
+    const zone = eventTimeZone(data);
+    const list: Row[] = items
+      .filter((item) => item.day === day)
+      .map((item) => {
+        const grid = onLocalGrid(item, zone, item.date);
+        return { kind: "item" as const, item, startTime: grid.startTime, endTime: grid.endTime, endsNextDay: grid.endsNextDay };
+      });
     for (const item of (data?.removedItems ?? []).filter((entry) => entry.day === day)) {
       list.push({ kind: "removed", item, startTime: item.startTime, endTime: null, endsNextDay: false });
     }
     return list;
-  }, [items, data?.removedItems, day]);
+  }, [items, data, day]);
   const timeZone = eventTimeZone(data);
   const crossing = koreaDays(items);
   const todayDay = running?.day ?? days.find((entry) => entry.date === zonedClock(now, timeZone).date)?.day ?? null;
   const [jumps, setJumps] = useState(0);
   const date = days.find((entry) => entry.day === day)?.date ?? null;
-  const live = days.some((entry) => {
-    const onDay = items.filter((item) => item.day === entry.day);
-    return nowLineMinute(entry.date, onDay, now, lineZone(onDay, now, timeZone)) !== null;
-  });
+  const live = days.some(
+    (entry) =>
+      nowLineMinute(
+        entry.date,
+        items.filter((item) => item.day === entry.day).map((item) => onLocalGrid(item, timeZone, item.date)),
+        now,
+        timeZone,
+      ) !== null,
+  );
   const columns: TimetableColumn<Row>[] =
     date === null
       ? []
@@ -94,7 +106,7 @@ export function ScheduleTab() {
             key: String(day),
             label: days.find((entry) => entry.day === day)?.dayLabel ?? "일정",
             rows,
-            nowMinute: nowLineMinute(date, rows.filter((row) => row.kind === "item"), now, lineZone(items.filter((item) => item.day === day), now, timeZone)),
+            nowMinute: nowLineMinute(date, rows.filter((row) => row.kind === "item"), now, timeZone),
             header: (
               <>
                 <span>{days.find((entry) => entry.day === day)?.dayLabel}</span>
@@ -152,9 +164,7 @@ export function ScheduleTab() {
               scrollKey={`${day}:${jumps}`}
               block={(placed) => {
                 const row = placed.row;
-                // A Korea-time item (#1411) sits at its own clock, so its end is read from the instant.
-                const koreaEnd = row.kind === "item" && row.item.koreaTime ? (row.item.endsAt ?? row.item.startsAt) : null;
-                const past = live && date !== null && (koreaEnd ? Date.parse(koreaEnd) <= now : isPast(placed, nowOnDay(date, now, timeZone)));
+                const past = live && date !== null && isPast(placed, nowOnDay(date, now, timeZone));
                 if (row.kind === "removed") {
                   return {
                     key: `removed-${row.item.itemId}`,
@@ -181,7 +191,7 @@ export function ScheduleTab() {
                   key: row.item.itemId,
                   className: classes.join(" "),
                   current: isNow,
-                  content: <ItemRow item={row.item} days={days} now={isNow} next={row.item.itemId === nextId} other={otherClock(row.item, timeZone, crossing)} />,
+                  content: <ItemRow item={row.item} grid={row} days={days} now={isNow} next={row.item.itemId === nextId} other={otherClock(row.item, timeZone, crossing)} />,
                 };
               }}
             />
@@ -208,7 +218,7 @@ export function ScheduleTab() {
   );
 }
 
-function ItemRow({ item, days, now, next, other }: { item: ParticipantScheduleItem; days: ScheduleDay[]; now: boolean; next: boolean; other: string | null }) {
+function ItemRow({ item, grid, days, now, next, other }: { item: ParticipantScheduleItem; grid: Timed; days: ScheduleDay[]; now: boolean; next: boolean; other: string | null }) {
   const t = useSay();
   const lines = previousLines(item, days);
   return (
@@ -216,10 +226,7 @@ function ItemRow({ item, days, now, next, other }: { item: ParticipantScheduleIt
     // The title attribute keeps the whole time when a narrow block draws only part of it.
     <div className="participant-schedule__block timetable__content" tabIndex={0} title={[[timeRange(item), item.koreaTime ? "한국 시간" : null, other].filter(Boolean).join(" "), item.title, item.place].filter(Boolean).join(" · ")}>
       <span className="participant-schedule__time timetable__when">
-        {item.startTime}
-        <span className="timetable__time-end">{timeRange(item).slice(item.startTime.length)}</span>
-        <KoreaTimeTag item={item} />
-        <OtherClock text={other} />
+        <GridClock item={item} grid={grid} other={other} />
       </span>
       <div className="participant-schedule__main">
         <p className="participant-schedule__title timetable__title">

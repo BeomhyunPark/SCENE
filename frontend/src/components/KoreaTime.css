@@ -18,3 +18,15 @@
   font: var(--scene-label-s);
   white-space: nowrap;
 }
+
+/* A narrow block (the week view) keeps the time and "한국 시간"; the other clock is in the tooltip, and
+   the block's row already says the local hour. */
+@container block (width < 240px) {
+  .timetable__block .korea-time-other {
+    display: none;
+  }
+  /* The Korea start says more than the end hour, so the end gives way first. */
+  .timetable__block .timetable__when:has(.korea-time-tag) .timetable__time-end {
+    display: none;
+  }
+}

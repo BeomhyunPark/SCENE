@@ -15,6 +15,7 @@ const browser = await chromium.launch();
 const sizes = {
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
   pc: { viewport: { width: 1440, height: 960 }, deviceScaleFactor: 2 },
+  narrow: { viewport: { width: 1024, height: 900 }, deviceScaleFactor: 2 },
 };
 
 async function open(size) {
@@ -48,6 +49,8 @@ async function open(size) {
         add({ day, startTime: "18:00", endTime: "19:00", title: "저녁 식사", category: "MEAL" });
         add({ day, startTime: "19:30", endTime: "21:00", title: "저녁 예배", category: "WORSHIP" });
       }
+      // A Korea-time item in the middle of the local morning (09:00 in Seoul is 07:00 there).
+      add({ day: 2, startTime: "09:00", endTime: "09:30", title: "본교회 영상 인사", category: "PROGRAM", koreaTime: true });
       add({ day: 4, startTime: "07:00", endTime: "08:00", title: "아침 식사", place: "숙소 식당", category: "MEAL" });
       add({ day: 4, startTime: "09:00", endTime: "11:30", title: "마무리 예배", category: "WORSHIP" });
       add({ day: 4, startTime: "12:00", endTime: "13:00", title: "공항 이동", category: "MOVE" });
@@ -88,16 +91,16 @@ async function board(page) {
   await page.waitForTimeout(600);
 }
 
-for (const size of ["pc", "phone"]) {
+for (const size of (process.env.SIZES ?? "pc,narrow,phone").split(",")) {
   const { ctx, page } = await open(size);
   await board(page);
   const all = page.getByRole("button", { name: "행사 전체" });
-  if (size === "pc" && (await all.count())) await all.click();
+  if (size !== "phone" && (await all.count())) await all.click();
   await page.locator(".timetable__block", { hasText: "공항 집합" }).first().scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, -160));
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${outDir}/${size}-1-first-day.png` });
-  if (size === "pc") await page.locator(".timetable__block", { hasText: "인천 도착" }).first().scrollIntoViewIfNeeded();
+  if (size !== "phone") await page.locator(".timetable__block", { hasText: "인천 도착" }).first().scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
   if (size === "phone") {
     await page.getByText("2월 4일 (목)", { exact: true }).first().click();
@@ -105,6 +108,10 @@ for (const size of ["pc", "phone"]) {
     await page.locator(".timetable__block", { hasText: "인천 도착" }).first().scrollIntoViewIfNeeded();
   }
   await page.screenshot({ path: `${outDir}/${size}-2-last-day.png` });
+  if (size === "narrow") {
+    await ctx.close();
+    continue;
+  }
 
   // The editor of an item in Korea time.
   await board(page);
