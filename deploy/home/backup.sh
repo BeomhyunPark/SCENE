@@ -53,8 +53,10 @@ stamp="$(date +%Y%m%d-%H%M%S)"
 work="$(mktemp -d)"
 file="$work/scene-$stamp.sql.gz.age"
 
+# --no-privileges: a GRANT to a role the restoring machine lacks would stop the restore, which
+# runs with ON_ERROR_STOP (§4). Extra login roles are made again after a restore.
 step=dump
-docker compose exec -T postgres pg_dump -U scene -d scene --format=plain --no-owner \
+docker compose exec -T postgres pg_dump -U scene -d scene --format=plain --no-owner --no-privileges \
   | gzip -9 \
   | age -r "$BACKUP_AGE_RECIPIENT" -o "$file"
 
