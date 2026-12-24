@@ -2824,6 +2824,31 @@ data: {}
 - `kind`는 정해 둔 감사 기록 action, 또는 `EVENT_CREATED`·`FORM_CREATED`·`FORM_OPENED`·`FIRST_SCHEDULE_ITEM`·`FIRST_APPLICATION`·`AI`·`ERROR`다. `detail`은 기능 이름, AI 기능, 오류 이름이거나 `null`이다.
 - 행사와 신청서를 만든 때는 V81부터 남는다. 그 전 것은 나오지 않는다.
 
+### `GET /api/v1/operator/watch/access`
+
+#1396. 지난 35일의 접속 기록을 최신 순으로 준다. 한 달에 한 번 점검할 때 본다. 여는 조건과 `404`는 위와 같다. 컨트롤러는 `watch/WatchAccessController`다.
+
+```json
+{
+  "rows": [
+    {
+      "at": "2026-12-24T03:00:00Z", "kind": "APPLICATIONS_EXPORTED", "name": "박*영",
+      "spaceName": "사랑교회", "eventName": "겨울 행사", "reason": null, "count": 42, "ip": "203.0.113.5"
+    },
+    {
+      "at": "2026-12-24T02:30:00Z", "kind": "SIGN_IN_FAILED", "name": null,
+      "spaceName": null, "eventName": null, "reason": "GOOGLE_ERROR", "count": null, "ip": "198.51.100.8"
+    }
+  ],
+  "more": false
+}
+```
+
+- `kind`는 `operator_access_logs`의 `SIGN_IN`·`SIGN_IN_FAILED`·`SIGN_OUT`, 또는 감사 기록 `APPLICANT_CONTACTS_VIEWED`·`APPLICATIONS_EXPORTED`·`NAME_TAGS_READ`·`EVENT_SURVEY_EXPORTED`다.
+- `name`은 서버가 가린 표시 이름이다. 계정을 알기 전에 실패한 로그인은 `null`이다. `reason`은 실패한 로그인의 `GOOGLE_ERROR`·`EMAIL_UNVERIFIED`다. `count`는 감사 기록 detail의 사람 수다.
+- 최대 1,000줄이다. 더 있으면 `more`가 `true`다.
+- 응답은 `Cache-Control: no-store`.
+
 ### 새 조직 알림
 
 조직이 만들어지면 `SCENE_WATCH_EMAIL` 계정이 "이 기기에서 받기"를 켠 기기로 푸시를 보낸다. 제목 "새 조직", 본문은 조직 이름이고, 누르면 이 화면이 열린다. 사람 이름은 넣지 않는다. 설정이 비어 있거나 푸시가 꺼진 서버는 보내지 않는다.

@@ -5,6 +5,7 @@ import { useApplyOperatorTheme } from "../operatorTheme";
 import { ChoiceChips } from "./ChoiceChips";
 import { eventDateRange, formatPublishedAt, lifecycleLabel } from "./eventFormat";
 import { LastActive } from "./LastActive";
+import { WatchAccessLog } from "./WatchAccessLog";
 import { WatchActivity } from "./WatchActivity";
 import { watchAttention, type Attention } from "./watchAttention";
 import { agoLabel, aiLabel, featureUse } from "./watchLabels";
@@ -58,6 +59,7 @@ export function Watch({ view, watchKey }: { view: WatchView; watchKey: string })
           </ul>
         </section>
       </div>
+      <WatchAccessLog watchKey={watchKey} />
     </main>
   );
 }

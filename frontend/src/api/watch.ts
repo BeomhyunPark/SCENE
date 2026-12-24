@@ -73,3 +73,20 @@ export function getWatch(key: string, signal?: AbortSignal): Promise<WatchView> 
 export function getWatchActivity(key: string, spaceId: string, signal?: AbortSignal): Promise<WatchStep[]> {
   return watchRequest<{ steps: WatchStep[] }>(`/api/v1/operator/watch/spaces/${spaceId}/activity`, key, signal).then((view) => view.steps);
 }
+
+/** One sign-in or data view (#1396). `kind` is SIGN_IN, SIGN_IN_FAILED, SIGN_OUT or an audit action. */
+export type WatchAccessRow = {
+  at: string;
+  kind: string;
+  name: string | null;
+  spaceName: string | null;
+  eventName: string | null;
+  reason: string | null;
+  count: number | null;
+  ip: string | null;
+};
+
+/** The last 35 days of 접속 기록, newest first. `more` when the server cut the list. */
+export function getWatchAccess(key: string, signal?: AbortSignal): Promise<{ rows: WatchAccessRow[]; more: boolean }> {
+  return watchRequest("/api/v1/operator/watch/access", key, signal);
+}

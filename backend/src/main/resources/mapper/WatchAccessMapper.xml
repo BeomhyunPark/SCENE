@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.watch.WatchAccessMapper">
+
+  <!-- Of audit_logs only the actions that show or take out participant data, and of detail only the
+       count. -->
+  <select id="findAccess" resultType="app.scene.watch.WatchAccess$Row">
+    SELECT t.at, t.kind, u.display_name AS name, s.name AS space_name, e.name AS event_name,
+           t.reason, t.count, t.ip
+    FROM (
+      SELECT occurred_at AS at, action AS kind, user_id, NULL::uuid AS space_id,
+             NULL::uuid AS event_id, reason, NULL::bigint AS count, ip
+      FROM operator_access_logs
+      WHERE occurred_at &gt;= #{since}
+      UNION ALL
+      SELECT occurred_at, action, actor_user_id, space_id, event_id, NULL,
+             CASE WHEN detail ->> 'count' ~ '^[0-9]+$' THEN (detail ->> 'count')::bigint END, ip
+      FROM audit_logs
+      WHERE occurred_at &gt;= #{since}
+        AND action IN (
+          'APPLICANT_CONTACTS_VIEWED', 'APPLICATIONS_EXPORTED', 'NAME_TAGS_READ',
+          'EVENT_SURVEY_EXPORTED')
+    ) t
+    LEFT JOIN users u ON u.id = t.user_id
+    LEFT JOIN spaces s ON s.id = t.space_id
+    LEFT JOIN events e ON e.id = t.event_id
+    ORDER BY t.at DESC, t.kind
+    LIMIT #{limit}
+  </select>
+
+</mapper>
