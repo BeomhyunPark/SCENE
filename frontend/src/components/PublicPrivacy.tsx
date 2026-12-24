@@ -66,7 +66,7 @@ const POLICY: Record<Lang, Policy> = {
       {
         title: "5. 보관 기간과 파기",
         items: [
-          '참가 신청 정보는 행사 운영진이 행사 설정에서 "개인정보 삭제"를 누르면 바로 지워요. 인원·식수 같은 숫자만 누구인지 알 수 없게 남겨요.',
+          '참가자 한 명의 정보는 행사 운영진이 신청자 화면의 "참가자 삭제"로, 행사 전체는 행사 설정의 "개인정보 삭제"로 바로 지워요. 인원·식수 같은 숫자만 누구인지 알 수 없게 남겨요.',
           "운영진이 지우지 않아도 행사 마지막 날부터 1년이 지나면 자동으로 지워요. 행사 담당자는 이 기간을 6개월·3개월·1개월로 줄일 수 있고, 지우기 7일 전에 알림을 받아요.",
           "휴지통으로 옮긴 행사는 30일 뒤 모든 정보와 함께 지워요.",
           '운영자가 계정 메뉴의 "계정 삭제"로 탈퇴하면 이름, Google 연결(이메일), 로그인 상태, 패스키, 알림 설정, 받은 초대를 바로 지워요. 혼자 남은 조직은 그 조직의 행사와 참가자 정보까지 함께 지워요. 남은 기록에는 "삭제된 계정"으로만 보여요.',
@@ -151,7 +151,7 @@ const POLICY: Record<Lang, Policy> = {
         items: [
           "자기 정보를 보거나 고치거나 지워 달라고, 처리를 멈춰 달라고 요청할 수 있고 동의를 철회할 수 있어요. 만 14세 미만 아이의 보호자도 같은 요청을 할 수 있어요.",
           '운영자는 계정 메뉴의 "계정 삭제"로 직접 탈퇴할 수 있어요.',
-          "참가 신청 정보는 신청한 행사의 운영진에게 요청해 주세요. SCENE에 요청해도 본인인지 확인한 뒤 그 교회·단체와 함께 처리해요.",
+          "참가 신청 정보는 신청한 행사를 연 교회·단체가 처리해요. 그 행사의 운영진에게 요청해 주세요. SCENE으로 요청이 오면 그 교회·단체에 전달해요.",
           "요청을 받으면 지체 없이, 늦어도 10일 안에 답해요.",
           "개인정보 침해로 도움이 필요하면 개인정보침해신고센터(국번 없이 118), 개인정보분쟁조정위원회(1833-6972)에 문의할 수 있어요.",
         ],
@@ -219,7 +219,7 @@ const POLICY: Record<Lang, Policy> = {
       {
         title: "5. Retention and deletion",
         items: [
-          'Registration data is deleted as soon as an organizer presses "Delete personal information" in the event settings. Only numbers such as headcounts and meal counts remain, with no way to tell who they were.',
+          'One participant\'s data is deleted at once when an organizer presses "Delete participant" on the applicant screen, and a whole event\'s data when they press "Delete personal information" in the event settings. Only numbers such as headcounts and meal counts remain, with no way to tell who they were.',
           "If organizers do not delete it, it is deleted automatically one year after the last day of the event. The event owner can shorten this to 6, 3 or 1 month, and is notified 7 days before deletion.",
           "An event moved to the trash is deleted with all its data after 30 days.",
           'When an operator leaves through "Delete account" in the account menu, their name, Google connection (email), sign-in sessions, passkeys, notification settings and received invitations are deleted at once. An organization they were the only member of is deleted with its events and participant data. Remaining records show only "deleted account".',
@@ -304,7 +304,7 @@ const POLICY: Record<Lang, Policy> = {
         items: [
           "You can ask to view, correct, or delete your information, ask us to stop processing it, and withdraw consent. The guardian of a child under 14 can make the same requests.",
           'Operators can leave on their own through "Delete account" in the account menu.',
-          "For registration data, contact the organizers of the event you registered for. If you contact SCENE, we confirm it is you and handle it together with that church or organization.",
+          "Registration data is handled by the church or organization that ran the event. Please contact that event's organizers. If a request reaches SCENE, we pass it on to that church or organization.",
           "We reply without delay, and within 10 days at the latest.",
           "For help with a privacy violation, you can contact the Personal Information Infringement Report Center (118 in Korea) or the Personal Information Dispute Mediation Committee (1833-6972).",
         ],
