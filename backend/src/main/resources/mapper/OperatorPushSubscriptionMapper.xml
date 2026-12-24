@@ -33,4 +33,9 @@
   <delete id="deleteGone">
     DELETE FROM operator_push_subscriptions WHERE id = #{id} AND endpoint = #{endpoint}
   </delete>
+  <delete id="deleteOthers">
+    DELETE FROM operator_push_subscriptions
+    WHERE user_id = #{userId}
+    <if test="keep != null">AND endpoint &lt;&gt; #{keep}</if>
+  </delete>
 </mapper>

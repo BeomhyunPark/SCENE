@@ -1,6 +1,7 @@
 package app.scene.identity;
 
 import app.scene.identity.access.AccessLog;
+import app.scene.identity.access.KnownDevices;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -38,13 +39,18 @@ public class GoogleSignInHandler
   private final GoogleAccountService accounts;
   private final AccessLog access;
   private final OperatorIdleLock idleLock;
+  private final KnownDevices devices;
   private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
   public GoogleSignInHandler(
-      GoogleAccountService accounts, AccessLog access, OperatorIdleLock idleLock) {
+      GoogleAccountService accounts,
+      AccessLog access,
+      OperatorIdleLock idleLock,
+      KnownDevices devices) {
     this.accounts = accounts;
     this.access = access;
     this.idleLock = idleLock;
+    this.devices = devices;
   }
 
   @Override
@@ -79,6 +85,7 @@ public class GoogleSignInHandler
     SecurityContextHolder.setContext(context);
     contexts.saveContext(context, request, response);
     idleLock.signedIn(request);
+    devices.signedIn(principal.userId(), principal.email(), request, response);
     access.signedIn(principal.userId(), request);
     response.sendRedirect(SUCCESS);
   }

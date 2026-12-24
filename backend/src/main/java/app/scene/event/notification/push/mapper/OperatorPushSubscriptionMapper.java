@@ -27,4 +27,7 @@ public interface OperatorPushSubscriptionMapper {
   List<PushSubscriptionRow> findForUsers(@Param("userIds") Collection<UUID> userIds);
 
   int deleteGone(@Param("id") UUID id, @Param("endpoint") String endpoint);
+
+  /** Every subscription of the user but {@code keep} (may be null). */
+  int deleteOthers(@Param("userId") UUID userId, @Param("keep") String keep);
 }

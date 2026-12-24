@@ -46,6 +46,11 @@ public class AccessLog {
     write(userId, AccessAction.SIGN_OUT, null, request);
   }
 
+  /** The user signed every other browser out (DEC-161). */
+  public void signedOutOthers(UUID userId, HttpServletRequest request) {
+    write(userId, AccessAction.SIGN_OUT, "OTHER_DEVICES", request);
+  }
+
   /** Deletes the rows whose time is over. Returns how many. */
   int deleteExpired() {
     Instant before = clock.instant().atOffset(ZoneOffset.UTC).minusYears(KEPT_YEARS).toInstant();
