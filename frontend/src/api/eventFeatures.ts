@@ -80,7 +80,7 @@ export const FEATURE_LABEL: Record<EventFeature, string> = {
   wrapup: "설문·회고",
   fees: "회비",
   teams: "팀",
-  questions: "질문",
+  questions: "질문·답변",
   expenses: "지출",
 };
 
