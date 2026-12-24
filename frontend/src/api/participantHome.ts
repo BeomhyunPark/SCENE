@@ -1,6 +1,7 @@
 import { parseSeats, type ParticipantSeat } from "./capacity";
 import { parseWordKeys, type EventWordKeys } from "./eventWords";
 import { apiRequest } from "./client";
+import { parseEmergencyContacts, type EmergencyContact } from "./emergencyContacts";
 import { ApiError } from "./errors";
 
 /**
@@ -80,6 +81,8 @@ export type ParticipantHome = {
   applyFormId: string | null;
   /** 정원 (DEC-158): family members still waiting for a seat, by participant id. Empty when all are in. */
   seats: Record<string, ParticipantSeat>;
+  /** 비상 연락 (DEC-160): the operator's lines while the event runs. Empty when none or from an older server. */
+  emergencyContacts: EmergencyContact[];
 };
 
 export type FamilyMember = { participantId: string; name: string };
@@ -147,6 +150,7 @@ export function parseHome(value: unknown): ParticipantHome {
       : [],
     applyFormId: stringOrNull(value.applyFormId),
     seats: parseSeats(value.seats),
+    emergencyContacts: parseEmergencyContacts(value.emergencyContacts) ?? [],
   };
 }
 

@@ -53,6 +53,7 @@ final class EventPurge {
           "event_expense_photos",
           "event_expenses",
           "event_expense_settings",
+          "event_emergency_contacts",
           // Tasks before the operators they are assigned to.
           "task_assignees",
           "task_checklist_items",

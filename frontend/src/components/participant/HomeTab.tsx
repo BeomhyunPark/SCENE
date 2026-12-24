@@ -1,4 +1,5 @@
 import { CheckInCard } from "./cards/CheckInCard";
+import { EmergencyCard } from "./cards/EmergencyCard";
 import { FamilyCheckInCard } from "./cards/FamilyCheckInCard";
 import { EventHeadCard } from "./cards/EventHeadCard";
 import { EachMember } from "./family";
@@ -47,6 +48,7 @@ export function HomeTab() {
             </SeatGate>
           </EachMember>
         ) : null}
+        <EmergencyCard />
       </div>
     );
   }
@@ -66,6 +68,8 @@ export function HomeTab() {
         {features?.groups ? <GroupCard /> : null}
         {features?.rooms ? <RoomCard /> : null}
       </SeatGate>
+      {/* DEC-160: last, shown only when the operator saved a line. */}
+      <EmergencyCard />
     </div>
   );
 }

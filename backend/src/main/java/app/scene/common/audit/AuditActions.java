@@ -162,6 +162,12 @@ public final class AuditActions {
   public static final String FEE_SETTINGS_UPDATED = "FEE_SETTINGS_UPDATED";
 
   /**
+   * 비상 연락 lines saved (DEC-160). Details are the new {@code count} only, never a name, phone or
+   * address.
+   */
+  public static final String EMERGENCY_CONTACTS_UPDATED = "EMERGENCY_CONTACTS_UPDATED";
+
+  /**
    * 입금 확인 turned on or off for one participant (DEC-132). Details are {@code participantId} and the
    * new {@code version}. Shown in the event history only to readers with {@code FINANCE_READ}. No
    * amount, name or memo.

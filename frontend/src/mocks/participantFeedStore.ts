@@ -2,6 +2,7 @@ import { featuresOf } from "./handlers/events";
 import { seatOf } from "./capacityStore";
 import { parseWordKeys } from "../api/eventWords";
 import { checkInLogsOf, departureLogCount } from "./checkInStore";
+import { homeEmergencyContacts } from "./emergencyContactStore";
 import { feeCardOn, feeVersionOf } from "./feeStore";
 import { completionNoticeOf, eventFormId } from "./formStore";
 import { publicationCount } from "./groupStore";
@@ -129,6 +130,7 @@ export function readHome(eventId: string, participant: { participantId: string; 
     family: participantFamily() ?? [{ participantId: participant.participantId, name: participant.name }],
     applyFormId: participantApplyFormId(),
     seats: seatsOf(eventId, (participantFamily() ?? [participant]).map((person) => person.participantId)),
+    emergencyContacts: homeEmergencyContacts(eventId),
   };
 }
 

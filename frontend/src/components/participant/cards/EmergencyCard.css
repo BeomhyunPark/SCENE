@@ -1,0 +1,78 @@
+.participant-emergency {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.participant-emergency__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border-default);
+}
+
+.participant-emergency__row:first-child {
+  padding-top: 4px;
+  border-top: 0;
+}
+
+.participant-emergency__row:last-child {
+  padding-bottom: 0;
+}
+
+.participant-emergency__text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.participant-emergency__name {
+  color: var(--color-text-primary);
+  font: var(--scene-title);
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.participant-emergency__sub {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.participant-emergency__phone {
+  white-space: nowrap;
+}
+
+.participant-emergency__buttons {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.participant-emergency__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--color-border-button);
+  border-radius: 999px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-brand);
+}
+
+.participant-emergency__button--call {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+}
+
+.participant-emergency__button:focus-visible {
+  outline: 2px solid var(--color-border-selected);
+  outline-offset: 2px;
+}
