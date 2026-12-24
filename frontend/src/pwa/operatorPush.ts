@@ -33,6 +33,11 @@ async function current(): Promise<PushSubscription | null> {
   }
 }
 
+/** This browser's operator push address, or null without one: 다른 기기 모두 로그아웃 keeps it. */
+export async function currentOperatorPushEndpoint(): Promise<string | null> {
+  return (await current())?.endpoint ?? null;
+}
+
 export async function operatorPushState(): Promise<OperatorPushState> {
   if (!supported()) return "unsupported";
   if (Notification.permission === "denied") return "blocked";

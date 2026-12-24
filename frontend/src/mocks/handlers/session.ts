@@ -57,6 +57,13 @@ export const sessionHandlers = [
     sessionEmail = null;
     return new HttpResponse(null, { status: 204 });
   }),
+  // DEC-161: the mock has one browser, so nothing else to sign out.
+  http.post("/api/v1/operator/sessions/sign-out-others", ({ request, cookies }) => {
+    if (!csrfMatches(request, cookies)) {
+      return forbidden();
+    }
+    return operatorSession ? new HttpResponse(null, { status: 204 }) : problem("AUTHENTICATION_REQUIRED");
+  }),
   // #1406: the screen's "still here". The mock never locks; the screen's own clock does.
   http.post("/api/v1/operator/activity", () =>
     operatorSession ? new HttpResponse(null, { status: 204 }) : problem("AUTHENTICATION_REQUIRED"),

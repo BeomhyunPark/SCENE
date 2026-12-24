@@ -1,4 +1,4 @@
-import { turnOperatorPushOff } from "../pwa/operatorPush";
+import { currentOperatorPushEndpoint, turnOperatorPushOff } from "../pwa/operatorPush";
 import { apiRequest } from "./client";
 import { clearSignedIn } from "./signedInHint";
 
@@ -25,6 +25,12 @@ export async function logout(): Promise<void> {
   clearSignedIn();
   await Promise.race([turnOperatorPushOff().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 2000))]);
   return apiRequest<void>("/api/v1/operator/auth/logout", { method: "POST" });
+}
+
+/** 다른 기기 모두 로그아웃 (DEC-161): this browser stays signed in and keeps its push. */
+export async function signOutOtherDevices(): Promise<void> {
+  const keepEndpoint = await currentOperatorPushEndpoint().catch(() => null);
+  return apiRequest<void>("/api/v1/operator/sessions/sign-out-others", { method: "POST", body: { keepEndpoint } });
 }
 
 /** What deleting one's own account takes with it and what has to happen first (#1394). */
