@@ -95,7 +95,7 @@ backup() {
   chmod 700 "$BACKUP_DIR"
   file="$BACKUP_DIR/pre-deploy-$(date +%Y%m%d-%H%M%S)-${sha:0:7}.sql.gz"
   # Checked explicitly: main calls this inside `if`, where set -e does not apply.
-  if ! docker compose exec -T postgres pg_dump -U scene -d scene --format=plain --no-owner | gzip -9 >"$file"; then
+  if ! docker compose exec -T postgres pg_dump -U scene -d scene --format=plain --no-owner --no-privileges | gzip -9 >"$file"; then
     log "ERROR: pre-deploy dump failed: $file"
     rm -f "$file"
     return 1
