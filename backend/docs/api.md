@@ -4871,7 +4871,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 
 - `body` 1–1000자. 답을 기다리는 질문이 이미 20개면 `400`(필드 `body`).
-- 지금 `SUBMITTED` 신청이 없으면 `403 FORBIDDEN`, `ARCHIVED`면 `409 EVENT_ARCHIVED`.
+- 지금 `SUBMITTED`나 `WAITING`(정원 대기) 신청이 없으면 `403 FORBIDDEN`, `ARCHIVED`면 `409 EVENT_ARCHIVED`.
 - `PARTICIPANT_READ`가 있는 운영자에게 알림 `QUESTION_ASKED`(대상 `QUESTIONS`, id 없음, 본문 없음)를 보낸다. 안 읽은 줄에 합쳐져 숫자만 오른다. 알림 설정 주제는 `QUESTION`이다.
 
 ### 시험 조건
@@ -4881,6 +4881,7 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 3. 기능을 끄면 참가자 경로는 `404`, 홈 `features`에 `questions`가 없다.
 4. 첫 답만 참가자에게 알린다. 자주 묻는 질문은 한 번 만들고 다음 답에서 고친다. 다른 참가자는 이름 없이 읽는다.
 5. 자주 묻는 질문을 쓰고 고치고 내린다.
+6. 정원 대기 중인 사람도 묻고, 답 알림을 받는다.
 6. 참가자 삭제는 그 사람의 질문을 지우고 자주 묻는 질문은 남긴다.
 
 ## 회비
