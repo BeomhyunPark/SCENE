@@ -1,5 +1,6 @@
-/* 일정표 붙여넣기 (DEC-104). Phone first (390px): each pasted row folds into a small card; from 1024px
-   it is one table line. Inputs reuse the item editor's .event-schedule__input. */
+/* 일정표 붙여넣기 (DEC-104). Phone first (390px): each pasted row folds into a small card; in a wider
+   list it is two lines, then one table line. The shape follows the width of the list, not of the window:
+   the side menu takes its share. Inputs reuse the item editor's .event-schedule__input. */
 .schedule-paste {
   display: flex;
   flex-direction: column;
@@ -102,6 +103,7 @@
 }
 
 .schedule-paste__rows {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -112,7 +114,7 @@
 
 .schedule-paste__row {
   display: grid;
-  grid-template-columns: 28px 1fr 1fr;
+  grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas:
     "check day day"
     ". start end"
@@ -192,19 +194,38 @@
   color: var(--color-danger-fg);
 }
 
-@media (min-width: 1024px) {
+/* Where the fields are this narrow the clock icon would cover the minutes or eat the title. */
+@container (max-width: 340px) or ((min-width: 580px) and (max-width: 899px)) {
+  .schedule-paste__time::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+}
+
+/* Fields are as wide as what they hold; only the title takes what is left. */
+@container (min-width: 580px) {
   .schedule-paste__row {
-    grid-template-columns: 28px 210px 140px 140px minmax(160px, 1fr) minmax(120px, 0.6fr) 120px;
+    grid-template-columns: 28px 200px 104px 104px minmax(0, 1fr);
+    grid-template-areas:
+      "check day start end title"
+      ". place category category note";
+    gap: 6px 8px;
+    padding: 8px 10px;
+  }
+
+  .schedule-paste__check {
+    min-height: 0;
+  }
+}
+
+@container (min-width: 780px) {
+  .schedule-paste__row {
+    grid-template-columns: 24px 190px 104px 104px minmax(0, 1.4fr) minmax(0, 1fr) 114px;
     grid-template-areas:
       "check day start end title place category"
       ". note note note note note note";
-    gap: 6px 8px;
+    gap: 6px;
     padding: 6px 10px;
     border-radius: 8px;
-  }
-
-  .schedule-paste__rows {
-    gap: 6px;
   }
 
   .schedule-paste__row--head {
@@ -244,24 +265,35 @@
     grid-area: category;
   }
 
-  .schedule-paste__row .event-schedule__input {
-    min-height: var(--scene-control-height);
-  }
-
   .schedule-paste__note:empty {
     display: none;
+  }
+}
+
+@container (min-width: 900px) {
+  .schedule-paste__row {
+    grid-template-columns: 28px 200px 134px 134px minmax(0, 1.4fr) minmax(0, 1fr) 120px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .schedule-paste__rows {
+    gap: 6px;
   }
 
   .schedule-paste__text {
     max-width: 760px;
   }
+}
 
+/* Off the phone the buttons are as wide as their words. */
+@media (min-width: 600px) {
   .schedule-paste__bar:not(.event-schedule__actions) {
-    max-width: 240px;
+    align-items: flex-start;
   }
 
   .schedule-paste__bar .event-schedule__buttons {
-    max-width: 480px;
+    grid-template-columns: max-content max-content;
   }
 }
 
