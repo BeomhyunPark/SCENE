@@ -67,6 +67,8 @@ export const queryKeys = {
     lane ? (["events", eventId, "ride-board", lane.leg, lane.kind] as const) : (["events", eventId, "ride-board"] as const),
   /** 회비 (DEC-132): settings and the 입금 확인 list. */
   feeBoard: (eventId: string) => ["events", eventId, "fees"] as const,
+  /** 정원과 대기 (DEC-158). */
+  capacity: (eventId: string) => ["events", eventId, "capacity"] as const,
   /** 행사 참가자 설정 (DEC-083 §2): 조원 명단 스위치와 숙소 공개 범위. */
   participantSettings: (eventId: string) => ["events", eventId, "participant-settings"] as const,
   /** Schedule working copy (C4). The editor reads the same entry for days, slots and the item. */

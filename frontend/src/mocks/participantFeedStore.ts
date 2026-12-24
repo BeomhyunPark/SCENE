@@ -1,3 +1,4 @@
+import { seatOf } from "./capacityStore";
 import { parseWordKeys } from "../api/eventWords";
 import { checkInLogsOf, departureLogCount } from "./checkInStore";
 import { feeCardOn, feeVersionOf } from "./feeStore";
@@ -112,12 +113,25 @@ export function readHome(eventId: string, participant: { participantId: string; 
     },
     participant: {
       name: participant.name,
-      applicationStatus: currentApplicationRevision(participant.participantId) === null ? "NONE" : "SUBMITTED",
+      applicationStatus:
+        currentApplicationRevision(participant.participantId) === null
+          ? "NONE"
+          : seatOf(eventId, participant.participantId)
+            ? "WAITING"
+            : "SUBMITTED",
     },
     completionNotice: completionNotice(eventId),
     features: readFeatures(eventId),
     updates,
     family: participantFamily() ?? [{ participantId: participant.participantId, name: participant.name }],
     applyFormId: participantApplyFormId(),
+    seats: seatsOf(eventId, (participantFamily() ?? [participant]).map((person) => person.participantId)),
   };
+}
+
+function seatsOf(eventId: string, ids: string[]) {
+  return Object.fromEntries(ids.flatMap((id) => {
+    const seat = seatOf(eventId, id);
+    return seat ? [[id, seat]] : [];
+  }));
 }

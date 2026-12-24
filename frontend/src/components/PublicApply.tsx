@@ -1,3 +1,4 @@
+import type { ParticipantSeat } from "../api/capacity";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
@@ -82,7 +83,16 @@ export function PublicApply() {
     );
   }
   if (mode === "choose") {
-    return <ApplyStart eventId={eventId} formId={formId} event={form.data.event} notice={form.data.startNotice} onWithoutKakao={() => setMode("birth")} />;
+    return (
+      <ApplyStart
+        eventId={eventId}
+        formId={formId}
+        event={form.data.event}
+        notice={form.data.startNotice}
+        full={form.data.admission === "WAIT"}
+        onWithoutKakao={() => setMode("birth")}
+      />
+    );
   }
   const fields = [...form.data.fields].sort((left, right) => left.position - right.position);
   return (
@@ -92,6 +102,7 @@ export function PublicApply() {
       formId={formId}
       event={form.data.event}
       notice={form.data.startNotice}
+      full={form.data.admission === "WAIT"}
       fields={fields}
       retentionMonths={form.data.retentionMonths}
       kakao={mode === "kakao"}
@@ -118,16 +129,18 @@ function ApplyStart({
   formId,
   event,
   notice,
+  full,
   onWithoutKakao,
 }: {
   eventId: string;
   formId: string;
   event: PublicFormEvent | null;
   notice: string | null;
+  full: boolean;
   onWithoutKakao: () => void;
 }) {
   return (
-    <ApplyFrame event={event} notice={notice}>
+    <ApplyFrame event={event} notice={notice} full={full}>
       <ApplyCard>
         <div className="apply-start">
           <KakaoButton eventId={eventId} label="카카오로 신청하기" mockTarget={`/apply/${eventId}/${formId}?kakao=1`} />
@@ -164,6 +177,7 @@ function ApplyForm({
   formId,
   event,
   notice,
+  full,
   fields,
   retentionMonths,
   kakao,
@@ -174,6 +188,7 @@ function ApplyForm({
   formId: string;
   event: PublicFormEvent | null;
   notice: string | null;
+  full: boolean;
   fields: FormField[];
   /** 보관 기간 (#1395), told under each consent. */
   retentionMonths: number;
@@ -211,7 +226,7 @@ function ApplyForm({
   const birthError = kakao ? null : birthDateProblem(birthDate);
 
   return (
-    <ApplyFrame event={event} notice={notice}>
+    <ApplyFrame event={event} notice={notice} full={full}>
       <form
         className="participant-gate__form"
         noValidate
@@ -259,7 +274,7 @@ function ApplyForm({
             <KakaoButton eventId={eventId} label="카카오로 다시 확인하기" mockTarget={`/apply/${eventId}/${formId}?kakao=1`} />
           ) : (
             <Button type="submit" variant="primary" size={40} block loading={submit.isPending}>
-              신청하기
+              {full ? "대기 신청하기" : "신청하기"}
             </Button>
           )}
         </div>
@@ -296,7 +311,8 @@ function ApplyDone({
     onSuccess: onAnother,
   });
   return (
-    <ParticipantFrame title={submitted.restored ? "다시 신청했어요" : submitted.revised ? "신청을 고쳤어요" : "신청했어요"}>
+    <ParticipantFrame title={doneTitle(submitted)}>
+      {submitted.seat ? <p className="apply-done__seat">{waitingLine(submitted.seat)}</p> : null}
       <CompletionNotice text={submitted.completionNotice} />
       <p className="participant-gate__body">
         {kakao ? "다음에는 아래 주소에서 카카오로 들어와요." : "다음에는 아래 주소에서 이름, 전화번호, 생년월일로 들어와요."}
@@ -320,6 +336,18 @@ function ApplyDone({
       ) : null}
     </ParticipantFrame>
   );
+}
+
+function doneTitle(submitted: SubmittedApplication): string {
+  if (submitted.seat && !submitted.revised) return "대기로 신청했어요";
+  return submitted.restored ? "다시 신청했어요" : submitted.revised ? "신청을 고쳤어요" : "신청했어요";
+}
+
+/** One line on the seat (DEC-158): the place in line, or when it is decided. */
+export function waitingLine(seat: ParticipantSeat): string {
+  if (seat.beforeDraw) return "신청 마감 뒤 추첨해요. 결과는 알려 드려요.";
+  if (seat.method === "MANUAL" || seat.position === null) return "운영진이 확인하고 확정해요. 확정되면 알려 드려요.";
+  return `대기 ${seat.position}번째예요. 자리가 나면 알려 드려요.`;
 }
 
 function isMissing(error: unknown): boolean {

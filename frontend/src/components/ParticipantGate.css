@@ -595,3 +595,14 @@ input.participant-gate__input[readonly] {
     grid-template-columns: repeat(4, 1fr);
   }
 }
+
+/* 대기로 신청했어요 (DEC-158): the place in line under the title. */
+.apply-done__seat {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font: var(--scene-body-m-strong);
+  letter-spacing: 0;
+}

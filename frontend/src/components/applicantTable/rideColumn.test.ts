@@ -29,6 +29,7 @@ const table = (ridePublishedAt: string | null | undefined): ApplicationTable => 
   rows: [row("가", ridePublishedAt ? { rideId: "v1", name: "1호차", segments: [{ rideId: "v1", name: "1호차" }] } : null), row("나", null)],
   slots: null,
   withdrawn: [],
+    waiting: [],
   roomPublishedAt: null,
   ridePublishedAt,
 });

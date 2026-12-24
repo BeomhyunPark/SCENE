@@ -1,3 +1,4 @@
+import { fill, leaveLine, waitingIds } from "./capacityStore";
 import { answerEnds, askedAfterEnd, conditionHolds, type FormField } from "../api/forms";
 import { reversedRange } from "./attendedSlots";
 import { eventFormDetail, formFields, publicForm } from "./formStore";
@@ -610,6 +611,7 @@ export function withdrawParticipantApplication(
     row.birthDate = null;
   }
   if (session?.participantId === row.participantId) session = null;
+  lineMoves(eventId, row.participantId);
   return { participantId: row.participantId, already: false, withdrawal };
 }
 
@@ -768,7 +770,9 @@ export function tableApplications(eventId: string): {
   addedByOperator: boolean;
   answers: Record<string, Record<string, unknown>>;
 }[] {
+  const waiting = waitingIds(eventId);
   return active(eventId)
+    .filter((row) => !waiting.has(row.participantId))
     .map((row) => ({
       applicationId: row.applicationId,
       participantId: row.participantId,
@@ -950,6 +954,7 @@ export function withdrawOwnApplication(
     reapplyBlocked: false,
   };
   session = null;
+  lineMoves(row.eventId, row.participantId);
   notifyOperators(row.eventId, operatorsWith(row.eventId, "PARTICIPANT_READ", null), {
     kind: "APPLICATION_CANCELLED",
     target: { type: "APPLICATION", id: row.applicationId },
@@ -1069,4 +1074,16 @@ export function openKakaoMockSession(eventId: string): boolean {
   if (!row) return false;
   session = { participantId: row.participantId, eventId };
   return true;
+}
+
+/** DEC-158: a waiting person leaves the line; a seated one frees a seat for the next in line. */
+function lineMoves(eventId: string, participantId: string): void {
+  if (!leaveLine(eventId, participantId)) fill(eventId, tableApplications(eventId).length);
+}
+
+/** The participant's name and family key for the waiting line (DEC-158). */
+export function lineEntry(eventId: string, participantId: string): { name: string; familyKey: string; applicationId: string } | null {
+  const row = active(eventId).find((item) => item.participantId === participantId);
+  if (!row) return null;
+  return { name: row.name, familyKey: row.kakao ?? row.participantId, applicationId: row.applicationId };
 }

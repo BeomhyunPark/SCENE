@@ -24,6 +24,8 @@ const ROUTES: Record<string, Route> = {
   // DEC-116: the survey opened; its screen shows the questions, or that it has closed.
   SURVEY_OPENED: { feature: null, needsId: false, href: (eventId) => `/participate/${eventId}/survey` },
   APPLICATION_UPDATED_BY_OPERATOR: { feature: null, needsId: false, href: (eventId) => participantPath(eventId, "me") },
+  // DEC-158: a seat came free or was given; the home shows the person's cards again.
+  SEAT_CONFIRMED: { feature: null, needsId: false, href: (eventId) => participantPath(eventId, "home") },
 };
 
 /** Where a notification opens, or null when it cannot be opened now. */
