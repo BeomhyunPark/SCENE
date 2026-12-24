@@ -15,6 +15,7 @@ import { getEvent } from "../api/events";
 import { ridesName } from "../api/eventKinds";
 import { queryKeys } from "../api/queryKeys";
 import "./OperatorShell.css";
+import { TermsAgreementGate } from "./TermsAgreementGate";
 
 // The start-up from /login/done plays once per history entry, even if the shell mounts again
 // (a loading shell first, then the page).
@@ -188,6 +189,7 @@ export function OperatorShell({
       </main>
       <OperatorBottomNav menu={menu} drawerId={drawerId} menuOpen={menuOpen} onOpenMenu={openMenu} />
       <OperatorMenuDrawer id={drawerId} open={menuOpen} onClose={() => setMenuOpen(false)} menu={menu} />
+      <TermsAgreementGate />
     </div>
   );
 }

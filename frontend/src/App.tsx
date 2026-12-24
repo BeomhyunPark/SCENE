@@ -74,6 +74,7 @@ const PublicInviteOnly = lazyScreen(() => import("./components/PublicInviteOnly"
 const PublicLogin = lazyScreen(() => import("./components/PublicLogin"), "PublicLogin");
 const PublicHistory = lazyScreen(() => import("./components/PublicHistory"), "PublicHistory");
 const PublicPrivacy = lazyScreen(() => import("./components/PublicPrivacy"), "PublicPrivacy");
+const PublicTerms = lazyScreen(() => import("./components/PublicTerms"), "PublicTerms");
 const PublicSignup = lazyScreen(() => import("./components/PublicSignup"), "PublicSignup");
 const PublicFindOrganization = lazyScreen(() => import("./components/PublicFindOrganization"), "PublicFindOrganization");
 const PublicJoinPending = lazyScreen(() => import("./components/PublicJoinPending"), "PublicJoinPending");
@@ -262,6 +263,7 @@ function appRoutes(prototypes: boolean): RouteObject[] {
         <Route path="/login/done" element={<LoginDone />} />
         <Route path="/x/:key" element={<WatchRoute />} />
         <Route path="/privacy" element={<PublicPrivacy />} />
+        <Route path="/terms" element={<PublicTerms />} />
         <Route path="/history" element={<PublicHistory />} />
         {/* 랜딩·로그인과 같은 다크 (#1279). */}
         <Route element={<PublicDarkPage />}>
