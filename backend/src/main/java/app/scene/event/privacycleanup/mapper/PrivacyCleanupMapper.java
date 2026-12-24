@@ -40,9 +40,9 @@ public interface PrivacyCleanupMapper {
       @Param("notBefore") LocalDate notBefore);
 
   /**
-   * Live events that still hold participants and whose delete day is at most {@code aheadDays}
-   * away in their own zone. With {@code unwarned} only those whose OWNERs were not told yet; with
-   * {@code warnedBy} only those whose OWNERs were told at or before it.
+   * Live events that still hold participants and whose delete day is at most {@code aheadDays} away
+   * in their own zone. With {@code unwarned} only those whose OWNERs were not told yet; with {@code
+   * warnedBy} only those whose OWNERs were told at or before it.
    */
   List<PrivacyDueEvent> due(
       @Param("now") Instant now,

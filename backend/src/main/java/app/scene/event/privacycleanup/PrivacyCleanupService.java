@@ -118,9 +118,9 @@ public class PrivacyCleanupService {
 
   /**
    * 보관 기간 (#1395): {@code {"months": 1|3|6|12}}. The same OWNER rule as the delete, in any state.
-   * Once the event holds someone, only a period no longer than the current one is taken (400
-   * {@code months}). A change moves the earliest delete day to {@link PrivacyRetention#WARN_DAYS}
-   * days from today at least, and the OWNERs are told again before it.
+   * Once the event holds someone, only a period no longer than the current one is taken (400 {@code
+   * months}). A change moves the earliest delete day to {@link PrivacyRetention#WARN_DAYS} days
+   * from today at least, and the OWNERs are told again before it.
    */
   @Transactional
   public PrivacyCleanup setRetention(UUID actorId, UUID eventId, JsonNode body) {
@@ -150,8 +150,8 @@ public class PrivacyCleanupService {
   }
 
   /**
-   * Events to delete now, for {@link PrivacyRetentionJob}: the day has come and the OWNERs were told
-   * at least {@link PrivacyRetention#WARN_DAYS} days ago.
+   * Events to delete now, for {@link PrivacyRetentionJob}: the day has come and the OWNERs were
+   * told at least {@link PrivacyRetention#WARN_DAYS} days ago.
    */
   @Transactional(readOnly = true)
   public List<PrivacyDueEvent> dueNow(Instant now) {
@@ -191,7 +191,9 @@ public class PrivacyCleanupService {
   @Transactional
   public void deleteDue(PrivacyDueEvent due, Instant now) {
     events.getForUpdate(due.spaceId(), due.eventId());
-    if (!cleanups.due(now, 0, false, now.minus(Duration.ofDays(PrivacyRetention.WARN_DAYS))).contains(due)) {
+    if (!cleanups
+        .due(now, 0, false, now.minus(Duration.ofDays(PrivacyRetention.WARN_DAYS)))
+        .contains(due)) {
       return;
     }
     Cleared cleared = clear(due.spaceId(), due.eventId(), null, now);

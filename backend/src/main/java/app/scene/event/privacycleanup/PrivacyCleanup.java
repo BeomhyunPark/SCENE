@@ -11,11 +11,7 @@ import java.util.List;
  * the automatic delete runs, null when the event has no end date or holds nobody.
  */
 public record PrivacyCleanup(
-    String eventStatus,
-    long participants,
-    Run lastRun,
-    int retentionMonths,
-    LocalDate deleteOn) {
+    String eventStatus, long participants, Run lastRun, int retentionMonths, LocalDate deleteOn) {
 
   /**
    * One run: who and when, how many went, and the anonymous numbers kept. {@code

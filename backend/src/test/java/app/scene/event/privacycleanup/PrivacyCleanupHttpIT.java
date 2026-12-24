@@ -647,7 +647,8 @@ class PrivacyCleanupHttpIT {
         now,
         now);
     jdbc.update(
-        "INSERT INTO tasks (id, space_id, event_id, title, status) VALUES (?, ?, ?, 'task', 'TODO')",
+        "INSERT INTO tasks (id, space_id, event_id, title, status) VALUES (?, ?, ?, 'task',"
+            + " 'TODO')",
         UUID.randomUUID(),
         fx.spaceId,
         fx.eventId);

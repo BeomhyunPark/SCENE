@@ -14,8 +14,8 @@ import java.util.UUID;
  * body; {@code myUnassigned} is true there for a STAFF the OWNER has not placed yet (미배정). {@code
  * checkInDaily} is 날마다 도착·귀가 (#1305). {@code dates} lists every event date of an event on days
  * apart (1월 9·10일과 17일, #1324), and is null for one on every day from start to end. {@code words}
- * are the event's 또래·집회·조 words (#1302, DEC-142). {@code privacyRetentionMonths} is how long after the
- * last day participants are kept (#1395, DEC-153), shown on the form's consent.
+ * are the event's 또래·집회·조 words (#1302, DEC-142). {@code privacyRetentionMonths} is how long after
+ * the last day participants are kept (#1395, DEC-153), shown on the form's consent.
  */
 public record EventDetail(
     UUID eventId,
