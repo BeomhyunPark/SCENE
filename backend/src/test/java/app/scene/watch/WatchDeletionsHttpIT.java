@@ -270,8 +270,15 @@ class WatchDeletionsHttpIT {
 
   @Test
   void deletesAnOrganizationWhenItsNameIsTypedBack() throws Exception {
-    UUID space = space("기쁨교회", user("정대표", null), "OWNER");
+    UUID owner = user("정대표", null);
+    UUID space = space("기쁨교회", owner, "OWNER");
     event(space, "행사", "DRAFT");
+    jdbc.update(
+        "INSERT INTO terms_agreements (id, space_id, user_id, version, agreed_at)"
+            + " VALUES (?, ?, ?, '2026-12-24', now())",
+        UUID.randomUUID(),
+        space,
+        owner);
     String path = "/api/v1/operator/watch/spaces/" + space + "/delete";
     mvc.perform(watch(post(path), watching).content("{\"name\":\"기쁨\"}"))
         .andExpect(status().isBadRequest());
@@ -279,6 +286,16 @@ class WatchDeletionsHttpIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.deletedEvents").value(1));
     assertThat(count("SELECT count(*) FROM spaces WHERE id = ?", space)).isZero();
+    // The terms agreed to are a contract record: kept apart for five years (DEC-155).
+    assertThat(count("SELECT count(*) FROM terms_agreements WHERE space_id = ?", space)).isZero();
+    assertThat(
+            count(
+                "SELECT count(*) FROM retained_records WHERE kind = 'CONTRACT'"
+                    + " AND source = 'terms_agreements' AND record ->> 'spaceId' = ?"
+                    + " AND record ->> 'spaceName' = '기쁨교회'"
+                    + " AND delete_after = retained_at + interval '5 years'",
+                space.toString()))
+        .isOne();
   }
 
   private ResultActions find(String query) throws Exception {

@@ -29,7 +29,8 @@ public class SpaceDeletion {
   /**
    * Kept with no foreign key to the space: the audit trail, where the {@code SPACE_DELETED} row
    * says who deleted the space and when, and the terms agreements, the record of who agreed to
-   * which terms. Neither holds names or phone numbers.
+   * which terms. Neither holds names or phone numbers. The loop here leaves both; the terms rows
+   * are moved to {@code retained_records} for five years by their {@code RetentionSource} (#1394).
    */
   public static final Set<String> KEPT = Set.of("audit_logs", "terms_agreements");
 
