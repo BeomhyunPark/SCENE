@@ -62,4 +62,12 @@ interface WatchMapper {
 
   /** The account with this verified email. */
   List<UUID> findUserByEmail(@Param("email") String email);
+
+  record AccountRow(UUID userId, String name, Instant signedUpAt, Instant lastActiveAt) {}
+
+  /** The account signed in with this Google email (#1394). At most one. */
+  List<AccountRow> findAccountsByEmail(@Param("email") String email);
+
+  /** The space's name, locked against joins and deletes; null when it is gone. */
+  String lockSpaceName(@Param("spaceId") UUID spaceId);
 }

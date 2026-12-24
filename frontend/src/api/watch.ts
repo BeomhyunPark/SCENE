@@ -60,8 +60,12 @@ export type WatchView = {
 export type WatchStep = { at: string; kind: string; eventName: string | null; detail: string | null };
 
 /** The key goes in a header, out of the access log. */
-function watchRequest<T>(path: string, key: string, signal?: AbortSignal): Promise<T> {
-  return apiRequest<T>(path, { headers: { "X-Watch-Key": encodeURIComponent(key) }, signal });
+function watchRequest<T>(path: string, key: string, signal?: AbortSignal, body?: unknown): Promise<T> {
+  return apiRequest<T>(path, {
+    headers: { "X-Watch-Key": encodeURIComponent(key) },
+    signal,
+    ...(body === undefined ? {} : { method: "POST" as const, body }),
+  });
 }
 
 /** The overview, for the one account the server is set to. Anyone else gets 404. */
@@ -89,4 +93,33 @@ export type WatchAccessRow = {
 /** The last 35 days of 접속 기록, newest first. `more` when the server cut the list. */
 export function getWatchAccess(key: string, signal?: AbortSignal): Promise<{ rows: WatchAccessRow[]; more: boolean }> {
   return watchRequest("/api/v1/operator/watch/access", key, signal);
+}
+
+/** Why an account cannot be deleted yet (#1394). SELF is the app owner's own account. */
+export type DeletionBlock = { kind: "SPACE_OWNER" | "EVENT_OWNER" | "RECEIVING" | "RUNNING" | "SELF"; spaceName: string | null; eventName: string | null };
+
+/** An organization the account is in; `deleted` when no one else is, so it goes with the account. */
+export type DeletionSpace = { spaceId: string; name: string; role: string; deleted: boolean; events: number };
+
+export type DeletionAccount = {
+  userId: string;
+  name: string;
+  signedUpAt: string;
+  lastActiveAt: string | null;
+  spaces: DeletionSpace[];
+  blocks: DeletionBlock[];
+};
+
+/** An email finds accounts. Sent in the body, out of the access log. */
+export function findDeletion(key: string, query: string): Promise<{ accounts: DeletionAccount[] }> {
+  return watchRequest("/api/v1/operator/watch/deletions/find", key, undefined, { query });
+}
+
+export function deleteWatchAccount(key: string, userId: string): Promise<{ deletedSpaces: number }> {
+  return watchRequest(`/api/v1/operator/watch/accounts/${userId}/delete`, key, undefined, {});
+}
+
+/** The organization's name typed back. */
+export function deleteWatchSpace(key: string, spaceId: string, name: string): Promise<{ deletedEvents: number }> {
+  return watchRequest(`/api/v1/operator/watch/spaces/${spaceId}/delete`, key, undefined, { name });
 }

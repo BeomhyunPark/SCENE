@@ -221,3 +221,14 @@
   color: var(--color-text-secondary);
   font: var(--scene-caption-m);
 }
+
+/* 계정 삭제 (#1394). */
+.operator-account__item--danger {
+  color: var(--color-danger-fg);
+}
+
+.account-delete__blocks {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--color-danger-fg);
+}
