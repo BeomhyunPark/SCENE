@@ -1,5 +1,6 @@
 import type { AnswerItem } from "../../api/applications";
 import { answerEnds, askedAfterEnd, conditionHolds, type FieldOption, type FormField, type ShowWhen } from "../../api/forms";
+import { isPhoneNumber } from "./phoneText";
 
 /**
  * What the participant has typed or picked for one question. Inputs stay strings until
@@ -105,7 +106,7 @@ export function problemFor(field: FormField, answer: RawAnswer | undefined): str
       const max = config.maxLength ?? 200;
       if (text.length > max) return `${max}자까지 적을 수 있어요.`;
       const digits = text.replace(/\D/g, "");
-      if (config.format === "PHONE" && digits.length < 4) return "전화번호는 숫자를 4자리 이상 적어 주세요.";
+      if (config.format === "PHONE" && !isPhoneNumber(text.trim())) return "전화번호 형식을 확인해 주세요. 예: 010-1234-5678";
       if (config.format === "DIGITS" && digits.length !== text.length) return "숫자만 적어 주세요.";
       // 또래 is two digits, 나이 one or two; 학년·소속 are text (#1302). A 또래 question stored before
       // minLength existed has none and reads 2.
