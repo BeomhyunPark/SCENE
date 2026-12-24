@@ -3,7 +3,18 @@ import { currentOperator, currentSessionEmail } from "./session";
 import { csrfMatches } from "../csrf";
 import { problem } from "../problem";
 import { normalizeKoreanPhone } from "../../api/koreanPhone";
-import { createOwnedSpace, eventsFor, operatorRequests, profileOf, replaceProfile, roleIn, spacesFor } from "../operatorStore";
+import { TERMS_VERSION } from "../../api/spaces";
+import {
+  createOwnedSpace,
+  eventsFor,
+  markTermsAgreed,
+  operatorRequests,
+  profileOf,
+  replaceProfile,
+  roleIn,
+  spacesFor,
+  termsAgreedIn,
+} from "../operatorStore";
 
 const LIMITS = { name: 200, region: 100, contactPhone: 50, leaderName: 100 } as const;
 type Field = keyof typeof LIMITS;
@@ -60,6 +71,7 @@ export const spaceHandlers = [
       spaceId: space.spaceId,
       name: space.name,
       role: space.role,
+      termsAgreed: termsAgreedIn(space.spaceId),
     }));
     return HttpResponse.json({
       items,
@@ -76,13 +88,34 @@ export const spaceHandlers = [
     operatorRequests.push({ method: "POST", url: "/api/v1/operator/spaces", body });
     if (!currentSessionEmail()) return problem(403, "EMAIL_NOT_VERIFIED");
     if (spacesFor(operator.userId).length > 0) return problem(409, "CONFLICT");
-    const parsed = parse(body, [...FIELDS, "authorityConfirmed"]);
+    const parsed = parse(body, [...FIELDS, "authorityConfirmed", "termsAgreed"]);
     if ("field" in parsed) return problem(400, "VALIDATION_FAILED", { errors: [{ field: parsed.field }] });
     if ((body as Record<string, unknown>).authorityConfirmed !== true) {
       return problem(400, "VALIDATION_FAILED", { errors: [{ field: "authorityConfirmed" }] });
     }
+    if ((body as Record<string, unknown>).termsAgreed !== true) {
+      return problem(400, "VALIDATION_FAILED", { errors: [{ field: "termsAgreed" }] });
+    }
     const spaceId = createOwnedSpace(operator.userId, parsed);
     return HttpResponse.json({ spaceId, name: parsed.name, role: "OWNER" }, { status: 201 });
+  }),
+
+  // Shaped like SpaceProfileController.agreeTerms (V82): active OWNER, the current version only.
+  http.post("/api/v1/operator/spaces/:spaceId/terms-agreement", async ({ request, params, cookies }) => {
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const spaceId = String(params.spaceId);
+    const body = await readJson(request);
+    operatorRequests.push({ method: "POST", url: `/api/v1/operator/spaces/${spaceId}/terms-agreement`, body });
+    const role = roleIn(spaceId, operator.userId);
+    if (!role) return problem(404, "RESOURCE_NOT_FOUND");
+    if (role !== "OWNER") return problem(403, "FORBIDDEN");
+    if ((body as Record<string, unknown> | null)?.version !== TERMS_VERSION) {
+      return problem(400, "VALIDATION_FAILED", { errors: [{ field: "version" }] });
+    }
+    markTermsAgreed(spaceId);
+    return new HttpResponse(null, { status: 204 });
   }),
 
   // Shaped like SpacePlanController (#889): OWNER only, every organization on FREE, limits off.

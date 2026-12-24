@@ -30,6 +30,13 @@ public class SpaceProfileController {
         .body(spaces.create(principal.userId(), principal.email(), body));
   }
 
+  @PostMapping("/api/v1/operator/spaces/{spaceId}/terms-agreement")
+  ResponseEntity<Void> agreeTerms(
+      @PathVariable UUID spaceId, @RequestBody(required = false) JsonNode body) {
+    spaces.agreeTerms(principal().userId(), spaceId, body);
+    return ResponseEntity.noContent().build();
+  }
+
   @GetMapping("/api/v1/operator/spaces/{spaceId}/profile")
   SpaceProfile read(@PathVariable UUID spaceId) {
     return spaces.read(principal().userId(), spaceId);

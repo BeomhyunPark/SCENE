@@ -264,3 +264,8 @@
     max-width: 480px;
   }
 }
+
+.schedule-paste__hint {
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+}

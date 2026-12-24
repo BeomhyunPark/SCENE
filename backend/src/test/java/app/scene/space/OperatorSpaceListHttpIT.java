@@ -88,7 +88,7 @@ class OperatorSpaceListHttpIT {
     assertThat(body.get("items")).hasSize(2);
     JsonNode first = body.get("items").get(0);
     JsonNode second = body.get("items").get(1);
-    assertThat(first.propertyNames()).containsExactly("spaceId", "name", "role");
+    assertThat(first.propertyNames()).containsExactly("spaceId", "name", "role", "termsAgreed");
     assertThat(first.get("spaceId").asString()).isEqualTo(alpha.toString());
     assertThat(first.get("name").asString()).isEqualTo("Alpha");
     assertThat(first.get("role").asString()).isEqualTo("MEMBER");

@@ -210,6 +210,12 @@ public final class AuditActions {
   public static final String SPACE_PROFILE_UPDATED = "SPACE_PROFILE_UPDATED";
 
   /**
+   * An organization made before the current 이용약관 agreed to them (V82). Detail is {@code
+   * termsVersion}. A new organization's agreement is in its {@link #SPACE_CREATED} row instead.
+   */
+  public static final String TERMS_AGREED = "TERMS_AGREED";
+
+  /**
    * The only active member left and the space went with them (DEC-123). Written after the space's
    * rows are gone, so it is the last row with that {@code spaceId}. Detail is {@code
    * deletedEvents}, the number of events deleted with it. No name.

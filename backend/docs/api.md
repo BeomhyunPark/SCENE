@@ -192,12 +192,12 @@ curl -sS \
 
 ```json
 {
-  "items": [{ "spaceId": "…", "name": "Local space", "role": "OWNER" }],
+  "items": [{ "spaceId": "…", "name": "Local space", "role": "OWNER", "termsAgreed": true }],
   "page": { "number": 0, "size": 50, "totalItems": 1, "totalPages": 1 }
 }
 ```
 
-`role`은 그 공간에서 호출자의 역할이다. `OWNER`, `ADMIN`, `MEMBER` 중 하나다.
+`role`은 그 공간에서 호출자의 역할이다. `OWNER`, `ADMIN`, `MEMBER` 중 하나다. `termsAgreed`는 그 조직이 지금 버전의 이용약관(`space/terms/TermsAgreements.CURRENT`)에 동의했는지다. 화면은 `false`인 조직의 `OWNER`에게 한 번 묻는다([약관 동의](#post-apiv1operatorspacesspaceidterms-agreement)).
 
 ### `GET /api/v1/operator/spaces/{spaceId}`
 
@@ -489,7 +489,8 @@ curl -sS \
   "region": "서울 강남구",
   "contactPhone": "02-123-4567",
   "leaderName": "김목사",
-  "authorityConfirmed": true
+  "authorityConfirmed": true,
+  "termsAgreed": true
 }
 ```
 
@@ -502,6 +503,7 @@ curl -sS \
 | `contactPhone` | 필수 문자열. 한국 전화번호만 받는다(아래). 하이픈·공백은 있어도 없어도 되고, 하이픈을 넣은 한 가지 표기로 저장·응답한다. 그 밖의 문자(괄호, 점, `+82` 등)는 `400`이다 |
 | `leaderName` | 필수 문자열. 앞뒤 공백을 자르고 1–100자. 대표자 또는 담당 목회자 성명 |
 | `authorityConfirmed` | 필수. JSON `true`만 받는다 |
+| `termsAgreed` | 필수. JSON `true`만 받는다. 이용약관(참가자 정보 처리 위탁과 처리방침에 적은 업체로의 재위탁 포함)에 동의했다는 뜻이다. `authorityConfirmed` 다음에 본다 |
 | 그 밖의 키 | `400`이고 필드는 그 키다(`role` 포함) |
 
 `contactPhone`이 받는 번호와 저장 표기(`space/organization/KoreanPhoneNumbers`):
@@ -524,7 +526,19 @@ curl -sS \
 { "spaceId": "…", "name": "새빛교회", "role": "OWNER" }
 ```
 
-`audit_logs`에 `SPACE_CREATED`(공간 id, 행사 없음)를 남긴다. 상세는 `{ "authorityConfirmed": true }`이고 네 값은 넣지 않는다. 만든 사람은 바로 [행사 생성](#post-apiv1operatorspacesspaceidevents)을 할 수 있다. 조직 검색·가입 요청·중복 후보는 없다.
+`audit_logs`에 `SPACE_CREATED`(공간 id, 행사 없음)를 남긴다. 상세는 `{ "termsVersion": "2026-12-24", "authorityConfirmed": true }`이고 네 값은 넣지 않는다. 같은 트랜잭션에서 `terms_agreements`에 (조직, 만든 계정, 약관 버전, 시각) 한 행을 쌓는다. 만든 사람은 바로 [행사 생성](#post-apiv1operatorspacesspaceidevents)을 할 수 있다. 조직 검색·가입 요청·중복 후보는 없다.
+
+### `POST /api/v1/operator/spaces/{spaceId}/terms-agreement`
+
+약관이 생기기 전에 만든 조직(또는 약관 버전이 바뀐 조직)의 `OWNER`가 지금 버전에 동의한다(V82).
+
+```json
+{ "version": "2026-12-24" }
+```
+
+권한 판정은 조직 정보 읽기와 같다(멤버 행 없음 `404`, `LEFT` `403 NOT_A_MEMBER`, 다른 역할 `403 FORBIDDEN`). 본문은 `version` 하나이고 지금 버전과 같아야 한다. 다르거나 다른 키가 있으면 `400 VALIDATION_FAILED`이고 필드는 `version`이다. 화면이 보여 준 버전만 받으므로 옛 화면이 새 버전에 동의할 수 없다. `204`이고, 처음 동의할 때만 `terms_agreements`에 한 행과 `audit_logs`에 `TERMS_AGREED`(`{ "termsVersion": "…" }`)를 남긴다. 같은 버전에 다시 동의하면 아무것도 쓰지 않는다.
+
+`terms_agreements`는 고치거나 지우지 않고 쌓기만 한다. 외래키가 없고, 조직을 지워도 `audit_logs`처럼 남는다(`SpaceDeletion.KEPT`). 이름·연락처는 없다.
 
 ### `GET /api/v1/operator/spaces/{spaceId}/profile`
 
