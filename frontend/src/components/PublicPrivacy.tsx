@@ -22,7 +22,7 @@ const POLICY: Record<Lang, Policy> = {
   ko: {
     title: "개인정보처리방침",
     lead: "SCENE은 행사 운영에 꼭 필요한 정보만 받고, 그 목적에만 사용해요.",
-    updated: "시행일: 2026년 12월 24일 (이전 판: 2026년 12월 8일)",
+    updated: "시행일: 2026년 12월 25일 (이전 판: 2026년 12월 24일)",
     sections: [
       {
         title: "1. 정보를 책임지는 곳",
@@ -113,11 +113,11 @@ const POLICY: Record<Lang, Policy> = {
         items: [
           "AI 기능은 운영자가 직접 누를 때만 작동해요. 참가자 화면에는 AI 기능이 없어요.",
           '어느 기능도 참가자의 전화번호, 이메일, 생년월일, 카카오 회원번호는 보내지 않아요. 운영자가 쓴 글 속 전화번호와 이메일은 "[연락처1]"처럼 바꿔서 보내요.',
-          '할 일 추천·체크리스트 추천: 행사 이름·종류·기간·장소·목적·대상·예산, 이미 있는 할 일, 같은 종류 지난 행사의 회고를 보내요. 날짜는 "2일간"처럼 바꾸고, 회고 속 사람 이름은 "[이름]"으로 바꿔요. 참가자 정보는 보내지 않아요.',
-          "다음 할 일: 서버가 만든 정해진 문장과 숫자만 보내요. 행사 이름, 날짜, 사람 이름은 보내지 않아요.",
-          "일정표 만들기·붙여넣기: 행사 이름, 날짜별 일차, 행사 개요, 이미 있는 일정, 운영자가 붙여 넣은 글과 올린 사진을 보내요. 사진 속 전화번호와 이메일은 보내기 전에 이 기기에서 검게 가리고, 운영자가 더 가릴 수 있어요. 글과 사진 속 사람 이름(예: 설교자)은 그대로 가요.",
+          '할 일 추천·체크리스트 추천: 행사 이름·종류·기간·장소·목적·대상·예산, 일정표, 신청 인원 수, 이미 있는 할 일, 같은 종류 지난 행사의 회고를 보내요. 날짜는 "2일간"처럼 바꾸고, 회고 속 사람 이름은 "[이름]"으로 바꿔요. 일정과 할 일에 적힌 사람 이름은 그대로 가요. 참가자 정보는 보내지 않아요.',
+          "다음 할 일: 서버가 만든 정해진 문장과 숫자, 마감이 지났거나 가까운 할 일의 제목을 보내요. 할 일 제목 속 사람 이름은 그대로 가요. 행사 이름은 보내지 않아요.",
+          "일정표 만들기·붙여넣기: 행사 이름, 날짜별 일차, 행사 개요, 이미 있는 일정과 할 일, 같은 종류 지난 행사의 회고, 운영자가 붙여 넣은 글과 올린 사진을 보내요. 사진 속 전화번호와 이메일은 보내기 전에 이 기기에서 검게 가리고, 운영자가 더 가릴 수 있어요. 글과 사진 속 사람 이름(예: 설교자)은 그대로 가요.",
           "공지 다듬기: 행사 이름, 받는 사람, 운영자가 쓴 공지 제목과 본문을 보내요. 본문 속 사람 이름은 그대로 가요.",
-          "회고 초안: 인원·체크인 같은 숫자, 일정이 바뀐 날짜와 시각, 연락처를 가린 공지 제목을 보내요. 사람 이름, 신청 답, 일정 제목·장소는 보내지 않아요.",
+          "회고 초안: 인원·체크인 같은 숫자, 일정이 바뀐 날짜와 시각, 공지 제목, 마감을 넘긴 할 일 제목, 설문 문항과 고른 답의 수, 예산과 분류별 지출 합계, 자주 묻는 질문을 보내요. 연락처는 가리고, 할 일 제목 등에 적힌 사람 이름은 그대로 가요. 참가자 명단, 신청 답, 설문에 직접 쓴 글, 참가자가 보낸 질문, 일정 제목·장소는 보내지 않아요.",
           "명찰 만들기: 행사 이름, 교회·단체 이름, 명찰 크기, 운영자가 적은 주제·문구, 따라 만들 명찰 사진을 보내요. 명찰 사진은 가리지 않고 그대로 가요. 참가자 명단은 보내지 않아요.",
           "영수증 읽기: 운영자가 올린 영수증 사진을 가리지 않고 그대로 보내요. 날짜·가게·합계·분류만 읽어서 채워요.",
           "조 자동 편성: 이름 대신 이번에만 쓰는 번호(P1 등)와 성별, 또래(임시 코드), 새가족 여부, 참석 구간, 같이·따로 둘 사람 조건만 보내요. 이름, 연락처, 신청 답은 보내지 않아요.",
@@ -177,7 +177,7 @@ const POLICY: Record<Lang, Policy> = {
     title: "Privacy Policy",
     lead: "SCENE collects only the information needed to run events, and uses it only for that purpose.",
     updated:
-      "Effective date: December 24, 2026 (previous version: December 8, 2026)",
+      "Effective date: December 25, 2026 (previous version: December 24, 2026)",
     sections: [
       {
         title: "1. Who is responsible",
@@ -268,11 +268,11 @@ const POLICY: Record<Lang, Policy> = {
         items: [
           "AI features run only when an operator presses them. Participant screens have no AI features.",
           'No feature sends a participant\'s phone number, email, date of birth or Kakao member number. Phone numbers and email addresses in text an operator wrote are replaced with placeholders such as "[contact1]".',
-          'Task and checklist suggestions: the event\'s name, kind, length, place, purpose, audience and budget, existing tasks, and the retrospective of the last event of the same kind. Dates become words such as "2 days", and names in the retrospective become "[name]". No participant data is sent.',
-          "Next steps: only fixed sentences and numbers made by the server. No event name, date or person's name.",
-          "Timetable drafting and pasting: the event's name, its days, the event overview, existing schedule items, and the text and photos an operator pastes or uploads. Phone numbers and email addresses in photos are blacked out on the device before sending, and the operator can cover more. Names in the text and photos (such as a speaker) go as they are.",
+          'Task and checklist suggestions: the event\'s name, kind, length, place, purpose, audience and budget, its timetable, the number of applicants, existing tasks, and the retrospective of the last event of the same kind. Dates become words such as "2 days", and names in the retrospective become "[name]". Names written in schedule items and tasks go as they are. No participant data is sent.',
+          "Next steps: fixed sentences and numbers made by the server, and the titles of tasks that are overdue or due soon. Names in task titles go as written. No event name.",
+          "Timetable drafting and pasting: the event's name, its days, the event overview, existing schedule items and tasks, the retrospective of the last event of the same kind, and the text and photos an operator pastes or uploads. Phone numbers and email addresses in photos are blacked out on the device before sending, and the operator can cover more. Names in the text and photos (such as a speaker) go as they are.",
           "Notice polishing: the event's name, who the notice is for, and the title and body the operator wrote. Names in the body go as written.",
-          "Retrospective drafts: numbers such as headcounts and check-ins, the days and times of schedule changes, and notice titles with contacts masked. No names, registration answers, or schedule titles and places.",
+          "Retrospective drafts: numbers such as headcounts and check-ins, the days and times of schedule changes, notice titles, titles of tasks that ran late, survey questions with how many chose each answer, the budget and spending totals by category, and frequently asked questions. Contacts are masked; names written in titles such as tasks go as they are. No participant list, registration answers, typed survey answers, questions participants sent, or schedule titles and places.",
           "Name tags: the event's name, the organization's name, the tag size, the theme and phrase the operator typed, and photos of a tag to copy. Name tag photos go as they are, unmasked. No participant list.",
           "Receipt reading: receipt photos the operator uploads go as they are, unmasked. Only the date, store, total and category are read and filled in.",
           "Automatic group assignment: only a number used for this run (P1 and so on) instead of a name, gender, age group (a temporary code), newcomer status, attendance, and who must or must not share a group. No names, contacts or registration answers.",
