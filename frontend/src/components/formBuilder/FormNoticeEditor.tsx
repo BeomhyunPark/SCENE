@@ -62,6 +62,10 @@ export function FormNoticeEditor({
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     box.scrollIntoView?.({ block: "nearest", behavior: still ? "auto" : "smooth" });
   }, [opened]);
+  // The preview above the completion editor grows with the text and would push 안내 저장 out of view.
+  useEffect(() => {
+    if (kind === "completion" && draft !== saved) boxRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [kind, draft, saved]);
   const length = formNoticeLength(draft);
   const tooLong = length > FORM_NOTICE_MAX;
   const unchanged = draft.replace(/\r\n?/g, "\n").trim() === saved;
