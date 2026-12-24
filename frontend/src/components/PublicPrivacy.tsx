@@ -34,13 +34,13 @@ const POLICY: Record<Lang, Policy> = {
       {
         title: "2. 처리하는 정보",
         items: [
-          "운영자: Google 로그인으로 받는 이름, 이메일 주소, Google 계정 식별자, 앱에 보이는 이름, 마지막 접속 시각, 알림 설정, 로그인·로그인 실패·로그아웃 시각과 그때의 IP 주소·브라우저 정보",
+          "운영자: Google 로그인으로 받는 이름, 이메일 주소, Google 계정 식별자, 앱에 보이는 이름, 마지막 접속 시각, 알림 설정, 로그인·로그인 실패·로그아웃 시각과 그때의 IP 주소·브라우저 정보, 패스키를 등록하면 패스키의 공개 열쇠·열쇠 번호·기기 이름(예: iPhone)·만든 시각·마지막으로 쓴 시각(지문·얼굴·PIN은 기기에만 있고 SCENE에 오지 않아요)",
           "교회·단체를 등록한 운영자: 교회·단체명, 지역, 대표 연락처, 대표자 또는 담당 목회자 성명",
           "운영진으로 초대받는 사람: 초대 메일을 받을 이메일 주소",
           "행사 참가자: 신청서에 적은 이름, 전화번호, 또래와 운영진이 신청서에 넣은 질문의 답. 보호자가 대신 신청하면 보호자의 이름과 연락처도 받아요.",
           "카카오로 신청한 참가자: 카카오 회원번호(카카오 계정을 가리키는 번호). 닉네임·이메일·전화번호 등 다른 카카오 정보는 받지 않아요.",
           "카카오 없이 신청한 참가자: 생년월일(다시 들어올 때 본인 확인용). 알아볼 수 없게 바꿔 저장하고 운영진도 볼 수 없어요.",
-          "행사 운영 기록: 체크인·귀가 시각, 아이를 데려간 사람, 조·방·차량·항공편 배정, 회비 입금 확인, 행사 뒤 설문 답, 운영자가 남긴 작업 기록, 운영자가 연락처를 보거나 명단·설문을 내려받거나 명찰을 출력한 기록(시각과 IP 주소)",
+          "행사 운영 기록: 체크인·귀가 시각, 아이를 데려간 사람, 조·방·차량·항공편 배정, 회비 입금 확인, 행사 뒤 설문 답, 운영자가 남긴 작업 기록, 운영자가 참가자 정보를 보거나 고치거나 명단·설문을 내려받거나 명찰을 출력한 기록(운영자 계정, 시각, IP 주소, 브라우저, 화면 경로, 다룬 참가자·신청, 내려받을 때 고른 용도)",
           "자동으로 생기는 정보: 로그인을 유지하는 쿠키, 알림 받기를 켠 기기의 알림 주소, 서버 오류 기록(어느 기능에서 났는지만 남기고 적은 내용은 남기지 않아요)",
         ],
       },
@@ -66,11 +66,11 @@ const POLICY: Record<Lang, Policy> = {
       {
         title: "5. 보관 기간과 파기",
         items: [
-          "참가 신청 정보는 행사 운영진이 행사 설정에서 \"개인정보 삭제\"를 누르면 바로 지워요. 인원·식수 같은 숫자만 누구인지 알 수 없게 남겨요.",
+          '참가 신청 정보는 행사 운영진이 행사 설정에서 "개인정보 삭제"를 누르면 바로 지워요. 인원·식수 같은 숫자만 누구인지 알 수 없게 남겨요.',
           "운영진이 지우지 않아도 행사 마지막 날부터 1년이 지나면 자동으로 지워요. 행사 담당자는 이 기간을 6개월·3개월·1개월로 줄일 수 있고, 지우기 7일 전에 알림을 받아요.",
           "휴지통으로 옮긴 행사는 30일 뒤 모든 정보와 함께 지워요.",
-          "운영자가 계정 메뉴의 \"계정 삭제\"로 탈퇴하면 이름, Google 연결(이메일), 로그인 상태, 알림 설정, 받은 초대를 바로 지워요. 혼자 남은 조직은 그 조직의 행사와 참가자 정보까지 함께 지워요. 남은 기록에는 \"삭제된 계정\"으로만 보여요.",
-          "운영자 로그인 기록과 개인정보를 보고 내려받은 기록은 사고 조사를 위해 2년 동안 보관하고 지워요. 탈퇴해도 이 기간 안에는 지우지 않아요.",
+          '운영자가 계정 메뉴의 "계정 삭제"로 탈퇴하면 이름, Google 연결(이메일), 로그인 상태, 패스키, 알림 설정, 받은 초대를 바로 지워요. 혼자 남은 조직은 그 조직의 행사와 참가자 정보까지 함께 지워요. 남은 기록에는 "삭제된 계정"으로만 보여요.',
+          "운영자 로그인 기록과 개인정보를 보고 고치고 내려받은 기록은 사고 조사를 위해 2년, 운영자 작업 기록은 3년 동안 보관하고 지워요. 탈퇴해도 이 기간 안에는 지우지 않아요.",
           "교회·단체 정보는 조직을 운영하는 동안 보관하고, 조직 대표 관리자가 고치거나 삭제를 요청할 수 있어요.",
           "서버 오류 기록은 90일 뒤 지워요.",
           "장애에 대비한 백업은 암호화해서 보관하고 30일 뒤 지워요. 그래서 지운 정보도 최대 30일 동안 암호화된 백업에 남아 있어요.",
@@ -112,15 +112,15 @@ const POLICY: Record<Lang, Policy> = {
         title: "9. AI 기능에 보내는 정보와 보내지 않는 정보",
         items: [
           "AI 기능은 운영자가 직접 누를 때만 작동해요. 참가자 화면에는 AI 기능이 없어요.",
-          "어느 기능도 참가자의 전화번호, 이메일, 생년월일, 카카오 회원번호는 보내지 않아요. 운영자가 쓴 글 속 전화번호와 이메일은 \"[연락처1]\"처럼 바꿔서 보내요.",
-          "할 일 추천·체크리스트 추천: 행사 이름·종류·기간·장소·목적·대상·예산, 이미 있는 할 일, 같은 종류 지난 행사의 회고를 보내요. 날짜는 \"2일간\"처럼 바꾸고, 회고 속 사람 이름은 \"[이름]\"으로 바꿔요. 참가자 정보는 보내지 않아요.",
+          '어느 기능도 참가자의 전화번호, 이메일, 생년월일, 카카오 회원번호는 보내지 않아요. 운영자가 쓴 글 속 전화번호와 이메일은 "[연락처1]"처럼 바꿔서 보내요.',
+          '할 일 추천·체크리스트 추천: 행사 이름·종류·기간·장소·목적·대상·예산, 이미 있는 할 일, 같은 종류 지난 행사의 회고를 보내요. 날짜는 "2일간"처럼 바꾸고, 회고 속 사람 이름은 "[이름]"으로 바꿔요. 참가자 정보는 보내지 않아요.',
           "다음 할 일: 서버가 만든 정해진 문장과 숫자만 보내요. 행사 이름, 날짜, 사람 이름은 보내지 않아요.",
           "일정표 만들기·붙여넣기: 행사 이름, 날짜별 일차, 행사 개요, 이미 있는 일정, 운영자가 붙여 넣은 글과 올린 사진을 보내요. 사진 속 전화번호와 이메일은 보내기 전에 이 기기에서 검게 가리고, 운영자가 더 가릴 수 있어요. 글과 사진 속 사람 이름(예: 설교자)은 그대로 가요.",
           "공지 다듬기: 행사 이름, 받는 사람, 운영자가 쓴 공지 제목과 본문을 보내요. 본문 속 사람 이름은 그대로 가요.",
           "회고 초안: 인원·체크인 같은 숫자, 일정이 바뀐 날짜와 시각, 연락처를 가린 공지 제목을 보내요. 사람 이름, 신청 답, 일정 제목·장소는 보내지 않아요.",
           "명찰 만들기: 행사 이름, 교회·단체 이름, 명찰 크기, 운영자가 적은 주제·문구, 따라 만들 명찰 사진을 보내요. 명찰 사진은 가리지 않고 그대로 가요. 참가자 명단은 보내지 않아요.",
           "조 자동 편성: 이름 대신 이번에만 쓰는 번호(P1 등)와 성별, 또래(임시 코드), 새가족 여부, 참석 구간, 같이·따로 둘 사람 조건만 보내요. 이름, 연락처, 신청 답은 보내지 않아요.",
-          "참가 현황 표 도우미: 열 이름과 종류, 선택형 답의 값 요약(예: 성별·또래), 이름을 \"참가자1\"처럼 바꾼 예시 몇 줄을 보내요. 이름·연락처·주소·생년월일·건강·종교 같은 열과 직접 쓴 답·메모는 값을 보내지 않아요.",
+          '참가 현황 표 도우미: 열 이름과 종류, 선택형 답의 값 요약(예: 성별·또래), 이름을 "참가자1"처럼 바꾼 예시 몇 줄을 보내요. 이름·연락처·주소·생년월일·건강·종교 같은 열과 직접 쓴 답·메모는 값을 보내지 않아요.',
           "사진을 올릴 때는 이름, 연락처 등 개인정보는 가리고 올려 주세요.",
           "AI는 제안만 해요. 조 편성, 공지, 일정은 운영진이 확인하고 고친 뒤 정해요.",
         ],
@@ -132,7 +132,9 @@ const POLICY: Record<Lang, Policy> = {
           "운영자는 초대받은 조직과 행사의 정보만 볼 수 있고, 맡은 일에 따라 볼 수 있는 범위를 나눠요.",
           "비밀번호를 받지 않고 Google·카카오 로그인만 써요. 생년월일은 되돌릴 수 없게 바꿔 저장해요.",
           "운영 서버와 데이터베이스에는 개인정보 보호 담당만 들어갈 수 있어요.",
-          "운영자 로그인 기록, 연락처를 보거나 명단을 내려받은 기록, 운영자 작업 기록을 2년 동안 남기고, 서버 오류를 상시 확인해요.",
+          "운영자는 Google 로그인에 더해 패스키로 한 번 더 확인하고, 30분 동안 쓰지 않으면 화면을 잠가요.",
+          "명단을 내려받을 때는 파일에 암호를 걸어요.",
+          "운영자 로그인 기록과 개인정보를 다룬 기록은 2년, 운영자 작업 기록은 3년 동안 남기고, 서버 오류를 상시 확인해요.",
           "백업은 서버에 풀 수 있는 키를 두지 않는 방식으로 암호화해요.",
           "개인정보가 새는 사고에 대비해 대응 절차를 정해 두었어요.",
         ],
@@ -148,7 +150,7 @@ const POLICY: Record<Lang, Policy> = {
         title: "12. 이용자의 권리",
         items: [
           "자기 정보를 보거나 고치거나 지워 달라고, 처리를 멈춰 달라고 요청할 수 있고 동의를 철회할 수 있어요. 만 14세 미만 아이의 보호자도 같은 요청을 할 수 있어요.",
-          "운영자는 계정 메뉴의 \"계정 삭제\"로 직접 탈퇴할 수 있어요.",
+          '운영자는 계정 메뉴의 "계정 삭제"로 직접 탈퇴할 수 있어요.',
           "참가 신청 정보는 신청한 행사의 운영진에게 요청해 주세요. SCENE에 요청해도 본인인지 확인한 뒤 그 교회·단체와 함께 처리해요.",
           "요청을 받으면 지체 없이, 늦어도 10일 안에 답해요.",
           "개인정보 침해로 도움이 필요하면 개인정보침해신고센터(국번 없이 118), 개인정보분쟁조정위원회(1833-6972)에 문의할 수 있어요.",
@@ -156,7 +158,10 @@ const POLICY: Record<Lang, Policy> = {
       },
       {
         title: "13. 개인정보 보호 담당",
-        items: [`SCENE 개인정보 보호 담당: ${PRIVACY_CONTACT}`, "개인정보 문의와 불편 사항은 이 주소로 보내 주세요."],
+        items: [
+          `SCENE 개인정보 보호 담당: ${PRIVACY_CONTACT}`,
+          "개인정보 문의와 불편 사항은 이 주소로 보내 주세요.",
+        ],
       },
       {
         title: "14. 처리방침 변경",
@@ -169,7 +174,8 @@ const POLICY: Record<Lang, Policy> = {
   en: {
     title: "Privacy Policy",
     lead: "SCENE collects only the information needed to run events, and uses it only for that purpose.",
-    updated: "Effective date: December 24, 2026 (previous version: December 8, 2026)",
+    updated:
+      "Effective date: December 24, 2026 (previous version: December 8, 2026)",
     sections: [
       {
         title: "1. Who is responsible",
@@ -181,13 +187,13 @@ const POLICY: Record<Lang, Policy> = {
       {
         title: "2. Information we process",
         items: [
-          "Operators: name, email address, and Google account identifier received through Google sign-in, the name shown in the app, last activity time, notification settings, and the times of sign-in, failed sign-in and sign-out with the IP address and browser information at that time",
+          "Operators: name, email address, and Google account identifier received through Google sign-in, the name shown in the app, last activity time, notification settings, and the times of sign-in, failed sign-in and sign-out with the IP address and browser information at that time; if a passkey is registered, its public key, key ID, device name (e.g. iPhone), creation time and last-used time (fingerprint, face or PIN stay on the device and never reach SCENE)",
           "Operators who register a church or organization: its name, region, contact number, and the name of its leader or pastor in charge",
           "People invited as organizers: the email address the invitation is sent to",
           "Event participants: name, phone number, and age group entered on the registration form, plus answers to questions the organizers added. When a guardian registers for someone, the guardian's name and contact details as well.",
           "Participants who register with Kakao: the Kakao member number (an ID for the Kakao account). We do not receive the nickname, email, phone number or other Kakao data.",
           "Participants who register without Kakao: date of birth, used only to confirm it is them when they come back. It is stored in a form that cannot be read back, and organizers cannot see it.",
-          "Event records: check-in and departure times, who picked a child up, group, room, vehicle and flight assignments, fee payment checks, post-event survey answers, task records left by operators, and records of operators viewing contact details, downloading rosters or surveys, or printing name tags (time and IP address)",
+          "Event records: check-in and departure times, who picked a child up, group, room, vehicle and flight assignments, fee payment checks, post-event survey answers, task records left by operators, and records of operators viewing or changing participant information, downloading rosters or surveys, or printing name tags (operator account, time, IP address, browser, screen path, participants and applications handled, and the purpose chosen when downloading)",
           "Created automatically: cookies that keep you signed in, the notification address of a device that turned notifications on, and server error records (only which feature failed, never what was entered)",
         ],
       },
@@ -213,11 +219,11 @@ const POLICY: Record<Lang, Policy> = {
       {
         title: "5. Retention and deletion",
         items: [
-          "Registration data is deleted as soon as an organizer presses \"Delete personal information\" in the event settings. Only numbers such as headcounts and meal counts remain, with no way to tell who they were.",
+          'Registration data is deleted as soon as an organizer presses "Delete personal information" in the event settings. Only numbers such as headcounts and meal counts remain, with no way to tell who they were.',
           "If organizers do not delete it, it is deleted automatically one year after the last day of the event. The event owner can shorten this to 6, 3 or 1 month, and is notified 7 days before deletion.",
           "An event moved to the trash is deleted with all its data after 30 days.",
-          "When an operator leaves through \"Delete account\" in the account menu, their name, Google connection (email), sign-in sessions, notification settings and received invitations are deleted at once. An organization they were the only member of is deleted with its events and participant data. Remaining records show only \"deleted account\".",
-          "Operator sign-in records and records of viewing or downloading personal information are kept for 2 years for incident investigation, then deleted. They are not deleted within that period even if the account is deleted.",
+          'When an operator leaves through "Delete account" in the account menu, their name, Google connection (email), sign-in sessions, passkeys, notification settings and received invitations are deleted at once. An organization they were the only member of is deleted with its events and participant data. Remaining records show only "deleted account".',
+          "Operator sign-in records and records of viewing, changing or downloading personal information are kept for 2 years, and operator action records for 3 years, for incident investigation, then deleted. They are not deleted within that period even if the account is deleted.",
           "Church and organization details are kept while the organization uses SCENE. Its lead administrator can correct them or ask for deletion.",
           "Server error records are deleted after 90 days.",
           "Backups for recovering from failures are encrypted and deleted after 30 days, so deleted data can remain in encrypted backups for up to 30 days.",
@@ -259,15 +265,15 @@ const POLICY: Record<Lang, Policy> = {
         title: "9. What AI features send, and what they do not",
         items: [
           "AI features run only when an operator presses them. Participant screens have no AI features.",
-          "No feature sends a participant's phone number, email, date of birth or Kakao member number. Phone numbers and email addresses in text an operator wrote are replaced with placeholders such as \"[contact1]\".",
-          "Task and checklist suggestions: the event's name, kind, length, place, purpose, audience and budget, existing tasks, and the retrospective of the last event of the same kind. Dates become words such as \"2 days\", and names in the retrospective become \"[name]\". No participant data is sent.",
+          'No feature sends a participant\'s phone number, email, date of birth or Kakao member number. Phone numbers and email addresses in text an operator wrote are replaced with placeholders such as "[contact1]".',
+          'Task and checklist suggestions: the event\'s name, kind, length, place, purpose, audience and budget, existing tasks, and the retrospective of the last event of the same kind. Dates become words such as "2 days", and names in the retrospective become "[name]". No participant data is sent.',
           "Next steps: only fixed sentences and numbers made by the server. No event name, date or person's name.",
           "Timetable drafting and pasting: the event's name, its days, the event overview, existing schedule items, and the text and photos an operator pastes or uploads. Phone numbers and email addresses in photos are blacked out on the device before sending, and the operator can cover more. Names in the text and photos (such as a speaker) go as they are.",
           "Notice polishing: the event's name, who the notice is for, and the title and body the operator wrote. Names in the body go as written.",
           "Retrospective drafts: numbers such as headcounts and check-ins, the days and times of schedule changes, and notice titles with contacts masked. No names, registration answers, or schedule titles and places.",
           "Name tags: the event's name, the organization's name, the tag size, the theme and phrase the operator typed, and photos of a tag to copy. Name tag photos go as they are, unmasked. No participant list.",
           "Automatic group assignment: only a number used for this run (P1 and so on) instead of a name, gender, age group (a temporary code), newcomer status, attendance, and who must or must not share a group. No names, contacts or registration answers.",
-          "Roster sheet assistant: column names and types, a summary of choice-answer values (such as gender or age group), and a few sample rows with names replaced by \"participant1\" and so on. Columns such as names, contacts, addresses, dates of birth, health or religion, and free-text answers and memos, never send their values.",
+          'Roster sheet assistant: column names and types, a summary of choice-answer values (such as gender or age group), and a few sample rows with names replaced by "participant1" and so on. Columns such as names, contacts, addresses, dates of birth, health or religion, and free-text answers and memos, never send their values.',
           "When uploading photos, cover names, contact details and other personal information first.",
           "AI only makes suggestions. Organizers review and correct groups, notices and timetables before deciding.",
         ],
@@ -279,7 +285,9 @@ const POLICY: Record<Lang, Policy> = {
           "Operators can see only the organizations and events they were invited to, and what they can see is limited by their role.",
           "We do not take passwords; sign-in is through Google or Kakao only. Dates of birth are stored in a form that cannot be reversed.",
           "Only the privacy officer can access the production server and database.",
-          "We keep operator sign-in records, records of contact details being viewed or rosters downloaded, and operator action records for 2 years, and watch for server errors continuously.",
+          "Operators confirm with a passkey in addition to Google sign-in, and the screen locks after 30 minutes of inactivity.",
+          "Downloaded rosters are protected with a password.",
+          "We keep operator sign-in records and records of handling personal information for 2 years and operator action records for 3 years, and watch for server errors continuously.",
           "Backups are encrypted so that the key to open them is not kept on the server.",
           "We have a procedure in place for responding to personal data breaches.",
         ],
@@ -295,7 +303,7 @@ const POLICY: Record<Lang, Policy> = {
         title: "12. Your rights",
         items: [
           "You can ask to view, correct, or delete your information, ask us to stop processing it, and withdraw consent. The guardian of a child under 14 can make the same requests.",
-          "Operators can leave on their own through \"Delete account\" in the account menu.",
+          'Operators can leave on their own through "Delete account" in the account menu.',
           "For registration data, contact the organizers of the event you registered for. If you contact SCENE, we confirm it is you and handle it together with that church or organization.",
           "We reply without delay, and within 10 days at the latest.",
           "For help with a privacy violation, you can contact the Personal Information Infringement Report Center (118 in Korea) or the Personal Information Dispute Mediation Committee (1833-6972).",
@@ -337,7 +345,11 @@ export function PublicPrivacy() {
       <PublicHeader />
       <main className="public-privacy">
         <article className="public-privacy__card" lang={lang}>
-          <div className="public-privacy__langs" role="group" aria-label="Language">
+          <div
+            className="public-privacy__langs"
+            role="group"
+            aria-label="Language"
+          >
             {LANGS.map((option) => (
               <button
                 key={option.lang}
