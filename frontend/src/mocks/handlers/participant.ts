@@ -12,6 +12,7 @@ import {
   submitPublicApplication,
 } from "../participantStore";
 import { problem } from "../problem";
+import { retentionMonthsOf } from "./privacyCleanup";
 
 export const participantHandlers = [
   http.get("/api/v1/public/events/:eventId/forms/:formId", ({ params }) => {
@@ -21,7 +22,13 @@ export const participantHandlers = [
     const form = publicForm(eventId, String(params.formId));
     if (!("fields" in form)) return problem(form.status, form.code, { detail: "hidden", ...(form.opensAt ? { opensAt: form.opensAt } : {}) });
     const event = { name: found.name, startDate: found.startDate ?? null, endDate: found.endDate ?? null, place: found.place ?? null };
-    return HttpResponse.json({ formId: form.formId, event, startNotice: form.startNotice, fields: form.fields });
+    return HttpResponse.json({
+      formId: form.formId,
+      event,
+      startNotice: form.startNotice,
+      fields: form.fields,
+      retentionMonths: retentionMonthsOf(eventId),
+    });
   }),
   http.post("/api/v1/public/events/:eventId/forms/:formId/applications", async ({ request, params, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN", { detail: "hidden" });

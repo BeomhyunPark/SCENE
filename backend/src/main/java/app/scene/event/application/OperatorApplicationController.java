@@ -1,5 +1,6 @@
 package app.scene.event.application;
 
+import app.scene.common.sheet.ProtectedSheet;
 import app.scene.common.web.ItemPage;
 import app.scene.identity.OperatorPrincipal;
 import java.nio.charset.StandardCharsets;
@@ -28,8 +29,6 @@ import tools.jackson.databind.JsonNode;
  */
 @RestController
 public class OperatorApplicationController {
-
-  private static final MediaType CSV = new MediaType("text", "csv", StandardCharsets.UTF_8);
 
   private final OperatorApplicationService applications;
   private final ApplicationExportService exports;
@@ -84,15 +83,35 @@ public class OperatorApplicationController {
     return operations.write(actor(), eventId, applicationId, body);
   }
 
+  /** Password and purpose of a download (#1406). Neither is stored as typed except the purpose. */
+  record DownloadBody(String purpose, String password) {}
+
   /**
-   * Applicant CSV (#233). POST with CSRF because each download writes an audit row. The body is the
-   * file; errors stay problem JSON.
+   * Applicant list (#233) as a password-protected .xlsx (#1406). POST with CSRF because each
+   * download writes an audit row and a 개인정보 처리 기록. The body is the file; errors stay problem JSON.
    */
   @PostMapping("/api/v1/operator/events/{eventId}/applications/export")
-  ResponseEntity<byte[]> export(@PathVariable UUID eventId) {
-    ApplicationExportService.ExportFile file = exports.export(actor(), eventId);
+  ResponseEntity<byte[]> export(
+      @PathVariable UUID eventId, @RequestBody(required = false) DownloadBody body) {
+    ApplicationExportService.ExportFile file =
+        exports.export(
+            actor(),
+            eventId,
+            body == null ? null : body.purpose(),
+            body == null ? null : body.password());
+    return file(file);
+  }
+
+  /** The 참가 현황 table as on screen (#846), password-protected (#1406). */
+  @PostMapping("/api/v1/operator/events/{eventId}/applications/sheet")
+  ResponseEntity<byte[]> sheet(
+      @PathVariable UUID eventId, @RequestBody ApplicationExportService.SheetRequest body) {
+    return file(exports.sheet(actor(), eventId, body));
+  }
+
+  private static ResponseEntity<byte[]> file(ApplicationExportService.ExportFile file) {
     return ResponseEntity.ok()
-        .contentType(CSV)
+        .contentType(MediaType.parseMediaType(ProtectedSheet.CONTENT_TYPE))
         .header(
             HttpHeaders.CONTENT_DISPOSITION,
             ContentDisposition.attachment()

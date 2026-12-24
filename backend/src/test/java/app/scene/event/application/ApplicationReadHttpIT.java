@@ -197,6 +197,7 @@ class ApplicationReadHttpIT {
             "GET /api/v1/operator/events/{eventId}/applications",
             "GET /api/v1/operator/events/{eventId}/applications/{applicationId}",
             "POST /api/v1/operator/events/{eventId}/applications/export",
+            "POST /api/v1/operator/events/{eventId}/applications/sheet",
             "GET /api/v1/operator/events/{eventId}/applications/summary",
             "GET /api/v1/operator/events/{eventId}/applications/table",
             "PUT /api/v1/operator/events/{eventId}/applications/{applicationId}/operation",

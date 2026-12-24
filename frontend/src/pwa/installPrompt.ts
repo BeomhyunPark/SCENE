@@ -33,7 +33,7 @@ function media(win: Window, query: string): boolean {
   return typeof win.matchMedia === "function" && win.matchMedia(query).matches;
 }
 
-function isStandalone(win: Window): boolean {
+export function isStandalone(win: Window): boolean {
   return media(win, "(display-mode: standalone)") || (win.navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
 

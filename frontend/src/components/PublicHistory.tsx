@@ -446,7 +446,15 @@ export function PublicHistory() {
           <Link className="public-home__footer-brand public-home__footer-link" to="/">
             <span className="scene-wordmark">SCENE</span>
           </Link>
-          <span className="public-home__footer-copy">© SCENE</span>
+          <span className="public-home__footer-copy">
+            <Link className="public-home__footer-link" to="/terms">
+              이용약관
+            </Link>
+            <Link className="public-home__footer-link public-home__footer-link--strong" to="/privacy">
+              개인정보처리방침
+            </Link>
+            © SCENE
+          </span>
         </footer>
         <ScrollTopButton />
       </main>

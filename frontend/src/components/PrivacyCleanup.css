@@ -30,3 +30,15 @@
 .privacy-cleanup__name {
   width: min(640px, 100%);
 }
+
+/* 보관 기간 (#1395): an ordinary setting, not the destructive zone. */
+.privacy-retention {
+  width: min(640px, 100%);
+}
+
+.privacy-retention__day {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+  letter-spacing: 0;
+}

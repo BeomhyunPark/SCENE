@@ -14,7 +14,8 @@ import java.util.UUID;
  * body; {@code myUnassigned} is true there for a STAFF the OWNER has not placed yet (미배정). {@code
  * checkInDaily} is 날마다 도착·귀가 (#1305). {@code dates} lists every event date of an event on days
  * apart (1월 9·10일과 17일, #1324), and is null for one on every day from start to end. {@code words}
- * are the event's 또래·집회·조 words (#1302, DEC-142).
+ * are the event's 또래·집회·조 words (#1302, DEC-142). {@code privacyRetentionMonths} is how long after
+ * the last day participants are kept (#1395, DEC-153), shown on the form's consent.
  */
 public record EventDetail(
     UUID eventId,
@@ -33,7 +34,8 @@ public record EventDetail(
     UUID myTeamId,
     boolean myUnassigned,
     boolean checkInDaily,
-    List<LocalDate> dates) {
+    List<LocalDate> dates,
+    int privacyRetentionMonths) {
 
   public EventDetail(
       UUID eventId,
@@ -50,7 +52,8 @@ public record EventDetail(
       String timeZone,
       boolean checkInDaily,
       EventWords words,
-      List<LocalDate> dates) {
+      List<LocalDate> dates,
+      int privacyRetentionMonths) {
     this(
         eventId,
         name,
@@ -68,7 +71,8 @@ public record EventDetail(
         null,
         false,
         checkInDaily,
-        dates);
+        dates,
+        privacyRetentionMonths);
   }
 
   /** The same body as read by someone in {@code teamId}, or in 미배정. */
@@ -90,6 +94,7 @@ public record EventDetail(
         teamId,
         unassigned,
         checkInDaily,
-        dates);
+        dates,
+        privacyRetentionMonths);
   }
 }

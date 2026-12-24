@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { FormField } from "../../api/forms";
 import { findingsFor } from "../../ai/fieldPrivacy/localRules";
-import { baseRewording, bundleDone, bundlesFor, childQuestionsToNarrow, missingQuestions, questionInput, QUESTION_BUNDLES, type QuestionBundle } from "./questionBundles";
+import {
+  baseRewording,
+  bundleDone,
+  bundlesFor,
+  childQuestionsToNarrow,
+  guardianConsentMissing,
+  guardianFix,
+  missingQuestions,
+  questionInput,
+  QUESTION_BUNDLES,
+  type QuestionBundle,
+} from "./questionBundles";
 
 const byKey = (key: string) => QUESTION_BUNDLES.find((bundle) => bundle.key === key)!;
 
@@ -120,5 +131,46 @@ describe("question bundles with 구분 (#1303)", () => {
     const fields = [role(), field("보호자 이름"), field("비상 연락처"), field("사진 촬영·게시 동의"), field("간식")];
     expect(childQuestionsToNarrow(fields).map((item) => item.label)).toEqual(["보호자 이름", "사진 촬영·게시 동의"]);
     expect(childQuestionsToNarrow(fields.slice(1))).toEqual([]);
+  });
+});
+
+describe("보호자 동의 for children (#1397)", () => {
+  const consent = (label: string, hidden = false): FormField => ({
+    ...field(label, hidden),
+    answerType: "YES_NO",
+    config: { style: "CONSENT", yesLabel: null, noLabel: null },
+  });
+  const grades = (labels: string[]): FormField => ({
+    ...field("학년"),
+    answerType: "DROPDOWN",
+    config: { options: labels.map((label) => ({ optionId: label, label, group: null, hidden: false, showWhen: null })) },
+  });
+  const guardianPhone: FormField = { ...field("보호자 연락처"), config: { format: "PHONE" } };
+
+  it("asks for it at 캠프·성경학교 and wherever an answer is for someone under 만 14세", () => {
+    expect(guardianConsentMissing("BIBLE_SCHOOL", [], false)).toBe(true);
+    expect(guardianConsentMissing("CAMP", [], false)).toBe(true);
+    expect(guardianConsentMissing("RETREAT", [], false)).toBe(false);
+    expect(guardianConsentMissing("RETREAT", [grades(["중3", "고1", "고2"])], false)).toBe(false);
+    expect(guardianConsentMissing("RETREAT", [grades(["14세", "청년"])], false)).toBe(false);
+    for (const young of ["7세", "초6", "중2", "유치부"]) expect(guardianConsentMissing("OUTREACH", [grades([young])], false)).toBe(true);
+  });
+
+  it("is satisfied by a 보호자 동의 that is asked, not one hidden or the general 개인정보 동의", () => {
+    expect(guardianConsentMissing("CAMP", [consent("보호자로서 아이의 개인정보 수집·이용에 동의해요")], false)).toBe(false);
+    expect(guardianConsentMissing("CAMP", [consent("법정대리인 동의")], false)).toBe(false);
+    expect(guardianConsentMissing("CAMP", [consent("보호자 동의", true)], false)).toBe(true);
+    expect(guardianConsentMissing("CAMP", [consent("개인정보 수집·이용 동의")], false)).toBe(true);
+    // A form with applications cannot take the question any more.
+    expect(guardianConsentMissing("CAMP", [], true)).toBe(false);
+  });
+
+  it("keeps the applicant's own 전화 when the form already asks the 보호자's number", () => {
+    expect(guardianFix([]).base).toEqual(byKey("GUARDIAN").base);
+    expect(guardianFix([guardianPhone]).base).toBeUndefined();
+    expect(missingQuestions(guardianFix([guardianPhone]), [field("보호자 이름"), guardianPhone]).map((input) => input.label)).toEqual([
+      "보호자 관계",
+      "보호자로서 아이의 개인정보 수집·이용에 동의해요",
+    ]);
   });
 });

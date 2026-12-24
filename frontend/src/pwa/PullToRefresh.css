@@ -1,0 +1,37 @@
+/* 당겨서 새로고침 (#1407): only in the app added to the home screen. The page itself does not bounce,
+   so only the circle moves and the screen under it stays put. */
+html.scene-pull-refresh,
+html.scene-pull-refresh body {
+  overscroll-behavior-y: none;
+}
+
+.scene-pull-refresh__circle {
+  position: fixed;
+  z-index: 1000;
+  top: calc(env(safe-area-inset-top, 0px) - 40px);
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  box-shadow: 0 2px 8px var(--color-shadow-popover);
+  color: var(--color-text-secondary, var(--color-text-primary));
+  pointer-events: none;
+}
+
+.scene-pull-refresh__circle--ready {
+  color: var(--color-text-brand);
+}
+
+.scene-pull-refresh__circle--spinning svg {
+  animation: scene-pull-refresh-spin 0.8s linear infinite;
+}
+
+@keyframes scene-pull-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

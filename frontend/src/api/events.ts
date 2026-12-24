@@ -46,6 +46,8 @@ export type EventDetail = EventListItem & {
   myUnassigned?: boolean;
   /** 날마다 도착·귀가 (#1305): one arrival and one 귀가 per person on each event day; absent is false. */
   checkInDaily?: boolean;
+  /** 보관 기간 (#1395): participants are deleted this many months after the last day; absent is 12. */
+  privacyRetentionMonths?: number;
 };
 
 export type OperatorEventRole = "OWNER" | "MANAGER" | "STAFF";

@@ -13,6 +13,7 @@ public final class AuditLog {
   private final String action;
   private final String detail;
   private final Instant occurredAt;
+  private final String ip;
 
   private AuditLog(
       UUID id,
@@ -21,7 +22,8 @@ public final class AuditLog {
       UUID actorUserId,
       String action,
       String detail,
-      Instant occurredAt) {
+      Instant occurredAt,
+      String ip) {
     this.id = id;
     this.spaceId = spaceId;
     this.eventId = eventId;
@@ -29,6 +31,7 @@ public final class AuditLog {
     this.action = action;
     this.detail = detail;
     this.occurredAt = occurredAt;
+    this.ip = ip;
   }
 
   public static AuditLog of(
@@ -38,8 +41,9 @@ public final class AuditLog {
       UUID actorUserId,
       String action,
       String detail,
-      Instant occurredAt) {
-    return new AuditLog(id, spaceId, eventId, actorUserId, action, detail, occurredAt);
+      Instant occurredAt,
+      String ip) {
+    return new AuditLog(id, spaceId, eventId, actorUserId, action, detail, occurredAt, ip);
   }
 
   public UUID getId() {
@@ -68,5 +72,10 @@ public final class AuditLog {
 
   public Instant getOccurredAt() {
     return occurredAt;
+  }
+
+  /** The address the command came from (#1396), or null outside a request. */
+  public String getIp() {
+    return ip;
   }
 }

@@ -60,6 +60,8 @@ final class PrivacyCleanupTables {
   static final Set<String> KEPT =
       Set.of(
           "audit_logs",
+          // 개인정보 처리 기록 (제8조): ids only, kept two years past the people it names.
+          "personal_data_logs",
           "ai_usage",
           // Where the server failed (#1392): a route pattern and a place in the code.
           "app_errors",

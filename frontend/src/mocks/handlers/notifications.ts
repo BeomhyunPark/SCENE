@@ -27,7 +27,7 @@ function open(eventId: string): { userId: string } | Response {
 }
 
 export const notificationHandlers = [
-  // #1214: a public key (the one the server tests use) so the 이 기기에서 받기 row shows; nothing is sent.
+  // #1214: a public key (the one the server tests use) so the account menu's 이 기기에서 알림 받기 shows; nothing is sent.
   http.get("/api/v1/operator/push", () => {
     if (!currentOperator()) return problem(401, "AUTHENTICATION_REQUIRED");
     return HttpResponse.json(

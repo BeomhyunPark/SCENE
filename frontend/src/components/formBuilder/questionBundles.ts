@@ -196,3 +196,47 @@ export function childQuestionsToNarrow(fields: readonly FormField[]): FormField[
   if (!participantsOnly(fields)) return [];
   return fields.filter((field) => field.presetKey === null && field.showWhen === null && forParticipants(field.label) && !HEALTH.has(titleKey(field.label)));
 }
+
+/** An answer option for someone under 만 14세: a 유치부 age below 14, 초등, or 중1·중2. */
+function underFourteen(label: string): boolean {
+  const text = label.normalize("NFC").replace(/\s+/g, "");
+  const age = /^(\d{1,2})세/.exec(text);
+  if (age) return Number(age[1]) < 14;
+  return /^(유치|영아|유아|초등?\d|중[12](?!\d))/.test(text);
+}
+
+const asked = (field: FormField) => !field.hidden && field.presetActive !== false;
+
+/**
+ * Children may apply (#1397): the kind starts with the 보호자 bundle (캠프·성경학교), or a question offers
+ * an answer for someone under 만 14세.
+ */
+export function mayHaveChildren(eventType: EventType | null, fields: readonly FormField[]): boolean {
+  if (eventKind(eventType).startBundles.includes("GUARDIAN")) return true;
+  return fields.some((field) => asked(field) && (field.config.options ?? []).some((option) => !option.hidden && underFourteen(option.label)));
+}
+
+/** A 동의 체크 question the 보호자 agrees to (개인정보 보호법 제22조의2). */
+export function asksGuardianConsent(fields: readonly FormField[]): boolean {
+  return fields.some(
+    (field) => asked(field) && field.answerType === "YES_NO" && field.config.style === "CONSENT" && /보호자|법정대리인/.test(field.label),
+  );
+}
+
+/**
+ * The form would take children's applications without their 보호자's consent (#1397). A form with
+ * applications cannot take new questions, so it is not asked about.
+ */
+export function guardianConsentMissing(eventType: EventType | null, fields: readonly FormField[], locked: boolean): boolean {
+  return !locked && mayHaveChildren(eventType, fields) && !asksGuardianConsent(fields);
+}
+
+/**
+ * The 보호자 bundle as added to fill that gap. A form that already asks a 보호자's number keeps its 전화
+ * as the applicant's own, so it is not reworded.
+ */
+export function guardianFix(fields: readonly FormField[]): QuestionBundle {
+  const bundle = QUESTION_BUNDLES.find((item) => item.key === "GUARDIAN")!;
+  const hasGuardianPhone = fields.some((field) => asked(field) && field.kind === "CUSTOM" && field.config.format === "PHONE" && field.label.includes("보호자"));
+  return hasGuardianPhone ? { ...bundle, base: undefined } : bundle;
+}
