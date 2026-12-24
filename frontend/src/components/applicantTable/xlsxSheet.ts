@@ -8,7 +8,13 @@ import { isOperatorColumn, participantKey, type SheetRowRef, type Workbook } fro
  * with no change here, and a column the reader cannot see (연락처 without contactVisible) is not
  * in `columns` to begin with.
  */
-export type SheetGridData = { header: string[]; rows: string[][]; widths: number[] };
+export type SheetGridData = {
+  header: string[];
+  rows: string[][];
+  widths: number[];
+  /** The applications in the file, for the server's 처리 기록 (#1406). */
+  applicationIds: string[];
+};
 
 /**
  * `columns` are the shown columns in screen order; `sorted` the rows after search, filters and
@@ -32,7 +38,12 @@ export function buildSheetData(input: {
   ];
   const header = columns.map((column) => column.label);
   const rows = refs.map((ref) => columns.map((column) => cell(ref, column)));
-  return { header, rows, widths: columns.map((_, index) => widthOf(header[index], rows.map((row) => row[index]))) };
+  return {
+    header,
+    rows,
+    widths: columns.map((_, index) => widthOf(header[index], rows.map((row) => row[index]))),
+    applicationIds: ordered.map((row) => row.applicationId),
+  };
 }
 
 const MIN_WIDTH = 8;
@@ -48,35 +59,4 @@ function textWidth(text: string): number {
   let width = 0;
   for (const char of text) width += /[\u3131-\u318e\uac00-\ud7a3\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(char) ? 2 : 1;
   return width;
-}
-
-const FILE_NAME_MAX = 60;
-
-/** `행사이름_신청자_20261117-1430.xlsx`: the CSV's rule (ApplicationExportService.fileName), Asia/Seoul clock. */
-export function exportFileName(eventName: string | null | undefined, now: Date): string {
-  const cleaned = (eventName ?? "")
-    .replace(/[\\/:*?"<>|\p{Cc}]/gu, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, FILE_NAME_MAX)
-    .trim();
-  const stamp = seoulStamp(now);
-  return cleaned ? `${cleaned}_신청자_${stamp}.xlsx` : `신청자_${stamp}.xlsx`;
-}
-
-function seoulStamp(now: Date): string {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Seoul",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    })
-      .formatToParts(now)
-      .map((part) => [part.type, part.value]),
-  );
-  return `${parts.year}${parts.month}${parts.day}-${parts.hour}${parts.minute}`;
 }

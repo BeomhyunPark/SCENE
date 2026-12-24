@@ -208,15 +208,30 @@ export function getApplication(
   }).then(parseDetail);
 }
 
+/** What every list download asks for (#1406): what it is for, and the password the file opens with. */
+export type DownloadLock = { purpose: string; password: string };
+
 /**
- * Applicant CSV (#233). Needs effective `DATA_EXPORT`; `EVENT_READ` alone is `403 FORBIDDEN`. The
- * server writes one audit row per download.
+ * The applicant list as a password-protected .xlsx (#233, #1406). Needs effective `DATA_EXPORT`;
+ * `EVENT_READ` alone is `403 FORBIDDEN`. The server keeps who downloaded whom and why.
  */
-export function downloadApplicationsCsv(eventId: string): Promise<{ blob: Blob; fileName: string }> {
-  return apiDownload(`/api/v1/operator/events/${eventId}/applications/export`, { method: "POST" }).then((file) => ({
+export function downloadApplications(eventId: string, lock: DownloadLock): Promise<{ blob: Blob; fileName: string }> {
+  return apiDownload(`/api/v1/operator/events/${eventId}/applications/export`, { method: "POST", body: lock }).then((file) => ({
     blob: file.blob,
-    fileName: file.fileName ?? "신청자.csv",
+    fileName: file.fileName ?? "신청자.xlsx",
   }));
+}
+
+/** The 참가 현황 table as the screen shows it, encrypted and recorded by the server (#846, #1406). */
+export function downloadApplicationSheet(
+  eventId: string,
+  lock: DownloadLock,
+  sheet: { header: string[]; rows: string[][]; widths: number[]; applicationIds: string[] },
+): Promise<{ blob: Blob; fileName: string }> {
+  return apiDownload(`/api/v1/operator/events/${eventId}/applications/sheet`, {
+    method: "POST",
+    body: { ...lock, ...sheet },
+  }).then((file) => ({ blob: file.blob, fileName: file.fileName ?? "참가현황.xlsx" }));
 }
 
 /** One question of the 참가 현황 table (#308): the detail's answer fields without `value`. */
