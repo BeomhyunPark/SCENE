@@ -1411,7 +1411,7 @@ describe("신청 기간 (DEC-095, #574)", () => {
     // The list and its switches come next, beside the participant's view.
     expect(screen.getByRole("region", { name: "참가자 화면 미리보기" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "신청서 예시" }));
+    fireEvent.click(screen.getByRole("button", { name: "신청서 예시 보기" }));
     fireEvent.click(await screen.findByRole("button", { name: /^각자 모이는 수련회/ }));
     fireEvent.click(screen.getByRole("button", { name: "이 신청서 쓰기" }));
     // The operator's questions go, so it asks once.
@@ -1426,7 +1426,7 @@ describe("신청 기간 (DEC-095, #574)", () => {
     markSubmitted(retreat.eventId, formId);
     renderSetup(retreat.eventId);
     expect(await screen.findByRole("button", { name: "신청서 설정" }, { timeout: 4000 })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "신청서 예시" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "신청서 예시 보기" })).not.toBeInTheDocument();
   });
 
   it("asks to make the questions before opening a form that has none (DEC-146)", async () => {

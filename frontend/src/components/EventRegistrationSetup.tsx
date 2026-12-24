@@ -516,6 +516,30 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const status = statusCopy(form.data ?? null, ended, pastEnd, timeZone);
   const bundles = bundlesFor(event.eventType);
 
+  /** Another example may replace the questions until someone applies. */
+  const offersExamples = canEdit && !locked && !needsDates && eventDays(event).length > 0;
+  const applyButton =
+    !form.data || !canWrite || closedByEvent ? null : form.data.registration !== "CLOSED" ? (
+      <Button type="button" variant="secondary" size={40} loading={pending} onClick={() => void closeApplications()}>
+        {form.data.registration === "SCHEDULED" ? "예약 취소" : "신청 닫기"}
+      </Button>
+    ) : (
+      <Button
+        type="button"
+        variant="primary"
+        size={40}
+        loading={pending}
+        disabled={needsDates}
+        onClick={() => {
+          if (questionsFirst()) return;
+          if (event.lifecycleStatus === "DRAFT") setDialog("open");
+          else void openApplications();
+        }}
+      >
+        신청 열기
+      </Button>
+    );
+
   return (
     <OperatorShell
       title="신청서 설정"
@@ -552,28 +576,17 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 신청서 만들기
               </Button>
             ) : null}
-            {form.data && canWrite && !closedByEvent ? (
-              form.data.registration !== "CLOSED" ? (
-                <Button type="button" variant="secondary" size={40} loading={pending} onClick={() => void closeApplications()}>
-                  {form.data.registration === "SCHEDULED" ? "예약 취소" : "신청 닫기"}
+            {applyButton && offersExamples ? (
+              <div className="event-home__welcome-actions">
+                {applyButton}
+                {/* Beside 신청 열기, where someone who has not opened applications yet looks first. */}
+                <Button type="button" variant="secondary" size={40} disabled={pending} onClick={() => setExamples("pick")}>
+                  신청서 예시 보기
                 </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size={40}
-                  loading={pending}
-                  disabled={needsDates}
-                  onClick={() => {
-                    if (questionsFirst()) return;
-                    if (event.lifecycleStatus === "DRAFT") setDialog("open");
-                    else void openApplications();
-                  }}
-                >
-                  신청 열기
-                </Button>
-              )
-            ) : null}
+              </div>
+            ) : (
+              applyButton
+            )}
           </section>
           {needsDates && canWrite ? (
             <div className="registration-setup__dates">
@@ -615,27 +628,14 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                   <span id="registration-fields-title">질문</span> <span className="registration-setup__group-count">{fields.length}</span>
                 </h3>
                 {canEdit ? (
-                  <span className="registration-setup__group-tools">
-                    {!locked && eventDays(event).length > 0 ? (
-                      <button
-                        type="button"
-                        className="registration-setup__group-setup scene-press scene-press--text"
-                        aria-label="신청서 예시"
-                        disabled={pending}
-                        onClick={() => setExamples("pick")}
-                      >
-                        예시
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="registration-setup__group-setup scene-press scene-press--text"
-                      aria-label="신청서 설정"
-                      onClick={() => openPanel("setup")}
-                    >
-                      설정
-                    </button>
-                  </span>
+                  <button
+                    type="button"
+                    className="registration-setup__group-setup scene-press scene-press--text"
+                    aria-label="신청서 설정"
+                    onClick={() => openPanel("setup")}
+                  >
+                    설정
+                  </button>
                 ) : null}
               </div>
               <ul className="registration-setup__fields">
