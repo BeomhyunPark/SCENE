@@ -22,14 +22,17 @@ import { PASTE_PHOTOS_MAX, preparePhoto, repaint, warmTextReader, type MaskBox, 
 import "./EventGroups.css";
 import "./EventSchedule.css";
 import "./SchedulePaste.css";
+import { eventPeriod } from "./apply/eventPeriod";
+import { ScheduleDraftQuestions } from "./ScheduleDraftQuestions";
+import { answersOf, NO_ANSWERS, type AnswerForm } from "./scheduleDraftAnswers";
 import { sentenceLines } from "./sentenceLines";
 import { useSay } from "./eventWordsContext";
 
 export const PASTE_TEXT_MAX = 6000;
 
 /**
- * AI로 일정표 만들기. "새로 짜기" (DEC-149) drafts the timetable from the event, with an earlier timetable,
- * photos or notes as a reference when there are any; its rows appear one by one. "그대로 옮기기" (DEC-104)
+ * AI로 일정표 만들기. "새로 짜기" (DEC-149) drafts the timetable from the event and a few tapped answers,
+ * with an earlier timetable, photos or notes as a reference when there are any; its rows appear one by one. "그대로 옮기기" (DEC-104)
  * turns a timetable from 한글·엑셀·카톡 into rows and adds nothing of its own. The server checks each
  * row's day and times. Rows the code marked, and rows that repeat
  * an item already on the board (식사·집회 above all, DEC-090), start unchecked. Only "작업본에 추가"
@@ -69,7 +72,7 @@ function PasteLoader({ event }: { event: EventDetail }) {
       </div>
     );
   }
-  return <PasteForm eventId={event.eventId} board={board.data} />;
+  return <PasteForm event={event} board={board.data} />;
 }
 
 type Failure = "failed" | "limit" | "credits" | "empty";
@@ -88,11 +91,22 @@ const MODES: { value: Mode; label: string }[] = [
   { value: "paste", label: "그대로 옮기기" },
 ];
 
-function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }) {
+/** The memo and the earlier timetable as one reference; the headings tell the model which is which. */
+function referenceOf(memo: string, earlier: string): string {
+  if (!earlier.trim()) return memo.trim();
+  return [memo.trim() ? `이번 행사 메모\n${memo.trim()}` : "", `예전 일정표\n${earlier.trim()}`].filter(Boolean).join("\n\n");
+}
+
+function PasteForm({ event, board }: { event: EventDetail; board: ScheduleBoard }) {
+  const eventId = event.eventId;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<Mode>("draft");
+  const [answers, setAnswers] = useState<AnswerForm>(NO_ANSWERS);
+  const [memo, setMemo] = useState("");
+  /** The pasted timetable: what "그대로 옮기기" copies, and the earlier one "새로 짜기" follows. */
   const [text, setText] = useState("");
+  const [earlierOpen, setEarlierOpen] = useState(false);
   const [photos, setPhotos] = useState<PastePhoto[]>([]);
   const [photoNote, setPhotoNote] = useState<string | null>(null);
   const [shrinking, setShrinking] = useState(false);
@@ -161,7 +175,7 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
     try {
       if (mode === "draft") {
         let count = 0;
-        await draftSchedule(eventId, text.trim(), images, (draft) => {
+        await draftSchedule(eventId, { text: referenceOf(memo, text), images, answers: answersOf(answers) }, (draft) => {
           const row = newRow(draft, count);
           count += 1;
           setRows((current) => [...(current ?? []), row]);
@@ -215,8 +229,11 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
     }
   }
 
-  const tooLong = text.length > PASTE_TEXT_MAX;
-  const hasInput = text.trim().length > 0 || photos.length > 0;
+  const input = mode === "draft" ? referenceOf(memo, text) : text;
+  const tooLong = input.length > PASTE_TEXT_MAX;
+  const hasInput = input.trim().length > 0 || photos.length > 0;
+  const showEarlier = mode === "paste" || earlierOpen || text !== "";
+  const period = eventPeriod(event.startDate, event.endDate, event.dates);
   return (
     <div className="schedule-paste">
       <h2 className="event-groups__title">AI로 일정표 만들기</h2>
@@ -233,17 +250,38 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
               setFailure(null);
             }}
           />
-          <label className="event-schedule__field">
-            <span className="event-schedule__label">{mode === "draft" ? "참고할 예전 일정표나 메모 (선택)" : "복사한 일정표나 사진"}</span>
-            <textarea
-              className="event-schedule__input event-schedule__textarea schedule-paste__text"
-              rows={12}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              disabled={reading}
-            />
-            {tooLong ? <span className="event-schedule__field-error">{PASTE_TEXT_MAX.toLocaleString()}자까지 붙여 넣을 수 있어요.</span> : null}
-          </label>
+          {mode === "draft" ? (
+            <>
+              <p className="schedule-paste__event">
+                <span>{event.name}</span>
+                {period ? <span>{period}</span> : null}
+              </p>
+              <ScheduleDraftQuestions event={event} days={board.days} value={answers} onChange={setAnswers} disabled={reading} />
+              <label className="event-schedule__field">
+                <span className="event-schedule__label">더 알려 줄 것 (선택)</span>
+                <textarea
+                  className="event-schedule__input event-schedule__textarea schedule-paste__memo"
+                  rows={3}
+                  value={memo}
+                  onChange={(change) => setMemo(change.target.value)}
+                  disabled={reading}
+                />
+              </label>
+            </>
+          ) : null}
+          {showEarlier ? (
+            <label className="event-schedule__field">
+              <span className="event-schedule__label">{mode === "draft" ? "예전 일정표" : "복사한 일정표나 사진"}</span>
+              <textarea
+                className={`event-schedule__input event-schedule__textarea ${mode === "draft" ? "schedule-paste__earlier" : "schedule-paste__text"}`}
+                rows={mode === "draft" ? 6 : 12}
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                disabled={reading}
+              />
+            </label>
+          ) : null}
+          {tooLong ? <span className="event-schedule__field-error">{PASTE_TEXT_MAX.toLocaleString()}자까지 넣을 수 있어요.</span> : null}
           <div className="schedule-paste__photos">
             {photos.length > 0 ? (
               <ul className="schedule-paste__thumbs" aria-label="고른 사진">
@@ -285,6 +323,11 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
                 if (files.length > 0) void choosePhotos(files);
               }}
             />
+            {showEarlier ? null : (
+              <Button type="button" variant="secondary" size={40} disabled={reading} onClick={() => setEarlierOpen(true)}>
+                예전 일정표 붙여넣기
+              </Button>
+            )}
             <Button
               type="button"
               variant="secondary"
@@ -313,7 +356,7 @@ function PasteForm({ eventId, board }: { eventId: string; board: ScheduleBoard }
               {sentenceLines(
                 [
                   mode === "draft" && failure === "failed" ? "일정표를 짜지 못했어요." : FAILURE_TEXT[failure],
-                  photos.length > 0 ? "글과 사진은 그대로예요." : hasInput ? "붙여 넣은 글은 그대로예요." : "",
+                  photos.length > 0 ? "글과 사진은 그대로예요." : hasInput ? (mode === "draft" ? "적은 글은 그대로예요." : "붙여 넣은 글은 그대로예요.") : "",
                 ].join(" ").trim(),
               )}
             </p>

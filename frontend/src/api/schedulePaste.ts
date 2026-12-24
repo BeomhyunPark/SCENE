@@ -57,12 +57,22 @@ export function readSchedulePaste(eventId: string, text: string, images: PasteIm
   });
 }
 
+export type DraftPace = "RELAXED" | "NORMAL" | "FULL";
+
+/** What the operator tapped (DEC-149 Follow-up). Abroad the times are flights: out of Korea in Korean time, back in local time. */
+export type DraftAnswers = { startTime?: string; endTime?: string; include?: string[]; pace?: DraftPace };
+
 /**
  * "새로 짜기" (DEC-149): the AI drafts the whole timetable, from the event alone or with an earlier
  * timetable or notes, and hands each checked row to `onRow` as soon as it is written. Rejects when
  * the answer did not come whole, also after some rows; those stay usable.
  */
-export async function draftSchedule(eventId: string, text: string, images: PasteImage[], onRow: (row: PasteDraftRow) => void): Promise<void> {
+export async function draftSchedule(
+  eventId: string,
+  input: { text: string; images: PasteImage[]; answers?: DraftAnswers },
+  onRow: (row: PasteDraftRow) => void,
+): Promise<void> {
+  const { text, images, answers } = input;
   let whole = false;
   await apiEvents(
     `/api/v1/operator/events/${eventId}/schedule-draft/stream`,
@@ -70,7 +80,7 @@ export async function draftSchedule(eventId: string, text: string, images: Paste
       if (event === "item") onRow(parseRow(data));
       if (event === "done") whole = true;
     },
-    { method: "POST", body: images.length > 0 ? { text, images } : { text } },
+    { method: "POST", body: { text, ...(images.length > 0 ? { images } : {}), ...(answers ? { answers } : {}) } },
   );
   if (!whole) throw new ApiError({ status: 200, code: "AI_FAILED" });
 }
