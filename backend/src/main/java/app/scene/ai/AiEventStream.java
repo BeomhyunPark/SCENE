@@ -1,4 +1,4 @@
-package app.scene.event.task.suggest;
+package app.scene.ai;
 
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -9,36 +9,37 @@ import org.springframework.http.MediaType;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Writes suggestions to the screen as server-sent events while the model works (#1363): {@code
- * task} for each, then {@code done} or {@code failed}. The response starts with the first event, so
- * a refusal before it is still an ordinary problem response. A screen that has gone away is not an
- * error: the rest is dropped and the model's answer is still counted.
+ * Writes what the model proposes to the screen as server-sent events while it works (#1363): one
+ * event for each item, then {@code done} or {@code failed}. The response starts with the first
+ * event, so a refusal before it is still an ordinary problem response. A screen that has gone away
+ * is not an error: the rest is dropped and the model's answer is still counted.
  */
-final class SuggestionStream {
+public final class AiEventStream {
 
   private final HttpServletResponse response;
   private final JsonMapper json;
   private boolean started;
   private boolean gone;
 
-  SuggestionStream(HttpServletResponse response, JsonMapper json) {
+  public AiEventStream(HttpServletResponse response, JsonMapper json) {
     this.response = response;
     this.json = json;
   }
 
-  boolean started() {
+  public boolean started() {
     return started;
   }
 
-  void task(TaskSuggest.Suggestion suggestion) {
-    send("task", suggestion);
+  /** One item, under the event name the screen listens for. */
+  public void item(String event, Object item) {
+    send(event, item);
   }
 
-  void done() {
+  public void done() {
     send("done", Map.of());
   }
 
-  void failed(String code) {
+  public void failed(String code) {
     send("failed", Map.of("code", code));
   }
 
