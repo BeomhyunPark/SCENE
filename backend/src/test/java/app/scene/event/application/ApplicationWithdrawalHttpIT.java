@@ -518,8 +518,12 @@ class ApplicationWithdrawalHttpIT {
     jdbc.update(
         "DELETE FROM checkin_logs WHERE participant_id = ? AND action = 'CANCELLED'",
         garam.participantId);
-    jdbc.update(
-        "DELETE FROM audit_logs WHERE event_id = ? AND action = 'CHECKIN_CANCELLED'", form.eventId);
+    // audit_logs refuses deletes (V86); only a superuser skipping triggers can stage the old state.
+    jdbc.execute(
+        "BEGIN; SET LOCAL session_replication_role = replica;"
+            + " DELETE FROM audit_logs WHERE event_id = '"
+            + form.eventId
+            + "' AND action = 'CHECKIN_CANCELLED'; COMMIT;");
     jdbc.update(
         "UPDATE checkins SET status = 'CHECKED_IN', cancelled_at = NULL, cancelled_by = NULL,"
             + " cancel_reason = NULL WHERE participant_id = ?",

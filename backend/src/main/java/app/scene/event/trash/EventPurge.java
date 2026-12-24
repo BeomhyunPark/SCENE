@@ -91,9 +91,10 @@ final class EventPurge {
 
   /**
    * Kept after the purge, with no foreign key to the event: the audit trail (it never holds names
-   * or phone numbers) and AI credit usage, which is billed to the organization.
+   * or phone numbers), the 개인정보 처리 기록 kept two years, and AI credit usage, which is billed to the
+   * organization.
    */
-  static final Set<String> KEPT = Set.of("audit_logs", "ai_usage");
+  static final Set<String> KEPT = Set.of("audit_logs", "personal_data_logs", "ai_usage");
 
   private EventPurge() {}
 }
