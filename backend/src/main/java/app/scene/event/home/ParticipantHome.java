@@ -1,5 +1,6 @@
 package app.scene.event.home;
 
+import app.scene.event.emergency.EmergencyContact;
 import app.scene.event.lifecycle.EventWords;
 import app.scene.event.participant.kakao.ParticipantPeopleService;
 import java.time.LocalDate;
@@ -14,6 +15,9 @@ import java.util.UUID;
  * <p>{@code family} is everyone the session covers, oldest first (DEC-130 §5): the signed-in person
  * alone, or with Kakao every person of the account with a {@code SUBMITTED} application. {@code
  * applyFormId} is the event's form while it takes applications now ("한 명 더 신청하기"), else null.
+ *
+ * <p>{@code emergencyContacts} are the operator's 비상 연락 lines (DEC-160), in order; empty when none
+ * is saved and once the event has ended (ENDED, ARCHIVED or past its last day).
  */
 public record ParticipantHome(
     HomeEvent event,
@@ -22,7 +26,8 @@ public record ParticipantHome(
     ParticipantFeatures features,
     ParticipantUpdates updates,
     List<ParticipantPeopleService.Person> family,
-    UUID applyFormId) {
+    UUID applyFormId,
+    List<EmergencyContact> emergencyContacts) {
 
   public static final String SUBMITTED = "SUBMITTED";
   public static final String NONE = "NONE";

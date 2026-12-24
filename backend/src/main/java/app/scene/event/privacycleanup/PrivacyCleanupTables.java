@@ -15,8 +15,8 @@ final class PrivacyCleanupTables {
    * These hold a person: name, phone, PIN, answers, memos, check-ins and departures (with who
    * picked a child up, #1229), group, room and ride placement, fee payments, the pairs kept apart
    * in groups, and the published rosters that name them, survey responses, per-person logs and
-   * notifications, sessions and push subscriptions, and the roster sheet whose cells operators
-   * typed per person.
+   * notifications, sessions and push subscriptions, the roster sheet whose cells operators typed
+   * per person, and the 비상 연락 phone numbers.
    */
   static final List<String> CLEARED =
       List.of(
@@ -43,6 +43,8 @@ final class PrivacyCleanupTables {
           "ride_publications",
           // 회비 (DEC-132): who paid, their own amount and the operator memo.
           "event_fee_payments",
+          // 비상 연락 (DEC-160): operators' and hosts' phone numbers go with the participants'.
+          "event_emergency_contacts",
           "event_survey_responses",
           "participant_push_subscriptions",
           "participant_sessions",

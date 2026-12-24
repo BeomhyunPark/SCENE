@@ -2,6 +2,8 @@ package app.scene.event.home;
 
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
+import app.scene.event.emergency.EmergencyContact;
+import app.scene.event.emergency.mapper.EmergencyContactMapper;
 import app.scene.event.feed.FeedVersions;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.form.RegistrationWindow;
@@ -14,6 +16,7 @@ import app.scene.event.participant.ParticipantProperties;
 import app.scene.event.participant.ParticipantSelf;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ParticipantHomeService {
 
   private final ParticipantHomeQueryMapper home;
+  private final EmergencyContactMapper emergencyContacts;
   private final ParticipantFeedVersions feedVersions;
   private final Notifications notifications;
   private final ParticipantProperties properties;
@@ -38,11 +42,13 @@ public class ParticipantHomeService {
 
   public ParticipantHomeService(
       ParticipantHomeQueryMapper home,
+      EmergencyContactMapper emergencyContacts,
       ParticipantFeedVersions feedVersions,
       Notifications notifications,
       ParticipantProperties properties,
       Clock clock) {
     this.home = home;
+    this.emergencyContacts = emergencyContacts;
     this.feedVersions = feedVersions;
     this.notifications = notifications;
     this.properties = properties;
@@ -73,7 +79,8 @@ public class ParticipantHomeService {
         ParticipantFeatures.of(versions, row.featureSet(), row.feeSet()),
         updates(self, versions),
         home.findFamily(self.spaceId(), self.eventId(), self.participantId()),
-        applyFormId(row));
+        applyFormId(row),
+        emergencyContacts(self, row));
   }
 
   @Transactional(readOnly = true)
@@ -99,6 +106,16 @@ public class ParticipantHomeService {
         notifications.summary(NotificationRecipient.participant(self)),
         properties.pollAfterSeconds(),
         clock.instant());
+  }
+
+  /** 비상 연락 (DEC-160): while the event runs; an ended event no longer shows the phones. */
+  private List<EmergencyContact> emergencyContacts(ParticipantSelf self, HomeRow row) {
+    if (RegistrationWindow.ended(row.lifecycleStatus())
+        || RegistrationWindow.pastEndDate(
+            row.endDate(), java.time.ZoneId.of(row.timeZone()), clock.instant())) {
+      return List.of();
+    }
+    return emergencyContacts.findContacts(self.spaceId(), self.eventId());
   }
 
   /** "한 명 더 신청하기" (DEC-130 §7): the form while it takes applications now, from the same row. */
