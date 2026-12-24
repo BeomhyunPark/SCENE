@@ -31,7 +31,7 @@ import "./EventQuestions.css";
 type View = "waiting" | "answered" | "faqs";
 
 /**
- * 질문 (DEC-157, api.md "질문"): what participants asked, newest first, split into 답 기다림 and 답함, and
+ * 질문 (DEC-157, api.md "질문"): what participants asked, newest first, split into 답변 대기 and 답변 완료, and
  * 자주 묻는 질문. Picking a question opens it beside the list (below it on a phone) with the answer box and
  * "자주 묻는 질문에도 올리기". Needs PARTICIPANT_READ, the roster's key. New questions reach operators as
  * one 알림 row with a count and a phone push, so the menu has no count of its own.
@@ -85,8 +85,8 @@ function Questions({ eventId, board, mayWrite }: { eventId: string; board: Quest
       <SegmentedControl
         label="질문 보기"
         options={[
-          { value: "waiting", label: `답 기다림 ${waiting.length}` },
-          { value: "answered", label: `답함 ${answered.length}` },
+          { value: "waiting", label: `답변 대기 ${waiting.length}` },
+          { value: "answered", label: `답변 완료 ${answered.length}` },
           { value: "faqs", label: `자주 묻는 질문 ${board.faqs.length}` },
         ]}
         value={view}
@@ -101,7 +101,7 @@ function Questions({ eventId, board, mayWrite }: { eventId: string; board: Quest
         <p className="event-questions__muted">{view === "waiting" ? "기다리는 질문이 없어요." : "답한 질문이 없어요."}</p>
       ) : (
         <div className="event-questions__split">
-          <ul className="event-questions__list" aria-label={view === "waiting" ? "답 기다림" : "답함"}>
+          <ul className="event-questions__list" aria-label={view === "waiting" ? "답변 대기" : "답변 완료"}>
             {shown.map((question) => (
               <li key={question.questionId}>
                 <button

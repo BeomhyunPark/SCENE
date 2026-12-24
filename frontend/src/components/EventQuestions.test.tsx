@@ -36,7 +36,7 @@ describe("질문 (DEC-157) operator", () => {
     addQuestion(RETREAT, participantId, "수건이랑 세면도구 따로 챙겨야 하나요?");
     openQuestions();
     const pane = await screen.findByRole("form", { name: "답하기" }, WAIT);
-    expect(screen.getByRole("button", { name: "답 기다림 1" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "답변 대기 1" })).toHaveAttribute("aria-pressed", "true");
     expect(within(pane).getByText("하늘 · 94", { exact: false })).toBeInTheDocument();
 
     fireEvent.change(within(pane).getByLabelText("답"), { target: { value: "수건은 숙소에 있어요." } });
@@ -46,7 +46,7 @@ describe("질문 (DEC-157) operator", () => {
     fireEvent.change(faqQuestion, { target: { value: "수건 챙겨야 하나요?" } });
     fireEvent.click(within(pane).getByRole("button", { name: "답 보내기" }));
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "답 기다림 0" })).toBeInTheDocument(), WAIT);
+    await waitFor(() => expect(screen.getByRole("button", { name: "답변 대기 0" })).toBeInTheDocument(), WAIT);
     expect(questionsOf(RETREAT)[0].answer).toBe("수건은 숙소에 있어요.");
     expect(faqsOf(RETREAT).map((faq) => faq.question)).toEqual(["수건 챙겨야 하나요?"]);
     expect(participantNotificationCount(participantId, "QUESTION_ANSWERED")).toBe(1);
