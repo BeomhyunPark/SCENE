@@ -1,5 +1,6 @@
-/* 일정표 붙여넣기 (DEC-104). Phone first (390px): each pasted row folds into a small card; from 1024px
-   it is one table line. Inputs reuse the item editor's .event-schedule__input. */
+/* 일정표 붙여넣기 (DEC-104). Phone first (390px): each pasted row folds into a small card; in a wider
+   list it is two lines, then one table line. The shape follows the width of the list, not of the window:
+   the side menu takes its share. Inputs reuse the item editor's .event-schedule__input. */
 .schedule-paste {
   display: flex;
   flex-direction: column;
@@ -102,6 +103,7 @@
 }
 
 .schedule-paste__rows {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -112,7 +114,7 @@
 
 .schedule-paste__row {
   display: grid;
-  grid-template-columns: 28px 1fr 1fr;
+  grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas:
     "check day day"
     ". start end"
@@ -192,19 +194,32 @@
   color: var(--color-danger-fg);
 }
 
-@media (min-width: 1024px) {
+/* On the smallest phones the clock icon would cover the minutes. */
+@container (max-width: 340px) {
+  .schedule-paste__time::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+}
+
+@container (min-width: 560px) {
   .schedule-paste__row {
-    grid-template-columns: 28px 210px 140px 140px minmax(160px, 1fr) minmax(120px, 0.6fr) 120px;
+    grid-template-columns: 28px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "check day start end"
+      ". title place category"
+      ". note note note";
+  }
+}
+
+@container (min-width: 880px) {
+  .schedule-paste__row {
+    grid-template-columns: 28px minmax(200px, 210px) repeat(2, minmax(126px, 140px)) minmax(120px, 1fr) minmax(90px, 0.6fr) minmax(108px, 120px);
     grid-template-areas:
       "check day start end title place category"
       ". note note note note note note";
     gap: 6px 8px;
     padding: 6px 10px;
     border-radius: 8px;
-  }
-
-  .schedule-paste__rows {
-    gap: 6px;
   }
 
   .schedule-paste__row--head {
@@ -244,12 +259,14 @@
     grid-area: category;
   }
 
-  .schedule-paste__row .event-schedule__input {
-    min-height: var(--scene-control-height);
-  }
-
   .schedule-paste__note:empty {
     display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .schedule-paste__rows {
+    gap: 6px;
   }
 
   .schedule-paste__text {
