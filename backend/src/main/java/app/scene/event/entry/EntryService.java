@@ -15,21 +15,25 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
  * The event's short participant address (#555). An operator who may read the event gets its code,
  * made on the first read; the same code comes back every time after. The public read turns a code
  * into the event and the form taking applications, or waiting for its opening time. An address that
- * misses {@link #MISS_LIMIT} times inside {@link #MISS_WINDOW} gets 429 until the window passes, so
- * codes are not walked; hits are not counted, so a retreat Wi-Fi full of people opening the same
- * poster is not blocked.
+ * misses {@code scene.entry.miss-limit} times (default {@link #MISS_LIMIT}) inside {@link
+ * #MISS_WINDOW} gets 429 until the window passes, so codes are not walked; hits are not counted, so
+ * a retreat Wi-Fi full of people opening the same poster is not blocked (#1428).
  */
 @Service
 public class EntryService {
 
-  /** Provisional, like the sign-in address limit. */
-  static final int MISS_LIMIT = 20;
+  /**
+   * Default limit. One venue Wi-Fi is one address for everyone, so it leaves room for many people's
+   * typos (#1428); against 887 million codes it still walks nothing.
+   */
+  static final int MISS_LIMIT = 100;
 
   static final Duration MISS_WINDOW = Duration.ofMinutes(10);
 
@@ -44,6 +48,7 @@ public class EntryService {
   private final EventRepository events;
   private final InMemoryRateLimiter limiter;
   private final Clock clock;
+  private final int missLimit;
 
   public EntryService(
       EventAccessGate gate,
@@ -51,13 +56,16 @@ public class EntryService {
       FormRepository forms,
       EventRepository events,
       InMemoryRateLimiter limiter,
-      Clock clock) {
+      Clock clock,
+      @Value("${scene.entry.miss-limit:}") String missLimit) {
     this.gate = gate;
     this.entries = entries;
     this.forms = forms;
     this.events = events;
     this.limiter = limiter;
     this.clock = clock;
+    // Blank (an empty .env line in deploy/home/compose.yaml) keeps the default.
+    this.missLimit = missLimit.isBlank() ? MISS_LIMIT : Integer.parseInt(missLimit.strip());
   }
 
   /** 404 for an unknown event, 403 without {@code EVENT_READ}. */
@@ -84,7 +92,7 @@ public class EntryService {
   public PublicEntry resolve(String typed, String address) {
     String key = "entry-miss:" + address;
     int misses = limiter.count(key, MISS_WINDOW);
-    if (misses >= MISS_LIMIT) {
+    if (misses >= missLimit) {
       log.warn("entry code address over limit misses={} window={}", misses, MISS_WINDOW);
       throw new SceneException(ErrorCode.RATE_LIMITED);
     }

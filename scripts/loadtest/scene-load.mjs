@@ -27,7 +27,8 @@ const STATE_FILE = args.state ?? new URL("./.loadtest-state.json", import.meta.u
 const CSRF = "loadtest-csrf";
 const OWNER = "00000000-0000-4000-8000-000000000001"; // local seed owner (backend/README.md)
 const SPACE = "00000000-0000-4000-8000-000000000010";
-const PIN = "730914";
+// The birth date every test applicant gives (DEC-121 §5: name + phone + birth date).
+const BIRTH = "19940914";
 // A bounded keep-alive pool, like cloudflared's connections to the origin (it reuses a pool, not one
 // connection per phone). Without a bound the client, not the server, runs out of sockets first.
 const CONNECTIONS = Number(args.connections ?? 64);
@@ -148,7 +149,8 @@ function saveState(state) {
 
 // ---------------------------------------------------------------- seed
 
-const DAYS = ["2027-02-26", "2027-02-27", "2027-02-28"];
+// Today and the next two days in Seoul: "운영 시작" and check-in need today inside the event (DEC-111).
+const DAYS = [0, 1, 2].map((d) => new Date(Date.now() + 9 * 3600_000 + d * 86400_000).toISOString().slice(0, 10));
 
 async function seed() {
   const op = await operatorLogin();
@@ -274,9 +276,12 @@ async function signup() {
       const n = start + i + 1;
       const ip = sameIp ? "198.51.100.1" : `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}`;
       const form = await call("GET public form", "GET", formPath, { ip });
-      if (form.status !== 200) return null;
+      if (form.status !== 200 || !Array.isArray(form.json?.fields)) {
+        if (args.verbose) console.error("form", form.status, form.error?.message ?? "");
+        return null;
+      }
       const answers = answersFor(form.json.fields, n);
-      const res = await call("POST application", "POST", `${formPath}/applications`, { ip, body: { answers, pin: PIN } });
+      const res = await call("POST application", "POST", `${formPath}/applications`, { ip, body: { answers, birthDate: BIRTH } });
       if (res.status !== 201 && res.status !== 200) {
         if (args.verbose) console.error(res.status, JSON.stringify(res.json));
         return null;
@@ -304,7 +309,7 @@ async function login() {
     state.participants.slice(0, count).map(async (p, i) => {
       const res = await call("POST participant-session", "POST", `/api/v1/public/events/${state.eventId}/participant-sessions`, {
         ip: `10.200.${(i >> 8) & 255}.${i & 255}`,
-        body: { name: p.name, phone: p.phone, pin: PIN },
+        body: { name: p.name, phone: p.phone, birthDate: BIRTH },
       });
       const c = cookieFrom(res.setCookie, "SCENE_PSESSION");
       if (c) p.cookie = c;
@@ -312,6 +317,58 @@ async function login() {
   );
   saveState(state);
   report(`sign-in burst: ${count} at once; done in ${((performance.now() - t0) / 1000).toFixed(1)}s`);
+}
+
+// ---------------------------------------------------------------- one Wi-Fi: everyone behind one address
+
+/**
+ * The retreat venue's Wi-Fi: every phone shows the server one address. Checks each per-address
+ * limit with the mistakes people really make there, then whether the next, correct person still
+ * gets in. Needs "signup" first (the people who already applied).
+ */
+async function wifi() {
+  const state = loadState();
+  const op = await operatorLogin();
+  const ev = `/api/v1/operator/events/${state.eventId}`;
+  const ip = String(args.ip ?? "198.51.100.77");
+  const typos = Number(args.typos ?? 25);
+  const out = [];
+  const status = (r) => `${r.status}${r.json?.code ? " " + r.json.code : ""}`;
+
+  // 1. The short address /e/{code} typed from a screen: some typos, then a correct one.
+  const code = must(await call("setup", "GET", `${ev}/entry`, { cookie: op }), "entry code").code;
+  const misses = [];
+  for (let i = 0; i < typos; i++) misses.push((await call("GET entry (typo)", "GET", `/api/v1/public/entries/ZZZ${String(i).padStart(3, "0")}`, { ip })).status);
+  const right = await call("GET entry (right)", "GET", `/api/v1/public/entries/${code}`, { ip });
+  out.push({ case: `short address: ${typos} typos, then the right one`, "first 429 at typo": misses.indexOf(429) + 1 || "-", "right one": status(right) });
+
+  // 2. Sign-in with a wrong birth date from many different phones, then a right one.
+  const people = state.participants.slice(0, Math.min(state.participants.length, Number(args.signins ?? 200)));
+  const wrong = await Promise.all(
+    people.slice(0, Math.floor(people.length * 0.3)).map((p) =>
+      call("POST sign-in (typo)", "POST", `/api/v1/public/events/${state.eventId}/participant-sessions`, { ip, body: { name: p.name, phone: p.phone, birthDate: "19990101" } }),
+    ),
+  );
+  const ok = await call("POST sign-in (right)", "POST", `/api/v1/public/events/${state.eventId}/participant-sessions`, {
+    ip,
+    body: { name: people.at(-1).name, phone: people.at(-1).phone, birthDate: BIRTH },
+  });
+  out.push({ case: `sign-in: ${wrong.length} wrong birth dates, then a right one`, "first 429 at typo": wrong.findIndex((r) => r.status === 429) + 1 || "-", "right one": status(ok) });
+
+  // 3. People who already applied apply again with a different birth date (409), then a new person.
+  const formPath = `/api/v1/public/events/${state.eventId}/forms/${state.formId}`;
+  const form = must(await call("setup", "GET", formPath, { ip }), "form");
+  const again = [];
+  for (let i = 0; i < typos + 10; i++) {
+    const n = 1 + i; // the first applicants of "signup"
+    again.push(await call("POST apply again (409)", "POST", `${formPath}/applications`, { ip, body: { answers: answersFor(form.fields, n), birthDate: "19990101" } }));
+  }
+  const fresh = await call("POST apply (new person)", "POST", `${formPath}/applications`, { ip, body: { answers: answersFor(form.fields, 900000 + Math.floor(Math.random() * 9999)), birthDate: BIRTH } });
+  out.push({ case: `apply again: ${again.length} already-applied answers, then a new person`, "first 429 at typo": again.findIndex((r) => r.status === 429) + 1 || "-", "right one": status(fresh) });
+
+  console.log(`\n== one Wi-Fi address ${ip}`);
+  console.table(out);
+  if (args.json) writeFileSync(args.json, JSON.stringify(out, null, 2));
 }
 
 // ---------------------------------------------------------------- publish (schedule + notices)
@@ -530,7 +587,7 @@ function parseArgs(list) {
   return out;
 }
 
-const commands = { seed, signup, login, publish, participants, desks, day, ramp };
+const commands = { seed, signup, login, wifi, publish, participants, desks, day, ramp };
 const cmd = commands[args._[0]];
 if (!cmd) {
   console.error(`usage: node scene-load.mjs <${Object.keys(commands).join("|")}> [options]`);
