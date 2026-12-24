@@ -14,6 +14,7 @@ public interface ScheduleDraftModel {
    * {@link PasteModel.Request}; {@code daily} is true when people come and go every day (#1305);
    * {@code purpose} and {@code audience} are the event overview (#1208), empty when not given;
    * {@code existing} is one line per item already on the board ({@code 1일차 18:00~19:00 저녁 식사}).
+   * {@code answers} is one line per question the operator answered ({@link DraftAnswers#lines}).
    * {@code reference} and {@code images} are what the operator put in: an earlier event's
    * timetable, notes for this one, or nothing. {@code abroad} is empty in Korea, else as in {@link
    * PasteModel.Request} (#1411).
@@ -29,41 +30,13 @@ public interface ScheduleDraftModel {
       String purpose,
       String audience,
       List<String> existing,
+      List<String> answers,
       String reference,
       List<PasteModel.Image> images,
       String abroad) {
 
     public Request {
       abroad = abroad == null ? "" : abroad;
-    }
-
-    public Request(
-        String eventName,
-        String eventType,
-        String place,
-        List<String> days,
-        boolean daily,
-        String meetingWord,
-        String groupWord,
-        String purpose,
-        String audience,
-        List<String> existing,
-        String reference,
-        List<PasteModel.Image> images) {
-      this(
-          eventName,
-          eventType,
-          place,
-          days,
-          daily,
-          meetingWord,
-          groupWord,
-          purpose,
-          audience,
-          existing,
-          reference,
-          images,
-          "");
     }
   }
 

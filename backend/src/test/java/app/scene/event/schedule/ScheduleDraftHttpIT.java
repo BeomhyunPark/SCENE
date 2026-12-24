@@ -134,10 +134,44 @@ class ScheduleDraftHttpIT {
   }
 
   @Test
+  void tappedAnswersGoOutAsLinesWithFlightsOnBothClocks() throws Exception {
+    model.rows = List.of(row("1", "14:00", "", "도착", ""));
+    events(
+        Map.of(
+            "answers",
+            Map.of(
+                "startTime",
+                "09:30",
+                "endTime",
+                "15:00",
+                "include",
+                List.of("특강", " 문의 010-1111-2222 "),
+                "pace",
+                "RELAXED")));
+    assertThat(model.requests.getLast().answers())
+        .containsExactly(
+            "1일차 모이는 시각: 09:30", "3일차 마치는 시각: 15:00", "꼭 넣을 것: 특강, 문의 [연락처1]", "하루 일정: 여유 있게");
+
+    jdbc.update("UPDATE events SET time_zone = 'Asia/Phnom_Penh' WHERE id = ?", w.eventId);
+    events(Map.of("answers", Map.of("startTime", "01:00", "endTime", "14:00")));
+    assertThat(model.requests.getLast().answers())
+        .containsExactly(
+            "가는 비행기: 1일차에 한국에서 출발. 한국 시간 01:00, 현지 시각 전날 23:00",
+            "오는 비행기: 3일차에 현지에서 출발. 현지 시각 14:00, 한국 시간 16:00");
+  }
+
+  @Test
   void staffMayNotAndBadInputNeverReachesTheModel() throws Exception {
     draft(w.operator("STAFF"), Map.of()).andExpect(status().isForbidden());
     draft(w.owner, Map.of("text", "가".repeat(6001))).andExpect(status().isBadRequest());
     draft(w.owner, Map.of("images", "x")).andExpect(status().isBadRequest());
+    for (Map<String, Object> answers :
+        List.<Map<String, Object>>of(
+            Map.of("startTime", "25:00"),
+            Map.of("pace", "FAST"),
+            Map.of("include", List.of("가".repeat(31))))) {
+      draft(w.owner, Map.of("answers", answers)).andExpect(status().isBadRequest());
+    }
     w.lifecycle("ENDED");
     draft(w.owner, Map.of()).andExpect(status().isConflict());
     w.lifecycle("ACTIVE");

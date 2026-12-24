@@ -17,6 +17,26 @@
   font: var(--scene-body-l);
 }
 
+.schedule-paste__event {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+.schedule-paste__event span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schedule-paste__memo,
+.schedule-paste__earlier {
+  max-width: 760px;
+}
+
 /* Photos (#884): small thumbnails with a remove button, then "사진 고르기". */
 .schedule-paste__photos {
   display: flex;
