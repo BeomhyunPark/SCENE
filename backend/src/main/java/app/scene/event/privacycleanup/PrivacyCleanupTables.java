@@ -61,6 +61,8 @@ final class PrivacyCleanupTables {
       Set.of(
           "audit_logs",
           "ai_usage",
+          // Where the server failed (#1392): a route pattern and a place in the code.
+          "app_errors",
           "event_entry_codes",
           "event_invitations",
           "event_lifecycle_transitions",

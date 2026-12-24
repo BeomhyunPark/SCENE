@@ -6,8 +6,10 @@ import app.scene.event.lifecycle.EventDays;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -18,6 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
 /** Puts the overview together (#1390). Reads only. */
 @Service
 class WatchService {
+
+  /** A failure not seen for this long is no longer something to look at. */
+  static final Duration ERRORS_SHOWN = Duration.ofDays(7);
+
+  static final int STEPS_MAX = 200;
 
   private final WatchMapper mapper;
   private final AiCreditProperties rates;
@@ -36,16 +43,16 @@ class WatchService {
             .collect(
                 Collectors.groupingBy(
                     WatchMapper.OwnerRow::spaceId,
-                    Collectors.mapping(WatchMapper.OwnerRow::name, Collectors.toList())));
+                    Collectors.mapping(owner -> NameMask.mask(owner.name()), Collectors.toList())));
     Map<UUID, List<WatchView.Event>> events =
         mapper.findEvents().stream()
             .collect(
                 Collectors.groupingBy(
                     WatchMapper.EventRow::spaceId,
                     Collectors.mapping(WatchService::event, Collectors.toList())));
+    List<WatchMapper.AiRow> usage = mapper.findAiUsage(monthStart());
     Map<UUID, List<WatchMapper.AiRow>> ai =
-        mapper.findAiUsage(monthStart()).stream()
-            .collect(Collectors.groupingBy(WatchMapper.AiRow::spaceId));
+        usage.stream().collect(Collectors.groupingBy(WatchMapper.AiRow::spaceId));
     return new WatchView(
         mapper.findSpaces().stream()
             .map(
@@ -61,7 +68,40 @@ class WatchService {
                       cost(used),
                       events.getOrDefault(space.spaceId(), List.of()));
                 })
-            .toList());
+            .toList(),
+        mapper.findNewcomers().stream()
+            .map(
+                row ->
+                    new WatchView.Newcomer(
+                        NameMask.mask(row.name()), row.signedUpAt(), row.lastActiveAt()))
+            .toList(),
+        byFeature(usage),
+        mapper.findFeatureUse(),
+        mapper.findErrors(clock.instant().minus(ERRORS_SHOWN)));
+  }
+
+  /** What the space did, oldest first; the latest {@link #STEPS_MAX} when there is more. */
+  @Transactional(readOnly = true)
+  public WatchActivity activity(UUID spaceId) {
+    return new WatchActivity(mapper.findActivity(spaceId, STEPS_MAX).reversed());
+  }
+
+  private List<WatchView.AiUse> byFeature(List<WatchMapper.AiRow> usage) {
+    return usage.stream()
+        .collect(Collectors.groupingBy(WatchMapper.AiRow::feature))
+        .entrySet()
+        .stream()
+        .map(
+            entry ->
+                new WatchView.AiUse(
+                    entry.getKey(),
+                    entry.getValue().stream().mapToLong(WatchMapper.AiRow::calls).sum(),
+                    cost(entry.getValue())))
+        .sorted(
+            Comparator.comparing(WatchView.AiUse::costUsd)
+                .reversed()
+                .thenComparing(WatchView.AiUse::feature))
+        .toList();
   }
 
   /** The first of this month, as the bill counts it, not a space's own credit period. */

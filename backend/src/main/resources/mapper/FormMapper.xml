@@ -12,6 +12,7 @@
     UPDATE forms
     <set>
       <if test="acceptingApplications != null">accepting_applications = #{acceptingApplications},</if>
+      <if test="acceptingApplications == true">first_opened_at = coalesce(first_opened_at, now()),</if>
       <if test="acceptingEdits != null">accepting_edits = #{acceptingEdits},</if>
     </set>
     WHERE id = #{formId} AND space_id = #{spaceId} AND event_id = #{eventId}
@@ -20,6 +21,7 @@
   <update id="updatePeriod">
     UPDATE forms
     SET accepting_applications = #{acceptingApplications},
+      <if test="acceptingApplications">first_opened_at = coalesce(first_opened_at, now()),</if>
       opens_at = #{opensAt},
       closes_at = #{closesAt}
     WHERE id = #{formId} AND space_id = #{spaceId} AND event_id = #{eventId}

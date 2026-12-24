@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -55,6 +56,7 @@ public class SpaceProfileService {
   private final AuditLogRepository auditLogs;
   private final JsonMapper json;
   private final Clock clock;
+  private final ApplicationEventPublisher published;
 
   public SpaceProfileService(
       SpaceProfileMapper spaces,
@@ -62,13 +64,15 @@ public class SpaceProfileService {
       OperatorAccessRepository memberships,
       AuditLogRepository auditLogs,
       JsonMapper json,
-      Clock clock) {
+      Clock clock,
+      ApplicationEventPublisher published) {
     this.spaces = spaces;
     this.access = access;
     this.memberships = memberships;
     this.auditLogs = auditLogs;
     this.json = json;
     this.clock = clock;
+    this.published = published;
   }
 
   /**
@@ -96,6 +100,7 @@ public class SpaceProfileService {
     Map<String, Object> detail = new LinkedHashMap<>();
     detail.put(AUTHORITY_CONFIRMED, true);
     audit(spaceId, actorId, AuditActions.SPACE_CREATED, detail);
+    published.publishEvent(new SpaceCreated(spaceId, values.name()));
     return new CreatedSpace(spaceId, values.name(), OWNER);
   }
 

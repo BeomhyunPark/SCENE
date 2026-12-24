@@ -52,13 +52,90 @@
 
   <select id="findAiUsage" resultType="app.scene.watch.WatchMapper$AiRow">
     SELECT space_id,
+           feature,
            model,
            count(*) AS calls,
            sum(input_tokens)::bigint AS input_tokens,
            sum(output_tokens)::bigint AS output_tokens
     FROM ai_usage
     WHERE created_at &gt;= #{since}
-    GROUP BY space_id, model
+    GROUP BY space_id, feature, model
+  </select>
+
+  <select id="findNewcomers" resultType="app.scene.watch.WatchMapper$NewcomerRow">
+    SELECT u.display_name AS name, g.created_at AS signed_up_at, u.last_active_at
+    FROM user_google_identities g
+    JOIN users u ON u.id = g.user_id
+    WHERE NOT EXISTS (SELECT 1 FROM members m WHERE m.user_id = u.id)
+      AND NOT EXISTS (SELECT 1 FROM event_users o WHERE o.user_id = u.id)
+    ORDER BY coalesce(u.last_active_at, g.created_at) DESC, u.id
+  </select>
+
+  <!-- V55 turned everything on for the events of its day, with no enabled_by: not a choice. Every
+       new event starts with 'tasks' (DEC-127), so that one says nothing either. -->
+  <select id="findFeatureUse" resultType="app.scene.watch.WatchView$FeatureUse">
+    SELECT f.feature, count(*) AS events
+    FROM event_features f
+    JOIN events e ON e.id = f.event_id AND e.deleted_at IS NULL
+    WHERE f.enabled_by IS NOT NULL AND f.feature &lt;&gt; 'tasks'
+    GROUP BY f.feature
+    ORDER BY count(*) DESC, f.feature
+  </select>
+
+  <select id="findErrors" resultType="app.scene.watch.WatchView$Failure">
+    SELECT x.id AS error_id, x.space_id, s.name AS space_name, e.name AS event_name,
+           x.method, x.route, x.error, x.place, x.times, x.last_at
+    FROM app_errors x
+    LEFT JOIN spaces s ON s.id = x.space_id
+    LEFT JOIN events e ON e.id = x.event_id
+    WHERE x.last_at &gt;= #{since}
+    ORDER BY x.last_at DESC, x.id
+    LIMIT 50
+  </select>
+
+  <select id="findUserByEmail" resultType="java.util.UUID">
+    SELECT user_id FROM user_google_identities WHERE lower(email) = lower(#{email})
+  </select>
+
+  <!-- Of audit_logs only the listed actions, and of detail only the feature key: other details hold
+       ids of people. -->
+  <select id="findActivity" resultType="app.scene.watch.WatchActivity$Step">
+    SELECT t.at, t.kind, e.name AS event_name, t.detail
+    FROM (
+      SELECT occurred_at AS at, action AS kind, event_id,
+             CASE WHEN action LIKE 'EVENT_FEATURE_%' THEN detail ->> 'feature' END AS detail
+      FROM audit_logs
+      WHERE space_id = #{spaceId}
+        AND action IN (
+          'SPACE_CREATED', 'SPACE_INVITATION_CREATED', 'SPACE_INVITATION_ACCEPTED',
+          'EVENT_FEATURE_ENABLED', 'EVENT_FEATURE_DISABLED', 'EVENT_ACTIVATE', 'EVENT_END',
+          'EVENT_TRASHED', 'GROUPS_PUBLISHED', 'ROOMS_PUBLISHED', 'RIDES_PUBLISHED',
+          'SCHEDULE_PUBLISHED', 'NOTICE_PUBLISHED', 'EVENT_SURVEY_OPENED')
+      UNION ALL
+      SELECT created_at, 'EVENT_CREATED', id, NULL
+      FROM events WHERE space_id = #{spaceId} AND created_at IS NOT NULL
+      UNION ALL
+      SELECT created_at, 'FORM_CREATED', event_id, NULL
+      FROM forms WHERE space_id = #{spaceId} AND created_at IS NOT NULL
+      UNION ALL
+      SELECT first_opened_at, 'FORM_OPENED', event_id, NULL
+      FROM forms WHERE space_id = #{spaceId} AND first_opened_at IS NOT NULL
+      UNION ALL
+      SELECT min(created_at), 'FIRST_SCHEDULE_ITEM', event_id, NULL
+      FROM schedule_items WHERE space_id = #{spaceId} GROUP BY event_id
+      UNION ALL
+      SELECT min(submitted_at), 'FIRST_APPLICATION', event_id, NULL
+      FROM applications WHERE space_id = #{spaceId} GROUP BY event_id
+      UNION ALL
+      SELECT created_at, 'AI', event_id, feature
+      FROM ai_usage WHERE space_id = #{spaceId}
+      UNION ALL
+      SELECT last_at, 'ERROR', event_id, error
+      FROM app_errors WHERE space_id = #{spaceId}
+    ) t
+    LEFT JOIN events e ON e.id = t.event_id
+    ORDER BY t.at DESC, t.kind
+    LIMIT #{limit}
   </select>
 
 </mapper>
