@@ -1215,7 +1215,7 @@ describe("신청 기간 (DEC-095, #574)", () => {
     const trigger = await screen.findByRole("button", { name: "질문 묶음 추가" }, { timeout: 4000 });
     fireEvent.click(trigger);
     const menu = screen.getByRole("menu", { name: "질문 묶음 추가" });
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["보호자", "아이 정보", "해외"]);
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.getAttribute("aria-label"))).toEqual(["보호자", "아이 정보", "해외"]);
     expect(within(menu).getAllByRole("separator")).toHaveLength(1);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "보호자" }));
     const list = await questionList();
@@ -1232,6 +1232,7 @@ describe("신청 기간 (DEC-095, #574)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "질문 묶음 추가" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "질문 묶음 추가" }));
     expect(screen.getByRole("menuitem", { name: "보호자" })).toBeDisabled();
+    expect(screen.getByRole("menuitem", { name: "해외" })).toHaveAccessibleDescription("여권 영문 이름여권 만료일비상 연락처");
     fireEvent.click(screen.getByRole("menuitem", { name: "해외" }));
     expect(await list.findByText("여권 만료일")).toBeInTheDocument();
     const detail = await getForm(school.eventId, created.formId);
@@ -1273,7 +1274,7 @@ describe("신청 기간 (DEC-095, #574)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "질문 묶음 추가" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "질문 묶음 추가" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "아이 정보" }));
-    expect(await (await questionList()).findByText("나이·학년")).toBeInTheDocument();
+    expect(await (await questionList()).findByText("나이·학년", { selector: ".registration-setup__label" })).toBeInTheDocument();
     const after = (await getForm(school.eventId, created.formId)).fields;
     expect(after.find((field) => field.label === "나이·학년")?.showWhen).not.toBeNull();
     expect(after.find((field) => field.label === "알레르기·복용약")?.showWhen).toBeNull();
@@ -1368,7 +1369,7 @@ describe("신청 기간 (DEC-095, #574)", () => {
     renderSetup();
     fireEvent.click(await screen.findByRole("button", { name: "질문 묶음 추가" }, { timeout: 4000 }));
     const menu = screen.getByRole("menu", { name: "질문 묶음 추가" });
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["보호자", "아이 정보", "해외"]);
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.getAttribute("aria-label"))).toEqual(["보호자", "아이 정보", "해외"]);
     expect(within(menu).queryByRole("separator")).toBeNull();
   });
 });
