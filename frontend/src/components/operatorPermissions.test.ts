@@ -103,3 +103,13 @@ describe("permissions follow the event's features", () => {
     expect(isAdjusted(staff, new Set<EventFeature>(["checkin"]))).toBe(false);
   });
 });
+
+describe("지출 (DEC-159)", () => {
+  it("names the money keys by the features that are on", async () => {
+    const { moneyPermissionGroup } = await import("./operatorPermissions");
+    expect(moneyPermissionGroup(new Set())).toBeNull();
+    expect(moneyPermissionGroup(new Set(["fees"]))?.title).toBe("회비");
+    expect(moneyPermissionGroup(new Set(["expenses"]))?.items.map((item) => item.label)).toEqual(["지출 보기", "영수증 올리기"]);
+    expect(moneyPermissionGroup(new Set(["fees", "expenses"]))?.title).toBe("회비·지출");
+  });
+});

@@ -36,6 +36,7 @@ const OrgNotifications = lazyScreen(() => import("./components/OrgNotifications"
 const EventGroups = lazyScreen(() => import("./components/EventGroups"), "EventGroups");
 const EventRides = lazyScreen(() => import("./components/EventRides"), "EventRides");
 const EventFees = lazyScreen(() => import("./components/EventFees"), "EventFees");
+const EventExpenses = lazyScreen(() => import("./components/EventExpenses"), "EventExpenses");
 const EventRooms = lazyScreen(() => import("./components/EventRooms"), "EventRooms");
 const EventHome = lazyScreen(() => import("./components/EventHome"), "EventHome");
 const EventRetrospective = lazyScreen(() => import("./components/EventRetrospective"), "EventRetrospective");
@@ -313,6 +314,7 @@ function appRoutes(prototypes: boolean): RouteObject[] {
           <Route path="/events/:eventId/rooms" element={<EventRooms />} />
           <Route path="/events/:eventId/rides" element={<EventRides />} />
           <Route path="/events/:eventId/fees" element={<EventFees />} />
+          <Route path="/events/:eventId/expenses" element={<EventExpenses />} />
           <Route path="/events/:eventId/schedule/:itemId?" element={<ScheduleRoute />} />
           <Route path="/events/:eventId/schedule/paste" element={<SchedulePaste />} />
           <Route path="/events/:eventId/end" element={<EventEnd />} />

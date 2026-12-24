@@ -1,0 +1,672 @@
+/*
+ * 지출 (DEC-159). The receipt list follows 현장 운영's rows; the fields are 행사 설정's (event-create__*). Phone first:
+ * one column with the camera button held at the bottom; from 1024px the list and the open receipt sit side by side.
+ */
+
+.expenses {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1200px;
+  padding: 16px 32px 120px;
+  word-break: keep-all;
+}
+
+.expenses p,
+.expenses h2 {
+  margin: 0;
+}
+
+.expenses__muted {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+.expenses__muted-inline {
+  color: var(--color-text-tertiary);
+  font: var(--scene-body-s);
+}
+
+.expenses__blocked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 20px;
+  border-radius: 8px;
+  background: var(--color-bg-brand-subtle);
+  font: var(--scene-body-m);
+}
+
+.expenses__error {
+  color: var(--color-danger-fg);
+  font: var(--scene-caption-m);
+}
+
+/* 영수증 | 정산표, and the downloads on the right of 정산표. */
+.expenses__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 4px 24px;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.expenses__tab {
+  padding: 10px 4px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+  cursor: pointer;
+}
+
+.expenses__tab[aria-selected="true"] {
+  border-bottom-color: var(--color-text-primary);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m-strong);
+}
+
+.expenses__downloads {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+  padding-bottom: 8px;
+}
+
+.expenses__download {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-button);
+  border-radius: 8px;
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+  text-decoration: none;
+}
+
+.expenses__work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.expenses__receipts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* 쓴 돈, and the budget bar when a budget is set. */
+.expenses__summary {
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--color-bg-subtle);
+}
+
+.expenses__spent {
+  font: var(--scene-heading-l);
+  font-variant-numeric: tabular-nums;
+}
+
+.expenses__budget {
+  margin-top: 2px;
+  color: var(--color-text-tertiary);
+  font: var(--scene-body-s);
+}
+
+.expenses__bar {
+  height: 8px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--color-bg-surface);
+}
+
+.expenses__bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--color-accent);
+}
+
+.expenses__bar i.expenses__bar--over {
+  background: var(--color-danger-fg);
+}
+
+.expenses__queue {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font: var(--scene-body-m-strong);
+}
+
+.expenses__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.expenses__file {
+  display: none;
+}
+
+/* The one button the person who keeps the money presses all day: held above the phone's bottom bar. */
+.expenses__shoot {
+  position: fixed;
+  right: 20px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  left: 20px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 60px;
+  border: 0;
+  border-radius: 30px;
+  background: var(--color-accent);
+  box-shadow: 0 6px 18px rgb(14 106 122 / 35%);
+  color: var(--color-text-on-accent);
+  font: var(--scene-body-l-strong);
+  cursor: pointer;
+}
+
+.expenses__shoot:hover {
+  background: var(--color-accent-hover);
+}
+
+.expenses__more {
+  display: flex;
+  gap: 8px;
+}
+
+
+.expenses__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.expenses__filter {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-button);
+  border-radius: 17px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+  cursor: pointer;
+}
+
+.expenses__filter[aria-pressed="true"] {
+  border-color: var(--color-border-selected);
+  background: var(--color-bg-selected);
+  color: var(--color-text-brand);
+}
+
+.expenses__days {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.expenses__day-title {
+  margin: 8px 0 2px;
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+}
+
+.expenses__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.expenses__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border-default);
+  background: none;
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.expenses__row--waiting {
+  cursor: default;
+}
+
+.expenses__row--selected {
+  background: var(--color-bg-selected);
+}
+
+.expenses__thumb {
+  flex: none;
+  width: 40px;
+  height: 52px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 6px;
+  background: var(--color-bg-subtle);
+  object-fit: cover;
+}
+
+.expenses__thumb--none {
+  background:
+    linear-gradient(var(--color-border-default), var(--color-border-default)) 7px 12px / 24px 3px no-repeat,
+    linear-gradient(var(--color-border-default), var(--color-border-default)) 7px 20px / 18px 3px no-repeat,
+    var(--color-bg-subtle);
+}
+
+.expenses__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.expenses__store {
+  overflow: hidden;
+  font: var(--scene-body-m-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.expenses__store--muted {
+  color: var(--color-text-tertiary);
+  font: var(--scene-body-m);
+}
+
+.expenses__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+}
+
+.expenses__chip {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--color-bg-brand-subtle);
+  color: var(--color-text-brand);
+  font: var(--scene-label-s);
+}
+
+.expenses__chip--check {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+}
+
+.expenses__chip--wait {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-tertiary);
+}
+
+.expenses__amount {
+  flex: none;
+  font: var(--scene-body-m-strong);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.expenses__spin {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--color-border-button);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: expenses-spin 0.9s linear infinite;
+}
+
+@keyframes expenses-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expenses__spin {
+    animation: none;
+  }
+}
+
+/* The open receipt: a sheet from the bottom on a phone. */
+.expenses__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(19 33 37 / 45%);
+}
+
+.expenses__editor {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 41;
+  box-sizing: border-box;
+  max-height: calc(100dvh - 56px);
+  padding: 16px 20px calc(20px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border-radius: 18px 18px 0 0;
+  background: var(--color-bg-surface);
+}
+
+.expenses__editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.expenses__editor-head h2 {
+  font: var(--scene-heading-s);
+}
+
+.expenses__close {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.expenses__photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 220px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #2b3336;
+}
+
+.expenses__photo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.expenses__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.expenses__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.expenses__control--check {
+  border-color: var(--color-warning-fg);
+  background: var(--color-warning-bg);
+}
+
+.expenses__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.expenses__group legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.expenses__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.expenses__pick {
+  min-width: 44px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-button);
+  border-radius: 20px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-s);
+  cursor: pointer;
+}
+
+.expenses__pick[aria-pressed="true"] {
+  border-color: var(--color-border-selected);
+  background: var(--color-bg-selected);
+  color: var(--color-text-brand);
+  font: var(--scene-body-s-strong);
+}
+
+.expenses__own {
+  width: 120px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-selected);
+  border-radius: 20px;
+  font: var(--scene-body-s);
+}
+
+.expenses__segment {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--color-border-button);
+  border-radius: 10px;
+}
+
+.expenses__segment button {
+  flex: 1;
+  height: 44px;
+  border: 0;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-s);
+  cursor: pointer;
+}
+
+.expenses__segment button[aria-pressed="true"] {
+  background: var(--color-bg-selected);
+  color: var(--color-text-brand);
+  font: var(--scene-body-s-strong);
+}
+
+.expenses__payer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.expenses__repaid {
+  flex: none;
+}
+
+.expenses__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.expenses__actions .scene-button {
+  width: 100%;
+}
+
+/* 정산표 */
+.expenses__settle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.expenses__side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.expenses__card {
+  box-sizing: border-box;
+  padding: 18px 20px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 14px;
+  background: var(--color-bg-surface);
+}
+
+.expenses__card h2 {
+  margin-bottom: 8px;
+  font: var(--scene-heading-s);
+}
+
+.expenses__card--left {
+  border-color: var(--color-bg-brand-subtle);
+  background: var(--color-bg-brand-subtle);
+}
+
+.expenses__left {
+  margin-top: 4px;
+  font: var(--scene-heading-l);
+  font-variant-numeric: tabular-nums;
+}
+
+.expenses__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 9px 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-border-default);
+  background: none;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.expenses__line b {
+  font: var(--scene-body-m-strong);
+}
+
+.expenses__line--total {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 2px solid var(--color-text-primary);
+  border-bottom: 0;
+  font: var(--scene-body-l-strong);
+}
+
+.expenses__line--add {
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.expenses__line-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.expenses__x {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: none;
+  color: var(--color-text-tertiary);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.expenses__income-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.expenses__budget-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.expenses__budget-row {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 1023px) {
+  .expenses {
+    padding: 12px 20px 168px;
+  }
+
+  .expenses__more {
+    display: none;
+  }
+
+  .expenses__downloads {
+    margin-left: 0;
+  }
+}
+
+/* From 1024px: the camera button sits in the toolbar, the open receipt beside the list, 정산표 in three columns. */
+@media (min-width: 1024px) {
+  .expenses__shoot {
+    display: none;
+  }
+
+  .expenses__work--open {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+
+  .expenses__backdrop {
+    display: none;
+  }
+
+  .expenses__editor {
+    position: sticky;
+    top: 16px;
+    z-index: auto;
+    max-height: none;
+    padding: 18px;
+    border: 1px solid var(--color-border-default);
+    border-radius: 14px;
+  }
+
+  .expenses__photo {
+    height: 300px;
+  }
+
+  .expenses__settle {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 340px;
+    align-items: start;
+  }
+}

@@ -27,7 +27,7 @@ describe("기능 더하기 (#1006)", () => {
       expect(within(card(name)).getByRole("switch")).toHaveAttribute("aria-checked", "true");
     }
     const more = screen.getByRole("heading", { name: "추가할 수 있는 기능" }).closest("section") as HTMLElement;
-    expect(within(more).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["회비", "팀"]);
+    expect(within(more).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["회비", "지출", "팀"]);
     expect(within(card("회비")).getByRole("switch")).toHaveAttribute("aria-checked", "false");
   });
 
