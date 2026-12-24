@@ -135,7 +135,7 @@ export function WithdrawApplication({
             onChange={(event) => setReason(event.target.value)}
           />
           <p id={`${reasonId}-meta`} className="withdraw__meta">
-            운영자만 봐요. {reasonLength.toLocaleString("ko-KR")} / {WITHDRAW_REASON_MAX}자
+            운영자에게만 보여요. {reasonLength.toLocaleString("ko-KR")} / {WITHDRAW_REASON_MAX}자
           </p>
           <label className="withdraw__check" htmlFor={blockId}>
             <input id={blockId} type="checkbox" checked={blockReapply} onChange={(event) => setBlockReapply(event.target.checked)} />
