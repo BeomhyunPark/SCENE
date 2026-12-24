@@ -1,0 +1,187 @@
+package app.scene.event.schedule;
+
+import static app.scene.event.schedule.ScheduleFixture.write;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import app.scene.event.schedule.ScheduleFixture.World;
+import app.scene.event.schedule.paste.PasteModel;
+import app.scene.event.schedule.paste.ScheduleDraftModel;
+import app.scene.support.PostgresTestcontainer;
+import jakarta.servlet.http.Cookie;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * "새로 짜기" (DEC-148) with a fake model: what goes out, each row checked and sent on its own, who may
+ * ask, and that only a whole answer is charged. The period is 2027-01-22 (금) ~ 01-24 (일).
+ */
+@SpringBootTest(
+    properties = {
+      "scene.ai.anthropic-api-key=test-key-not-real",
+      "scene.ai.event-daily-limit=3",
+      "scene.ai.space-daily-limit=100"
+    })
+@Import({PostgresTestcontainer.class, ScheduleDraftHttpIT.Fake.class})
+@ExtendWith(OutputCaptureExtension.class)
+class ScheduleDraftHttpIT {
+
+  @Autowired WebApplicationContext context;
+  @Autowired JdbcTemplate jdbc;
+  @Autowired JsonMapper json;
+  @Autowired FakeModel model;
+
+  ScheduleFixture f;
+  World w;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    model.reset();
+    f = new ScheduleFixture(context, jdbc, json);
+    w = f.world();
+  }
+
+  ResultActions draft(Cookie by, Object body) throws Exception {
+    return f.mvc.perform(write(post(w.path("/schedule-draft/stream")), by).content(f.json(body)));
+  }
+
+  String events(Object body) throws Exception {
+    return draft(w.owner, body)
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString(StandardCharsets.UTF_8);
+  }
+
+  static PasteModel.Row row(String day, String start, String end, String title, String place) {
+    return new PasteModel.Row(day, start, end, title, place, "PROGRAM");
+  }
+
+  long charged() {
+    return w.count(
+        "SELECT count(*) FROM ai_usage WHERE event_id = ? AND feature = 'SCHEDULE_DRAFT'");
+  }
+
+  @Test
+  void draftsFromTheEventAloneWithWhatIsAlreadyThereAndSavesNothing() throws Exception {
+    w.create(1, "18:00", "저녁 문의 010-1111-2222", "ALL");
+    model.rows = List.of(row("1", "14:00", "15:00", "도착", ""), row("9", "09:00", "", "해산", ""));
+
+    String events = events(Map.of());
+
+    assertThat(events.split("event: item")).hasSize(3);
+    assertThat(events)
+        .contains("\"title\":\"도착\"")
+        .contains("DAY_OUT_OF_PERIOD")
+        .contains("event: done");
+    ScheduleDraftModel.Request sent = model.requests.getFirst();
+    assertThat(sent.eventName()).isEqualTo("수련회");
+    assertThat(sent.days()).hasSize(3).first().isEqualTo("1일차 2027-01-22 1월 22일 (금)");
+    assertThat(sent.reference()).isEmpty();
+    assertThat(sent.existing()).containsExactly("1일차 18:00 저녁 문의 [연락처1]");
+    assertThat(w.count("SELECT count(*) FROM schedule_items WHERE event_id = ?")).isEqualTo(1);
+    assertThat(charged()).isEqualTo(1);
+  }
+
+  @Test
+  void anEarlierTimetableGoesOutMaskedAndNoContactComesBack(CapturedOutput output)
+      throws Exception {
+    model.rows = List.of(row("1", "10:00", "", "접수 [연락처1]", "본당 010-9999-8888"));
+
+    String events = events(Map.of("text", "작년비밀표 1일차 10:00 접수 010-2222-3333"));
+
+    assertThat(model.requests.getFirst().reference())
+        .contains("작년비밀표")
+        .contains("[연락처1]")
+        .doesNotContain("010-2222-3333");
+    assertThat(events)
+        .contains("\"title\":\"접수\"")
+        .contains("\"place\":\"본당\"")
+        .doesNotContain("010-", "연락처");
+    assertThat(output.getAll()).contains("schedule draft ok").doesNotContain("작년비밀표");
+  }
+
+  @Test
+  void aFailureBeforeTheFirstRowIsAProblemAndAfterItKeepsTheRowsAndNeitherIsCharged()
+      throws Exception {
+    model.failure = "timeout";
+    draft(w.owner, Map.of())
+        .andExpect(status().isBadGateway())
+        .andExpect(jsonPath("$.code").value("AI_FAILED"));
+
+    model.rows = List.of(row("1", "14:00", "", "도착", ""));
+    assertThat(events(Map.of()))
+        .contains("\"title\":\"도착\"")
+        .contains("event: failed")
+        .contains("AI_FAILED")
+        .doesNotContain("event: done");
+    assertThat(charged()).isZero();
+  }
+
+  @Test
+  void staffMayNotAndBadInputNeverReachesTheModel() throws Exception {
+    draft(w.operator("STAFF"), Map.of()).andExpect(status().isForbidden());
+    draft(w.owner, Map.of("text", "가".repeat(6001))).andExpect(status().isBadRequest());
+    draft(w.owner, Map.of("images", "x")).andExpect(status().isBadRequest());
+    w.lifecycle("ENDED");
+    draft(w.owner, Map.of()).andExpect(status().isConflict());
+    w.lifecycle("ACTIVE");
+    jdbc.update("UPDATE events SET start_date = NULL, end_date = NULL WHERE id = ?", w.eventId);
+    draft(w.owner, Map.of())
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.reason").value("EVENT_PERIOD_REQUIRED"));
+    assertThat(model.requests).isEmpty();
+  }
+
+  /** Gives {@link #rows} one by one, then ends well, or with {@link #failure}. */
+  static class FakeModel implements ScheduleDraftModel {
+    final List<Request> requests = new ArrayList<>();
+    List<PasteModel.Row> rows = List.of();
+    String failure;
+
+    @Override
+    public Reply draft(Request request, Consumer<PasteModel.Row> onRow) throws PasteModel.Failure {
+      requests.add(request);
+      rows.forEach(onRow);
+      if (failure != null) {
+        throw new PasteModel.Failure(failure);
+      }
+      return new Reply(rows.size(), 2000, 1000);
+    }
+
+    void reset() {
+      requests.clear();
+      rows = List.of();
+      failure = null;
+    }
+  }
+
+  @TestConfiguration(proxyBeanMethods = false)
+  static class Fake {
+    @Bean
+    @Primary
+    FakeModel fakeScheduleDraftModel() {
+      return new FakeModel();
+    }
+  }
+}
