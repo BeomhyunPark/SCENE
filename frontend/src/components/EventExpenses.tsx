@@ -281,7 +281,7 @@ function ReceiptList({
           <ul className="expenses__list">
             {[...waiting].reverse().map((item) => (
               <li key={item.clientId} className="expenses__row expenses__row--waiting">
-                <img className="expenses__thumb" src={`data:${item.mediaType};base64,${item.data}`} alt="" />
+                <img className="expenses__thumb" data-photo src={`data:${item.mediaType};base64,${item.data}`} alt="" />
                 <span className="expenses__main">
                   <span className="expenses__store expenses__store--muted">{sending === item.clientId ? "읽는 중" : "올리기 전"}</span>
                   <span className="expenses__meta">{timeText(item.takenAt)}</span>
@@ -305,7 +305,7 @@ function ReceiptList({
                   onClick={() => onOpen(item.id)}
                 >
                   {item.hasPhoto ? (
-                    <img className="expenses__thumb" src={expensePhotoUrl(eventId, item.id)} alt="" loading="lazy" />
+                    <img className="expenses__thumb" data-photo src={expensePhotoUrl(eventId, item.id)} alt="" loading="lazy" />
                   ) : (
                     <span className="expenses__thumb expenses__thumb--none" aria-hidden="true" />
                   )}
