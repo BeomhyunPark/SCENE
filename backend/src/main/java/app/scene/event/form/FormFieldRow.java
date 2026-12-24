@@ -20,4 +20,22 @@ public record FormFieldRow(
     String showWhen,
     boolean hidden,
     String presetKey,
-    String presetState) {}
+    String presetState) {
+
+  FormFieldRow withPosition(int next) {
+    return new FormFieldRow(
+        fieldId,
+        kind,
+        systemKey,
+        label,
+        next,
+        answerType,
+        required,
+        description,
+        config,
+        showWhen,
+        hidden,
+        presetKey,
+        presetState);
+  }
+}

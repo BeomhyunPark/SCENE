@@ -398,7 +398,8 @@ class PublicApplicationSubmitHttpIT {
                         + carId
                         + "\"]}",
                     "req-order")));
-    assertThat(reordered.get("fields").get(3).get("fieldId").asString())
+    // Stored where it was put, read at the end (DEC-148).
+    assertThat(reordered.get("fields").get(6).get("fieldId").asString())
         .isEqualTo(consentId.toString());
     assertThat(reordered.get("fields").get(6).get("position").asInt()).isEqualTo(6);
   }

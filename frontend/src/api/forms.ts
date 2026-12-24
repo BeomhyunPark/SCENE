@@ -71,6 +71,24 @@ export function answerEnds(field: FormField, answer: Record<string, unknown> | n
   return ids.some((id) => typeof id === "string" && ending.has(id));
 }
 
+/**
+ * The 동의 questions that close the form (DEC-148), as ConsentOrder on the server: every 동의 체크
+ * question no condition points at, the general 개인정보 one after the others.
+ */
+export function pinnedConsents(fields: readonly FormField[]): FormField[] {
+  const targets = new Set<string>();
+  const collect = (value: unknown): void => {
+    if (typeof value !== "object" || value === null) return;
+    if ("fieldId" in value && typeof value.fieldId === "string") targets.add(value.fieldId);
+    Object.values(value).forEach(collect);
+  };
+  for (const field of fields) collect([field.showWhen, field.config]);
+  const rank = (field: FormField) => (field.presetKey === "CONSENT" ? 1 : 0);
+  return fields
+    .filter((field) => field.answerType === "YES_NO" && field.config.style === "CONSENT" && !targets.has(field.fieldId))
+    .sort((left, right) => rank(left) - rank(right));
+}
+
 /** Questions still asked after an ending answer: the basic ones and consents (#1341). */
 export function askedAfterEnd(field: FormField): boolean {
   return field.kind === "SYSTEM" || (field.answerType === "YES_NO" && field.config.style === "CONSENT");

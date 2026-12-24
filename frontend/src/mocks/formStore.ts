@@ -1,4 +1,5 @@
 import {
+  pinnedConsents,
   conditionClauses,
   DEFAULT_COLUMNS,
   setupColumns,
@@ -1006,7 +1007,10 @@ function isFormFailure(value: unknown): value is FormFailure {
 }
 
 function toDetail(form: StoredForm): FormDetail {
-  const fields = [...form.fields].sort((left, right) => left.position - right.position);
+  const stored = [...form.fields].sort((left, right) => left.position - right.position);
+  const consents = pinnedConsents(stored);
+  const fields = [...stored.filter((field) => !consents.includes(field as (typeof consents)[number])), ...(consents as StoredField[])]
+    .map((field, position) => ({ ...field, position }));
   return {
     formId: form.formId,
     acceptingApplications: form.acceptingApplications,

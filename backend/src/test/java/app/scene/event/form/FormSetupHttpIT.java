@@ -586,11 +586,11 @@ class FormSetupHttpIT {
                         + "\"showWhen\":{\"fieldId\":\""
                         + roleId
                         + "\",\"optionIds\":[\"opt_participant\"]}}")));
-    String guardianId = withGuardian.get("fields").get(5).get("fieldId").asString();
+    String guardianId = withGuardian.get("fields").get(4).get("fieldId").asString();
 
     // Turned off before anyone applied: the question is asked of everyone and 구분 goes.
     JsonNode off = json.readTree(ok(write(put(setupPath), event, rolesSetup(false))));
-    assertThat(keys(off)).containsExactly("NAME", "PHONE", "COHORT", "CONSENT", "CUSTOM");
+    assertThat(keys(off)).containsExactly("NAME", "PHONE", "COHORT", "CUSTOM", "CONSENT");
     assertThat(field(off, guardianId).get("showWhen").isNull()).isTrue();
     // A body without the key keeps what is stored.
     JsonNode kept =

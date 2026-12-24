@@ -84,8 +84,10 @@ public class FormRepository {
         FormListQuery.of(spaceId, eventId, PageParam.of((int) offset, request.size(), LIST_ORDER)));
   }
 
+  /** Stored order with the 동의 questions last ({@link ConsentOrder}). */
   public List<FormFieldRow> findFields(UUID spaceId, UUID eventId, UUID formId) {
-    return queries.findFields(FieldListQuery.of(spaceId, eventId, formId, FIELD_ORDER));
+    return ConsentOrder.pin(
+        queries.findFields(FieldListQuery.of(spaceId, eventId, formId, FIELD_ORDER)));
   }
 
   public Optional<FormFieldRow> findField(UUID spaceId, UUID eventId, UUID formId, UUID fieldId) {

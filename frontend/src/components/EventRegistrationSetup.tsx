@@ -13,6 +13,7 @@ import {
   deleteField,
   getForm,
   listForms,
+  pinnedConsents,
   reorderFields,
   setAccepting,
   setPeriod,
@@ -134,6 +135,8 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   // A generated question the setup turned off stays stored but is not listed (DEC-070).
   const fields = allFields.filter((field) => field.presetActive !== false);
   const cohort = allFields.find((field) => field.systemKey === "COHORT");
+  // 동의 questions stay at the end, so nothing moves them or past them (DEC-148).
+  const pinned = new Set(pinnedConsents(allFields).map((field) => field.fieldId));
   const locked = form.data?.locked ?? false;
   const [editing, setEditing] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState("");
@@ -651,7 +654,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                             size={32}
                             label={`${field.label} 위로`}
                             icon={<ChevronUpIcon />}
-                            disabled={pending || index === 0}
+                            disabled={pending || index === 0 || pinned.has(field.fieldId)}
                             onClick={() => void move(field, fields[index - 1])}
                           />
                           <IconButton
@@ -659,7 +662,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                             size={32}
                             label={`${field.label} 아래로`}
                             icon={<ChevronDownIcon />}
-                            disabled={pending || index === fields.length - 1}
+                            disabled={pending || index === fields.length - 1 || pinned.has(field.fieldId) || pinned.has(fields[index + 1]!.fieldId)}
                             onClick={() => void move(field, fields[index + 1])}
                           />
                         </IconButtonGroup>
