@@ -1,3 +1,4 @@
+import { announceLocked, countsAsUse, noteActivity } from "./operatorActivity";
 import { ApiError, isApiErrorCode, type ApiErrorCode, type ApiFieldError } from "./errors";
 import { noteMockResponse } from "./mockNotice";
 
@@ -47,6 +48,7 @@ export async function apiRequest<T>(path: string, options?: ApiRequestOptions): 
   if (MUTATING.has(method)) {
     headers.set(CSRF_HEADER, ensureCsrfToken());
   }
+  if (countsAsUse(method, url.pathname)) noteActivity();
 
   let response: Response;
   try {
@@ -230,6 +232,7 @@ function problemError(status: number, text: string): ApiError {
       }
     }
   }
+  if (code === "OPERATOR_LOCKED") announceLocked();
   return new ApiError({
     status,
     code,

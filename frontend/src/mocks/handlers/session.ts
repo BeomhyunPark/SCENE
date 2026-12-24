@@ -57,6 +57,10 @@ export const sessionHandlers = [
     sessionEmail = null;
     return new HttpResponse(null, { status: 204 });
   }),
+  // #1406: the screen's "still here". The mock never locks; the screen's own clock does.
+  http.post("/api/v1/operator/activity", () =>
+    operatorSession ? new HttpResponse(null, { status: 204 }) : problem("AUTHENTICATION_REQUIRED"),
+  ),
 ];
 
 function forbidden(): Response {
