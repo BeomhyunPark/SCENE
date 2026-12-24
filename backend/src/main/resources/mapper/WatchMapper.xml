@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.watch.WatchMapper">
+
+  <!-- #1390. No space condition on purpose: WatchGate lets one account in. Never select a
+       participant's name, contact or answer here. -->
+  <select id="findSpaces" resultType="app.scene.watch.WatchMapper$SpaceRow">
+    SELECT s.id AS space_id,
+           s.name,
+           count(u.id) AS member_count,
+           max(u.last_active_at) AS last_active_at
+    FROM spaces s
+    LEFT JOIN members m ON m.space_id = s.id AND m.status = 'ACTIVE'
+    LEFT JOIN users u ON u.id = m.user_id
+    GROUP BY s.id
+    ORDER BY max(u.last_active_at) DESC NULLS LAST, s.name, s.id
+  </select>
+
+  <select id="findOwners" resultType="app.scene.watch.WatchMapper$OwnerRow">
+    SELECT m.space_id, coalesce(m.display_name, u.display_name) AS name
+    FROM members m
+    JOIN users u ON u.id = m.user_id
+    WHERE m.role = 'OWNER' AND m.status = 'ACTIVE'
+    ORDER BY 2, m.user_id
+  </select>
+
+  <select id="findEvents" resultType="app.scene.watch.WatchMapper$EventRow">
+    SELECT e.id AS event_id,
+           e.space_id,
+           e.name,
+           e.lifecycle_status,
+           e.start_date,
+           e.end_date,
+           array_to_string(e.event_dates, ',') AS event_dates,
+           f.id IS NOT NULL AS form_made,
+           coalesce(f.accepting_applications, false) OR a.total > 0 AS form_opened,
+           a.total > 0 AS applied,
+           a.standing AS applications,
+           EXISTS (SELECT 1 FROM schedule_publications p
+                   WHERE p.space_id = e.space_id AND p.event_id = e.id) AS schedule_published
+    FROM events e
+    LEFT JOIN forms f ON f.space_id = e.space_id AND f.event_id = e.id
+    CROSS JOIN LATERAL (
+      SELECT count(*) AS total, count(*) FILTER (WHERE x.status = 'SUBMITTED') AS standing
+      FROM applications x
+      WHERE x.space_id = e.space_id AND x.event_id = e.id
+    ) a
+    WHERE e.deleted_at IS NULL
+    ORDER BY e.start_date DESC NULLS FIRST, e.name, e.id
+  </select>
+
+  <select id="findAiUsage" resultType="app.scene.watch.WatchMapper$AiRow">
+    SELECT space_id,
+           model,
+           count(*) AS calls,
+           sum(input_tokens)::bigint AS input_tokens,
+           sum(output_tokens)::bigint AS output_tokens
+    FROM ai_usage
+    WHERE created_at &gt;= #{since}
+    GROUP BY space_id, model
+  </select>
+
+</mapper>

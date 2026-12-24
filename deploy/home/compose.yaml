@@ -87,6 +87,9 @@ services:
       SCENE_AI_MODELS_SCHEDULEDRAFT: ${SCENE_AI_MODELS_SCHEDULEDRAFT:-}
       SCENE_AI_MODELS_NAMETAGREFERENCE: ${SCENE_AI_MODELS_NAMETAGREFERENCE:-}
       SCENE_AI_MODELS_NAMETAGSUGGEST: ${SCENE_AI_MODELS_NAMETAGSUGGEST:-}
+      # The app owner's overview (#1390). Either one empty: the address does not exist.
+      SCENE_WATCH_EMAIL: ${SCENE_WATCH_EMAIL:-}
+      SCENE_WATCH_KEY: ${SCENE_WATCH_KEY:-}
       TZ: Asia/Seoul
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/8080' || exit 1"]
