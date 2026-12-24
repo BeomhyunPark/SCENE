@@ -141,8 +141,8 @@ function Roster({ members }: { members: ParticipantGroupMember[] }) {
         {members.map((member, index) => (
           <li key={`${index}-${member.name}`} className="participant-group__member">
             <span className="participant-group__member-name">{participantLabel(member)}</span>
-            <span className="participant-group__member-gender">{member.gender ?? ""}</span>
             <Marks leader={member.leader} deputy={member.deputy} me={member.me} />
+            <span className="participant-group__member-gender">{member.gender ?? ""}</span>
           </li>
         ))}
       </ul>
@@ -150,13 +150,25 @@ function Roster({ members }: { members: ParticipantGroupMember[] }) {
   );
 }
 
-function Marks({ leader, deputy = false, me, revised }: { leader: boolean; deputy?: boolean; me: boolean; revised?: boolean }) {
+/** Right after the name, so the 성별 and 도착 columns keep the same place in every row. */
+function Marks({ leader, deputy = false, me }: { leader: boolean; deputy?: boolean; me: boolean }) {
   const t = useSay();
+  if (!leader && !deputy && !me) return null;
   return (
     <span className="participant-group__marks">
       {leader ? <span className="participant-group__badge">{t`조장`}</span> : null}
       {deputy ? <span className="participant-group__badge">{t`부조장`}</span> : null}
       {me ? <span className="participant-group__badge participant-group__badge--me">나</span> : null}
+    </span>
+  );
+}
+
+/** The leader's second line under a name: 참석 기간 or 방, whole rather than cut, and 최근 수정. */
+function MemberNote({ text, revised = false }: { text: string | null; revised?: boolean }) {
+  if (!text && !revised) return null;
+  return (
+    <span className="participant-group__member-notes">
+      {text ? <span className="participant-group__member-note">{text}</span> : null}
       {revised ? <span className="participant-group__badge participant-group__badge--revised">최근 수정</span> : null}
     </span>
   );
@@ -194,11 +206,13 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
             {absent.map((member) => (
               <li key={member.participantId} className="participant-group__member participant-group__member--link">
                 <Link className="participant-group__member-link" to={href(member)}>
-                  <span className="participant-group__member-name">{participantLabel(member)}</span>
-                  <span className="participant-group__member-note">
-                    {spanText(member.attendance, view.slots) ?? ""}
+                  <span className="participant-group__member-body">
+                    <span className="participant-group__member-line">
+                      <span className="participant-group__member-name">{participantLabel(member)}</span>
+                      <Marks leader={member.leader} deputy={member.deputy} me={isMe(member)} />
+                    </span>
+                    <MemberNote text={spanText(member.attendance, view.slots)} />
                   </span>
-                  <Marks leader={member.leader} deputy={member.deputy} me={isMe(member)} />
                 </Link>
               </li>
             ))}
@@ -223,25 +237,32 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
           {view.members.map((member) => (
             <li key={member.participantId} className="participant-group__member participant-group__member--link">
               <Link className="participant-group__member-link" to={href(member)}>
-                <span className="participant-group__member-name">{participantLabel(member)}</span>
-                <span className="participant-group__member-gender">{member.gender ?? ""}</span>
-                <Marks leader={member.leader} deputy={member.deputy} me={isMe(member)} revised={member.applicationRevisedAt !== null} />
-                <span
-                  className={`participant-group__arrived${
-                    member.checkIn.departedAt
-                      ? " participant-group__arrived--departed"
-                      : member.checkIn.checkedIn
-                        ? ""
-                        : " participant-group__arrived--absent"
-                  }`}
-                >
-                  {member.checkIn.departedAt
-                    ? timeText("귀가", member.checkIn.departedAt)
-                    : member.checkIn.checkedIn
-                      ? arrivedText(member.checkIn.checkedInAt)
-                      : "미도착"}
+                <span className="participant-group__member-body">
+                  <span className="participant-group__member-line">
+                    <span className="participant-group__member-name">{participantLabel(member)}</span>
+                    <Marks leader={member.leader} deputy={member.deputy} me={isMe(member)} />
+                    <span className="participant-group__member-gender">{member.gender ?? ""}</span>
+                    <span
+                      className={`participant-group__arrived${
+                        member.checkIn.departedAt
+                          ? " participant-group__arrived--departed"
+                          : member.checkIn.checkedIn
+                            ? ""
+                            : " participant-group__arrived--absent"
+                      }`}
+                    >
+                      {member.checkIn.departedAt
+                        ? timeText("귀가", member.checkIn.departedAt)
+                        : member.checkIn.checkedIn
+                          ? arrivedText(member.checkIn.checkedInAt)
+                          : "미도착"}
+                    </span>
+                  </span>
+                  <MemberNote
+                    text={member.room ? `방 ${member.room.name}` : null}
+                    revised={member.applicationRevisedAt !== null}
+                  />
                 </span>
-                {member.room ? <span className="participant-group__member-note">방 {member.room.name}</span> : null}
               </Link>
             </li>
           ))}
@@ -255,7 +276,7 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
             {counts.days.map((day) => (
               <div key={day.day} className="participant-group__slot-day">
                 <dt>{day.dayLabel}</dt>
-                <dd>{day.slots.map(({ slot, count }) => `${slot.label} ${count}`).join(" · ")}</dd>
+                <dd>{day.slots.map(({ slot, count }) => `${slot.label}\u00a0${count}`).join(" · ")}</dd>
               </div>
             ))}
           </dl>
