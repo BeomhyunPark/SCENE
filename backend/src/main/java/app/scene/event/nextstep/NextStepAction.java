@@ -17,6 +17,7 @@ public enum NextStepAction {
   TASKS_DUE(EventFeature.TASKS, null, "3일 안에 마감인 할 일 처리(나의 할 일과 담당자 없는 할 일)"),
   SET_UP_FORM(null, Permission.FORM_WRITE, "신청서 만들기"),
   OPEN_REGISTRATION(null, Permission.FORM_WRITE, "신청 받기 켜기"),
+  SHARE_ADDRESS(null, Permission.FORM_WRITE, "참가 주소 보내기(신청을 열었는데 아직 신청자가 없음)"),
   ADD_SCHEDULE(null, Permission.SCHEDULE_WRITE, "일정표에 일정 넣기"),
   PUBLISH_SCHEDULE(null, Permission.SCHEDULE_WRITE, "일정표 변경을 참가자에게 공개"),
   INVITE_OPERATORS(null, Permission.EVENT_USER_MANAGE, "함께 준비할 운영진 초대(지금 운영진이 Owner 혼자)"),

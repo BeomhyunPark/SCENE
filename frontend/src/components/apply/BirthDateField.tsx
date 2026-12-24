@@ -12,6 +12,7 @@ export function BirthDateField({
   error,
   onChange,
   label = "생년월일",
+  placeholder = "예: 20050315",
   required = true,
 }: {
   id: string;
@@ -19,6 +20,7 @@ export function BirthDateField({
   error: string | null;
   onChange: (next: string) => void;
   label?: string;
+  placeholder?: string;
   required?: boolean;
 }) {
   return (
@@ -32,7 +34,7 @@ export function BirthDateField({
         className="participant-gate__input"
         inputMode="numeric"
         autoComplete="bday"
-        placeholder="예: 20050315"
+        placeholder={placeholder}
         maxLength={10}
         value={value}
         aria-invalid={error ? true : undefined}

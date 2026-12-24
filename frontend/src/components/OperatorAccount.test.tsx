@@ -112,6 +112,8 @@ describe("operator account menu (#606)", () => {
     fireEvent.click(within(screen.getByRole("menu", { name: "계정과 조직" })).getByRole("menuitem", { name: "계정 삭제" }));
     const dialog = screen.getByRole("dialog");
     expect(await within(dialog).findByText("드림공동체도 같이 지워져요. 되돌릴 수 없어요.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "삭제" })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText("조직 이름을 적어 주세요"), { target: { value: "드림공동체" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "삭제" }));
     expect(await screen.findByText("/login")).toBeInTheDocument();
     expect(deleted).toBe(true);

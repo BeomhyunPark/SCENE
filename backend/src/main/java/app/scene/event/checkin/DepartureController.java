@@ -1,6 +1,8 @@
 package app.scene.event.checkin;
 
 import app.scene.identity.OperatorPrincipal;
+import app.scene.identity.access.PersonalDataLog;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,7 +29,9 @@ public class DepartureController {
       @PathVariable UUID eventId,
       @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
       @RequestBody(required = false) JsonNode body) {
-    return departures.depart(actor(), eventId, idempotencyKey, body);
+    DepartureResult result = departures.depart(actor(), eventId, idempotencyKey, body);
+    PersonalDataLog.subjects(List.of(result.participant().participantId()));
+    return result;
   }
 
   @PostMapping(BASE + "/departures/{departureId}/cancel")
@@ -45,7 +49,11 @@ public class DepartureController {
       @PathVariable UUID eventId,
       @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
       @RequestBody(required = false) JsonNode body) {
-    return departures.departBatch(actor(), eventId, idempotencyKey, body);
+    BatchResult<DepartureResult> result =
+        departures.departBatch(actor(), eventId, idempotencyKey, body);
+    PersonalDataLog.subjects(
+        result.items().stream().map(item -> item.participant().participantId()).toList());
+    return result;
   }
 
   private static UUID actor() {

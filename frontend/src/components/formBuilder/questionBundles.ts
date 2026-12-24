@@ -216,10 +216,17 @@ export function mayHaveChildren(eventType: EventType | null, fields: readonly Fo
   return fields.some((field) => asked(field) && (field.config.options ?? []).some((option) => !option.hidden && underFourteen(option.label)));
 }
 
-/** A 동의 체크 question the 보호자 agrees to (개인정보 보호법 제22조의2). */
+/**
+ * A 동의 체크 question the 보호자 agrees to (개인정보 보호법 제22조의2), or one where the applicant confirms
+ * being 만 14세 이상 and so agrees for themselves (학생이 직접 신청하는 캠프, #1440).
+ */
 export function asksGuardianConsent(fields: readonly FormField[]): boolean {
   return fields.some(
-    (field) => asked(field) && field.answerType === "YES_NO" && field.config.style === "CONSENT" && /보호자|법정대리인/.test(field.label),
+    (field) =>
+      asked(field) &&
+      field.answerType === "YES_NO" &&
+      field.config.style === "CONSENT" &&
+      /보호자|법정대리인|만\s*14세\s*이상/.test(field.label),
   );
 }
 

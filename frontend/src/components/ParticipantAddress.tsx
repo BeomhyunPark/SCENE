@@ -16,11 +16,19 @@ import { RetryButton } from "./RetryButton";
  * otherwise. Read-only addresses are label-value rows (fe-handoff "박스를 쓰는 때"), not input boxes.
  * 신청서 설정 is on the toolbar and in the empty state (참가 신청 준비), so the dialog does not repeat it.
  */
-export function AddressButton({ eventId, variant = "secondary" }: { eventId: string; variant?: "secondary" | "tertiary" }) {
+export function AddressButton({
+  eventId,
+  variant = "secondary",
+  size = 40,
+}: {
+  eventId: string;
+  variant?: "primary" | "secondary" | "tertiary";
+  size?: 32 | 40;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button type="button" variant={variant} size={40} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <Button type="button" variant={variant} size={size} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <QrIcon />
         주소·QR
       </Button>

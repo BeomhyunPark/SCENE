@@ -350,8 +350,14 @@ public class NextSteps {
       if (summary != null && total == 0) {
         if (summary.formId() == null || !summary.fromSetup()) {
           add(NextStepAction.SET_UP_FORM, null);
-        } else if (registrationClosed()) {
-          add(NextStepAction.OPEN_REGISTRATION, null);
+        } else {
+          RegistrationWindow.State state = registrationState();
+          if (state == RegistrationWindow.State.CLOSED) {
+            add(NextStepAction.OPEN_REGISTRATION, null);
+          } else if (state == RegistrationWindow.State.OPEN) {
+            // Open with nobody yet: the address is what to send next (#1440).
+            add(NextStepAction.SHARE_ADDRESS, null);
+          }
         }
       }
       // What participants will see comes first (user decision 2026-12-11): the schedule, then
@@ -649,14 +655,11 @@ public class NextSteps {
     }
 
     /** The form's registration state now, as the form list computes it (DEC-095, DEC-109). */
-    private boolean registrationClosed() {
+    private RegistrationWindow.State registrationState() {
       return forms
           .findByEvent(spaceId, eventId)
-          .map(
-              form ->
-                  RegistrationWindow.state(form, opened.location(), now)
-                      == RegistrationWindow.State.CLOSED)
-          .orElse(false);
+          .map(form -> RegistrationWindow.state(form, opened.location(), now))
+          .orElse(null);
     }
 
     /**

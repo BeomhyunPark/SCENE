@@ -7,3 +7,9 @@ export function participantLabel(person: { name: string; cohort: string | null }
   const cohort = person.cohort?.trim();
   return cohort ? `${cohort} ${person.name}` : person.name;
 }
+
+/** The same, with a 나이 said as "6세 이하늘" in an event that asks ages (#1440), not a bare number before the name. */
+export function participantLabelIn(person: { name: string; cohort: string | null }, cohortWord: string | undefined): string {
+  const cohort = person.cohort?.trim();
+  return cohort && cohortWord === "AGE" && /^\d+$/.test(cohort) ? `${cohort}세 ${person.name}` : participantLabel(person);
+}

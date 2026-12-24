@@ -5,12 +5,13 @@ import type { NextStepAction } from "../api/nextSteps";
  * The words and the way in for each 지금 할 일 action (DEC-122, api.md "다음 할 일" table). One short sentence
  * with the step's one number, and the button named after the screen it opens, in the menu's and the
  * screen's own words (조 편성·숙소·현장 운영 …). The sentence says what to do, not how it was worked out.
- * START_EVENT has no path: its button is 행사 운영 시작 itself (EventStartButton).
+ * START_EVENT has no path: its button is 행사 운영 시작 itself (EventStartButton). SHARE_ADDRESS has none either: its
+ * button opens 주소·QR in place (#1440).
  */
 export type NextStepCopy = {
   text: (count: number | null, context: { today: string; startDate: string | null; place: string | null }) => string;
   button: string;
-  /** Under /events/{id}; null for START_EVENT. */
+  /** Under /events/{id}; null for START_EVENT and SHARE_ADDRESS. */
   path: string | null;
 };
 
@@ -44,6 +45,7 @@ export const NEXT_STEP_COPY: Record<NextStepAction, NextStepCopy> = {
   },
   SET_UP_FORM: { text: () => "신청서를 만들어 신청을 받으세요", button: "신청서 설정", path: "participants/setup" },
   OPEN_REGISTRATION: { text: () => "신청서가 닫혀 있어요", button: "신청서 설정", path: "participants/setup" },
+  SHARE_ADDRESS: { text: () => "참가 주소를 보내 신청을 받으세요", button: "주소·QR", path: null },
   PRINT_SHEETS: { text: () => "내일 쓸 명단과 일정표를 인쇄하세요", button: "인쇄본", path: "print" },
   PRINT_NAME_TAGS: {
     text: (count) => (count === null ? "명찰을 준비하세요" : `명찰 ${count}장을 준비하세요`),
