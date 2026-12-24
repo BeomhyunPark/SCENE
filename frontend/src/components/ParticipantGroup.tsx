@@ -47,9 +47,6 @@ export function ParticipantGroup({
   // "오늘" is the Korea date when this answer arrived; the 60 s reread moves it past midnight.
   const now = query.dataUpdatedAt + serverOffsetMs;
 
-  // A withdrawn application has no group to show; the arrival area already explains the withdrawal.
-  if (query.data?.status === "NOT_ELIGIBLE") return null;
-
   const refresh = (
     <RetryButton loading={query.isFetching} onClick={() => reloadQuery(query)}>
       새로 고침
@@ -81,6 +78,10 @@ export function ParticipantGroup({
 
 function GroupBody({ eventId, data, name, now }: { eventId: string; data: GroupState; name: string; now: number }) {
   const t = useSay();
+  // Someone on the waiting list still has the tab (#1425), so it says why there is no group yet.
+  if (data.status === "NOT_ELIGIBLE") {
+    return <Notice title={t`신청 접수를 마친 참가자에게만 조를 보여 드려요`} />;
+  }
   if (data.status === "BEFORE_CHECK_IN") {
     return <Notice title={t(BEFORE_CHECK_IN_GROUP)} />;
   }

@@ -620,6 +620,26 @@ describe("operator schedule view memory (#710)", () => {
   });
 });
 
+describe("operator schedule: 자세히 쓰기 beside the board", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
+
+  it("closes the popover when the full page opens in the 옆 창", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "18:00", endTime: "19:00", title: "저녁" });
+    await openAs(0);
+    const form = await editItem(/저녁 고치기/);
+    fireEvent.click(within(form).getByRole("link", { name: "자세히 쓰기" }));
+    expect(await screen.findByLabelText("분류", {}, WAIT)).toBeInTheDocument();
+    expect(document.querySelector(".schedule-add")).toBeNull();
+    // The board is still there behind the 옆 창.
+    expect(document.querySelector(".timetable__column")).not.toBeNull();
+  });
+});
+
 describe("operator schedule: dragging blocks (#1114)", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
