@@ -5211,7 +5211,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 ### `POST /api/v1/operator/events/{eventId}/schedule-draft/stream`
 
-"새로 짜기"([DEC-148](../../docs/product/PRODUCT_DECISIONS.md), #1376). 행사 정보로 일정표 초안을 짜서 한 줄씩 보낸다. 저장하는 것이 없다. 권한·행사 상태·기간·입력 검사는 `schedule-paste`와 같고, 본문은 모두 없어도 된다.
+"새로 짜기"([DEC-149](../../docs/product/PRODUCT_DECISIONS.md), #1376). 행사 정보로 일정표 초안을 짜서 한 줄씩 보낸다. 저장하는 것이 없다. 권한·행사 상태·기간·입력 검사는 `schedule-paste`와 같고, 본문은 모두 없어도 된다.
 
 ```json
 { "text": "작년 일정표나 이번 행사 메모", "images": [ { "mediaType": "image/jpeg", "data": "/9j/4AAQSkZJRg…" } ] }

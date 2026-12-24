@@ -7,7 +7,7 @@ import com.anthropic.models.messages.MessageCreateParams;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** The request a draft would send, built without the network (DEC-148). */
+/** The request a draft would send, built without the network (DEC-149). */
 class AnthropicScheduleDraftModelTest {
 
   private static ScheduleDraftModel.Request request(

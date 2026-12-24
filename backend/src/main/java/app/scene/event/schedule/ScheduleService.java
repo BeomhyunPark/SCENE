@@ -388,7 +388,7 @@ public class ScheduleService {
     return new PasteTarget(target.spaceId(), target.event().name(), target.days());
   }
 
-  /** What a drafted timetable (DEC-148) starts from: the event, its days, and what is there. */
+  /** What a drafted timetable (DEC-149) starts from: the event, its days, and what is there. */
   public record DraftTarget(
       UUID spaceId,
       EventProfile event,

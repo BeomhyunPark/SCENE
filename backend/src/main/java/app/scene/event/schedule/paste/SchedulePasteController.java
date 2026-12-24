@@ -25,7 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
  *       server has no key; the screen shows no button.
  *   <li>{@code POST /api/v1/operator/events/{eventId}/schedule-paste}: {@code {text}} → {@code
  *       {items}}.
- *   <li>{@code POST /api/v1/operator/events/{eventId}/schedule-draft/stream} (DEC-148): the same
+ *   <li>{@code POST /api/v1/operator/events/{eventId}/schedule-draft/stream} (DEC-149): the same
  *       body, all of it optional → rows one by one as server-sent events ({@link AiEventStream}).
  * </ul>
  */

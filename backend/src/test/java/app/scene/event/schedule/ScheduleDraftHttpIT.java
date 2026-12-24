@@ -28,7 +28,7 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * "새로 짜기" (DEC-148) with a fake model: what goes out, each row checked and sent on its own, who may
+ * "새로 짜기" (DEC-149) with a fake model: what goes out, each row checked and sent on its own, who may
  * ask, and that only a whole answer is charged. The period is 2027-01-22 (금) ~ 01-24 (일).
  */
 @SpringBootTest(

@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * One call to the model that drafts a timetable for an event (DEC-148). The real one is {@link
+ * One call to the model that drafts a timetable for an event (DEC-149). The real one is {@link
  * AnthropicScheduleDraftModel}; tests replace it, so no test reaches the Anthropic API.
  */
 public interface ScheduleDraftModel {

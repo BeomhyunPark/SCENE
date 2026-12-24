@@ -28,7 +28,7 @@ import { useSay } from "./eventWordsContext";
 export const PASTE_TEXT_MAX = 6000;
 
 /**
- * AI로 일정표 만들기. "새로 짜기" (DEC-148) drafts the timetable from the event, with an earlier timetable,
+ * AI로 일정표 만들기. "새로 짜기" (DEC-149) drafts the timetable from the event, with an earlier timetable,
  * photos or notes as a reference when there are any; its rows appear one by one. "그대로 옮기기" (DEC-104)
  * turns a timetable from 한글·엑셀·카톡 into rows and adds nothing of its own. The server checks each
  * row's day and times. Rows the code marked, and rows that repeat

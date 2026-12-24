@@ -58,7 +58,7 @@ export function readSchedulePaste(eventId: string, text: string, images: PasteIm
 }
 
 /**
- * "새로 짜기" (DEC-148): the AI drafts the whole timetable, from the event alone or with an earlier
+ * "새로 짜기" (DEC-149): the AI drafts the whole timetable, from the event alone or with an earlier
  * timetable or notes, and hands each checked row to `onRow` as soon as it is written. Rejects when
  * the answer did not come whole, also after some rows; those stay usable.
  */

@@ -35,7 +35,7 @@ export const schedulePasteHandlers = [
     const fromPhotos = images.map((_, index) => MOCK_PHOTO_DAYS[index % MOCK_PHOTO_DAYS.length]).join("\n");
     return HttpResponse.json({ items: mockPasteRows([fromPhotos, text].filter(Boolean).join("\n"), dayCount) });
   }),
-  // DEC-148: a fixed day for every event day, or the reference read as above. "실패" answers 502 and
+  // DEC-149: a fixed day for every event day, or the reference read as above. "실패" answers 502 and
   // "끊김" stops after two rows; `window.sceneMock.scheduleDraft.scheduleDraftState.gapMs` puts a wait before each row.
   http.post("/api/v1/operator/events/:eventId/schedule-draft/stream", async ({ params, request, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");

@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
 /**
- * "새로 짜기" on the AI timetable screen (DEC-148): the model drafts the whole timetable from the event
+ * "새로 짜기" on the AI timetable screen (DEC-149): the model drafts the whole timetable from the event
  * (name, kind, place, days, overview, the items already there) and, when the operator put something
  * in, from an earlier event's timetable or notes. Every row passes the same check as a pasted one
  * ({@link PasteRows}) and goes to the screen as soon as it is written; nothing is saved until "작업본에

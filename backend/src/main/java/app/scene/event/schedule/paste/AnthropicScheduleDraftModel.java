@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@link ScheduleDraftModel} over the Claude Messages API (DEC-148): one request, the same
+ * {@link ScheduleDraftModel} over the Claude Messages API (DEC-149): one request, the same
  * structured rows as {@link AnthropicPasteModel}, effort {@code low}, no tools, no history. The
  * answer is streamed, so each row goes on as soon as it is written; a long event may take longer
  * than one waiting call may ({@link #TIMEOUT}), because the screen is already filling.

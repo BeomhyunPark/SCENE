@@ -109,7 +109,7 @@ describe("일정표 붙여넣기 (DEC-104)", () => {
   });
 });
 
-describe("AI로 새로 짜기 (DEC-148)", () => {
+describe("AI로 새로 짜기 (DEC-149)", () => {
   const LABEL = "참고할 예전 일정표나 메모 (선택)";
 
   it("drafts from nothing, keeps rows that repeat the board out, and adds the rest without publishing", async () => {
