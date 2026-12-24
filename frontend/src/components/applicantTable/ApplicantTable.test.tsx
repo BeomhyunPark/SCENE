@@ -14,6 +14,12 @@ const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
 const PATH = `/events/${EVENT}/participants`;
 
+/**
+ * jsdom has no height, so it draws every row where the real sheet draws only those on screen. One test
+ * draws all 200; those about filters, sorting and groups need only enough people for every case.
+ */
+const FEWER = 60;
+
 function openApp(path = PATH) {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -74,7 +80,7 @@ describe("참가 현황 table at retreat size", () => {
   });
 
   it("filters two questions together, including 응답 없음, and keeps choices in the address", async () => {
-    const { fields } = seedDemoRoster(200);
+    const { fields } = seedDemoRoster(FEWER);
     const { field, options } = genderField(fields);
     await login({ userId: OWNER });
     openApp();
@@ -96,6 +102,8 @@ describe("참가 현황 table at retreat size", () => {
     const expected = tableApplications(EVENT).filter(
       (row) => row.answers[field.fieldId]?.optionId === options[0].optionId && !row.answers[shirt.fieldId],
     ).length;
+    expect(expected).toBeGreaterThan(0);
+    expect(expected).toBeLessThan(male);
     expect(summary()).toBe(`${expected}명`);
     expect(screen.getByRole("list", { name: "걸린 조건" })).toHaveTextContent("티셔츠 크기: 응답 없음");
     fireEvent.click(screen.getByRole("button", { name: "닫기" }));
@@ -143,7 +151,7 @@ describe("참가 현황 table at retreat size", () => {
   });
 
   it("sorts by a header and narrows with the status chips", async () => {
-    seedDemoRoster(200);
+    seedDemoRoster(FEWER);
     await login({ userId: OWNER });
     openApp();
     const table = await screen.findByRole("grid", { name: "신청자 명단" });
@@ -155,6 +163,7 @@ describe("참가 현황 table at retreat size", () => {
     expect(within(within(table).getAllByRole("row")[1]).getAllByRole("cell")[5].textContent).toMatch(/^1조/);
 
     const unassigned = tableApplications(EVENT).filter((row) => !workingGroupOf(EVENT, row.participantId)).length;
+    expect(unassigned).toBeGreaterThan(0);
     const chip = screen.getByRole("button", { name: new RegExp(`미배정 ${unassigned}`) });
     fireEvent.click(chip);
     expect(chip).toHaveAttribute("aria-pressed", "true");
@@ -290,13 +299,14 @@ describe("참가 현황 table at retreat size", () => {
   });
 
   it("groups rows by a column with counts, and folds a group", async () => {
-    seedDemoRoster(200);
+    seedDemoRoster(FEWER);
     await login({ userId: OWNER });
     openApp();
     const grid = await screen.findByRole("grid", { name: "신청자 명단" });
 
     chooseOption(screen.getByRole("combobox", { name: "분류 기준" }), "group");
     const unassigned = tableApplications(EVENT).filter((row) => !workingGroupOf(EVENT, row.participantId)).length;
+    expect(unassigned).toBeGreaterThan(0);
     const toggle = within(grid).getByRole("button", { name: new RegExp(`조 배정: 미배정\\s*${unassigned}명`) });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     const before = within(grid).getAllByRole("row").length;

@@ -24,6 +24,32 @@ beforeEach(() => {
   drawn.rows = [];
 });
 
+it("draws the sheet once on opening, and not again for a filter panel or a column width", async () => {
+  seedDemoRoster(20);
+  await login({ userId: localUsers[0].userId });
+  render(
+    <MemoryRouter initialEntries={[`/events/${localEvent.eventId}/participants`]}>
+      <App />
+    </MemoryRouter>,
+  );
+  const grid = await screen.findByRole("grid", { name: "신청자 명단" });
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const cells = grid.querySelectorAll("[data-r][data-c]").length;
+  expect(drawn.rows).toHaveLength(cells);
+
+  drawn.rows = [];
+  fireEvent.click(within(grid).getByRole("button", { name: "현재 상태 열 메뉴" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "필터" }));
+  expect(screen.getByRole("group", { name: "필터" })).toBeInTheDocument();
+  expect(drawn.rows).toEqual([]);
+
+  const handle = within(grid).getByRole("separator", { name: "셀 열 너비" });
+  const width = Number(handle.getAttribute("aria-valuenow"));
+  fireEvent.keyDown(handle, { key: "ArrowRight" });
+  expect(Number(handle.getAttribute("aria-valuenow"))).toBe(width + 16);
+  expect(drawn.rows).toEqual([]);
+});
+
 it("draws only the two rows a click changes, not the whole sheet (#1448)", async () => {
   seedDemoRoster(20);
   await login({ userId: localUsers[0].userId });
