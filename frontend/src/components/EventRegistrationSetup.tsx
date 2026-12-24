@@ -581,7 +581,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 {applyButton}
                 {/* Beside 신청 열기, where someone who has not opened applications yet looks first. */}
                 <Button type="button" variant="secondary" size={40} disabled={pending} onClick={() => setExamples("pick")}>
-                  신청서 예시 보기
+                  예시 가져다 쓰기
                 </Button>
               </div>
             ) : (

@@ -563,7 +563,8 @@
 @media (min-width: 1024px) {
   .registration-setup__status {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+    /* The last cell is as wide as the right panel, so its divider runs on into the panel's edge. */
+    grid-template-columns: minmax(258px, 1.2fr) minmax(0, 1fr) max(320px, calc((100% - 16px) * 0.385));
     align-items: stretch;
   }
 
@@ -583,6 +584,11 @@
     align-content: center;
   }
 
+  /* The copy wraps before the switch drops under it. */
+  .registration-setup__status > .registration-setup__edits > .registration-setup__edits-copy {
+    flex: 1 1 160px;
+  }
+
   /* Two buttons go under the copy, as 기간 정하기 does beside them. */
   .registration-setup__status > .event-home__welcome:has(.event-home__welcome-actions) {
     flex-wrap: wrap;
@@ -598,7 +604,7 @@
 /* #1253: the question list on the left, one line per question in groups; the right panel edits or previews. */
 .registration-setup__workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 0.9fr);
+  grid-template-columns: minmax(0, 1fr) max(320px, calc((100% - 16px) * 0.385));
   gap: 16px;
   align-items: start;
 }
