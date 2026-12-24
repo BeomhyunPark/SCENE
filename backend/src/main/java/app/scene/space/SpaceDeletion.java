@@ -28,12 +28,13 @@ public class SpaceDeletion {
 
   /**
    * Kept with no foreign key to the space: the audit trail, where the {@code SPACE_DELETED} row
-   * says who deleted the space and when, the 개인정보 처리 기록 (two years), and the terms
-   * agreements, the record of who agreed to which terms. None holds names or phone numbers. The
-   * loop here leaves them; the terms rows are moved to {@code retained_records} for five years by
-   * their {@code RetentionSource} (#1394).
+   * says who deleted the space and when, the 개인정보 처리 기록 (two years), and the terms agreements, the
+   * record of who agreed to which terms. None holds names or phone numbers. The loop here leaves
+   * them; the terms rows are moved to {@code retained_records} for five years by their {@code
+   * RetentionSource} (#1394).
    */
-  public static final Set<String> KEPT = Set.of("audit_logs", "personal_data_logs", "terms_agreements");
+  public static final Set<String> KEPT =
+      Set.of("audit_logs", "personal_data_logs", "terms_agreements");
 
   private final SpaceDeletionMapper spaces;
   private final SpaceEvents events;
