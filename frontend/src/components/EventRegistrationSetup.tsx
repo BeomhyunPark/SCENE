@@ -50,6 +50,8 @@ import { enabledFeatures } from "../api/eventFeatures";
 import {
   bundleDone,
   bundlesFor,
+  guardianConsentMissing,
+  guardianFix,
   type QuestionBundle,
 } from "./formBuilder/questionBundles";
 import {
@@ -150,6 +152,8 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   /** The question whose 사용 switch is saving, so only its switch spins. */
   const [saving, setSaving] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | "open" | { remove: FormField }>(null);
+  /** 신청 열기 waiting while the operator answers that the 보호자 동의 is missing (#1397). */
+  const [guardianNext, setGuardianNext] = useState<null | (() => void)>(null);
   // A period saved on a DRAFT event waits here while the operator confirms opening (#907 line).
   const [pendingPeriod, setPendingPeriod] = useState<Period | null>(null);
   // Unsaved notice texts, so the preview follows the editor. Null until edited.
@@ -472,9 +476,31 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     return true;
   }
 
+  /**
+   * Children may apply but no 보호자 agrees for them (#1397, 개인정보 보호법 제22조의2): asks first, then
+   * `next` goes on with opening when the operator opens as it is.
+   */
+  function guardianFirst(next: () => void): boolean {
+    if (!form.data || !guardianConsentMissing(event.eventType, form.data.fields, form.data.locked)) return false;
+    setGuardianNext(() => next);
+    return true;
+  }
+
+  async function addGuardianConsent() {
+    if (!form.data) return;
+    const fix = guardianFix(form.data.fields);
+    setGuardianNext(null);
+    await addBundle(fix);
+  }
+
   async function savePeriod(opensAt: string | null, closesAt: string | null): Promise<boolean> {
     if (opensAt === null && closesAt === null) return clearPeriod();
     if (questionsFirst()) return false;
+    if (guardianFirst(() => void openPeriod({ opensAt, closesAt }))) return false;
+    return openPeriod({ opensAt, closesAt });
+  }
+
+  async function openPeriod({ opensAt, closesAt }: Period): Promise<boolean> {
     if (event.lifecycleStatus === "DRAFT") {
       setPendingPeriod({ opensAt, closesAt });
       setDialog("open");
@@ -532,8 +558,11 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         disabled={needsDates}
         onClick={() => {
           if (questionsFirst()) return;
-          if (event.lifecycleStatus === "DRAFT") setDialog("open");
-          else void openApplications();
+          const open = () => {
+            if (event.lifecycleStatus === "DRAFT") setDialog("open");
+            else void openApplications();
+          };
+          if (!guardianFirst(open)) open();
         }}
       >
         신청 열기
@@ -925,6 +954,32 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           }
         >
           <p>신청이 들어오면 행사 기간을 바꿀 수 없어요.</p>
+        </ConfirmDialog>
+      ) : null}
+      {guardianNext ? (
+        <ConfirmDialog
+          title="보호자 동의가 없어요"
+          onClose={() => setGuardianNext(null)}
+          dismiss="닫기"
+          actions={
+            <>
+              <DialogAction
+                variant="secondary"
+                onClick={() => {
+                  const next = guardianNext;
+                  setGuardianNext(null);
+                  next();
+                }}
+              >
+                그대로 열기
+              </DialogAction>
+              <DialogAction variant="primary" onClick={() => void addGuardianConsent()}>
+                보호자 동의 넣기
+              </DialogAction>
+            </>
+          }
+        >
+          <p>만 14세 미만은 보호자 동의를 받아야 해요.</p>
         </ConfirmDialog>
       ) : null}
       {dialog !== null && dialog !== "open" ? (

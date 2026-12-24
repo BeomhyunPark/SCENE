@@ -1486,4 +1486,52 @@ describe("신청 기간 (DEC-095, #574)", () => {
     expect(within(menu).getAllByRole("menuitem").map((item) => item.getAttribute("aria-label"))).toEqual(["보호자", "아이 정보", "해외"]);
     expect(within(menu).queryByRole("separator")).toBeNull();
   });
+
+  it("asks for 보호자 동의 before opening a children's form without it (#1397)", async () => {
+    await login({ userId: localUsers[0].userId });
+    const camp = await createEvent(localSpace.spaceId, {
+      name: "여름 캠프",
+      startDate: "2027-07-22",
+      endDate: "2027-07-24",
+      eventType: "CAMP",
+    });
+    renderSetup(camp.eventId);
+    await startForm("학생이 직접 신청하는 캠프");
+    fireEvent.click(await screen.findByRole("button", { name: "신청 열기" }));
+    const ask = within(await screen.findByRole("dialog", { name: "보호자 동의가 없어요" }));
+    expect(ask.getByText("만 14세 미만은 보호자 동의를 받아야 해요.")).toBeInTheDocument();
+
+    // 그대로 열기 goes on to the usual question.
+    fireEvent.click(ask.getByRole("button", { name: "그대로 열기" }));
+    expect(await screen.findByRole("dialog", { name: "신청을 열까요?" })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "닫기" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "신청 열기" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "보호자 동의가 없어요" })).getByRole("button", { name: "보호자 동의 넣기" }));
+    const list = await questionList();
+    expect(await list.findByText("보호자로서 아이의 개인정보 수집·이용에 동의해요", {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(list.getByText("보호자 관계")).toBeInTheDocument();
+    // The student's own 전화 stays theirs: the form asks 보호자 연락처 already.
+    expect(list.queryByText("보호자 전화")).not.toBeInTheDocument();
+
+    // With it, 신청 열기 asks only the usual.
+    await waitFor(() => expect(screen.getByRole("button", { name: "신청 열기" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "신청 열기" }));
+    expect(await screen.findByRole("dialog", { name: "신청을 열까요?" })).toBeInTheDocument();
+  });
+
+  it("opens a 성경학교 that starts with the 보호자 questions without asking again (#1397)", async () => {
+    await login({ userId: localUsers[0].userId });
+    const school = await createEvent(localSpace.spaceId, {
+      name: "겨울 성경학교",
+      startDate: "2027-01-29",
+      endDate: "2027-01-30",
+      eventType: "BIBLE_SCHOOL",
+    });
+    renderSetup(school.eventId);
+    await startForm();
+    await waitFor(() => expect(screen.getByRole("button", { name: "신청 열기" })).toBeEnabled(), { timeout: 4000 });
+    fireEvent.click(screen.getByRole("button", { name: "신청 열기" }));
+    expect(await screen.findByRole("dialog", { name: "신청을 열까요?" })).toBeInTheDocument();
+  });
 });
