@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClientProvider } from "@tanstack/react-query";
 import { http } from "msw";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../api/queryClient";
 import { createEvent } from "../api/events";
 import { turnOnFeature } from "../api/eventFeatures";
@@ -316,6 +316,47 @@ describe("event registration setup", () => {
       completionNotice: null,
     });
     expect((await getForm(localEvent.eventId, created.formId)).completionNotice).toBeNull();
+  });
+
+  it("writes the start notice above the preview and the completion notice below it, bringing each into view (#1374)", async () => {
+    const scroll = vi.fn();
+    const before = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      await login({ userId: localUsers[0].userId });
+      const created = await createForm(localEvent.eventId);
+      renderSetup();
+      const start = await screen.findByRole("button", { name: "시작 안내" }, { timeout: 4000 });
+      const done = screen.getByRole("button", { name: "완료 안내" });
+      expect(start.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      fireEvent.click(start);
+      const startBox = await screen.findByRole("textbox", { name: "시작 안내 문구" });
+      const preview = screen.getByRole("region", { name: "참가자 화면 미리보기" });
+      expect(startBox.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(startBox).toHaveFocus();
+      fireEvent.change(startBox, { target: { value: "회비 3만원" } });
+      expect(within(preview).getByText("회비 3만원")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "안내 저장" }));
+      expect(await screen.findByText("저장했어요.")).toBeInTheDocument();
+      const saved = await getForm(localEvent.eventId, created.formId);
+      expect(saved.startNotice).toBe("회비 3만원");
+      expect(saved.completionNotice).toBeNull();
+
+      scroll.mockClear();
+      fireEvent.click(done);
+      const doneBox = await screen.findByRole("textbox", { name: "완료 안내 문구" });
+      expect(screen.queryByRole("textbox", { name: "시작 안내 문구" })).not.toBeInTheDocument();
+      const shown = screen.getByRole("region", { name: "참가자 화면 미리보기" });
+      expect(shown.compareDocumentPosition(doneBox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(doneBox).toHaveFocus();
+      expect(scroll).toHaveBeenCalledTimes(1);
+      // Pressed again while open: back to the editor.
+      fireEvent.click(done);
+      expect(scroll).toHaveBeenCalledTimes(2);
+    } finally {
+      Element.prototype.scrollIntoView = before;
+    }
   });
 
   it("opens applications in a DRAFT event without starting it, then closes them (DEC-111)", async () => {

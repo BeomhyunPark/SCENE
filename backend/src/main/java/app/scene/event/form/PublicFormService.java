@@ -91,6 +91,6 @@ public class PublicFormService {
                         profile.place(),
                         profile.days().apartDates()))
             .orElse(new PublicForm.Event(location.name(), null, location.endDate(), null));
-    return new PublicForm(form.id(), event, fields);
+    return new PublicForm(form.id(), event, form.startNotice(), fields);
   }
 }

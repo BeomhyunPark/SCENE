@@ -96,6 +96,15 @@
   text-align: center;
 }
 
+/* The start notice as typed: line breaks kept, a long address wraps. */
+.apply-notice {
+  margin: 0;
+  font: var(--scene-body-l);
+  letter-spacing: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .apply .participant-gate__form {
   display: contents;
 }

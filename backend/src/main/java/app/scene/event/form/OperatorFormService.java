@@ -827,11 +827,36 @@ public class OperatorFormService {
   }
 
   /**
+   * Saves or clears the start notice (#1374): the same rules as the completion notice below. Only
+   * the apply page shows it, so the participant home is not told.
+   */
+  @Transactional
+  public FormDetail putStartNotice(UUID actorId, UUID eventId, UUID formId, JsonNode body) {
+    UUID spaceId = openForNotice(actorId, eventId, formId);
+    String notice = FormNotice.parse(body, FormNotice.START);
+    if (forms.updateStartNotice(spaceId, eventId, formId, notice) != 1) {
+      throw new IllegalStateException("start notice was not stored");
+    }
+    return detail(spaceId, eventId, formId);
+  }
+
+  /**
    * Saves or clears the completion notice (#406, DEC-070 follow-up). {@code FORM_WRITE}. Submitted
    * applications do not lock it, It is closed once the event is ENDED or ARCHIVED (#802).
    */
   @Transactional
   public FormDetail putCompletionNotice(UUID actorId, UUID eventId, UUID formId, JsonNode body) {
+    UUID spaceId = openForNotice(actorId, eventId, formId);
+    String notice = FormNotice.parse(body, FormNotice.COMPLETION);
+    if (forms.updateCompletionNotice(spaceId, eventId, formId, notice) != 1) {
+      throw new IllegalStateException("completion notice was not stored");
+    }
+    // DEC-080 §4: the participant home shows the current notice.
+    feedVersions.bump(spaceId, eventId, FeedArea.HOME);
+    return detail(spaceId, eventId, formId);
+  }
+
+  private UUID openForNotice(UUID actorId, UUID eventId, UUID formId) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     UUID spaceId = opened.location().spaceId();
     if (forms.find(spaceId, eventId, formId).isEmpty()) {
@@ -839,13 +864,7 @@ public class OperatorFormService {
     }
     requireFormWrite(opened, actorId);
     requireDataOpen(spaceId, eventId);
-    String notice = CompletionNotice.parse(body);
-    if (forms.updateCompletionNotice(spaceId, eventId, formId, notice) != 1) {
-      throw new IllegalStateException("completion notice was not stored");
-    }
-    // DEC-080 §4: the participant home shows the current notice.
-    feedVersions.bump(spaceId, eventId, FeedArea.HOME);
-    return detail(spaceId, eventId, formId);
+    return spaceId;
   }
 
   private void saveSystem(
@@ -979,6 +998,7 @@ public class OperatorFormService {
         fields,
         forms.countSubmitted(spaceId, eventId, formId) > 0,
         form.setup() == null ? null : json.readTree(form.setup()),
+        form.startNotice(),
         form.completionNotice());
   }
 

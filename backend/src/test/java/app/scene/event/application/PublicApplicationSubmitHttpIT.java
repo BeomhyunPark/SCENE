@@ -452,7 +452,7 @@ class PublicApplicationSubmitHttpIT {
 
     String publicForm = ok(get("/api/v1/public/events/" + form.eventId + "/forms/" + form.formId));
     assertThat(json.readTree(publicForm).propertyNames())
-        .containsExactly("formId", "event", "fields");
+        .containsExactly("formId", "event", "startNotice", "fields");
 
     String body = answers(form.nameId, "김", form.phoneId, "010-2222-3333");
     JsonNode submitted =
@@ -520,6 +520,62 @@ class PublicApplicationSubmitHttpIT {
             "req-notice-missing"),
         404,
         "RESOURCE_NOT_FOUND");
+  }
+
+  @Test
+  void startNoticeIsPlainTextOnThePublicFormAndStaysEditableAfterSubmit() throws Exception {
+    Held event = openEvent("Start notice owner");
+    Opened form = createForm(event);
+    String formPath = "/api/v1/operator/events/" + form.eventId + "/forms/" + form.formId;
+    String noticePath = formPath + "/start-notice";
+    String publicPath = "/api/v1/public/events/" + form.eventId + "/forms/" + form.formId;
+    ok(write(patch(formPath), event.owner, "{\"acceptingApplications\":true}", "req-start-open"));
+    assertThat(json.readTree(ok(get(publicPath))).get("startNotice").isNull()).isTrue();
+
+    String saved =
+        ok(
+            write(
+                put(noticePath),
+                event.owner,
+                "{\"startNotice\":\"  회비 3만원\\r\\n<b>1월 10일</b>까지  \"}",
+                "req-start-put"));
+    String expected = "회비 3만원\n<b>1월 10일</b>까지";
+    assertThat(json.readTree(saved).get("startNotice").asString()).isEqualTo(expected);
+    assertThat(json.readTree(saved).get("completionNotice").isNull()).isTrue();
+    assertThat(json.readTree(ok(get(publicPath))).get("startNotice").asString())
+        .isEqualTo(expected);
+
+    String body = answers(form.nameId, "김", form.phoneId, "010-2222-3344");
+    created(publicSubmit(form.eventId, form.formId, body, "req-start-submit"));
+    JsonNode cleared =
+        json.readTree(
+            ok(
+                write(
+                    put(noticePath),
+                    event.owner,
+                    "{\"startNotice\":\" \\n\"}",
+                    "req-start-clear")));
+    assertThat(cleared.get("locked").booleanValue()).isTrue();
+    assertThat(cleared.get("startNotice").isNull()).isTrue();
+
+    ok(
+        write(
+            put(noticePath),
+            event.owner,
+            "{\"startNotice\":\"" + "가".repeat(1000) + "\"}",
+            "req-start-max"));
+    mvc.perform(
+            write(
+                put(noticePath),
+                event.owner,
+                "{\"startNotice\":\"" + "가".repeat(1001) + "\"}",
+                "req-start-long"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("startNotice"));
+    problem(
+        write(put(noticePath), event.owner, "{\"completionNotice\":\"x\"}", "req-start-key"),
+        400,
+        "VALIDATION_FAILED");
   }
 
   private String answers(UUID nameId, String name, UUID phoneId, String phone) {

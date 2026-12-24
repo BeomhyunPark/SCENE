@@ -8,7 +8,7 @@
 <mapper namespace="app.scene.event.copy.mapper.EventCopyMapper">
 
   <select id="findForm" resultType="app.scene.event.copy.SourceForm">
-    SELECT id, setup::text AS setup, completion_notice
+    SELECT id, setup::text AS setup, start_notice, completion_notice
     FROM forms
     WHERE space_id = #{spaceId} AND event_id = #{eventId}
   </select>
@@ -24,8 +24,8 @@
 
   <!-- Not accepting applications; edits keep the column default; no registration period. -->
   <insert id="insertForm">
-    INSERT INTO forms (id, space_id, event_id, accepting_applications, setup, completion_notice)
-    VALUES (#{id}, #{spaceId}, #{eventId}, false, CAST(#{setup} AS jsonb), #{completionNotice})
+    INSERT INTO forms (id, space_id, event_id, accepting_applications, setup, start_notice, completion_notice)
+    VALUES (#{id}, #{spaceId}, #{eventId}, false, CAST(#{setup} AS jsonb), #{startNotice}, #{completionNotice})
   </insert>
 
   <insert id="insertField">

@@ -221,7 +221,13 @@ public class EventCopyService {
    */
   private int copyForm(UUID spaceId, UUID sourceEventId, UUID eventId, SourceForm source) {
     UUID formId = UUID.randomUUID();
-    if (copies.insertForm(formId, spaceId, eventId, source.setup(), source.completionNotice())
+    if (copies.insertForm(
+            formId,
+            spaceId,
+            eventId,
+            source.setup(),
+            source.startNotice(),
+            source.completionNotice())
         != 1) {
       throw new IllegalStateException("form was not stored");
     }

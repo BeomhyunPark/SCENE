@@ -6,8 +6,16 @@ import { eventPeriod } from "./eventPeriod";
 import "../ParticipantGate.css";
 import "./ApplyFrame.css";
 
-/** The apply page: the event's name, days, and place on top, then the cards. */
-export function ApplyFrame({ event, children }: { event: PublicFormEvent | null; children: ReactNode }) {
+/** The apply page: the event's name, days, and place on top, the operator's start notice (#1374), then the cards. */
+export function ApplyFrame({
+  event,
+  notice,
+  children,
+}: {
+  event: PublicFormEvent | null;
+  notice: string | null;
+  children: ReactNode;
+}) {
   const period = event ? eventPeriod(event.startDate, event.endDate, event.dates) : null;
   return (
     <div className="participant-gate apply">
@@ -39,7 +47,14 @@ export function ApplyFrame({ event, children }: { event: PublicFormEvent | null;
           ) : null}
         </div>
       </section>
-      <main className="apply__main">{children}</main>
+      <main className="apply__main">
+        {notice ? (
+          <ApplyCard title="안내">
+            <p className="apply-notice">{notice}</p>
+          </ApplyCard>
+        ) : null}
+        {children}
+      </main>
     </div>
   );
 }

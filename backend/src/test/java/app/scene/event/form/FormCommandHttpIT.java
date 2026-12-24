@@ -84,8 +84,10 @@ class FormCommandHttpIT {
             "fields",
             "locked",
             "setup",
+            "startNotice",
             "completionNotice");
     assertThat(body.get("setup").isNull()).isTrue();
+    assertThat(body.get("startNotice").isNull()).isTrue();
     assertThat(body.get("completionNotice").isNull()).isTrue();
     assertThat(body.get("locked").booleanValue()).isFalse();
     UUID formId = UUID.fromString(body.get("formId").asString());

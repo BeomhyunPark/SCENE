@@ -253,15 +253,17 @@ export type FormDetail = FormListItem & {
   locked: boolean;
   /** Null until the first setup is saved. */
   setup: FormSetup | null;
+  /** Plain text above the questions on the apply page (#1374). Null when there is none. Never locked. */
+  startNotice: string | null;
   /** Plain text shown after submit (#406). Null when there is none. Never locked. */
   completionNotice: string | null;
 };
 
-/** Same limit as the server, counted in code points after line breaks become LF. */
-export const COMPLETION_NOTICE_MAX = 1000;
+/** The limit of both notices, same as the server: code points after line breaks become LF. */
+export const FORM_NOTICE_MAX = 1000;
 
 /** The length the server counts: CRLF and CR become LF, and outer blank space is dropped. */
-export function completionNoticeLength(text: string): number {
+export function formNoticeLength(text: string): number {
   return [...text.replace(/\r\n?/g, "\n").trim()].length;
 }
 
@@ -378,6 +380,14 @@ export function reorderFields(eventId: string, formId: string, fieldIds: string[
 export function deleteField(eventId: string, formId: string, fieldId: string): Promise<void> {
   return apiRequest(`/api/v1/operator/events/${eventId}/forms/${formId}/fields/${fieldId}`, {
     method: "DELETE",
+  });
+}
+
+/** Saves or clears the start notice (#1374). Blank text clears it. */
+export function putStartNotice(eventId: string, formId: string, startNotice: string | null): Promise<FormDetail> {
+  return apiRequest(`/api/v1/operator/events/${eventId}/forms/${formId}/start-notice`, {
+    method: "PUT",
+    body: { startNotice },
   });
 }
 

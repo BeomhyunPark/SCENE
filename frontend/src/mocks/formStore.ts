@@ -50,6 +50,7 @@ type StoredForm = {
   /** Submitted applications. One or more locks type changes (DEC-068). */
   submitted: number;
   setup: FormSetup | null;
+  startNotice: string | null;
   completionNotice: string | null;
 };
 
@@ -147,6 +148,7 @@ export function createForm(eventId: string, actorId: string, body: unknown): For
     fields: [systemField("NAME", "이름", 0), systemField("PHONE", "전화", 1), cohortField(eventId)],
     submitted: 0,
     setup: null,
+    startNotice: null,
     completionNotice: null,
   };
   if (typeof customLabel === "string") {
@@ -786,8 +788,9 @@ export function deleteField(eventId: string, formId: string, fieldId: string, ac
   return null;
 }
 
-/** Mock of PUT /completion-notice (#406). Not locked by submitted applications. */
-export function putCompletionNotice(
+/** Mock of PUT /start-notice (#1374) and /completion-notice (#406). Not locked by submitted applications. */
+export function putNotice(
+  key: "startNotice" | "completionNotice",
   eventId: string,
   formId: string,
   actorId: string,
@@ -797,14 +800,14 @@ export function putCompletionNotice(
   if (!found) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   const gate = requireWrite(eventId, actorId);
   if (gate) return gate;
-  if (!isRecord(body) || !("completionNotice" in body)) return invalid("completionNotice");
-  const extra = Object.keys(body).find((key) => key !== "completionNotice");
+  if (!isRecord(body) || !(key in body)) return invalid(key);
+  const extra = Object.keys(body).find((name) => name !== key);
   if (extra) return invalid(extra);
-  const value = body.completionNotice;
-  if (value !== null && typeof value !== "string") return invalid("completionNotice");
+  const value = body[key];
+  if (value !== null && typeof value !== "string") return invalid(key);
   const text = value === null ? "" : value.replace(/\r\n?/g, "\n").trim();
-  if ([...text].length > 1000) return invalid("completionNotice");
-  found.completionNotice = text === "" ? null : text;
+  if ([...text].length > 1000) return invalid(key);
+  found[key] = text === "" ? null : text;
   return toDetail(found);
 }
 
@@ -1020,6 +1023,7 @@ function toDetail(form: StoredForm): FormDetail {
     }),
     locked: form.submitted > 0,
     setup: structuredClone(form.setup),
+    startNotice: form.startNotice,
     completionNotice: form.completionNotice,
   };
 }
