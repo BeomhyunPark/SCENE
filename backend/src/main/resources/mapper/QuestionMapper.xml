@@ -5,7 +5,7 @@
 
   <!--
     질문 (DEC-157, api.md "질문"). The cohort is the asker's 소속 answer on their latest SUBMITTED
-    application, as 회비 shows it; a withdrawn person keeps their questions and shows no cohort.
+    or WAITING application, as 회비 shows it; a withdrawn person keeps their questions and shows no cohort.
   -->
 
   <sql id="questionColumns">
@@ -19,7 +19,7 @@
        ON ans.space_id = f.space_id AND ans.event_id = f.event_id AND ans.field_id = f.id
       AND ans.application_id = a.id
      WHERE a.space_id = p.space_id AND a.event_id = p.event_id AND a.participant_id = p.id
-       AND a.status = 'SUBMITTED'
+       AND a.status IN ('SUBMITTED', 'WAITING')
      ORDER BY a.submitted_at DESC, a.id
      LIMIT 1) AS cohort,
     q.body, q.answer, q.answered_at,
@@ -44,6 +44,13 @@
     JOIN participants p
       ON p.space_id = q.space_id AND p.event_id = q.event_id AND p.id = q.participant_id
     WHERE q.space_id = #{spaceId} AND q.event_id = #{eventId} AND q.id = #{questionId}
+  </select>
+
+  <select id="canAsk" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM applications a
+      WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId}
+        AND a.participant_id = #{participantId} AND a.status IN ('SUBMITTED', 'WAITING'))
   </select>
 
   <select id="countUnanswered" resultType="int">

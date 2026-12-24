@@ -130,6 +130,27 @@ class QuestionHttpIT {
     problem(write(post(MINE), lee.session(), "{\"body\":\"질문\"}"), 409, "EVENT_ARCHIVED");
   }
 
+  /** 시험 조건 6: a person waiting for a seat (DEC-158) asks, and is told of the answer. */
+  @Test
+  void personWaitingForSeatAsksAndIsTold() throws Exception {
+    World w = world();
+    Person kim = w.participant("김하늘", "010-1111-2222");
+    jdbc.update(
+        "UPDATE applications SET status = 'WAITING' WHERE id = ?", w.applications.get(kim.id()));
+    String questionId =
+        json.readTree(ok(write(post(MINE), kim.session(), "{\"body\":\"언제 확정되나요?\"}")))
+            .get("questionId")
+            .asString();
+    ok(
+        write(
+            put(questionsPath(w) + "/" + questionId + "/answer"),
+            w.owner,
+            "{\"answer\":\"금요일에 알려 드려요.\"}"));
+    assertThat(read(MINE, kim.session()).get("mine").get(0).get("answer").asString())
+        .isEqualTo("금요일에 알려 드려요.");
+    assertThat(read(INBOX, kim.session()).toString()).contains("QUESTION_ANSWERED");
+  }
+
   /** 시험 조건 3: the feature off hides the area and the home key. */
   @Test
   void featureOffHidesTheArea() throws Exception {

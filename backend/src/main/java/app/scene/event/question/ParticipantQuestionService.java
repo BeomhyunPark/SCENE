@@ -8,7 +8,6 @@ import static app.scene.event.question.QuestionTexts.required;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
-import app.scene.event.audience.ParticipantAudience;
 import app.scene.event.feature.EventFeature;
 import app.scene.event.feature.EventFeatureRepository;
 import app.scene.event.lifecycle.EventRepository;
@@ -29,7 +28,8 @@ import tools.jackson.databind.JsonNode;
  * The signed-in participant's own questions and 자주 묻는 질문 (DEC-157, api.md "질문"). Only the session's
  * event and participant. While the feature is off the area is {@code 404}, so a hidden feature
  * shows nothing even when called directly. Asking needs a participant whose application is still
- * SUBMITTED and an event that is not ARCHIVED. No audit: the row is the record.
+ * SUBMITTED or WAITING (DEC-158) and an event that is not ARCHIVED. No audit: the row is the
+ * record.
  *
  * <p>A new question tells the operators who may read it ({@code PARTICIPANT_READ}). Their unread
  * {@code QUESTION_ASKED} row points at the list, not the question, so new questions merge into one
@@ -44,7 +44,6 @@ public class ParticipantQuestionService {
   private final QuestionMapper questions;
   private final QuestionService operatorSide;
   private final EventFeatureRepository features;
-  private final ParticipantAudience audience;
   private final EventRepository events;
   private final OperatorRecipients recipients;
   private final Notifications notifications;
@@ -54,7 +53,6 @@ public class ParticipantQuestionService {
       QuestionMapper questions,
       QuestionService operatorSide,
       EventFeatureRepository features,
-      ParticipantAudience audience,
       EventRepository events,
       OperatorRecipients recipients,
       Notifications notifications,
@@ -62,7 +60,6 @@ public class ParticipantQuestionService {
     this.questions = questions;
     this.operatorSide = operatorSide;
     this.features = features;
-    this.audience = audience;
     this.events = events;
     this.recipients = recipients;
     this.notifications = notifications;
@@ -83,7 +80,7 @@ public class ParticipantQuestionService {
   public QuestionViews.Mine ask(ParticipantSelf self, JsonNode body) {
     requireOn(self);
     String text = required(object(body, "body").get("body"), BODY_MAX, "body");
-    if (!audience.viewer(self).active()) {
+    if (!questions.canAsk(self.spaceId(), self.eventId(), self.participantId())) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     if ("ARCHIVED".equals(events.getForUpdate(self.spaceId(), self.eventId()).lifecycleStatus())) {

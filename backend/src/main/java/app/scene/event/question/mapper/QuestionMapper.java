@@ -22,6 +22,12 @@ public interface QuestionMapper {
       @Param("eventId") UUID eventId,
       @Param("questionId") UUID questionId);
 
+  /** Whether the person's application is SUBMITTED, or WAITING for a seat (DEC-158). */
+  boolean canAsk(
+      @Param("spaceId") UUID spaceId,
+      @Param("eventId") UUID eventId,
+      @Param("participantId") UUID participantId);
+
   int countUnanswered(
       @Param("spaceId") UUID spaceId,
       @Param("eventId") UUID eventId,
