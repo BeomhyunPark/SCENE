@@ -10,6 +10,7 @@ import { queryKeys } from "../api/queryKeys";
 import { getMe, logout } from "../api/session";
 import { useCurrentSpace } from "../api/useCurrentSpace";
 import { EditableName } from "./EditableName";
+import { OperatorPushMenuItem } from "./OperatorPushMenuItem";
 import { clearInvitationToken } from "../invitationToken";
 import caretVertical from "../assets/event-nav/caret-vertical.svg";
 import { setOperatorTheme, useOperatorTheme } from "../operatorTheme";
@@ -201,6 +202,7 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
               </span>
             </span>
           </button>
+          <OperatorPushMenuItem />
           <div className="operator-account__divider" role="separator" />
           <button
             type="button"
