@@ -27,7 +27,10 @@ public final class PasteRows {
   static final Set<String> CATEGORIES =
       Set.of("WORSHIP", "MEAL", "PROGRAM", "GROUP", "FREE", "MOVE", "OTHER");
 
-  /** What the screen gets for one row. {@code original} is what the model wrote for the three. */
+  /**
+   * What the screen gets for one row. {@code original} is what the model wrote for the three.
+   * {@code koreaTime}: the model wrote the times in Korea time (#1411); only for an event abroad.
+   */
   public record Draft(
       Integer day,
       String startTime,
@@ -36,7 +39,8 @@ public final class PasteRows {
       String place,
       String category,
       List<String> problems,
-      Original original) {}
+      Original original,
+      boolean koreaTime) {}
 
   public record Original(String day, String startTime, String endTime) {}
 
@@ -120,7 +124,8 @@ public final class PasteRows {
         place.isEmpty() ? null : place,
         category,
         List.copyOf(problems),
-        new Original(rawDay, rawStart, rawEnd));
+        new Original(rawDay, rawStart, rawEnd),
+        Boolean.TRUE.equals(row.koreaTime()));
   }
 
   /**

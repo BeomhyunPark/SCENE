@@ -112,6 +112,13 @@ final class ItemInput {
         out.put("slotId", node.asString());
       }
     }
+    if (body.has("koreaTime")) {
+      JsonNode node = body.get("koreaTime");
+      if (node == null || !node.isBoolean()) {
+        throw invalid("koreaTime");
+      }
+      out.put("koreaTime", node.asBoolean());
+    }
     if (update && body.has("sortOrder")) {
       JsonNode node = body.get("sortOrder");
       if (node == null
@@ -146,7 +153,8 @@ final class ItemInput {
         (String) values.get("category"),
         (Audience) values.get(Audience.FIELD),
         (String) values.get("slotId"),
-        sortOrder);
+        sortOrder,
+        Boolean.TRUE.equals(values.get("koreaTime")));
   }
 
   /** {@code base} with the sent fields replaced. */
@@ -161,7 +169,8 @@ final class ItemInput {
         (String) pick("category", base.category()),
         (Audience) pick(Audience.FIELD, base.audience()),
         (String) pick("slotId", base.slotId()),
-        (Integer) pick("sortOrder", base.sortOrder()));
+        (Integer) pick("sortOrder", base.sortOrder()),
+        (Boolean) pick("koreaTime", base.koreaTime()));
   }
 
   private Object pick(String field, Object current) {

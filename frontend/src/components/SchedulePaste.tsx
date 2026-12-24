@@ -16,6 +16,7 @@ import { SegmentedControl } from "./SegmentedControl";
 import { Select } from "./Select";
 import { ScheduleShell, type ScheduleNotice } from "./EventSchedule";
 import { commonFailure, useScheduleBoard, useSchedulePasteAvailable, useScheduleWrite, writeBlocked } from "./scheduleAccess";
+import { isLocalTime } from "./eventTimeZone";
 import { addItemOf, existingMatch, rowOf, rowProblems, type PasteRow } from "./schedulePasteRows";
 import { PhotoMaskEditor } from "./PhotoMaskEditor";
 import { PASTE_PHOTOS_MAX, preparePhoto, repaint, warmTextReader, type MaskBox, type PastePhoto } from "./schedulePastePhotos";
@@ -431,6 +432,19 @@ function RowEditor({ row, index, board, onChange }: { row: PasteRow; index: numb
           aria-label={`${label} 분류`}
         />
       </div>
+      {isLocalTime(board.timeZone) && (row.koreaTime || row.category === "MOVE") ? (
+        <div className="schedule-paste__zone">
+          <button
+            type="button"
+            className={`schedule-paste__zone-toggle${row.koreaTime ? " schedule-paste__zone-toggle--korea" : ""}`}
+            aria-pressed={row.koreaTime}
+            aria-label={`${label} 한국 시간`}
+            onClick={() => onChange({ koreaTime: !row.koreaTime })}
+          >
+            {row.koreaTime ? "한국 시간" : "현지 시간"}
+          </button>
+        </div>
+      ) : null}
       {problems.length > 0 ? (
         <p className="schedule-paste__note schedule-paste__note--problem">
           {problems.join(" · ")}

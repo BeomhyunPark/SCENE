@@ -74,6 +74,10 @@ class AnthropicScheduleDraftModel implements ScheduleDraftModel {
       title: 일정 이름. 짧은 명사구, 15자 안팎. 행사명을 되풀이하지 않는다. 행사 정보에 적힌 "모임을 부르는 말"과 "조를 부르는 말"을 쓴다.
       place: 자료에 적힌 장소만 쓴다. 없으면 빈 문자열.
       category: WORSHIP(예배·집회·찬양·기도회), MEAL(아침·점심·저녁·간식), PROGRAM(강의·특강·세미나·레크리에이션·체험·봉사·관광), GROUP(조·반·셀·팀 모임, 나눔), FREE(자유 시간·취침·휴식), MOVE(이동·출발·도착·집합·해산), OTHER 중 하나.
+      koreaTime: 행사 정보에 "해외 행사"가 없으면 늘 false.
+        해외 행사이면 한국에서 하는 일정(공항 집합, 한국 출발, 한국 도착)은 true로 하고 시각을 한국 시각으로 쓴다. 현지에서 하는 일정(현지 공항 도착과 출발 포함)은 false로 하고 현지 시각으로 쓴다.
+        자료에 "한국 시간"이라고 적힌 시각은 바꾸지 않고 그대로 한국 시각으로 쓴다. "현지 시간"이나 "거기 시간"은 현지 시각이다. 두 나라 시각을 서로 바꿔 계산해 적지 않는다.
+        비행기 도착 시각은 자료에 적힌 현지 시각으로 쓴다. 모르면 한국 출발 시각에 비행시간과 시차를 더해 어림하지 않고, 출발 다음 일정을 "이동"으로 넉넉히 둔다.
 
       5. 모든 글에 지킬 것
       - 전화번호, 이메일, [연락처1] 같은 자리표시는 옮겨 적지 않는다.
@@ -130,7 +134,7 @@ class AnthropicScheduleDraftModel implements ScheduleDraftModel {
   private static PasteModel.Row parse(String item) {
     AnthropicPasteModel.DraftRow r = JSON.readValue(item, AnthropicPasteModel.DraftRow.class);
     return new PasteModel.Row(
-        r.day(), r.startTime(), r.endTime(), r.title(), r.place(), r.category());
+        r.day(), r.startTime(), r.endTime(), r.title(), r.place(), r.category(), r.koreaTime());
   }
 
   /** The request body (no network); tests read it to check what goes out. */
@@ -178,6 +182,9 @@ class AnthropicScheduleDraftModel implements ScheduleDraftModel {
     text.append("\n모임을 부르는 말: ").append(request.meetingWord());
     text.append("\n조를 부르는 말: ").append(request.groupWord());
     text.append("\n일차:\n").append(String.join("\n", request.days()));
+    if (!request.abroad().isEmpty()) {
+      text.append("\n해외 행사, 현지 시간대: ").append(request.abroad());
+    }
     if (request.daily()) {
       text.append("\n날마다 모였다 돌아가는 행사");
     }

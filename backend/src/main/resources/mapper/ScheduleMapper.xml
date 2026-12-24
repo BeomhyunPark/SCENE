@@ -21,7 +21,8 @@
     SELECT si.id AS item_id, si.day, to_char(si.start_time, 'HH24:MI') AS start_time,
            to_char(si.end_time, 'HH24:MI') AS end_time, si.title, si.place, si.description,
            si.category, si.audience::text AS audience, si.slot_id, si.sort_order, si.version,
-           si.updated_at, member_name(u.id, #{eventId}) AS updated_by_display_name, si.auto_filled
+           si.updated_at, member_name(u.id, #{eventId}) AS updated_by_display_name, si.auto_filled,
+           si.korea_time
     FROM schedule_items si
     JOIN users u ON u.id = si.updated_by
     WHERE si.space_id = #{spaceId} AND si.event_id = #{eventId}
@@ -46,12 +47,12 @@
     INSERT INTO schedule_items (
       id, space_id, event_id, day, start_time, end_time, title, place, description, category,
       audience, slot_id, sort_order, version, created_by, created_at, updated_by, updated_at,
-      auto_filled)
+      auto_filled, korea_time)
     VALUES (
       #{itemId}, #{spaceId}, #{eventId}, #{day}, CAST(#{startTime} AS time),
       CAST(#{endTime} AS time), #{title}, #{place}, #{description}, #{category},
       CAST(#{audience} AS jsonb), #{slotId}, #{sortOrder}, 1, #{actorUserId}, #{at},
-      #{actorUserId}, #{at}, #{autoFilled})
+      #{actorUserId}, #{at}, #{autoFilled}, #{koreaTime})
   </insert>
 
   <update id="updateItem">
@@ -59,7 +60,7 @@
     SET day = #{day}, start_time = CAST(#{startTime} AS time), end_time = CAST(#{endTime} AS time),
         title = #{title}, place = #{place}, description = #{description},
         category = #{category}, audience = CAST(#{audience} AS jsonb), slot_id = #{slotId},
-        sort_order = #{sortOrder}, version = version + 1, updated_by = #{actorUserId},
+        sort_order = #{sortOrder}, korea_time = #{koreaTime}, version = version + 1, updated_by = #{actorUserId},
         updated_at = #{at}
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{itemId}
   </update>

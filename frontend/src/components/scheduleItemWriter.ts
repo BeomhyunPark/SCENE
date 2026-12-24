@@ -39,6 +39,7 @@ export type Draft = {
   category: ScheduleCategory;
   audience: ScheduleAudience;
   slotId: string;
+  koreaTime: boolean;
 };
 
 export type Mode = "publish" | "save";
@@ -56,6 +57,7 @@ export function draftOf(input: ScheduleItemInput): Draft {
     category: input.category,
     audience: input.audience,
     slotId: input.slotId ?? "",
+    koreaTime: input.koreaTime,
   };
 }
 
@@ -70,6 +72,7 @@ export function inputFrom(draft: Draft): ScheduleItemInput {
     category: draft.category,
     audience: draft.audience,
     slotId: draft.slotId || null,
+    koreaTime: draft.koreaTime,
   };
 }
 
@@ -102,10 +105,11 @@ export const FIELD_LABEL: Record<keyof ScheduleItemInput, string> = {
   category: "분류",
   audience: "대상",
   slotId: "칸",
+  koreaTime: "시간 기준",
 };
 
 /** What the draft starts with over the item's values: "자세히 쓰기" in the popover carries what was typed. */
-export type ScheduleDraftSeed = Partial<Pick<Draft, "day" | "startTime" | "endTime" | "title" | "place" | "description" | "category" | "audience">>;
+export type ScheduleDraftSeed = Partial<Pick<Draft, "day" | "startTime" | "endTime" | "title" | "place" | "description" | "category" | "audience" | "koreaTime">>;
 
 /**
  * The editor's rules in one place (C4): the draft, the length and time checks, "저장하고 바로 공개" /
@@ -146,6 +150,7 @@ export function useScheduleItemWriter({
     category: "PROGRAM",
     audience: "ALL",
     slotId: null,
+    koreaTime: false,
   };
   const [baseline, setBaseline] = useState<{ input: ScheduleItemInput; version: number }>(() => ({
     input: item ? inputOf(item) : empty,

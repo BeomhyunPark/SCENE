@@ -78,7 +78,8 @@ public class ScheduleDraft {
 
     ContactMask mask = new ContactMask();
     ScheduleDraftModel.Request request = request(target, eventId, mask.mask(reference), images);
-    EventDays period = target.event().days();
+    EventProfile event = target.event();
+    EventDays period = event.days();
     AtomicInteger kept = new AtomicInteger();
     AtomicLong firstMs = new AtomicLong(-1);
     long started = System.nanoTime();
@@ -92,7 +93,9 @@ public class ScheduleDraft {
                 }
                 kept.incrementAndGet();
                 firstMs.compareAndSet(-1, millis(started));
-                onRow.accept(PasteRows.check(withoutContacts(row, mask), period));
+                onRow.accept(
+                    SchedulePaste.inZone(
+                        PasteRows.check(withoutContacts(row, mask), period), event.zone()));
               });
       daily.used(FEATURE, target.spaceId(), eventId, reply.inputTokens(), reply.outputTokens());
       if (kept.get() == 0) {
@@ -145,7 +148,8 @@ public class ScheduleDraft {
         masked(overview.audience()),
         target.items().stream().limit(EXISTING_SENT).map(ScheduleDraft::line).toList(),
         reference,
-        images);
+        images,
+        SchedulePaste.abroad(event.zone(), target.days()));
   }
 
   /** {@code 1일차 18:00~19:00 저녁 식사}. */
@@ -154,6 +158,7 @@ public class ScheduleDraft {
         + "일차 "
         + item.startTime()
         + (item.endTime() == null ? "" : "~" + item.endTime())
+        + (item.koreaTime() ? " (한국 시각)" : "")
         + " "
         + masked(item.title());
   }
@@ -171,7 +176,8 @@ public class ScheduleDraft {
         row.endTime(),
         row.title() == null ? null : ContactMask.strip(mask.unmask(row.title())),
         row.place() == null ? null : ContactMask.strip(mask.unmask(row.place())),
-        row.category());
+        row.category(),
+        row.koreaTime());
   }
 
   private static long millis(long started) {
