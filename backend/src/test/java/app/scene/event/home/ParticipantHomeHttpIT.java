@@ -217,7 +217,8 @@ class ParticipantHomeHttpIT {
             "features",
             "updates",
             "family",
-            "applyFormId");
+            "applyFormId",
+            "emergencyContacts");
     assertThat(home.get("event").propertyNames())
         .containsExactly(
             "eventId",

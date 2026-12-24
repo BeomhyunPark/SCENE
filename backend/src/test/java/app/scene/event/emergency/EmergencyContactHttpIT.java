@@ -168,9 +168,10 @@ class EmergencyContactHttpIT {
     lifecycle(w.eventId, "ENDED");
     assertThat(home(person).get("emergencyContacts").toString()).isEqualTo("[]");
     lifecycle(w.eventId, "ACTIVE");
+    // The last day was two days ago: the session still holds (8 days), the lines are gone.
     jdbc.update(
-        "UPDATE events SET start_date = DATE '2020-01-01', end_date = DATE '2020-01-02' WHERE id ="
-            + " ?",
+        "UPDATE events SET start_date = CURRENT_DATE - 3, end_date = CURRENT_DATE - 2"
+            + " WHERE id = ?",
         w.eventId);
     assertThat(home(person).get("emergencyContacts").toString()).isEqualTo("[]");
   }
