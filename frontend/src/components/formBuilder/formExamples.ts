@@ -424,7 +424,10 @@ export async function applyExample(
   };
   // Last first: a condition only points at an earlier question.
   const own = inOrder(form.fields).filter((field) => field.kind === "CUSTOM" && field.presetKey === null);
-  for (const field of own.reverse()) await deleteField(eventId, form.formId, field.fieldId);
+  for (const field of own.reverse()) {
+    await deleteField(eventId, form.formId, field.fieldId);
+    step({ ...detail, fields: detail.fields.filter((item) => item.fieldId !== field.fieldId) });
+  }
   step(await putSetup(eventId, form.formId, exampleSetup(example, event)));
 
   const wording = systemWording(example, eventWords(event.words));
