@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.question.mapper.QuestionMapper">
+
+  <!--
+    질문 (DEC-157, api.md "질문"). The cohort is the asker's 소속 answer on their latest SUBMITTED
+    application, as 회비 shows it; a withdrawn person keeps their questions and shows no cohort.
+  -->
+
+  <sql id="questionColumns">
+    q.id, q.participant_id, p.name,
+    (SELECT nullif(btrim(ans.value ->> 'text'), '')
+     FROM applications a
+     JOIN fields f
+       ON f.space_id = a.space_id AND f.event_id = a.event_id AND f.form_id = a.form_id
+      AND f.system_key = 'COHORT' AND NOT f.hidden
+     JOIN answers ans
+       ON ans.space_id = f.space_id AND ans.event_id = f.event_id AND ans.field_id = f.id
+      AND ans.application_id = a.id
+     WHERE a.space_id = p.space_id AND a.event_id = p.event_id AND a.participant_id = p.id
+       AND a.status = 'SUBMITTED'
+     ORDER BY a.submitted_at DESC, a.id
+     LIMIT 1) AS cohort,
+    q.body, q.answer, q.answered_at,
+    CASE WHEN q.answered_by IS NULL THEN NULL ELSE member_name(q.answered_by, q.event_id) END
+      AS answered_by_name,
+    q.faq_id, q.created_at
+  </sql>
+
+  <select id="findQuestions" resultType="app.scene.event.question.QuestionRow">
+    SELECT <include refid="questionColumns"/>
+    FROM participant_questions q
+    JOIN participants p
+      ON p.space_id = q.space_id AND p.event_id = q.event_id AND p.id = q.participant_id
+    WHERE q.space_id = #{spaceId} AND q.event_id = #{eventId}
+    <if test="participantId != null">AND q.participant_id = #{participantId}</if>
+    ORDER BY q.created_at DESC, q.id DESC
+  </select>
+
+  <select id="findQuestion" resultType="app.scene.event.question.QuestionRow">
+    SELECT <include refid="questionColumns"/>
+    FROM participant_questions q
+    JOIN participants p
+      ON p.space_id = q.space_id AND p.event_id = q.event_id AND p.id = q.participant_id
+    WHERE q.space_id = #{spaceId} AND q.event_id = #{eventId} AND q.id = #{questionId}
+  </select>
+
+  <select id="countUnanswered" resultType="int">
+    SELECT count(*) FROM participant_questions
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND participant_id = #{participantId}
+      AND answer IS NULL
+  </select>
+
+  <insert id="insertQuestion">
+    INSERT INTO participant_questions (id, space_id, event_id, participant_id, body, created_at)
+    VALUES (#{id}, #{spaceId}, #{eventId}, #{participantId}, #{body}, #{at})
+  </insert>
+
+  <update id="answer">
+    UPDATE participant_questions
+    SET answer = #{answer}, answered_by = #{actorUserId}, answered_at = #{at}, faq_id = #{faqId}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{questionId}
+  </update>
+
+  <select id="findFaqs" resultType="app.scene.event.question.FaqRow">
+    SELECT id, question, answer, updated_at
+    FROM event_faqs
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+    ORDER BY created_at, id
+  </select>
+
+  <select id="findFaq" resultType="app.scene.event.question.FaqRow">
+    SELECT id, question, answer, updated_at
+    FROM event_faqs
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{faqId}
+  </select>
+
+  <insert id="insertFaq">
+    INSERT INTO event_faqs (
+      id, space_id, event_id, question, answer, created_by, created_at, updated_by, updated_at)
+    VALUES (
+      #{id}, #{spaceId}, #{eventId}, #{question}, #{answer}, #{actorUserId}, #{at},
+      #{actorUserId}, #{at})
+  </insert>
+
+  <update id="updateFaq">
+    UPDATE event_faqs
+    SET question = #{question}, answer = #{answer}, updated_by = #{actorUserId},
+        updated_at = #{at}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{faqId}
+  </update>
+
+  <delete id="deleteFaq">
+    DELETE FROM event_faqs
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{faqId}
+  </delete>
+
+</mapper>

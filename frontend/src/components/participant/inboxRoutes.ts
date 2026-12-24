@@ -23,6 +23,8 @@ const ROUTES: Record<string, Route> = {
   // A12 (#462): the operator changed my application; 내 정보 shows it.
   // DEC-116: the survey opened; its screen shows the questions, or that it has closed.
   SURVEY_OPENED: { feature: null, needsId: false, href: (eventId) => `/participate/${eventId}/survey` },
+  // DEC-157: an operator answered my question; it opens under the 공지 tab.
+  QUESTION_ANSWERED: { feature: "questions", needsId: true, href: (eventId, id) => participantPath(eventId, "notices", "questions", id ?? "") },
   APPLICATION_UPDATED_BY_OPERATOR: { feature: null, needsId: false, href: (eventId) => participantPath(eventId, "me") },
 };
 

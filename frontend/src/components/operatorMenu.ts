@@ -18,6 +18,7 @@ import bed from "../assets/event-nav/bed.svg";
 import bus from "../assets/event-nav/bus.svg";
 import clockCounter from "../assets/event-nav/clock-counter.svg";
 import wallet from "../assets/event-nav/wallet.svg";
+import chatCircle from "../assets/event-nav/chat-circle.svg";
 // 명찰 (#1118) is not a menu, so its own icon: a tag on a lanyard, apart from 참가 현황.
 import nameTag from "../assets/event-nav/name-tag.svg";
 import { onByDefault, type EventFeature } from "../api/eventFeatures";
@@ -116,6 +117,7 @@ export type MenuKey =
   | "rides"
   | "fees"
   | "notices"
+  | "questions"
   | "areas";
 
 export type MenuItem = {
@@ -167,6 +169,8 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string, t: Sa
       item("notices", "공지", megaphone, `${eventHref}/notices`),
       item("schedule", "일정표", calendar, `${eventHref}/schedule`),
     );
+    // 질문 (DEC-157): next to 공지, the other way the event talks with its participants. Not for a team.
+    if (!menu.teamOnly) top.push(...optional("questions", item("questions", "질문", chatCircle, `${eventHref}/questions`)));
   }
   if (eventHref && menu.unassigned) return withoutPending([{ items: top.slice(0, 2) }]);
   const sections: MenuSection[] = [{ items: top }];

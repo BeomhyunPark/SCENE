@@ -115,4 +115,5 @@ export const START_BUTTON: Record<EventFeature, string> = {
   wrapup: "설문·회고 시작",
   fees: "회비 시작",
   teams: "팀 시작",
+  questions: "질문 시작",
 };

@@ -157,7 +157,7 @@ describe("조직 현황 (#1390)", () => {
     const ai = within(await screen.findByRole("region", { name: "이번 달 AI 약 $0.32" }));
     expect(ai.getAllByRole("listitem").map((row) => row.textContent)).toEqual(["일정표 만들기2번 · $0.30", "NEW_ONE1번 · $0.02"]);
     const features = within(screen.getByRole("region", { name: "켠 기능" })).getAllByRole("listitem");
-    expect(features).toHaveLength(8);
+    expect(features).toHaveLength(9);
     expect(features[0]).toHaveTextContent("숙소행사 4개");
     expect(features[1]).toHaveTextContent("행사 0개");
   });

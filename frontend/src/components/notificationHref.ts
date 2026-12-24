@@ -17,13 +17,18 @@ const ROUTES: Record<string, (eventId: string, targetId: string) => string> = {
   STAFF_NOTICE_UPDATED: (eventId, id) => `/events/${eventId}/notices/${id}`,
   // #834: someone made me an assignee of this task.
   TASK_ASSIGNED: (eventId, id) => `/events/${eventId}/tasks/${id}`,
+  // DEC-157: one row counts the new questions; it points at the list, not one question.
+  QUESTION_ASKED: (eventId) => `/events/${eventId}/questions`,
 };
+
+/** Kinds whose screen needs no target id. */
+const WITHOUT_ID = new Set(["QUESTION_ASKED"]);
 
 /** Where a notification opens, or null when the screen cannot open it. */
 export function notificationHref(eventId: string, item: OperatorNotification): string | null {
   const route = Object.hasOwn(ROUTES, item.kind) ? ROUTES[item.kind] : undefined;
-  if (!route || !item.target.id) return null;
-  return route(eventId, item.target.id);
+  if (!route || (!item.target.id && !WITHOUT_ID.has(item.kind))) return null;
+  return route(eventId, item.target.id ?? "");
 }
 
 /** Navigation state of a notification opened from 알림 (#859): the 신청 상세 scrolls to what changed. */

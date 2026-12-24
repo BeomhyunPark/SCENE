@@ -4828,6 +4828,58 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 9. 신청을 취소하면 배정 행이 빠지고, 표·CSV는 공개본 기준이며 공개 전 CSV에는 `차량` 열이 없다.
 10. 항공편 구간(DEC-134): 갈 때·올 때 항공편을 만들고(정원 500, 차량은 도착 값 `400`), 구간마다 한 사람을 배정하며, 기본 구간 판은 그대로고, 공개 수는 구간 합이며, 참가자 `myRides`에 차량·항공편이 구간 순서로 나온다.
 
+## 질문
+
+> 컨트롤러 `event/question/QuestionController`·`ParticipantQuestionController`, 서비스 `QuestionService`·`ParticipantQuestionService`, 스키마 `V88__participant_questions.sql`. 정책은 [DEC-157](../../docs/product/PRODUCT_DECISIONS.md)이다. 운영자 화면 `/events/{eventId}/questions`, 참가자는 공지 탭 안 `/participate/{eventId}/notices/questions`.
+
+행사 기능 `questions`(질문)다. 기존 행사와 새 행사 모두 꺼진 채이고 OWNER가 [행사 기능](#행사-기능)에서 켠다. 운영자 경로는 기능이 꺼져 있어도 막지 않는다(DEC-120 §3). 참가자 경로는 꺼져 있으면 `404 RESOURCE_NOT_FOUND`이고, 참가자 홈 `features.questions`는 켜져 있을 때만 `true`로 있다.
+
+| 동작 | 권한 |
+|---|---|
+| 질문·자주 묻는 질문 조회, 답하기, 자주 묻는 질문 쓰기·고치기·내리기 | 유효한 `PARTICIPANT_READ` |
+
+판정 순서는 행사 없음·멤버 아님 → 권한(`403 FORBIDDEN`) → 형식(`400 VALIDATION_FAILED`) → 행사 상태(쓰기는 `ARCHIVED`에서 `409 EVENT_ARCHIVED`) → 대상(`404`)이다. 새 ErrorCode는 없다. audit detail은 id뿐이고 글은 남기지 않는다.
+
+### `GET /api/v1/operator/events/{eventId}/questions`
+
+`200 { "questions": [ { "questionId", "participantId", "name", "cohort", "body", "answer", "askedAt", "answeredAt", "answeredByName", "faqId" } ], "faqs": [ { "faqId", "question", "answer", "updatedAt" } ] }`
+
+- `questions`는 새 것부터. 답이 없으면 `answer`·`answeredAt`·`answeredByName`이 `null`이다. `cohort`는 지금 `SUBMITTED` 신청의 기수 답이다.
+- `faqs`는 만든 순서다.
+
+### `PUT /api/v1/operator/events/{eventId}/questions/{questionId}/answer`
+
+`{ "answer": "수건은 숙소에 있어요.", "faq": { "question": "수건 챙겨야 하나요?" } }` → `200 { "question": {…}, "faq": {…} | null }`
+
+- `answer` 1–1000자(필수), `faq`는 없거나 `null`이거나 `{ question }`(1–200자, 필드 `faq.question`).
+- `faq`가 있으면 그 질문이 만든 자주 묻는 질문을 고치고, 없으면 새로 만든다. `faq`를 빼도 이미 만든 자주 묻는 질문은 그대로다.
+- 첫 답이면 그 참가자에게 알림 `QUESTION_ANSWERED`(대상 `QUESTION`, 질문 id, 휴대폰 알림)를 보낸다. 고칠 때는 보내지 않는다. audit `QUESTION_ANSWERED`, 자주 묻는 질문을 만들거나 고치면 `FAQ_SAVED`.
+
+### `POST /api/v1/operator/events/{eventId}/faqs`, `PUT …/faqs/{faqId}`, `DELETE …/faqs/{faqId}`
+
+`{ "question": "버스는 몇 시예요?", "answer": "8시에 출발해요." }` → `200 { faq }`. 둘 다 필수(질문 1–200자, 답 1–1000자). 같은 값이면 저장하지 않는다. `DELETE`는 `204`이고, 그 자주 묻는 질문을 만든 질문은 답한 채로 남는다(`faqId`가 `null`). audit `FAQ_SAVED`·`FAQ_DELETED`.
+
+### `GET /api/v1/participant/questions`
+
+참가자 세션(가족은 `?participantId=`). `Cache-Control: no-store`. `200 { "mine": [ { "questionId", "body", "answer", "askedAt", "answeredAt" } ], "faqs": [ … ] }`. 다른 참가자의 질문은 없다.
+
+### `POST /api/v1/participant/questions`
+
+CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
+
+- `body` 1–1000자. 답을 기다리는 질문이 이미 20개면 `400`(필드 `body`).
+- 지금 `SUBMITTED` 신청이 없으면 `403 FORBIDDEN`, `ARCHIVED`면 `409 EVENT_ARCHIVED`.
+- `PARTICIPANT_READ`가 있는 운영자에게 알림 `QUESTION_ASKED`(대상 `QUESTIONS`, id 없음, 본문 없음)를 보낸다. 안 읽은 줄에 합쳐져 숫자만 오른다. 알림 설정 주제는 `QUESTION`이다.
+
+### 시험 조건
+
+1. 질문은 쓴 사람과 운영자만 본다. `PARTICIPANT_READ`가 없는 STAFF는 `403`이고 알림도 없다.
+2. 빈 글·1000자 넘음·답 기다리는 질문 20개·`ARCHIVED`는 막는다.
+3. 기능을 끄면 참가자 경로는 `404`, 홈 `features`에 `questions`가 없다.
+4. 첫 답만 참가자에게 알린다. 자주 묻는 질문은 한 번 만들고 다음 답에서 고친다. 다른 참가자는 이름 없이 읽는다.
+5. 자주 묻는 질문을 쓰고 고치고 내린다.
+6. 참가자 삭제는 그 사람의 질문을 지우고 자주 묻는 질문은 남긴다.
+
 ## 회비
 
 > [#1228](https://github.com/BeomhyunPark/SCENE/issues/1228)(상위 #1223). 컨트롤러 `event/fee/FeeController`·`ParticipantFeeController`, 서비스 `FeeService`·`ParticipantFeeService`, 스키마 `V67__event_fees.sql`. 정책은 [DEC-132](../../docs/product/PRODUCT_DECISIONS.md)이다. 운영자 화면 `/events/{eventId}/fees`, 참가자는 홈 "회비" 카드.
