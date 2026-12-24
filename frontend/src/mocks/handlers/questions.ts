@@ -60,7 +60,7 @@ export const questionHandlers = [
       notifyParticipants(gate.eventId, [row.participantId], {
         kind: "QUESTION_ANSWERED",
         target: { type: "QUESTION", id: row.questionId },
-        title: "질문에 답이 왔어요",
+        title: "질문에 답변이 왔어요",
         body: null,
       });
     }

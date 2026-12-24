@@ -127,7 +127,7 @@ public class QuestionService {
           eventId,
           List.of(row.participantId()),
           new NotificationDraft(
-              "QUESTION_ANSWERED", TARGET_QUESTION, questionId, "질문에 답이 왔어요", null, false));
+              "QUESTION_ANSWERED", TARGET_QUESTION, questionId, "질문에 답변이 왔어요", null, false));
     }
     return new QuestionViews.Answered(
         QuestionViews.Question.of(questions.findQuestion(spaceId, eventId, questionId)),

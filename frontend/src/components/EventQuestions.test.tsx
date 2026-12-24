@@ -39,12 +39,12 @@ describe("질문 (DEC-157) operator", () => {
     expect(screen.getByRole("button", { name: "답변 대기 1" })).toHaveAttribute("aria-pressed", "true");
     expect(within(pane).getByText("하늘 · 94", { exact: false })).toBeInTheDocument();
 
-    fireEvent.change(within(pane).getByLabelText("답"), { target: { value: "수건은 숙소에 있어요." } });
+    fireEvent.change(within(pane).getByLabelText("답변"), { target: { value: "수건은 숙소에 있어요." } });
     fireEvent.click(within(pane).getByLabelText("자주 묻는 질문에도 올리기"));
     const faqQuestion = within(pane).getByLabelText("모두에게 보이는 질문");
     expect(faqQuestion).toHaveValue("수건이랑 세면도구 따로 챙겨야 하나요?");
     fireEvent.change(faqQuestion, { target: { value: "수건 챙겨야 하나요?" } });
-    fireEvent.click(within(pane).getByRole("button", { name: "답 보내기" }));
+    fireEvent.click(within(pane).getByRole("button", { name: "답변 등록" }));
 
     await waitFor(() => expect(screen.getByRole("button", { name: "답변 대기 0" })).toBeInTheDocument(), WAIT);
     expect(questionsOf(RETREAT)[0].answer).toBe("수건은 숙소에 있어요.");
@@ -62,7 +62,7 @@ describe("질문 (DEC-157) operator", () => {
     fireEvent.click(screen.getByRole("button", { name: "자주 묻는 질문 추가" }));
     const form = screen.getByRole("form", { name: "자주 묻는 질문 추가" });
     fireEvent.change(within(form).getByLabelText("질문"), { target: { value: "버스는 몇 시예요?" } });
-    fireEvent.change(within(form).getByLabelText("답"), { target: { value: "8시에 출발해요." } });
+    fireEvent.change(within(form).getByLabelText("답변"), { target: { value: "8시에 출발해요." } });
     fireEvent.click(within(form).getByRole("button", { name: "저장" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "자주 묻는 질문 1" })).toBeInTheDocument(), WAIT);
     expect(screen.getByText("8시에 출발해요.")).toBeInTheDocument();
