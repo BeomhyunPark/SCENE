@@ -3,12 +3,14 @@ package app.scene.event.form;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.event.lifecycle.EventLocation;
+import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -79,9 +81,9 @@ public class PublicFormService {
         fields.add(field.publicView());
       }
     }
+    Optional<EventProfile> profile = events.findProfile(eventId);
     PublicForm.Event event =
-        events
-            .findProfile(eventId)
+        profile
             .map(
                 profile ->
                     new PublicForm.Event(
@@ -91,6 +93,7 @@ public class PublicFormService {
                         profile.place(),
                         profile.days().apartDates()))
             .orElse(new PublicForm.Event(location.name(), null, location.endDate(), null));
-    return new PublicForm(form.id(), event, form.startNotice(), fields);
+    int retentionMonths = profile.map(EventProfile::privacyRetentionMonths).orElse(12);
+    return new PublicForm(form.id(), event, form.startNotice(), fields, retentionMonths);
   }
 }

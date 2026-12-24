@@ -3,6 +3,7 @@ package app.scene.event.privacycleanup;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,6 +14,10 @@ import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +64,7 @@ class PrivacyCleanupHttpIT {
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired Clock clock;
+  @Autowired PrivacyCleanupService service;
 
   MockMvc mvc;
 
@@ -225,6 +231,141 @@ class PrivacyCleanupHttpIT {
    * One person with everything that can point at them: application and answers, memo, check-in,
    * group and room, a phone view log, a notification, a session, and a roster sheet cell.
    */
+  // ------------------------------------------------------------ 보관 기간 (#1395, DEC-153)
+
+  @Test
+  void theOwnerShortensTheRetentionButCannotLengthenItOnceSomeoneApplied() throws Exception {
+    Fixture fx = seed("ENDED");
+    LocalDate today = today();
+    LocalDate end = today.minusDays(10);
+    jdbc.update("UPDATE events SET end_date = ? WHERE id = ?", end, fx.eventId);
+    Cookie owner = login(fx.ownerId);
+
+    // Nobody yet: no delete day, and any period may be chosen.
+    mvc.perform(get(path(fx)).cookie(owner))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.retentionMonths").value(12))
+        .andExpect(jsonPath("$.deleteOn").doesNotExist());
+    person(fx, name, phone, false);
+    mvc.perform(get(path(fx)).cookie(owner))
+        .andExpect(jsonPath("$.deleteOn").value(end.plusMonths(12).toString()));
+
+    mvc.perform(write(put(path(fx) + "/retention"), owner).content("{\"months\":1}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.retentionMonths").value(1))
+        .andExpect(jsonPath("$.deleteOn").value(end.plusMonths(1).toString()));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE event_id = ? AND action = ?",
+                Long.class,
+                fx.eventId,
+                AuditActions.EVENT_PRIVACY_RETENTION_CHANGED))
+        .isEqualTo(1);
+
+    // They agreed to 1 month: it cannot grow back to a year. 5 is not a choice.
+    mvc.perform(write(put(path(fx) + "/retention"), owner).content("{\"months\":12}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    mvc.perform(write(put(path(fx) + "/retention"), owner).content("{\"months\":5}"))
+        .andExpect(status().isBadRequest());
+
+    // Shortened so the day would be past: never sooner than a week from today.
+    jdbc.update("UPDATE events SET privacy_retention_months = 3 WHERE id = ?", fx.eventId);
+    jdbc.update("UPDATE events SET end_date = ? WHERE id = ?", today.minusMonths(2), fx.eventId);
+    mvc.perform(write(put(path(fx) + "/retention"), owner).content("{\"months\":1}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.deleteOn").value(today.plusDays(7).toString()));
+
+    // A manager may not change it.
+    UUID manager = user("Manager");
+    operator(fx, manager, "MANAGER");
+    mvc.perform(write(put(path(fx) + "/retention"), login(manager)).content("{\"months\":1}"))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void theDeleteRunsByItselfAWeekAfterTheOwnersWereTold() throws Exception {
+    Fixture fx = seed("ENDED");
+    jdbc.update("UPDATE events SET end_date = ? WHERE id = ?", today().minusDays(400), fx.eventId);
+    person(fx, name, phone, true);
+    PrivacyDueEvent due = new PrivacyDueEvent(fx.eventId, fx.spaceId);
+    Instant now = clock.instant();
+
+    // The day has passed, but nobody was told: nothing is deleted yet.
+    assertThat(service.dueNow(now)).doesNotContain(due);
+    assertThat(service.dueSoon(now)).contains(due);
+    service.warn(due, now);
+    assertThat(notifications(fx, "PRIVACY_DELETE_SOON")).isEqualTo(1);
+    service.warn(due, now);
+    assertThat(notifications(fx, "PRIVACY_DELETE_SOON")).isEqualTo(1);
+    assertThat(service.dueSoon(now)).doesNotContain(due);
+    assertThat(service.dueNow(now.plus(Duration.ofDays(6)))).doesNotContain(due);
+
+    Instant later = now.plus(Duration.ofDays(7));
+    assertThat(service.dueNow(later)).contains(due);
+    service.deleteDue(due, later);
+
+    for (String table : PrivacyCleanupTables.CLEARED) {
+      if (!table.equals("notifications")) {
+        assertThat(rows(table, fx)).as(table).isZero();
+      }
+    }
+    for (String needle : List.of(name, phone, birth, memo)) {
+      assertThat(tablesHolding(needle)).as(needle).isEmpty();
+    }
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM event_privacy_cleanups WHERE event_id = ?"
+                    + " AND executed_by IS NULL",
+                Long.class,
+                fx.eventId))
+        .isEqualTo(1);
+    // Told after the delete, so it stays in the OWNER's list.
+    assertThat(notifications(fx, "PRIVACY_DELETED")).isEqualTo(1);
+    assertThat(service.dueNow(later)).doesNotContain(due);
+    mvc.perform(get(path(fx)).cookie(login(fx.ownerId)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.participants").value(0))
+        .andExpect(jsonPath("$.deleteOn").doesNotExist())
+        .andExpect(jsonPath("$.lastRun.executedByDisplayName").doesNotExist())
+        .andExpect(jsonPath("$.lastRun.deletedParticipants").value(1));
+  }
+
+  @Test
+  void anEventThatExistedBeforeTheMigrationWaitsItsThirtyDays() {
+    Fixture fx = seed("ARCHIVED");
+    LocalDate today = today();
+    jdbc.update(
+        "UPDATE events SET end_date = ?, privacy_delete_not_before = ? WHERE id = ?",
+        today.minusYears(3),
+        today.plusDays(30),
+        fx.eventId);
+    person(fx, name, phone, false);
+    PrivacyDueEvent due = new PrivacyDueEvent(fx.eventId, fx.spaceId);
+    Instant now = clock.instant();
+
+    assertThat(service.dueSoon(now)).doesNotContain(due);
+    assertThat(service.dueSoon(now.plus(Duration.ofDays(23)))).contains(due);
+    // A trashed event is left to the trash's own 30 days.
+    jdbc.update(
+        "UPDATE events SET deleted_at = now(), deleted_by = ? WHERE id = ?",
+        fx.ownerId,
+        fx.eventId);
+    assertThat(service.dueSoon(now.plus(Duration.ofDays(23)))).doesNotContain(due);
+  }
+
+  private LocalDate today() {
+    return LocalDate.ofInstant(clock.instant(), ZoneId.of("Asia/Seoul"));
+  }
+
+  private long notifications(Fixture fx, String kind) {
+    return jdbc.queryForObject(
+        "SELECT count(*) FROM notifications WHERE event_id = ? AND kind = ?",
+        Long.class,
+        fx.eventId,
+        kind);
+  }
+
   private UUID person(Fixture fx, String who, String number, boolean everything) {
     UUID participantId = UUID.randomUUID();
     UUID applicationId = UUID.randomUUID();

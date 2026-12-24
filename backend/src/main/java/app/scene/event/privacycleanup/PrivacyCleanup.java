@@ -1,15 +1,26 @@
 package app.scene.event.privacycleanup;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
  * 개인정보 삭제 state of one event (DEC-113). {@code participants} is how many people the event still
- * holds. {@code lastRun} is the latest run, or null when it has never run.
+ * holds. {@code lastRun} is the latest run, or null when it has never run. {@code retentionMonths}
+ * is how long after the last event day they are kept (#1395, DEC-153); {@code deleteOn} is the day
+ * the automatic delete runs, null when the event has no end date or holds nobody.
  */
-public record PrivacyCleanup(String eventStatus, long participants, Run lastRun) {
+public record PrivacyCleanup(
+    String eventStatus,
+    long participants,
+    Run lastRun,
+    int retentionMonths,
+    LocalDate deleteOn) {
 
-  /** One run: who and when, how many went, and the anonymous numbers kept. */
+  /**
+   * One run: who and when, how many went, and the anonymous numbers kept. {@code
+   * executedByDisplayName} is null for the automatic run at the end of the retention period.
+   */
   public record Run(
       Instant executedAt,
       String executedByDisplayName,
