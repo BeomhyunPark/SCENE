@@ -1109,3 +1109,10 @@ span.registration-setup__open {
     grid-area: tools;
   }
 }
+
+/* 정원 (DEC-158): a fourth cell between 신청 기간 and 신청 수정 받기. */
+@media (min-width: 1024px) {
+  .registration-setup__status:has(.registration-period):has(.capacity-setting) {
+    grid-template-columns: minmax(250px, 1.1fr) minmax(0, 1fr) minmax(170px, 0.8fr) max(320px, calc((100% - 16px) * 0.385));
+  }
+}

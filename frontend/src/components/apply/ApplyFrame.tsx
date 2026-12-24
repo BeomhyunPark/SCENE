@@ -10,10 +10,13 @@ import "./ApplyFrame.css";
 export function ApplyFrame({
   event,
   notice,
+  full = false,
   children,
 }: {
   event: PublicFormEvent | null;
   notice: string | null;
+  /** 정원이 찼어요 (DEC-158): a new applicant would wait for a seat. */
+  full?: boolean;
   children: ReactNode;
 }) {
   const period = event ? eventPeriod(event.startDate, event.endDate, event.dates) : null;
@@ -48,6 +51,11 @@ export function ApplyFrame({
         </div>
       </section>
       <main className="apply__main">
+        {full ? (
+          <p className="apply-full" role="status">
+            정원이 찼어요. 지금 신청하면 대기로 받아요.
+          </p>
+        ) : null}
         {notice ? (
           <ApplyCard title="안내">
             <p className="apply-notice">{notice}</p>

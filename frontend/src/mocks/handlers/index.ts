@@ -4,6 +4,7 @@ import { entryHandlers } from "./entry";
 import { eventHandlers } from "./events";
 import { feeHandlers } from "./fees";
 import { questionHandlers } from "./questions";
+import { capacityHandlers } from "./capacity";
 import { formHandlers } from "./forms";
 import { groupHandlers } from "./groups";
 import { historyHandlers } from "./history";
@@ -52,6 +53,7 @@ export const handlers = [
   ...eventHandlers,
   ...feeHandlers,
   ...questionHandlers,
+  ...capacityHandlers,
   ...operatorHandlers,
   ...ownNameHandlers,
   ...invitationHandlers,

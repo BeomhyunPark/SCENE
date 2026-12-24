@@ -33,6 +33,7 @@ import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { EventSettingsLink } from "./EventSettingsLink";
 import { OperatorShell } from "./OperatorShell";
+import { CapacitySetting } from "./CapacitySetting";
 import { RegistrationPeriod } from "./RegistrationPeriod";
 import { formatPeriodTime, pastEndDate } from "./registrationPeriod";
 import { eventTimeZone } from "./eventTimeZone";
@@ -122,9 +123,12 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     return () => window.clearTimeout(timer);
   }, [registration, opensAt, closesAt, refetchForm]);
   const canWrite = permissions.data?.effective.includes("FORM_WRITE") ?? false;
+  // 정원 (DEC-158) decides who is in, so it follows the people permissions, not the form's.
+  const canReadPeople = permissions.data?.effective.includes("PARTICIPANT_READ") ?? false;
   const ended = event.lifecycleStatus === "ENDED" || event.lifecycleStatus === "ARCHIVED";
   // The server refuses question and setup edits once the event is ended or archived (#802).
   const canEdit = canWrite && !ended;
+  const canWritePeople = (permissions.data?.effective.includes("PARTICIPANT_WRITE") ?? false) && !ended;
   // DEC-109: past the last day the server takes no applications or edits, though the event still runs.
   // DEC-131: the event's own zone decides its days and shows its times.
   const timeZone = eventTimeZone(event);
@@ -633,6 +637,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
               onSave={savePeriod}
             />
           ) : null}
+          {form.data && canReadPeople ? <CapacitySetting eventId={eventId} canWrite={canWritePeople} /> : null}
           {form.data ? (
             <EditsSwitch eventId={eventId} form={form.data} canWrite={canWrite} status={event.lifecycleStatus} pastEnd={pastEnd} onSaved={remember} />
           ) : null}

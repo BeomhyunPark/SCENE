@@ -247,3 +247,14 @@
 .apply-footer__link:hover {
   color: var(--color-text-secondary);
 }
+
+/* 정원이 찼어요 (DEC-158): one line over the cards, before anyone starts. */
+.apply-full {
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font: var(--scene-body-m-strong);
+  letter-spacing: 0;
+}

@@ -38,7 +38,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class OperatorApplicationService {
 
-  private static final Set<String> STATUSES = Set.of("SUBMITTED", "SUPERSEDED", "WITHDRAWN");
+  private static final Set<String> STATUSES =
+      Set.of("SUBMITTED", "SUPERSEDED", "WITHDRAWN", "WAITING");
 
   private final EventAccessGate gate;
   private final ApplicationRepository applications;

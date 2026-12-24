@@ -4,6 +4,7 @@ import type { AnswerType, FieldConfig, FormField } from "./forms";
 import type { ItemPage } from "./types";
 import { parseRosterArrival, type RosterArrival } from "./checkIns";
 import { parseLodging, parseTableRoom, type Lodging, type TableRoom } from "./deskRoom";
+import { parseAdmission, parseSeat, parseWaiting, type Admission, type ParticipantSeat, type WaitingApplicant } from "./capacity";
 
 export type PublicForm = {
   formId: string;
@@ -14,6 +15,8 @@ export type PublicForm = {
   fields: FormField[];
   /** 보관 기간 (#1395): answers go this many months after the last day; 12 from an older server. */
   retentionMonths: number;
+  /** 정원 (DEC-158): null when a new applicant is seated now. */
+  admission: Admission;
 };
 
 /** Name, period (`YYYY-MM-DD`), and place of the event the form is for. */
@@ -43,6 +46,8 @@ export type SubmittedApplication = {
   completionNotice: string | null;
   /** True when the phone's application had been withdrawn and the matching number brought it back (DEC-084 §5). */
   restored: boolean;
+  /** Set when the submit put them in line for a seat (DEC-158). */
+  seat: ParticipantSeat | null;
 };
 
 /** Operator list item. Name is the SYSTEM NAME answer, or null. Phone stays on the detail only. */
@@ -324,6 +329,8 @@ export type ApplicationTable = {
   slots: TableSlot[] | null;
   /** Newest withdraw first. Empty from an older server. */
   withdrawn: WithdrawnApplicant[];
+  /** Waiting for a seat (DEC-158), apart from `rows` like `withdrawn`. Empty without seats. */
+  waiting: WaitingApplicant[];
   /** Latest room publication time; null before the first one (every `room` is then null). */
   roomPublishedAt: string | null;
   /** Latest ride publication time; null before the first one. */
@@ -572,6 +579,7 @@ function parseForm(value: unknown): PublicForm {
     startNotice: typeof value.startNotice === "string" && value.startNotice.trim() !== "" ? value.startNotice : null,
     fields: parseFormFields(value.fields),
     retentionMonths: [1, 3, 6, 12].includes(value.retentionMonths as number) ? (value.retentionMonths as number) : 12,
+    admission: parseAdmission(value.admission),
   };
 }
 
@@ -608,6 +616,7 @@ function parseSubmitted(value: unknown): SubmittedApplication {
     revised: value.revised,
     completionNotice: typeof value.completionNotice === "string" ? value.completionNotice : null,
     restored: value.restored === true,
+    seat: parseSeat(value.seat),
   };
 }
 
@@ -757,6 +766,7 @@ function parseTable(value: unknown): ApplicationTable {
     rows,
     slots: parseSlots(value.slots),
     withdrawn: parseWithdrawn(value.withdrawn),
+    waiting: parseWaiting(value.waiting),
     roomPublishedAt: typeof value.roomPublishedAt === "string" ? value.roomPublishedAt : null,
     ridePublishedAt: typeof value.ridePublishedAt === "string" ? value.ridePublishedAt : null,
   };

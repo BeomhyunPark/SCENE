@@ -15,6 +15,7 @@ import { WithdrawnList } from "./ApplicationWithdraw";
 import { statusChangeBlocked } from "./applicationStatus";
 import { AddressButton } from "./ParticipantAddress";
 import { ApplicantTable } from "./applicantTable/ApplicantTable";
+import { CapacityBar, WaitingList } from "./CapacityRoster";
 import type { EventDetail } from "../api/events";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
@@ -83,13 +84,14 @@ function Applicants({
     );
   }
   const total = table.data.rows.length;
-  if (total === 0 && table.data.withdrawn.length === 0) {
+  if (total === 0 && table.data.withdrawn.length === 0 && table.data.waiting.length === 0) {
     return <>{empty}</>;
   }
   // 수정 (#337) shows for anyone who can change something in the drawer: the memo or the group.
   const effective = permissions.data?.effective ?? [];
   const mayEdit =
     effective.includes("PARTICIPANT_WRITE") || (table.data.groupVisible && effective.includes("GROUP_WRITE"));
+  const mayWrite = effective.includes("PARTICIPANT_WRITE") && eventStatus !== "ENDED" && eventStatus !== "ARCHIVED";
   const editRow = editing ? table.data.rows.find((row) => row.applicationId === editing) : undefined;
   return (
     <>
@@ -101,7 +103,9 @@ function Applicants({
       <ApplicantTable
         eventId={eventId}
         table={table.data}
-        mayWrite={effective.includes("PARTICIPANT_WRITE") && eventStatus !== "ENDED" && eventStatus !== "ARCHIVED"}
+        mayWrite={mayWrite}
+        capacityBar={<CapacityBar eventId={eventId} mayWrite={mayWrite} />}
+        waitingPanel={<WaitingList eventId={eventId} waiting={table.data.waiting} mayWrite={mayWrite} />}
         exportXlsx={effective.includes("DATA_EXPORT")}
         onEdit={mayEdit ? (row: TableRow) => setEditing(row.applicationId) : undefined}
         withdrawnPanel={

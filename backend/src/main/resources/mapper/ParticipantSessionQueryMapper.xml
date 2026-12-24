@@ -5,7 +5,8 @@
   <!--
     DEC-078 §3: a session ends at midnight of end_date + 1 + daysAfterEnd in the event's own zone
     (events.time_zone, DEC-131).
-    DEC-084 §4: a session counts only while the participant has a SUBMITTED application, so a
+    DEC-084 §4: a session counts only while the participant has a SUBMITTED application (or a
+    WAITING one, DEC-158), so a
     withdrawn participant's left-over cookie is 401 on every participant path.
   -->
   <sql id="withinSessionWindow">
@@ -27,7 +28,7 @@
       AND EXISTS (
         SELECT 1 FROM applications a
         WHERE a.space_id = s.space_id AND a.event_id = s.event_id
-          AND a.participant_id = s.participant_id AND a.status = 'SUBMITTED')
+          AND a.participant_id = s.participant_id AND a.status IN ('SUBMITTED', 'WAITING'))
       AND <include refid="withinSessionWindow"/>
   </select>
   <!-- True while sessions of the event are still allowed; sign-in and the token lookup share it. -->
@@ -51,7 +52,7 @@
       AND EXISTS (
         SELECT 1 FROM applications a
         WHERE a.space_id = p.space_id AND a.event_id = p.event_id
-          AND a.participant_id = p.id AND a.status = 'SUBMITTED')
+          AND a.participant_id = p.id AND a.status IN ('SUBMITTED', 'WAITING'))
       AND <include refid="withinSessionWindow"/>
     ORDER BY e.id, p.created_at, p.id
   </select>

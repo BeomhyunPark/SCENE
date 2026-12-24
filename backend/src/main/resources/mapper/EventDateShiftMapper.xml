@@ -21,7 +21,7 @@
     FROM applications ap, fields f
     WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId}
       AND ap.space_id = a.space_id AND ap.event_id = a.event_id AND ap.id = a.application_id
-      AND ap.form_id = #{formId} AND ap.status IN ('SUBMITTED', 'WITHDRAWN')
+      AND ap.form_id = #{formId} AND ap.status IN ('SUBMITTED', 'WITHDRAWN', 'WAITING')
       AND f.space_id = a.space_id AND f.event_id = a.event_id AND f.id = a.field_id
       AND f.form_id = #{formId} AND f.preset_key IN ('ARRIVAL_AT', 'DEPARTURE_AT')
       AND jsonb_typeof(a.value -> 'dateTime') = 'string'

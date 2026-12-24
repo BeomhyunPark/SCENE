@@ -1,5 +1,6 @@
 package app.scene.event.application;
 
+import app.scene.event.capacity.CapacityViews;
 import app.scene.event.room.Lodging;
 import java.time.Instant;
 import java.util.List;
@@ -24,6 +25,9 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>{@code withdrawn} lists the withdrawn applicants apart from {@code rows} (DEC-084 §9), so no
  * count of the screen includes them; the screen hides them until asked.
+ *
+ * <p>{@code waiting} lists the people waiting for a seat apart from {@code rows} the same way
+ * (DEC-158), in line order; empty when the event has no seats.
  */
 public record ApplicationTable(
     UUID formId,
@@ -34,7 +38,8 @@ public record ApplicationTable(
     List<Slot> slots,
     List<Withdrawn> withdrawn,
     Instant roomPublishedAt,
-    Instant ridePublishedAt) {
+    Instant ridePublishedAt,
+    List<CapacityViews.Waiting> waiting) {
 
   /**
    * A participant whose latest revision is withdrawn, newest withdraw first. {@code previousGroup}

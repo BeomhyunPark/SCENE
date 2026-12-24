@@ -29,7 +29,8 @@ public class ApplicationRepository {
   static final String ANSWER_ORDER =
       "(f.preset_key IS NOT DISTINCT FROM 'CONSENT') ASC, f.position ASC, f.id ASC";
 
-  private static final Set<String> STATUSES = Set.of("SUBMITTED", "SUPERSEDED", "WITHDRAWN");
+  private static final Set<String> STATUSES =
+      Set.of("SUBMITTED", "SUPERSEDED", "WITHDRAWN", "WAITING");
 
   private final ApplicationMapper applications;
   private final AnswerMapper answers;

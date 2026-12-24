@@ -16,6 +16,7 @@ import { resetOperatorStore } from "../mocks/operatorStore";
 import { resetEventFeatures } from "../mocks/handlers/events";
 import { resetFeeStore } from "../mocks/feeStore";
 import { resetQuestionStore } from "../mocks/questionStore";
+import { resetCapacityStore } from "../mocks/capacityStore";
 import { resetParticipantStore } from "../mocks/participantStore";
 import { resetPrivacyCleanups } from "../mocks/handlers/privacyCleanup";
 import { resetParticipantFeedStore } from "../mocks/participantFeedStore";
@@ -61,6 +62,7 @@ afterEach(() => {
   resetEventFeatures();
   resetFeeStore();
   resetQuestionStore();
+  resetCapacityStore();
   resetTaskStore();
   resetTeamStore();
   resetNameTagTemplateStore();

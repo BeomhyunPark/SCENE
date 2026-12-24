@@ -1,0 +1,88 @@
+/* 정원 (DEC-158): seats and how they are chosen, in a dialog from the application state block. */
+.capacity-setting__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.capacity-setting__label {
+  margin: 8px 0 0;
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+  letter-spacing: 0;
+}
+
+.capacity-setting__seats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 160px;
+  height: var(--scene-control-height);
+  padding: 0 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+.capacity-setting__seats:focus-within {
+  border-color: var(--color-border-selected);
+}
+
+.capacity-setting__seats input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+}
+
+.capacity-setting__methods {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.capacity-setting__method {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  cursor: pointer;
+}
+
+.capacity-setting__method input {
+  margin: 0;
+}
+
+.capacity-setting__method span {
+  flex: 1;
+}
+
+.capacity-setting__method small {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.capacity-setting__method--on {
+  border-color: var(--color-border-selected);
+  background: var(--color-bg-brand-subtle);
+}
+
+/* 정원 없애기 sits on the left of the footer, away from 저장. */
+.confirm-dialog__footer .capacity-setting__remove {
+  order: -1;
+  margin-right: auto;
+}

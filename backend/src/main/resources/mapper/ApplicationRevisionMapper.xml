@@ -18,7 +18,7 @@
   <select id="findCurrent" resultType="app.scene.event.application.ApplicationRevisionRow">
     <include refid="columns"/>
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND participant_id = #{participantId}
-      AND status = 'SUBMITTED'
+      AND status IN ('SUBMITTED', 'WAITING')
   </select>
 
   <select id="find" resultType="app.scene.event.application.ApplicationRevisionRow">
@@ -37,7 +37,7 @@
     ORDER BY revision DESC
   </select>
 
-  <!-- The current row is SUBMITTED, or WITHDRAWN when a withdrawn participant applies again. -->
+  <!-- The current row is SUBMITTED or WAITING, or WITHDRAWN when a withdrawn participant applies again. -->
   <update id="supersede">
     UPDATE applications SET status = 'SUPERSEDED'
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{applicationId}
@@ -56,7 +56,7 @@
       id, space_id, event_id, form_id, participant_id, status, submitted_at, revision,
       previous_application_id, revised_by, revised_by_user_id, changes)
     VALUES (
-      #{id}, #{spaceId}, #{eventId}, #{formId}, #{participantId}, 'SUBMITTED', #{submittedAt},
+      #{id}, #{spaceId}, #{eventId}, #{formId}, #{participantId}, #{status}, #{submittedAt},
       #{revision}, #{previousId}, #{revisedBy}, #{revisedByUserId}, CAST(#{changes} AS jsonb))
   </insert>
 

@@ -1,3 +1,4 @@
+import { parseSeats, type ParticipantSeat } from "./capacity";
 import { parseWordKeys, type EventWordKeys } from "./eventWords";
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
@@ -65,7 +66,7 @@ export type ParticipantHome = {
     /** 띄엄띄엄 날짜 (#1324): every event date when a day is left out; else null. */
     dates: string[] | null;
   };
-  participant: { name: string; applicationStatus: "SUBMITTED" | "NONE" };
+  participant: { name: string; applicationStatus: "SUBMITTED" | "WAITING" | "NONE" };
   /** The form's completion notice now, plain text, or null. */
   completionNotice: string | null;
   features: ParticipantFeatures;
@@ -77,6 +78,8 @@ export type ParticipantHome = {
   family: FamilyMember[];
   /** The form while it takes applications now ("한 명 더 신청하기"), else null. */
   applyFormId: string | null;
+  /** 정원 (DEC-158): family members still waiting for a seat, by participant id. Empty when all are in. */
+  seats: Record<string, ParticipantSeat>;
 };
 
 export type FamilyMember = { participantId: string; name: string };
@@ -118,7 +121,8 @@ export function parseHome(value: unknown): ParticipantHome {
     },
     participant: {
       name: typeof participant.name === "string" ? participant.name : "",
-      applicationStatus: participant.applicationStatus === "NONE" ? "NONE" : "SUBMITTED",
+      applicationStatus:
+        participant.applicationStatus === "NONE" ? "NONE" : participant.applicationStatus === "WAITING" ? "WAITING" : "SUBMITTED",
     },
     completionNotice: completionText(value),
     features: {
@@ -142,6 +146,7 @@ export function parseHome(value: unknown): ParticipantHome {
         )
       : [],
     applyFormId: stringOrNull(value.applyFormId),
+    seats: parseSeats(value.seats),
   };
 }
 

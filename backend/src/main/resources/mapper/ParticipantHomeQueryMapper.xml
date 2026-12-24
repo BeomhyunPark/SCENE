@@ -11,6 +11,10 @@
              SELECT 1 FROM applications a
              WHERE a.space_id = e.space_id AND a.event_id = e.id
                AND a.participant_id = #{participantId} AND a.status = 'SUBMITTED') AS submitted,
+           EXISTS (
+             SELECT 1 FROM applications w
+             WHERE w.space_id = e.space_id AND w.event_id = e.id
+               AND w.participant_id = #{participantId} AND w.status = 'WAITING') AS waiting,
            (SELECT string_agg(ef.feature, ',') FROM event_features ef
             WHERE ef.space_id = e.space_id AND ef.event_id = e.id) AS features,
            e.time_zone,
@@ -21,7 +25,10 @@
            e.cohort_word,
            e.meeting_word,
            e.group_word,
-           array_to_string(e.event_dates, ',') AS event_dates
+           array_to_string(e.event_dates, ',') AS event_dates,
+           EXISTS (
+             SELECT 1 FROM event_capacities c
+             WHERE c.space_id = e.space_id AND c.event_id = e.id) AS capacity_set
     FROM events e
     LEFT JOIN forms f ON f.space_id = e.space_id AND f.event_id = e.id
     WHERE e.id = #{eventId} AND e.space_id = #{spaceId} AND e.deleted_at IS NULL
@@ -43,7 +50,7 @@
         AND EXISTS (
           SELECT 1 FROM applications s
           WHERE s.space_id = o.space_id AND s.event_id = o.event_id
-            AND s.participant_id = o.id AND s.status = 'SUBMITTED'))
+            AND s.participant_id = o.id AND s.status IN ('SUBMITTED', 'WAITING')))
   </sql>
 
   <select id="findFamily" resultType="app.scene.event.participant.kakao.ParticipantPeopleService$Person">

@@ -28,6 +28,7 @@ import { problem } from "../problem";
 import { csrfMatches } from "../csrf";
 import { operationOf, writeOperation } from "../operationStore";
 import { applicationSummary } from "../applicationSummary";
+import { waitingList } from "../capacityStore";
 import { roomCell, roomPublishedAt, tableStay } from "../deskRooms";
 import { markSeenRevision, seenRevisionOf } from "../seenRevisionStore";
 import { arrivalStandings } from "../mealCounts";
@@ -151,6 +152,7 @@ export const applicationHandlers = [
           previousGroup: groupVisible ? previousGroupOf(eventId, row.participantId) : null,
           checkedInAt: checkedInAtOf(eventId, row.participantId),
         })),
+        waiting: waitingList(eventId),
         roomPublishedAt: roomPublishedAt(eventId),
       },
       { headers: { "Cache-Control": "no-store" } },

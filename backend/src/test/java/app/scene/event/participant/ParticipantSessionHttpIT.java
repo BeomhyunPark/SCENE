@@ -92,7 +92,8 @@ class ParticipantSessionHttpIT {
             "revision",
             "revised",
             "completionNotice",
-            "restored");
+            "restored",
+            "seat");
     assertThat(created.get("revision").asInt()).isEqualTo(1);
     assertThat(created.get("revised").asBoolean()).isFalse();
     assertThat(submitted.getResponse().getContentAsString()).doesNotContain(PIN);

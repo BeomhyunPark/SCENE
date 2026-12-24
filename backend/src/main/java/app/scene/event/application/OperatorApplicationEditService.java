@@ -133,7 +133,8 @@ public class OperatorApplicationEditService {
       throw new SceneException(
           ErrorCode.INVALID_STATE_TRANSITION, Map.of("applicationStatus", WITHDRAWN));
     }
-    if (!SUBMITTED.equals(latest.status())
+    // DEC-158: a waiting person's answers can be fixed too; the edit keeps them waiting.
+    if (!(SUBMITTED.equals(latest.status()) || "WAITING".equals(latest.status()))
         || !latest.applicationId().equals(applicationId)
         || latest.revision() != expected) {
       throw stale(latest);

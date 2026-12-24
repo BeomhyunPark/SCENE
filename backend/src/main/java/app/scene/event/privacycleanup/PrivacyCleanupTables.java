@@ -78,6 +78,8 @@ final class PrivacyCleanupTables {
           "event_fee_settings",
           // 자주 묻는 질문 (DEC-157): operator text without a name.
           "event_faqs",
+          // 정원 (DEC-158): the seats, the method and who drew, never a participant.
+          "event_capacities",
           "event_privacy_cleanups",
           // 팀 (#1273): a team's name, never a participant.
           "event_teams",

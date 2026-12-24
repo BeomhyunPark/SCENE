@@ -26,6 +26,8 @@ const ROUTES: Record<string, Route> = {
   // DEC-157: an operator answered my question; it opens under the 공지 tab.
   QUESTION_ANSWERED: { feature: "questions", needsId: true, href: (eventId, id) => participantPath(eventId, "notices", "questions", id ?? "") },
   APPLICATION_UPDATED_BY_OPERATOR: { feature: null, needsId: false, href: (eventId) => participantPath(eventId, "me") },
+  // DEC-158: a seat came free or was given; the home shows the person's cards again.
+  SEAT_CONFIRMED: { feature: null, needsId: false, href: (eventId) => participantPath(eventId, "home") },
 };
 
 /** Where a notification opens, or null when it cannot be opened now. */

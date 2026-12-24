@@ -6,6 +6,7 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
+import app.scene.event.capacity.CapacityService;
 import app.scene.event.checkin.CheckInRepository;
 import app.scene.event.checkin.WithdrawnCheckIns;
 import app.scene.event.form.FormRepository;
@@ -64,6 +65,7 @@ public class ApplicationWithdrawalService {
 
   private static final String SUBMITTED = ApplicationStatusChanges.SUBMITTED;
   private static final String WITHDRAWN = ApplicationStatusChanges.WITHDRAWN;
+  private static final String WAITING = CapacityService.WAITING;
   private static final String CHECKED_IN = "CHECKED_IN";
 
   private final EventAccessGate gate;
@@ -83,6 +85,7 @@ public class ApplicationWithdrawalService {
   private final EventUserPermissionRepository permissions;
   private final AuditLogRepository auditLogs;
   private final Clock clock;
+  private final CapacityService capacity;
 
   public ApplicationWithdrawalService(
       EventAccessGate gate,
@@ -101,7 +104,8 @@ public class ApplicationWithdrawalService {
       ParticipantSessionRepository sessions,
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
-      Clock clock) {
+      Clock clock,
+      CapacityService capacity) {
     this.gate = gate;
     this.events = events;
     this.applications = applications;
@@ -119,6 +123,7 @@ public class ApplicationWithdrawalService {
     this.permissions = permissions;
     this.auditLogs = auditLogs;
     this.clock = clock;
+    this.capacity = capacity;
   }
 
   /** The group a withdraw removed. */
@@ -167,7 +172,7 @@ public class ApplicationWithdrawalService {
       return new WithdrawResult(
           "ALREADY_WITHDRAWN", applicationId, participantId, row.withdrawal(), null, null);
     }
-    if (!SUBMITTED.equals(target.status())) {
+    if (!current(target.status())) {
       throw stale(latest);
     }
     Instant now = now();
@@ -183,7 +188,8 @@ public class ApplicationWithdrawalService {
                 actorId,
                 now),
             reason,
-            blockReapply);
+            blockReapply,
+            target.status());
     Optional<Instant> cancelledCheckIn =
         withdrawnCheckIns.cancel(spaceId, eventId, participantId, actorId, now);
     auditLogs.save(
@@ -237,7 +243,7 @@ public class ApplicationWithdrawalService {
             .findLocation(eventId)
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
     ApplicationRevisionRow latest = revisions.lockLatest(spaceId, eventId, participantId);
-    if (latest == null || !SUBMITTED.equals(latest.status())) {
+    if (latest == null || !current(latest.status())) {
       // Withdrawn meanwhile: the session is gone with it.
       throw new SceneException(ErrorCode.AUTHENTICATION_REQUIRED);
     }
@@ -261,7 +267,13 @@ public class ApplicationWithdrawalService {
             null,
             now),
         reason,
-        false);
+        false,
+        latest.status());
+  }
+
+  /** The person's current row: seated, or waiting for a seat (DEC-158). */
+  private static boolean current(String status) {
+    return SUBMITTED.equals(status) || WAITING.equals(status);
   }
 
   /** True when the participant's arrival check-in is in place (DEC-071). */
@@ -277,16 +289,16 @@ public class ApplicationWithdrawalService {
    * the status flip, the group, room and vehicle assignments with a {@code WITHDRAWN} history row
    * each, the person's pairs kept apart in groups (DEC-125, no history), every session of the
    * participant, the optional unusable number, and the history row with the event. The caller holds
-   * the event lock and the participant lock, and has checked the row is {@code SUBMITTED}. Returns
-   * the removed group assignment.
+   * the event lock and the participant lock, and has checked the row is {@code SUBMITTED} or {@code
+   * WAITING} ({@code from}). Returns the removed group assignment.
    */
   private Optional<GroupService.RemovedAssignment> apply(
-      ApplicationStatusChanged change, String reason, boolean blockReapply) {
+      ApplicationStatusChanged change, String reason, boolean blockReapply, String from) {
     UUID spaceId = change.spaceId();
     UUID eventId = change.eventId();
     UUID participantId = change.participantId();
     Instant now = change.at();
-    if (!statuses.setStatus(spaceId, eventId, change.applicationId(), SUBMITTED, WITHDRAWN)) {
+    if (!statuses.setStatus(spaceId, eventId, change.applicationId(), from, WITHDRAWN)) {
       throw stale(revisions.findLatest(spaceId, eventId, participantId));
     }
     Optional<GroupService.RemovedAssignment> removed =
@@ -300,6 +312,12 @@ public class ApplicationWithdrawalService {
       participants.updateSignIn(spaceId, eventId, participantId, null, now);
     }
     statuses.record(change, reason, blockReapply);
+    if (WAITING.equals(from)) {
+      capacity.clearRank(spaceId, eventId, participantId);
+    } else {
+      // DEC-158: a seat came free; the next in line takes it when seats go out by themselves.
+      capacity.fill(spaceId, eventId);
+    }
     return removed;
   }
 
