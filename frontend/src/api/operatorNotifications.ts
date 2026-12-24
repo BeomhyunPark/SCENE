@@ -134,6 +134,8 @@ export const NOTIFICATION_TOPICS = [
   { topic: "APPLICATION_CANCEL", label: "신청 취소" },
   { topic: "TASK", label: "할 일 배정" },
   { topic: "STAFF_NOTICE", label: "운영진 공지" },
+  // 질문 (DEC-157): shown only while the event has 질문 on.
+  { topic: "QUESTION", label: "참가자 질문", feature: "questions" },
 ] as const;
 
 export type NotificationTopic = (typeof NOTIFICATION_TOPICS)[number]["topic"] | "ALL";

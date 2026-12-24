@@ -1,3 +1,4 @@
+import { featuresOf } from "./handlers/events";
 import { parseWordKeys } from "../api/eventWords";
 import { checkInLogsOf, departureLogCount } from "./checkInStore";
 import { feeCardOn, feeVersionOf } from "./feeStore";
@@ -64,6 +65,8 @@ export function readFeatures(eventId: string) {
     wrapup: true,
     // 회비 (DEC-132): only while on with an amount, like the server.
     ...(feeCardOn(eventId) ? { fees: true } : {}),
+    // 질문 (DEC-157): only while the feature is on, like the server.
+    ...(featuresOf(eventId).includes("questions") ? { questions: true } : {}),
     // DEC-118 §15: the key appears only once a ride publication exists (`updates.rides` > 0).
     ...(rowOf(eventId).rides > 0 ? { rides: true } : {}),
   };

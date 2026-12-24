@@ -197,7 +197,7 @@ describe("내 정보 (#427)", () => {
     fireEvent.click(within(card).getByRole("button", { name: "신청 취소" }));
     const again = screen.getByRole("dialog", { name: "신청을 취소할까요?" });
     fireEvent.change(within(again).getByLabelText("사유 (선택)"), { target: { value: "  가족 일정이 생겼어요 " } });
-    expect(within(again).getByText("운영진만 봐요. 11 / 200자")).toBeInTheDocument();
+    expect(within(again).getByText("운영진에게만 보여요. 11 / 200자")).toBeInTheDocument();
     fireEvent.click(within(again).getByRole("button", { name: "신청 취소하기" }));
 
     expect(await screen.findByRole("heading", { name: "신청을 취소했어요" })).toBeInTheDocument();

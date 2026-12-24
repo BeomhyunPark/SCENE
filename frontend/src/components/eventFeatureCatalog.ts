@@ -20,6 +20,7 @@ export const EVENT_FEATURE_CATALOG: {
   { key: "meals", does: "식사 인원을 집계해요.", path: "meals" },
   { key: "checkin", does: "현장에서 체크인하고 귀가를 확인해요.", path: "field" },
   { key: "teams", does: "팀마다 할 일을 나눠요.", path: "operators" },
+  { key: "questions", does: "참가자가 앱에서 묻고 운영진이 답해요.", path: "questions" },
   { key: "wrapup", does: "행사 뒤 설문을 받고 회고를 남겨요.", path: "survey" },
 ];
 

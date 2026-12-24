@@ -7,18 +7,20 @@ import { ApiError } from "./errors";
  * The screen decides tabs and cards from `features` and `updates` only, never from the event type.
  */
 /** `mealOrder` is not read: meal order is out of the January scope (user decision 2026-11-20). */
-export type ParticipantFeatureKey = "schedule" | "notices" | "groups" | "rooms" | "rides" | "checkin" | "wrapup";
+export type ParticipantFeatureKey = "schedule" | "notices" | "groups" | "rooms" | "rides" | "checkin" | "wrapup" | "questions";
 /**
  * `rides` (DEC-118) is present only when vehicles were published: an event that does not use them has no key and no
  * trace on any participant screen (§15).
  */
-export type ParticipantFeatures = Record<Exclude<ParticipantFeatureKey, "rides" | "checkin" | "wrapup">, boolean> & {
+export type ParticipantFeatures = Record<Exclude<ParticipantFeatureKey, "rides" | "checkin" | "wrapup" | "questions">, boolean> & {
   rides?: boolean;
   /** 도착 QR and 설문 follow the operator's 체크인 and 설문·회고 features (#1028). Absent counts as off. */
   checkin?: boolean;
   wrapup?: boolean;
   /** 회비 card (DEC-132): present only while the feature is on and an amount is set. */
   fees?: boolean;
+  /** 질문 (DEC-157): present only while the feature is on. It shows inside the 공지 tab. */
+  questions?: boolean;
 };
 
 export type ParticipantEventStatus = "DRAFT" | "ACTIVE" | "ENDED" | "ARCHIVED";
@@ -129,6 +131,7 @@ export function parseHome(value: unknown): ParticipantHome {
       wrapup: features.wrapup !== false,
       ...(features.rides === true ? { rides: true } : {}),
       ...(features.fees === true ? { fees: true } : {}),
+      ...(features.questions === true ? { questions: true } : {}),
     },
     updates: parseUpdates(value.updates),
     family: Array.isArray(value.family)
