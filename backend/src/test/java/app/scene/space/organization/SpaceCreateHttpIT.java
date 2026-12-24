@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.web.RequestIdFilter;
+import app.scene.space.terms.TermsAgreements;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
@@ -52,10 +53,12 @@ class SpaceCreateHttpIT {
   private static final String BODY =
       """
       {"name":" 새빛교회 ","region":"서울 강남구","contactPhone":"02 123 4567",\
-      "leaderName":"김목사","authorityConfirmed":true}""";
+      "leaderName":"김목사","authorityConfirmed":true,"termsAgreed":true}\
+      """;
   private static final String PROFILE =
       """
-      {"name":"새빛교회","region":"서울 서초구","contactPhone":"010-0000-0000","leaderName":"이목사"}""";
+      {"name":"새빛교회","region":"서울 서초구","contactPhone":"010-0000-0000","leaderName":"이목사"}\
+      """;
 
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
@@ -116,12 +119,22 @@ class SpaceCreateHttpIT {
                 "SELECT action || ' ' || detail::text FROM audit_logs WHERE space_id = ?",
                 String.class,
                 spaceId))
-        .isEqualTo("SPACE_CREATED {\"authorityConfirmed\": true}");
+        .isEqualTo(
+            "SPACE_CREATED {\"termsVersion\": \""
+                + TermsAgreements.CURRENT
+                + "\", \"authorityConfirmed\": true}");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT user_id::text || ' ' || version FROM terms_agreements WHERE space_id = ?",
+                String.class,
+                spaceId))
+        .isEqualTo(userId + " " + TermsAgreements.CURRENT);
 
     mvc.perform(get(SPACES).cookie(session))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.items[0].spaceId").value(spaceId.toString()))
-        .andExpect(jsonPath("$.items[0].role").value("OWNER"));
+        .andExpect(jsonPath("$.items[0].role").value("OWNER"))
+        .andExpect(jsonPath("$.items[0].termsAgreed").value(true));
     // The new OWNER may create an event right away (DEC-077).
     write(post(SPACES + "/" + spaceId + "/events"), session, "{\"name\":\"첫 수련회\"}", "req-ev")
         .andExpect(status().isCreated());
@@ -235,6 +248,16 @@ class SpaceCreateHttpIT {
         "{\"name\":\"n\",\"region\":\"r\",\"contactPhone\":\"0212345678\",\"leaderName\":\"l\","
             + "\"authorityConfirmed\":true,\"role\":\"ADMIN\"}",
         "role"
+      },
+      {
+        "{\"name\":\"n\",\"region\":\"r\",\"contactPhone\":\"0212345678\",\"leaderName\":\"l\","
+            + "\"authorityConfirmed\":true}",
+        "termsAgreed"
+      },
+      {
+        "{\"name\":\"n\",\"region\":\"r\",\"contactPhone\":\"0212345678\",\"leaderName\":\"l\","
+            + "\"authorityConfirmed\":true,\"termsAgreed\":false}",
+        "termsAgreed"
       },
       {
         "{\"name\":\"n\",\"region\":\"r\",\"contactPhone\":\"1234\",\"leaderName\":\"l\","
@@ -394,6 +417,51 @@ class SpaceCreateHttpIT {
     problem(write(put(path), stranger, PROFILE, "req-s"), 404, "RESOURCE_NOT_FOUND");
     assertThat(jdbc.queryForObject("SELECT name FROM spaces WHERE id = ?", String.class, spaceId))
         .isEqualTo("Guarded");
+  }
+
+  @Test
+  void anOrganizationMadeBeforeTheTermsAgreesOnceAsItsOwner() throws Exception {
+    UUID spaceId = space("Before terms");
+    UUID owner = user("Owner before terms");
+    UUID admin = user("Admin before terms");
+    member(spaceId, owner, "OWNER");
+    member(spaceId, admin, "ADMIN");
+    String path = SPACES + "/" + spaceId + "/terms-agreement";
+    String agree = "{\"version\":\"" + TermsAgreements.CURRENT + "\"}";
+
+    Cookie adminSession = login(admin, null);
+    mvc.perform(get(SPACES).cookie(adminSession))
+        .andExpect(jsonPath("$.items[0].termsAgreed").value(false));
+    problem(write(post(path), adminSession, agree, "req-admin"), 403, "FORBIDDEN");
+
+    Cookie session = login(owner, null);
+    for (String bad :
+        List.of("{}", "{\"version\":\"2000-01-01\"}", agree.replace("}", ",\"x\":1}"))) {
+      String problem =
+          problem(write(post(path), session, bad, "req-bad"), 400, "VALIDATION_FAILED");
+      assertThat(json.readTree(problem).get("errors").get(0).get("field").asString())
+          .as(bad)
+          .isEqualTo("version");
+    }
+    write(post(path), session, agree, "req-agree").andExpect(status().isNoContent());
+    write(post(path), session, agree, "req-again").andExpect(status().isNoContent());
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM terms_agreements WHERE space_id = ? AND user_id = ?",
+                Integer.class,
+                spaceId,
+                owner))
+        .isEqualTo(1);
+    mvc.perform(get(SPACES).cookie(adminSession))
+        .andExpect(jsonPath("$.items[0].termsAgreed").value(true));
+    assertThat(
+            jdbc.queryForList(
+                "SELECT detail::text FROM audit_logs WHERE space_id = ? AND action = ?",
+                String.class,
+                spaceId,
+                "TERMS_AGREED"))
+        .containsExactly("{\"termsVersion\": \"" + TermsAgreements.CURRENT + "\"}");
   }
 
   private String problem(ResultActions actions, int status, String code) throws Exception {

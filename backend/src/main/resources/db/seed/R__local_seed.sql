@@ -45,3 +45,13 @@ VALUES (
   timestamptz '2026-01-01T00:00:00Z',
   timestamptz '2026-01-01T00:00:00Z')
 ON CONFLICT (id) DO NOTHING;
+
+-- The seed space agreed to the current 이용약관 (V82), so local screens and the browser flow open
+-- without the agreement dialog. Bump the version with TermsAgreements.CURRENT.
+INSERT INTO terms_agreements (id, space_id, user_id, version, agreed_at) VALUES (
+  '00000000-0000-4000-8000-000000000040',
+  '00000000-0000-4000-8000-000000000010',
+  '00000000-0000-4000-8000-000000000001',
+  '2026-12-24',
+  timestamptz '2026-12-24T00:00:00Z')
+ON CONFLICT DO NOTHING;

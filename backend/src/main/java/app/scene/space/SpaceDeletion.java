@@ -26,10 +26,11 @@ public class SpaceDeletion {
           "members");
 
   /**
-   * Kept with no foreign key to the space: the audit trail. It never holds names or phone numbers,
-   * and it is where the {@code SPACE_DELETED} row says who deleted the space and when.
+   * Kept with no foreign key to the space: the audit trail, where the {@code SPACE_DELETED} row
+   * says who deleted the space and when, and the terms agreements, the record of who agreed to
+   * which terms. Neither holds names or phone numbers.
    */
-  public static final Set<String> KEPT = Set.of("audit_logs");
+  public static final Set<String> KEPT = Set.of("audit_logs", "terms_agreements");
 
   private final SpaceDeletionMapper spaces;
   private final SpaceEvents events;
