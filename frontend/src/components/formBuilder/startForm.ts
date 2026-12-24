@@ -1,7 +1,7 @@
 import { eventKind } from "../../api/eventKinds";
 import type { EventType } from "../../api/events";
 import { addField, putSetup, updateField, type FormDetail, type FormField, type FormSetup } from "../../api/forms";
-import { QUESTION_BUNDLES, baseRewording, bundleInputs, childQuestionsToNarrow, participantsOnly, type QuestionBundle } from "./questionBundles";
+import { QUESTION_BUNDLES, baseRewording, childQuestionsToNarrow, missingQuestions, participantsOnly, questionInput, type QuestionBundle } from "./questionBundles";
 
 /** The form after each write, so the screen follows even when a later one fails. */
 type OnStep = (detail: FormDetail) => void;
@@ -28,8 +28,9 @@ export async function applySetup(eventId: string, formId: string, setup: FormSet
 export async function applyBundle(eventId: string, form: FormDetail, bundle: QuestionBundle, onStep: OnStep): Promise<FormDetail> {
   let detail = form;
   const base = baseRewording(bundle, form.fields);
-  for (const input of bundleInputs(bundle, form.fields)) {
-    detail = await addField(eventId, form.formId, input);
+  for (const input of missingQuestions(bundle, form.fields)) {
+    // Read against the form as it is now: a question may follow the one added just before it.
+    detail = await addField(eventId, form.formId, questionInput(input, detail.fields));
     onStep(detail);
   }
   if (base) {

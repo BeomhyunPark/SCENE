@@ -76,7 +76,7 @@ describe("event kinds (#1297)", () => {
     expect(Object.values(school.transport)).toEqual(Array(6).fill(false));
     // 캠프 may run its own bus: that alone, and only while 차량 is on.
     const camp = initialSetup(null, 3, { eventType: "CAMP", features: on("rooms", "rides") });
-    expect(camp.transport).toEqual({ groupBus: true, worshipShuttle: false, car: false, publicTransit: false, support: false, partialByTime: false });
+    expect(camp.transport).toEqual({ groupBus: true, worshipShuttle: false, car: false, publicTransit: false, support: false, partialByTime: true });
     expect(Object.values(initialSetup(null, 3, { eventType: "CAMP", features: on("rooms") }).transport)).toEqual(Array(6).fill(false));
     const outreach = initialSetup(null, 1, { eventType: "OUTREACH", features: on("rides") });
     expect(outreach.transport).toMatchObject({ groupBus: true, car: true, publicTransit: true });
@@ -85,7 +85,8 @@ describe("event kinds (#1297)", () => {
   it("never asks how people travel on a trip that travels together", () => {
     const setup = initialSetup(null, 5, { eventType: "VISION_TRIP", features: on("rooms", "rides") });
     expect(Object.values(setup.transport)).toEqual(Array(6).fill(false));
-    expect(setup.attendance.noLodging).toBe(true);
+    // Everyone sleeps where the trip does (#1384).
+    expect(setup.attendance.noLodging).toBe(false);
     expect(setup.schedule[0]).toEqual({ breakfast: true, lunch: true, dinner: true, worship: false });
   });
 

@@ -42,8 +42,9 @@ import { FormNoticeEditor, type FormNoticeKind } from "./formBuilder/FormNoticeE
 import { FormPreview } from "./formBuilder/FormPreview";
 import { QuestionEditor } from "./formBuilder/QuestionEditor";
 import { SetupCard } from "./formBuilder/SetupCard";
-import { initialSetup } from "./formBuilder/setupStart";
 import { applyBundle, applySetup, asksConsent, startQuestions } from "./formBuilder/startForm";
+import { ExampleDialog } from "./formBuilder/ExampleDialog";
+import { applyExample, type FormExample } from "./formBuilder/formExamples";
 import { WordingEditor } from "./formBuilder/WordingEditor";
 import { enabledFeatures } from "../api/eventFeatures";
 import {
@@ -143,6 +144,9 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const [banner, setBanner] = useState("");
   const [setupError, setSetupError] = useState("");
   const [pending, setPending] = useState(false);
+  /** 신청서 예시: open, or asking before the picked one replaces the form's questions. */
+  const [examples, setExamples] = useState<null | "pick" | FormExample>(null);
+  const [exampleError, setExampleError] = useState("");
   /** The question whose 사용 switch is saving, so only its switch spins. */
   const [saving, setSaving] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | "open" | { remove: FormField }>(null);
@@ -236,33 +240,40 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     if (isMissing(caught)) await reloadQuery(forms);
   }
 
-  /**
-   * 신청서 만들기 makes the questions of the event's kind too (DEC-146), so no form can take
-   * applications without the 개인정보 동의. The setup stays open beside the list to adjust them; on a
-   * phone, where it covers the list, the list shows. Without dates there is no setup to save yet.
-   */
-  async function makeForm() {
+  /** 신청서 만들기: pick an example first. Without dates there is nothing to make questions for yet. */
+  function makeForm() {
     setBanner("");
     setFieldError("");
+    if (eventDays(event).length > 0) setExamples("pick");
+    else void saveExample(null);
+  }
+
+  /**
+   * The picked example becomes the form (#1385): a new one, or in place of the questions a form without
+   * applications has. Every example asks the 개인정보 동의 (DEC-146).
+   */
+  async function saveExample(example: FormExample | null) {
+    setExampleError("");
     setPending(true);
-    let made: FormDetail | null = null;
+    let made: FormDetail | null = form.data ?? null;
     try {
-      made = await createForm(eventId);
-      const days = eventDays(event).length;
-      if (days > 0) {
-        const setup = initialSetup(null, days, { eventType: event.eventType, features: enabledFeatures(event) });
-        await startQuestions(eventId, made.formId, event.eventType, setup, (detail) => {
+      made ??= await createForm(eventId);
+      if (example) {
+        await applyExample(eventId, made, example, event, (detail) => {
           made = detail;
         });
-        if (!narrow) openPanel("setup");
       }
       remember(made);
+      setExamples(null);
+      closePanel();
     } catch (caught) {
       if (made) remember(made);
-      if (isApiError(caught, "CONFLICT")) {
+      if (isApiError(caught, "CONFLICT") && !made) {
+        setExamples(null);
         await reloadQuery(forms);
         return;
       }
+      if (example) setExampleError(failureCopy(caught));
       await afterFailure(caught);
     } finally {
       setPending(false);
@@ -537,7 +548,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
               {status.lead ? <p>{sentenceLines(status.lead)}</p> : null}
             </div>
             {!form.data && canWrite ? (
-              <Button type="button" variant="primary" size={40} loading={pending} onClick={() => void makeForm()}>
+              <Button type="button" variant="primary" size={40} loading={pending} onClick={makeForm}>
                 신청서 만들기
               </Button>
             ) : null}
@@ -604,14 +615,27 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                   <span id="registration-fields-title">질문</span> <span className="registration-setup__group-count">{fields.length}</span>
                 </h3>
                 {canEdit ? (
-                  <button
-                    type="button"
-                    className="registration-setup__group-setup scene-press scene-press--text"
-                    aria-label="신청서 설정"
-                    onClick={() => openPanel("setup")}
-                  >
-                    설정
-                  </button>
+                  <span className="registration-setup__group-tools">
+                    {!locked && eventDays(event).length > 0 ? (
+                      <button
+                        type="button"
+                        className="registration-setup__group-setup scene-press scene-press--text"
+                        aria-label="신청서 예시"
+                        disabled={pending}
+                        onClick={() => setExamples("pick")}
+                      >
+                        예시
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="registration-setup__group-setup scene-press scene-press--text"
+                      aria-label="신청서 설정"
+                      onClick={() => openPanel("setup")}
+                    >
+                      설정
+                    </button>
+                  </span>
                 ) : null}
               </div>
               <ul className="registration-setup__fields">
@@ -857,6 +881,33 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           </div>
         ) : null}
       </div>
+      {examples === "pick" ? (
+        <ExampleDialog
+          event={event}
+          pending={pending}
+          error={exampleError}
+          onClose={() => setExamples(null)}
+          onUse={(example) => {
+            if (form.data) setExamples(example);
+            else void saveExample(example);
+          }}
+        />
+      ) : examples ? (
+        <ConfirmDialog
+          title="이 신청서로 바꿀까요?"
+          onClose={() => setExamples("pick")}
+          dismiss="닫기"
+          dismissDisabled={pending}
+          actions={
+            <DialogAction variant="primary" loading={pending} onClick={() => void saveExample(examples)}>
+              바꾸기
+            </DialogAction>
+          }
+        >
+          <p>지금 있는 질문은 지우고 &lsquo;{examples.name}&rsquo; 질문으로 바꿔요.</p>
+          {exampleError ? <p role="alert">{exampleError}</p> : null}
+        </ConfirmDialog>
+      ) : null}
       {dialog === "open" ? (
         <ConfirmDialog
           title="신청을 열까요?"

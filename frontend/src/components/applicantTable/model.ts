@@ -411,12 +411,10 @@ function questionColumn(column: TableColumn): ColumnDef {
   return textColumn(column.fieldId, label, false, cellText);
 }
 
-/** Drivers and riders come back the way they went (DEC-070 §3), the same rule as the 신청 요약. */
-const SAME_BOTH_WAYS = ["opt_car", "opt_ride"];
-
 /**
  * 가는 편 / 오는 편: the chosen way, with the shuttle rounds after it when the way is the shuttle. 오는 편 of a
- * driver or rider reads from 가는 편 (`back` is the 가는 편 question then).
+ * driver reads from 가는 편 (`there`), and so does a rider's on a form whose way back has no 카풀 (before
+ * #1384), the same rule as the 신청 요약.
  */
 function transportColumn(
   id: string,
@@ -430,10 +428,11 @@ function transportColumn(
   if (there) {
     for (const bucket of choiceOptions(there)) if (!options.has(bucket.key)) options.set(bucket.key, bucket.label);
   }
+  const ridesBack = choiceOptions(way).some((bucket) => bucket.key === "opt_ride");
   const keyOf = (row: TableRow): string | null => {
     if (there) {
       const went = choiceKeys(there, row.answers[there.fieldId])[0];
-      if (went && SAME_BOTH_WAYS.includes(went)) return went;
+      if (went === "opt_car" || (went === "opt_ride" && !ridesBack)) return went;
     }
     return choiceKeys(way, row.answers[way.fieldId])[0] ?? null;
   };

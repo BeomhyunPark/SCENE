@@ -33,7 +33,7 @@ describe("public form, arrival and departure (DEC-074)", () => {
     fireEvent.click(slot("1월 22일 (금) 집회"));
     expect(slot("1월 23일 (토) 저녁")).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(slot("1월 24일 (일) 점심"));
-    expect(within(picker).getByRole("status")).toHaveTextContent("1월 22일 집회→1월 24일 점심");
+    expect(within(picker).getByRole("status")).toHaveTextContent("1월 22일 집회→끝까지");
     expect(slot("1월 23일 (토) 저녁")).toHaveAttribute("aria-pressed", "true");
     expect(slot("1월 22일 (금) 저녁")).toHaveAttribute("aria-pressed", "false");
 

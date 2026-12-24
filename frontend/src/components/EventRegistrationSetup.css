@@ -620,6 +620,11 @@
   font: var(--scene-body-m);
 }
 
+.registration-setup__group-tools {
+  display: flex;
+  gap: 4px;
+}
+
 .registration-setup__group-setup {
   padding: 6px 8px;
   border: 0;

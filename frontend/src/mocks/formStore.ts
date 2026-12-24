@@ -495,6 +495,10 @@ function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetai
   setup.transport = { ...setup.transport, partialByTime: byTime };
   // #1303: roles keeps the stored value when missing, false on a first save.
   setup.roles = setup.roles ?? found.setup?.roles ?? false;
+  // #1384: a stored setup keeps the rules its questions were made with.
+  const version = found.setup && !(setup.version === 2 && !locked) ? (found.setup.version ?? 1) : 2;
+  if (version > 1) setup.version = version;
+  else delete setup.version;
   if (locked && found.setup) {
     const before = found.setup;
     const wasByTime = before.transport.partialByTime ?? false;
@@ -575,6 +579,15 @@ function saveSetup(found: StoredForm, eventId: string, body: unknown): FormDetai
       presetActive: true,
       presetDefaults: defaultsOf(question),
     });
+  }
+  if (version > 1 && wanted.has("ROLE") && !locked) {
+    // #1384: 또래 is asked of 참가자 only, so 구분 leads the form.
+    const role = idOf("ROLE");
+    const cohort = kept.findIndex((field) => field.systemKey === "COHORT");
+    if (cohort >= 0) kept[cohort] = { ...kept[cohort], showWhen: { fieldId: role, optionIds: ["opt_participant"] } };
+    if (cohort < kept.findIndex((field) => field.fieldId === role)) {
+      kept.unshift(...kept.splice(kept.findIndex((field) => field.fieldId === role), 1));
+    }
   }
   const numbered = kept.map((field, position) => ({ ...field, position }));
   if (checkConditions(numbered)) return { status: 409, code: "CONFLICT" };
@@ -734,6 +747,7 @@ function readSetup(body: unknown, days: number): FormSetup | FormFailure {
     schedule: (schedule as Record<string, boolean>[]).map((day) => Object.fromEntries(keys.map((key) => [key, day[key] === true]))),
     transport,
     roles: body.roles,
+    ...(typeof body.version === "number" ? { version: body.version } : {}),
   }) as FormSetup;
 }
 

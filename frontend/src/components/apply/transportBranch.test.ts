@@ -61,10 +61,10 @@ describe("transport branches by arrival and departure (#324, #328)", () => {
   it("mirrors the way back on the departure slot", () => {
     const { pick, offered, fields, id } = openForm(RANGE);
     const base = { ATTENDANCE: "opt_partial", ARRIVAL_SLOT: "opt_d2_lunch", TRANSPORT_IN: "opt_public" };
-    expect(offered("TRANSPORT_OUT", pick({ ...base, DEPARTURE_SLOT: "opt_d3_lunch" }))).toEqual(["opt_group", "opt_public", "opt_support"]);
-    expect(offered("TRANSPORT_OUT", pick({ ...base, DEPARTURE_SLOT: "opt_d2_worship" }))).toEqual(["opt_shuttle", "opt_public", "opt_support"]);
+    expect(offered("TRANSPORT_OUT", pick({ ...base, DEPARTURE_SLOT: "opt_d3_lunch" }))).toEqual(["opt_group", "opt_ride", "opt_public", "opt_support"]);
+    expect(offered("TRANSPORT_OUT", pick({ ...base, DEPARTURE_SLOT: "opt_d2_worship" }))).toEqual(["opt_shuttle", "opt_ride", "opt_public", "opt_support"]);
     const early = pick({ ...base, DEPARTURE_SLOT: "opt_d2_dinner" });
-    expect(offered("TRANSPORT_OUT", early)).toEqual(["opt_public", "opt_support"]);
+    expect(offered("TRANSPORT_OUT", early)).toEqual(["opt_ride", "opt_public", "opt_support"]);
     expect(optionView(fieldOf(fields, id("TRANSPORT_OUT")), fields, early).notice).toContain(
       "마지막 일정까지 있는 분만 단체 이동 차량을 탈 수 있어요.",
     );
@@ -86,7 +86,7 @@ describe("transport branches by arrival and departure (#324, #328)", () => {
     expect(toAnswerItems(fields, after).map((item) => item.fieldId)).not.toContain(id("TRANSPORT_IN"));
   });
 
-  it("asks a rider neither the carpool nor the way back", () => {
+  it("asks a rider the way back but no carpool, and a driver only the carpool (#1384)", () => {
     const { pick, fields, id } = openForm(RANGE);
     const shown = (raw: RawAnswers) => visibleFields(fields, raw).map((field) => field.presetKey);
     const drive = shown(pick({ ATTENDANCE: "opt_full", TRANSPORT_IN: "opt_car" }));
@@ -94,7 +94,7 @@ describe("transport branches by arrival and departure (#324, #328)", () => {
     expect(drive).not.toContain("TRANSPORT_OUT");
     const ride = shown(pick({ ATTENDANCE: "opt_full", TRANSPORT_IN: "opt_ride" }));
     expect(ride).not.toContain("CARPOOL_OFFER");
-    expect(ride).not.toContain("TRANSPORT_OUT");
+    expect(ride).toContain("TRANSPORT_OUT");
     expect(fieldOf(fields, id("TRANSPORT_IN")).config.options?.find((o) => o.optionId === "opt_ride")?.label).toBe(
       "카풀 (다른 사람 차를 타요)",
     );
@@ -171,14 +171,17 @@ describe("mock server for #324", () => {
     expect(summary.transport?.in.noAnswer).toBe(1);
   });
 
-  it("counts riders as riders both ways", () => {
+  it("counts a driver as a driver both ways and a rider by the way back they chose (#1384)", () => {
     const { retreat } = openForm(RANGE);
-    retreat.apply({ NAME: "하나", ATTENDANCE: { optionId: "opt_full" }, TRANSPORT_IN: { optionId: "opt_ride" } });
+    const ride = { ATTENDANCE: { optionId: "opt_full" }, TRANSPORT_IN: { optionId: "opt_ride" } };
+    retreat.apply({ NAME: "하나", ...ride, TRANSPORT_OUT: { optionId: "opt_ride" } });
+    retreat.apply({ NAME: "셋", ...ride, TRANSPORT_OUT: { optionId: "opt_group" } });
     retreat.apply({ NAME: "둘", ATTENDANCE: { optionId: "opt_full" }, TRANSPORT_IN: { optionId: "opt_car" }, CARPOOL_OFFER: { value: false } });
     const transport = applicationSummary(RETREAT).transport!;
     const count = (rows: typeof transport.in, id: string) => rows.options.find((option) => option.optionId === id)?.count;
-    expect(count(transport.in, "opt_ride")).toBe(1);
+    expect(count(transport.in, "opt_ride")).toBe(2);
     expect(count(transport.out, "opt_ride")).toBe(1);
+    expect(count(transport.out, "opt_group")).toBe(1);
     expect(count(transport.out, "opt_car")).toBe(1);
     expect(transport.out.noAnswer).toBe(0);
   });

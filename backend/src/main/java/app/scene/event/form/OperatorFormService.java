@@ -419,7 +419,7 @@ public class OperatorFormService {
               body.has("config")
                   ? FieldRules.systemPlaceholder(before.config(), body.get("config"))
                   : before.config(),
-              null,
+              before.showWhen(),
               body.has("hidden") ? hide : before.hidden(),
               null,
               null);
@@ -637,13 +637,16 @@ public class OperatorFormService {
 
   private static FormSetup parse(JsonNode body, EventDays days, JsonNode stored) {
     FormSetup.Mode storedMode = stored == null ? null : MealSlots.mode(stored);
-    return FormSetup.parse(
-        body,
-        days.count(),
-        storedMode == null ? FormSetup.Mode.RANGE : storedMode,
-        FormSetup.partialByTime(stored),
-        FormSetup.noLodging(stored),
-        FormSetup.roles(stored));
+    FormSetup setup =
+        FormSetup.parse(
+            body,
+            days.count(),
+            storedMode == null ? FormSetup.Mode.RANGE : storedMode,
+            FormSetup.partialByTime(stored),
+            FormSetup.noLodging(stored),
+            FormSetup.roles(stored));
+    // A stored setup keeps the rules its questions were made with (#1384).
+    return setup.withVersion(stored == null ? FormSetup.VERSION : FormSetup.version(stored));
   }
 
   /** DEC-128: the place in the generated wording follows the event type. Wording only (DEC-003). */
@@ -697,7 +700,7 @@ public class OperatorFormService {
               true,
               cohort.description,
               FieldRules.cohortConfig(cohort),
-              null,
+              field.showWhen(),
               field.hidden(),
               null,
               null);
@@ -750,6 +753,10 @@ public class OperatorFormService {
     FormSetup.Mode storedMode = stored == null ? null : MealSlots.mode(stored);
     FormSetup setup = parse(body, days, stored);
     boolean locked = forms.countSubmitted(spaceId, eventId, formId) > 0;
+    if (!locked && FormSetup.version(body) == FormSetup.VERSION) {
+      // A form replaced by an example before applications takes the current rules (#1384).
+      setup = setup.withVersion(FormSetup.VERSION);
+    }
     if (locked && storedMode != null && storedMode != setup.mode()) {
       // DEC-074: stored answers were given under one mode, so the mode stays once one arrives.
       throw new SceneException(ErrorCode.FIELD_LOCKED);
@@ -776,7 +783,7 @@ public class OperatorFormService {
       // #1336: more slots, days or worship days than one question lists.
       throw FieldRules.invalid("slots");
     }
-    FormSetupPlan plan = FormSetupPlan.of(current, questions, locked, idOf);
+    FormSetupPlan plan = FormSetupPlan.of(current, questions, locked, idOf, setup.version());
     if (plan.fields().size() > FieldRules.FIELDS_MAX) {
       throw FieldRules.invalid("fields");
     }
@@ -803,9 +810,9 @@ public class OperatorFormService {
         }
         continue;
       }
-      if (plan.released().contains(id)
+      if (plan.rescoped().contains(id)
           && forms.update(spaceId, eventId, formId, id, field.label(), values(field)) != 1) {
-        throw new IllegalStateException("released field was not updated");
+        throw new IllegalStateException("rescoped field was not updated");
       }
       if (field.isPreset()
           && (forms.update(spaceId, eventId, formId, id, field.label(), values(field)) != 1
