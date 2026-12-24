@@ -5,7 +5,7 @@
 ALTER TABLE event_features DROP CONSTRAINT event_features_feature_check;
 ALTER TABLE event_features ADD CONSTRAINT event_features_feature_check
   CHECK (feature IN ('groups', 'rooms', 'meals', 'rides', 'checkin', 'tasks', 'wrapup', 'fees',
-                     'teams', 'expenses'));
+                     'teams', 'questions', 'expenses'));
 
 -- One row per event once an operator saves a budget or another income. incomes is a JSON array of
 -- {label, amount} (교회 지원, 후원 …), at most 10. 회비 income is not stored here: it is read from the
