@@ -2,6 +2,7 @@ package app.scene.event.schedule;
 
 import app.scene.event.form.FormPreset;
 import app.scene.event.lifecycle.EventDays;
+import app.scene.event.lifecycle.EventZone;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -52,6 +53,14 @@ public final class ScheduleViews {
 
   static boolean endsNextDay(String startTime, String endTime) {
     return endTime != null && endTime.compareTo(startTime) < 0;
+  }
+
+  /**
+   * The zone an item's times are in: Korea's for a {@code koreaTime} item (#1411), else the
+   * event's.
+   */
+  static ZoneId zone(ZoneId event, boolean koreaTime) {
+    return koreaTime ? EventZone.DEFAULT : event;
   }
 
   static String startsAt(EventDays period, int day, String startTime, ZoneId zone) {

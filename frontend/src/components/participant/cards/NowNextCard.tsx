@@ -5,6 +5,7 @@ import { useParticipantFeed } from "../participantFeed";
 import { participantPath } from "../participantTabs";
 import { scheduleNowNext } from "../scheduleNow";
 import { useParticipantScheduleQuery, useScheduleClock } from "../scheduleQuery";
+import { KoreaTimeTag } from "../../KoreaTime";
 import { timeRange } from "../scheduleView";
 import "../ParticipantSchedule.css";
 
@@ -84,6 +85,7 @@ function Row({
         <p className="participant-nownext__time">
           {day ? `${day} ` : ""}
           {timeRange(item)}
+          <KoreaTimeTag item={item} />
           {item.change ? <span className="participant-schedule__badge participant-schedule__badge--changed">{item.change.kind === "ADDED" ? "새 일정" : "변경됨"}</span> : null}
         </p>
         <p className="participant-nownext__title">{item.title}</p>

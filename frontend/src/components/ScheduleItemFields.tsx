@@ -19,6 +19,7 @@ import { ChangeGroup } from "./EventSchedule";
 import { FIELD_LABEL, type ScheduleItemWriter } from "./scheduleItemWriter";
 import { sentenceLines } from "./sentenceLines";
 import { useSay } from "./eventWordsContext";
+import { isLocalTime } from "./eventTimeZone";
 
 /** The 일정 fields shared by the item page and the add popover (#1113), each bound to one writer. */
 
@@ -61,22 +62,54 @@ export function DayField({ writer }: { writer: ScheduleItemWriter }) {
   );
 }
 
+/**
+ * 해외 행사만 (#1411): whose clock the times are. 현지 is the default; 한국 is for what happens in Korea
+ * (공항 집합, 인천 출발·도착). The typed numbers stay as they are when it is switched.
+ */
+export function ZoneField({ writer }: { writer: ScheduleItemWriter }) {
+  const labelId = useId();
+  const { board, draft } = writer;
+  if (!isLocalTime(board.timeZone)) return null;
+  const options: { value: boolean; label: string }[] = [
+    { value: false, label: "현지 시간" },
+    { value: true, label: "한국 시간" },
+  ];
+  return (
+    <div className="event-schedule__field">
+      <span className="event-schedule__label" id={labelId}>
+        시간 기준
+      </span>
+      <div className="event-schedule__segments" role="radiogroup" aria-labelledby={labelId}>
+        {options.map((option) => (
+          <label key={option.label} className={`event-schedule__segment scene-press scene-press--chip${draft.koreaTime === option.value ? " event-schedule__segment--on" : ""}`}>
+            <input type="radio" name={`${labelId}-zone`} checked={draft.koreaTime === option.value} onChange={() => writer.update({ koreaTime: option.value })} />
+            <span>{option.label}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function TimeFields({ writer }: { writer: ScheduleItemWriter }) {
   const { draft } = writer;
   return (
-    <div className="event-schedule__time-row">
-      <label className="event-schedule__field">
-        <span className="event-schedule__label">시작</span>
-        <input className="event-schedule__input" type="time" required value={draft.startTime} onChange={(event) => writer.update({ startTime: event.target.value })} />
-        <FieldError writer={writer} field="startTime" />
-      </label>
-      <label className="event-schedule__field">
-        <span className="event-schedule__label">끝 (선택)</span>
-        <input className="event-schedule__input" type="time" value={draft.endTime} onChange={(event) => writer.update({ endTime: event.target.value })} />
-        {writer.endsNextDay ? <span className="event-schedule__hint">다음 날 {draft.endTime}에 끝나요</span> : null}
-        <FieldError writer={writer} field="endTime" />
-      </label>
-    </div>
+    <>
+      <ZoneField writer={writer} />
+      <div className="event-schedule__time-row">
+        <label className="event-schedule__field">
+          <span className="event-schedule__label">시작</span>
+          <input className="event-schedule__input" type="time" required value={draft.startTime} onChange={(event) => writer.update({ startTime: event.target.value })} />
+          <FieldError writer={writer} field="startTime" />
+        </label>
+        <label className="event-schedule__field">
+          <span className="event-schedule__label">끝 (선택)</span>
+          <input className="event-schedule__input" type="time" value={draft.endTime} onChange={(event) => writer.update({ endTime: event.target.value })} />
+          {writer.endsNextDay ? <span className="event-schedule__hint">다음 날 {draft.endTime}에 끝나요</span> : null}
+          <FieldError writer={writer} field="endTime" />
+        </label>
+      </div>
+    </>
   );
 }
 
@@ -193,6 +226,7 @@ export function OtherChangesDialog({ writer }: { writer: ScheduleItemWriter }) {
 
 function valueText(board: ScheduleBoard, key: keyof ScheduleItemInput, input: ScheduleItemInput): string {
   const value = input[key];
+  if (key === "koreaTime") return value ? "한국 시간" : "현지 시간";
   if (value === null || value === "") return "없음";
   if (key === "day") return board.days.find((entry) => entry.day === value)?.dayLabel ?? `${value}일차`;
   if (key === "category") return CATEGORY_LABEL[value as ScheduleCategory];

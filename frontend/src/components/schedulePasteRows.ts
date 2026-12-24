@@ -20,6 +20,8 @@ export type PasteRow = {
   /** The server read a day outside the period (kept to say so until a day is picked). */
   dayOutside: boolean;
   original: PasteDraftRow["original"];
+  /** #1411: the times are Korea's. */
+  koreaTime: boolean;
 };
 
 export function rowOf(draft: PasteDraftRow, key: string): Omit<PasteRow, "include"> {
@@ -34,6 +36,7 @@ export function rowOf(draft: PasteDraftRow, key: string): Omit<PasteRow, "includ
     endUnknown: draft.problems.includes("END_UNKNOWN"),
     dayOutside: draft.problems.includes("DAY_OUT_OF_PERIOD"),
     original: draft.original,
+    koreaTime: draft.koreaTime,
   };
 }
 
@@ -82,5 +85,6 @@ export function addItemOf(row: PasteRow): PasteAddItem {
     title: row.title.trim(),
     place: row.place.trim() || null,
     category: row.category,
+    koreaTime: row.koreaTime,
   };
 }

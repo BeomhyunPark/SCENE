@@ -20,6 +20,7 @@ public final class ScheduleParam {
   private String slotId;
   private int sortOrder;
   private boolean autoFilled;
+  private boolean koreaTime;
   private UUID actorUserId;
   private Instant at;
   private UUID publicationId;
@@ -83,6 +84,11 @@ public final class ScheduleParam {
   }
 
   /** Marks an inserted item as put in by the server for a form slot (DEC-090). */
+  public ScheduleParam koreaTime(boolean value) {
+    this.koreaTime = value;
+    return this;
+  }
+
   public ScheduleParam autoFilled(boolean value) {
     this.autoFilled = value;
     return this;

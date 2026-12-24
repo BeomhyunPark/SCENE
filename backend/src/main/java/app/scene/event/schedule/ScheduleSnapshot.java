@@ -33,7 +33,14 @@ public record ScheduleSnapshot(List<Item> items, List<Removed> removedItems) {
       JsonNode audience,
       String slotId,
       int sortOrder,
-      Change change) {}
+      Change change,
+      Boolean koreaTime) {
+
+    /** False for a publication made before #1411. */
+    public boolean inKorea() {
+      return Boolean.TRUE.equals(koreaTime);
+    }
+  }
 
   /**
    * The change mark. {@code kind} is {@code ADDED} or {@code CHANGED}; {@code changedAt} is the

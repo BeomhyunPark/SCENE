@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   eventTimeZone,
   isLocalTime,
+  koreaGapLabel,
   offsetMinutes,
   startOfDayMs,
   timeZoneLabel,
-  timeZoneOptions,
   utcOffsetLabel,
   wallTimeToIso,
 } from "./eventTimeZone";
@@ -24,7 +24,7 @@ describe("event time zone (DEC-131)", () => {
   });
 
   it("labels zones in Korean with a short UTC offset", () => {
-    expect(timeZoneLabel("Asia/Seoul", WINTER)).toBe("한국 (서울) · UTC+9");
+    expect(timeZoneLabel("Asia/Seoul", WINTER)).toBe("한국 · UTC+9");
     expect(timeZoneLabel("Asia/Phnom_Penh", WINTER)).toBe("캄보디아 · UTC+7");
     expect(utcOffsetLabel("Asia/Kolkata", WINTER)).toBe("UTC+5:30");
     expect(utcOffsetLabel("Asia/Kathmandu", WINTER)).toBe("UTC+5:45");
@@ -33,12 +33,15 @@ describe("event time zone (DEC-131)", () => {
     expect(utcOffsetLabel("Australia/Sydney", WINTER)).toBe("UTC+11");
   });
 
-  it("starts the list with Seoul and keeps a stored zone outside it", () => {
-    const options = timeZoneOptions("Asia/Seoul", WINTER);
-    expect(options[0]).toEqual({ value: "Asia/Seoul", label: "한국 (서울) · UTC+9" });
-    expect(options.some((option) => option.value === "Asia/Phnom_Penh")).toBe(true);
-    const odd = timeZoneOptions("Europe/Paris", WINTER);
-    expect(odd.at(-1)).toEqual({ value: "Europe/Paris", label: "Europe/Paris · UTC+1" });
+  it("names any country's zone and says how far it is from Korea", () => {
+    expect(timeZoneLabel("America/Chicago", WINTER)).toBe("미국 중부·시카고 · UTC−6");
+    expect(timeZoneLabel("Africa/Addis_Ababa", WINTER)).toBe("에티오피아 · UTC+3");
+    expect(koreaGapLabel("Asia/Seoul", WINTER)).toBe("한국과 같음");
+    expect(koreaGapLabel("Asia/Phnom_Penh", WINTER)).toBe("2시간 느림");
+    expect(koreaGapLabel("Asia/Kolkata", WINTER)).toBe("3시간 30분 느림");
+    expect(koreaGapLabel("Pacific/Auckland", WINTER)).toBe("4시간 빠름");
+    expect(koreaGapLabel("America/New_York", SUMMER)).toBe("13시간 느림");
+    expect(koreaGapLabel("Mars/Base", WINTER)).toBe("");
   });
 
   it("turns a wall-clock time into an instant with that zone's offset", () => {

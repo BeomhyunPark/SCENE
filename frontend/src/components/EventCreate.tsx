@@ -44,7 +44,8 @@ import { EventOverviewFields } from "./EventOverviewFields";
 import { EventDaysPicker } from "./EventDaysPicker";
 import { periodOf, rangeDays } from "./eventDays";
 import { startsDaily } from "./fieldState";
-import { DEFAULT_TIME_ZONE, timeZoneOptions } from "./eventTimeZone";
+import { DEFAULT_TIME_ZONE } from "./eventTimeZone";
+import { ZonePicker } from "./ZonePicker";
 import "./EventCreate.css";
 import { useSay } from "./eventWordsContext";
 
@@ -431,12 +432,12 @@ export function EventCreate() {
                     시간대
                   </label>
                   <span className="event-create__control">
-                    <Select
+                    <ZonePicker
                       id="event-zone"
                       aria-labelledby="event-zone-label"
-                      className="event-create__select"
+                      aria-invalid={fieldError === "timeZone" || undefined}
                       value={zone}
-                      options={timeZoneOptions(zone, zoneAt)}
+                      atMs={zoneAt}
                       onChange={setZone}
                     />
                   </span>

@@ -148,7 +148,8 @@ class ScheduleRepository {
         row.category(),
         Audience.read(json, row.audience()),
         row.slotId(),
-        row.sortOrder());
+        row.sortOrder(),
+        row.koreaTime());
   }
 
   /** The content of a published item. */
@@ -163,7 +164,8 @@ class ScheduleRepository {
         item.category(),
         audience(item.audience()),
         item.slotId(),
-        item.sortOrder());
+        item.sortOrder(),
+        item.inKorea());
   }
 
   Audience audience(tools.jackson.databind.JsonNode node) {
@@ -183,7 +185,8 @@ class ScheduleRepository {
             c.category(),
             c.audience().toJson(json),
             c.slotId(),
-            c.sortOrder());
+            c.sortOrder())
+        .koreaTime(c.koreaTime());
   }
 
   private static void requireOne(int rows) {
