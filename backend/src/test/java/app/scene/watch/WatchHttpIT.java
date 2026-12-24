@@ -335,7 +335,7 @@ class WatchHttpIT {
                 "{\"name\":\""
                     + name
                     + "\",\"region\":\"서울\",\"contactPhone\":\"02-123-4567\","
-                    + "\"leaderName\":\"한대표\",\"authorityConfirmed\":true}"));
+                    + "\"leaderName\":\"한대표\",\"authorityConfirmed\":true,\"termsAgreed\":true}"));
   }
 
   private String overview() throws Exception {
