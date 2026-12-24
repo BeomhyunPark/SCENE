@@ -1,5 +1,6 @@
 import { parseWordKeys, type EventWordKeys } from "./eventWords";
 import { apiRequest } from "./client";
+import { parseEmergencyContacts, type EmergencyContact } from "./emergencyContacts";
 import { ApiError } from "./errors";
 
 /**
@@ -75,6 +76,8 @@ export type ParticipantHome = {
   family: FamilyMember[];
   /** The form while it takes applications now ("한 명 더 신청하기"), else null. */
   applyFormId: string | null;
+  /** 비상 연락 (DEC-160): the operator's lines while the event runs. Empty when none or from an older server. */
+  emergencyContacts: EmergencyContact[];
 };
 
 export type FamilyMember = { participantId: string; name: string };
@@ -139,6 +142,7 @@ export function parseHome(value: unknown): ParticipantHome {
         )
       : [],
     applyFormId: stringOrNull(value.applyFormId),
+    emergencyContacts: parseEmergencyContacts(value.emergencyContacts) ?? [],
   };
 }
 

@@ -1,5 +1,6 @@
 import { parseWordKeys } from "../api/eventWords";
 import { checkInLogsOf, departureLogCount } from "./checkInStore";
+import { homeEmergencyContacts } from "./emergencyContactStore";
 import { feeCardOn, feeVersionOf } from "./feeStore";
 import { completionNoticeOf, eventFormId } from "./formStore";
 import { publicationCount } from "./groupStore";
@@ -119,5 +120,6 @@ export function readHome(eventId: string, participant: { participantId: string; 
     updates,
     family: participantFamily() ?? [{ participantId: participant.participantId, name: participant.name }],
     applyFormId: participantApplyFormId(),
+    emergencyContacts: homeEmergencyContacts(eventId),
   };
 }

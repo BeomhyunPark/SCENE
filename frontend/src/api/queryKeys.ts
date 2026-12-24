@@ -31,6 +31,8 @@ export const queryKeys = {
   retrospective: (eventId: string) => ["events", eventId, "retrospective"] as const,
   /** 개인정보 삭제 state of an ended event (DEC-113). */
   privacyCleanup: (eventId: string) => ["events", eventId, "privacy-cleanup"] as const,
+  /** 비상 연락 lines (DEC-160). */
+  emergencyContacts: (eventId: string) => ["events", eventId, "emergency-contacts"] as const,
   survey: (eventId: string) => ["events", eventId, "survey"] as const,
   surveyResults: (eventId: string) => ["events", eventId, "survey", "results"] as const,
   /** Every task list and detail of an event, e.g. after an operator removal clears assignees. */
