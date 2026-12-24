@@ -49,7 +49,7 @@ public class ParticipantPush implements DisposableBean {
 
   /** Kinds sent as a push (DEC-098 §2). The rest stay in the inbox only. */
   public static final Set<String> KINDS =
-      Set.of("NOTICE_PUBLISHED", "SCHEDULE_PUBLISHED", "SCHEDULE_CHANGED");
+      Set.of("NOTICE_PUBLISHED", "SCHEDULE_PUBLISHED", "SCHEDULE_CHANGED", "SEAT_CONFIRMED");
 
   static final int QUERY_CHUNK = 1000;
   static final int TITLE_MAX = 60;

@@ -4,6 +4,8 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.event.application.param.AnswerInsert;
 import app.scene.event.application.param.ApplicationInsert;
+import app.scene.event.capacity.CapacityService;
+import app.scene.event.capacity.CapacityViews;
 import app.scene.event.form.FieldDefinition;
 import app.scene.event.form.FormFieldRow;
 import app.scene.event.form.FormRepository;
@@ -53,7 +55,6 @@ public class PublicApplicationService {
 
   private static final String NAME = "NAME";
   private static final String PHONE = "PHONE";
-  private static final String SUBMITTED = "SUBMITTED";
   private static final String WITHDRAWN = "WITHDRAWN";
 
   private final EventRepository events;
@@ -69,6 +70,7 @@ public class PublicApplicationService {
   private final Clock clock;
   private final JsonMapper json;
   private final ApplicationNotices notices;
+  private final CapacityService capacity;
 
   public PublicApplicationService(
       EventRepository events,
@@ -83,7 +85,8 @@ public class PublicApplicationService {
       ParticipantGuard guard,
       Clock clock,
       JsonMapper json,
-      ApplicationNotices notices) {
+      ApplicationNotices notices,
+      CapacityService capacity) {
     this.events = events;
     this.forms = forms;
     this.applications = applications;
@@ -97,6 +100,7 @@ public class PublicApplicationService {
     this.clock = clock;
     this.json = json;
     this.notices = notices;
+    this.capacity = capacity;
   }
 
   /**
@@ -195,15 +199,17 @@ public class PublicApplicationService {
               answer.fieldId(),
               json.writeValueAsString(answer.value())));
     }
+    // DEC-158: with seats, the seat count decides SUBMITTED or WAITING under the seats' row lock.
+    String status = capacity.admit(spaceId, eventId, participantId);
     applications.save(
-        ApplicationInsert.of(
-            applicationId, spaceId, eventId, formId, participantId, SUBMITTED, now),
+        ApplicationInsert.of(applicationId, spaceId, eventId, formId, participantId, status, now),
         rows);
     ParticipantSessionService.Issued token = sessions.open(spaceId, eventId, participantId);
     Submission created =
         new Submission(
             new SubmittedApplication(
-                applicationId, participantId, 1, false, form.completionNotice(), false),
+                    applicationId, participantId, 1, false, form.completionNotice(), false)
+                .withSeat(seat(spaceId, eventId, participantId, status)),
             token,
             true,
             false);
@@ -291,12 +297,13 @@ public class PublicApplicationService {
         sessions.open(location.spaceId(), eventId, participant.id());
     return new Submission(
         new SubmittedApplication(
-            result.applicationId(),
-            participant.id(),
-            result.revision(),
-            true,
-            form.completionNotice(),
-            false),
+                result.applicationId(),
+                participant.id(),
+                result.revision(),
+                true,
+                form.completionNotice(),
+                false)
+            .withSeat(seat(location.spaceId(), eventId, participant.id(), current.status())),
         token,
         false,
         false);
@@ -321,6 +328,8 @@ public class PublicApplicationService {
     if (latest == null || !WITHDRAWN.equals(latest.status())) {
       throw new SceneException(ErrorCode.APPLICATION_ALREADY_EXISTS);
     }
+    // DEC-158: applying again takes a seat like a first application.
+    String status = capacity.admit(spaceId, eventId, participant.id());
     ApplicationRevisions.Result result =
         revisions.revise(
             spaceId,
@@ -330,10 +339,11 @@ public class PublicApplicationService {
             answers,
             participant.name(),
             ApplicationRevisions.BY_PARTICIPANT,
-            null);
+            null,
+            status);
     if (!result.revised()) {
       try {
-        if (!statuses.setStatus(spaceId, eventId, latest.applicationId(), WITHDRAWN, SUBMITTED)) {
+        if (!statuses.setStatus(spaceId, eventId, latest.applicationId(), WITHDRAWN, status)) {
           throw new SceneException(ErrorCode.APPLICATION_ALREADY_EXISTS);
         }
       } catch (DuplicateKeyException exception) {
@@ -355,15 +365,24 @@ public class PublicApplicationService {
     ParticipantSessionService.Issued token = sessions.open(spaceId, eventId, participant.id());
     return new Submission(
         new SubmittedApplication(
-            result.applicationId(),
-            participant.id(),
-            result.revision(),
-            true,
-            form.completionNotice(),
-            true),
+                result.applicationId(),
+                participant.id(),
+                result.revision(),
+                true,
+                form.completionNotice(),
+                true)
+            .withSeat(seat(spaceId, eventId, participant.id(), status)),
         token,
         false,
         false);
+  }
+
+  /** The person's place in line when they wait (DEC-158), else null. */
+  private CapacityViews.ParticipantSeat seat(
+      UUID spaceId, UUID eventId, UUID participantId, String status) {
+    return CapacityService.WAITING.equals(status)
+        ? capacity.seatOf(spaceId, eventId, participantId)
+        : null;
   }
 
   private List<FieldDefinition> fields(UUID spaceId, UUID eventId, UUID formId) {

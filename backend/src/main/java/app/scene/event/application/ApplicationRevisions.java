@@ -41,6 +41,8 @@ public class ApplicationRevisions {
   public static final String BY_OPERATOR = "OPERATOR";
 
   private static final String NAME = "NAME";
+  private static final String SUBMITTED = "SUBMITTED";
+  private static final String WAITING = "WAITING";
 
   /** Leaf comparison for {@link #sameAnswer}: numbers by value, other values exactly. */
   private static final Comparator<JsonNode> SAME_VALUE =
@@ -213,6 +215,33 @@ public class ApplicationRevisions {
       String currentName,
       String revisedBy,
       UUID revisedByUserId) {
+    return revise(
+        spaceId,
+        eventId,
+        current,
+        fields,
+        evaluated,
+        currentName,
+        revisedBy,
+        revisedByUserId,
+        WAITING.equals(current.status()) ? WAITING : SUBMITTED);
+  }
+
+  /**
+   * The same, with the status of the new revision: an edit keeps a waiting person waiting
+   * (DEC-158); applying again after a withdraw takes the status the seats give.
+   */
+  @Transactional
+  public Result revise(
+      UUID spaceId,
+      UUID eventId,
+      ApplicationRevisionRow current,
+      List<FieldDefinition> fields,
+      List<AnswerEvaluator.Answer> evaluated,
+      String currentName,
+      String revisedBy,
+      UUID revisedByUserId,
+      String nextStatus) {
     Map<UUID, JsonNode> before = answers(spaceId, eventId, current.applicationId());
     Map<UUID, JsonNode> after = new LinkedHashMap<>();
     for (AnswerEvaluator.Answer answer : evaluated) {
@@ -270,6 +299,7 @@ public class ApplicationRevisions {
         eventId,
         current.formId(),
         current.participantId(),
+        nextStatus,
         nextRevision,
         current.applicationId(),
         revisedBy,

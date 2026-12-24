@@ -55,6 +55,7 @@ public interface ApplicationRevisionMapper {
       @Param("eventId") UUID eventId,
       @Param("formId") UUID formId,
       @Param("participantId") UUID participantId,
+      @Param("status") String status,
       @Param("revision") int revision,
       @Param("previousId") UUID previousId,
       @Param("revisedBy") String revisedBy,

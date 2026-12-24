@@ -270,5 +270,20 @@ public final class AuditActions {
   /** An operator added a participant (DEC-088). Details carry ids, never the temporary number. */
   public static final String PARTICIPANT_ADDED = "PARTICIPANT_ADDED";
 
+  /** 정원 saved (DEC-158). Details are {@code seats}, {@code method} and the new {@code version}. */
+  public static final String CAPACITY_UPDATED = "CAPACITY_UPDATED";
+
+  /** 정원 taken away; everyone waiting was seated (DEC-158). Details are the {@code seated} count. */
+  public static final String CAPACITY_REMOVED = "CAPACITY_REMOVED";
+
+  /**
+   * The one lottery draw (DEC-158). Details are the {@code seats}, how many were {@code seated} and
+   * how many line up {@code waiting}. Who and when are the row's actor and time. No names.
+   */
+  public static final String CAPACITY_DRAWN = "CAPACITY_DRAWN";
+
+  /** An operator seated one waiting person (DEC-158). Details are the {@code participantId}. */
+  public static final String SEAT_CONFIRMED = "SEAT_CONFIRMED";
+
   private AuditActions() {}
 }

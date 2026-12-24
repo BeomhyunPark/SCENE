@@ -2,6 +2,7 @@ package app.scene.event.home;
 
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
+import app.scene.event.capacity.CapacityService;
 import app.scene.event.feed.FeedVersions;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.form.RegistrationWindow;
@@ -12,8 +13,11 @@ import app.scene.event.notification.NotificationRecipient;
 import app.scene.event.notification.Notifications;
 import app.scene.event.participant.ParticipantProperties;
 import app.scene.event.participant.ParticipantSelf;
+import app.scene.event.participant.kakao.ParticipantPeopleService;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,18 +39,21 @@ public class ParticipantHomeService {
   private final Notifications notifications;
   private final ParticipantProperties properties;
   private final Clock clock;
+  private final CapacityService capacity;
 
   public ParticipantHomeService(
       ParticipantHomeQueryMapper home,
       ParticipantFeedVersions feedVersions,
       Notifications notifications,
       ParticipantProperties properties,
-      Clock clock) {
+      Clock clock,
+      CapacityService capacity) {
     this.home = home;
     this.feedVersions = feedVersions;
     this.notifications = notifications;
     this.properties = properties;
     this.clock = clock;
+    this.capacity = capacity;
   }
 
   @Transactional(readOnly = true)
@@ -56,6 +63,8 @@ public class ParticipantHomeService {
       throw new SceneException(ErrorCode.AUTHENTICATION_REQUIRED);
     }
     FeedVersions versions = feedVersions.read(self.spaceId(), self.eventId());
+    List<ParticipantPeopleService.Person> family =
+        home.findFamily(self.spaceId(), self.eventId(), self.participantId());
     return new ParticipantHome(
         new ParticipantHome.HomeEvent(
             row.eventId(),
@@ -68,12 +77,21 @@ public class ParticipantHomeService {
             EventWords.of(row.cohortWord(), row.meetingWord(), row.groupWord()),
             row.days().apartDates()),
         new ParticipantHome.HomeParticipant(
-            self.name(), row.submitted() ? ParticipantHome.SUBMITTED : ParticipantHome.NONE),
+            self.name(),
+            row.submitted()
+                ? ParticipantHome.SUBMITTED
+                : row.waiting() ? ParticipantHome.WAITING : ParticipantHome.NONE),
         row.completionNotice(),
         ParticipantFeatures.of(versions, row.featureSet(), row.feeSet()),
         updates(self, versions),
-        home.findFamily(self.spaceId(), self.eventId(), self.participantId()),
-        applyFormId(row));
+        family,
+        applyFormId(row),
+        row.capacitySet()
+            ? capacity.seatsOf(
+                self.spaceId(),
+                self.eventId(),
+                family.stream().map(ParticipantPeopleService.Person::participantId).toList())
+            : Map.of());
   }
 
   @Transactional(readOnly = true)

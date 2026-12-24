@@ -15,7 +15,10 @@
     SELECT p.id, p.space_id, p.event_id, p.name, p.phone, p.kakao_user_id, p.birth_date_hash,
            (SELECT a.id FROM applications a
             WHERE a.space_id = p.space_id AND a.event_id = p.event_id
-              AND a.participant_id = p.id AND a.status = 'SUBMITTED') AS application_id
+              AND a.participant_id = p.id AND a.status IN ('SUBMITTED', 'WAITING')) AS application_id,
+           EXISTS (SELECT 1 FROM applications w
+            WHERE w.space_id = p.space_id AND w.event_id = p.event_id
+              AND w.participant_id = p.id AND w.status = 'WAITING') AS waiting
     FROM participants p
   </sql>
 

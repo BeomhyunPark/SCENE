@@ -8,6 +8,7 @@ import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
 import app.scene.event.application.mapper.ApplicationTableMapper;
 import app.scene.event.application.param.EventApplicationKey;
+import app.scene.event.capacity.CapacityService;
 import app.scene.event.checkin.CheckInToday;
 import app.scene.event.form.FormFieldRow;
 import app.scene.event.form.FormRepository;
@@ -78,6 +79,7 @@ public class ApplicationTableService {
   private final AuditLogRepository auditLogs;
   private final JsonMapper json;
   private final Clock clock;
+  private final CapacityService capacity;
 
   public ApplicationTableService(
       EventAccessGate gate,
@@ -95,7 +97,8 @@ public class ApplicationTableService {
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
       JsonMapper json,
-      Clock clock) {
+      Clock clock,
+      CapacityService capacity) {
     this.gate = gate;
     this.forms = forms;
     this.events = events;
@@ -112,6 +115,7 @@ public class ApplicationTableService {
     this.auditLogs = auditLogs;
     this.json = json;
     this.clock = clock;
+    this.capacity = capacity;
   }
 
   @Transactional
@@ -251,7 +255,8 @@ public class ApplicationTableService {
         slots(attended.days()),
         withdrawn,
         stays.publishedAt(),
-        riders.publishedAt());
+        riders.publishedAt(),
+        capacity.waiting(spaceId, eventId));
   }
 
   private static List<ApplicationTable.Slot> slots(List<MealSlots.Day> days) {

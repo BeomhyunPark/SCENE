@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.capacity.mapper.CapacityMapper">
+
+  <!-- 정원과 대기 (DEC-158). -->
+  <select id="find" resultType="app.scene.event.capacity.CapacityRow">
+    SELECT c.seats, c.method, c.drawn_at, c.drawn_by,
+           CASE WHEN c.drawn_by IS NULL THEN NULL ELSE member_name(c.drawn_by, c.event_id) END
+             AS drawn_by_name,
+           c.version
+    FROM event_capacities c
+    WHERE c.space_id = #{spaceId} AND c.event_id = #{eventId}
+  </select>
+
+  <select id="lock" resultType="java.lang.Integer">
+    SELECT version FROM event_capacities
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+    FOR UPDATE
+  </select>
+
+  <insert id="upsert">
+    INSERT INTO event_capacities (
+      space_id, event_id, seats, method, version, updated_by, updated_at)
+    VALUES (#{spaceId}, #{eventId}, #{seats}, #{method}, #{version}, #{actorUserId}, #{at})
+    ON CONFLICT (space_id, event_id) DO UPDATE SET
+      seats = EXCLUDED.seats,
+      method = EXCLUDED.method,
+      drawn_at = CASE WHEN #{keepDraw} THEN event_capacities.drawn_at ELSE NULL END,
+      drawn_by = CASE WHEN #{keepDraw} THEN event_capacities.drawn_by ELSE NULL END,
+      version = EXCLUDED.version,
+      updated_by = EXCLUDED.updated_by,
+      updated_at = EXCLUDED.updated_at
+  </insert>
+
+  <delete id="delete">
+    DELETE FROM event_capacities WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </delete>
+
+  <update id="markDrawn">
+    UPDATE event_capacities SET drawn_at = #{at}, drawn_by = #{actorUserId}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND drawn_at IS NULL
+  </update>
+
+  <select id="countConfirmed" resultType="int">
+    SELECT count(*)::int FROM applications
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND status = 'SUBMITTED'
+  </select>
+
+  <select id="findWaiting" resultType="app.scene.event.capacity.WaitingRow">
+    SELECT p.id AS participant_id, a.id AS application_id, p.name,
+           COALESCE(p.kakao_user_id, p.phone_key, p.id::text) AS family_key,
+           p.wait_rank, first.submitted_at AS applied_at
+    FROM applications a
+    JOIN participants p
+      ON p.space_id = a.space_id AND p.event_id = a.event_id AND p.id = a.participant_id
+    LEFT JOIN applications first
+      ON first.space_id = a.space_id AND first.event_id = a.event_id
+     AND first.participant_id = a.participant_id AND first.revision = 1
+    WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId} AND a.status = 'WAITING'
+    ORDER BY p.wait_rank NULLS LAST, first.submitted_at, p.created_at, p.id
+  </select>
+
+  <select id="maxRank" resultType="long">
+    SELECT COALESCE(max(p.wait_rank), 0)
+    FROM participants p
+    WHERE p.space_id = #{spaceId} AND p.event_id = #{eventId} AND p.wait_rank IS NOT NULL
+  </select>
+
+  <update id="setRank">
+    UPDATE participants SET wait_rank = #{rank}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{participantId}
+  </update>
+
+  <update id="seat">
+    UPDATE applications SET status = 'SUBMITTED'
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND participant_id = #{participantId}
+      AND status = 'WAITING'
+  </update>
+
+  <update id="clearRank">
+    UPDATE participants SET wait_rank = NULL
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{participantId}
+  </update>
+
+</mapper>
