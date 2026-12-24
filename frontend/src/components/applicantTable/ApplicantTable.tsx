@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import type { ApplicationTable, TableRow } from "../../api/applications";
 import { queryKeys } from "../../api/queryKeys";
+import { getMe } from "../../api/session";
 import { getSheetChatAvailable } from "../../api/sheetChat";
 import { AiButton } from "../AiButton";
 import { Select } from "../Select";
@@ -43,6 +44,7 @@ import { applyTabView, dataRegion, EMPTY_TAB_VIEW, readTabView, tabFilterModel, 
 import type { Freeze } from "./SheetGrid";
 import { isPointing, type FormulaDraft, type Pointing } from "./pointing";
 import { useRosterSheet } from "./useRosterSheet";
+import { useSheetChat } from "./useSheetChat";
 import { XlsxExportButton } from "./XlsxExportButton";
 import { ButtonGroup } from "../ButtonGroup";
 import { sentenceLines } from "../sentenceLines";
@@ -127,6 +129,8 @@ export function ApplicantTable({
     enabled: mayWrite,
   });
   const mayChat = mayWrite && chatAvailable.data === true;
+  const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
+  const chat = useSheetChat(eventId, me.data?.userId ?? null);
   const doc = editor.doc;
   // The sheet (#509): operator columns read their values from the workbook, and the workbook reads
   // every column, so both are made together. Letters follow the reader's columns; row numbers are fixed.
@@ -452,6 +456,7 @@ export function ApplicantTable({
           {panel === "chat" && mayChat && layout === "sheet" ? (
             <SheetChatPanel
               eventId={eventId}
+              chat={chat}
               table={table}
               book={book}
               columns={columns}

@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App } from "../../App";
-import { login } from "../../api/session";
+import { dropKeptChats, KEEP_MS, keepChat, readKeptChat } from "../../api/keptSheetChat";
+import { login, logout } from "../../api/session";
 import { seedDemoRoster } from "../../mocks/fixtures/demoRoster";
 import { localEvent, localUsers } from "../../mocks/fixtures/seed";
 import { lastSheetChatRequest } from "../../mocks/handlers/sheetChat";
@@ -222,5 +223,49 @@ describe("시트 AI 채팅 (#856)", () => {
         if (typeof value === "string" && value.trim().length >= 2 && !/^[0-9]+$/.test(value.trim())) expect(sent).not.toContain(value.trim());
       }
     }
+  });
+
+  it("keeps the conversation when the panel closes and after a reload, until 새 대화 (DEC-162)", async () => {
+    seedDemoRoster(8);
+    await login({ userId: OWNER });
+    let panel = await openChat();
+    // Closed before the answer came: it is there when the panel opens again.
+    ask(panel, "또래별 인원 표");
+    fireEvent.click(within(panel).getByRole("button", { name: "닫기" }));
+    expect(screen.queryByRole("complementary", { name: "AI에게 부탁하기" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "AI에게 부탁하기" }));
+    panel = screen.getByRole("complementary", { name: "AI에게 부탁하기" });
+    expect(within(panel).getByText("또래별 인원 표")).toBeInTheDocument();
+    await within(panel).findByRole("table", { name: "미리보기" });
+
+    cleanup();
+    panel = await openChat();
+    expect(within(panel).getByText("또래별 인원 표")).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole("button", { name: "적용" }));
+    expect(await within(panel).findByText("시트에 넣었어요.")).toBeInTheDocument();
+    // The next ask still goes with the turns before.
+    ask(panel, "참가자 늘어날 때마다 자동 갱신되는 거 맞지?");
+    await waitFor(() => expect(lastSheetChatRequest!.history).toEqual([expect.objectContaining({ ask: "또래별 인원 표", applied: true })]));
+    await waitFor(() => expect(within(panel).queryByText("만드는 중이에요.")).not.toBeInTheDocument());
+
+    fireEvent.click(within(panel).getByRole("button", { name: "새 대화" }));
+    expect(within(panel).queryByText("또래별 인원 표")).not.toBeInTheDocument();
+    expect(readKeptChat(OWNER, EVENT)).toBeNull();
+  });
+
+  it("drops kept conversations on sign-out, for another operator and after a month", async () => {
+    const chat = { turns: [{ id: "1", message: "부탁", state: "failed" as const }], made: [] };
+    await login({ userId: OWNER });
+    keepChat(OWNER, EVENT, chat);
+    await logout();
+    expect(readKeptChat(OWNER, EVENT)).toBeNull();
+
+    keepChat(OWNER, EVENT, chat);
+    keepChat("someone-else", EVENT, chat);
+    dropKeptChats(OWNER);
+    expect(readKeptChat(OWNER, EVENT)).toEqual(chat);
+    expect(readKeptChat("someone-else", EVENT)).toBeNull();
+    dropKeptChats(OWNER, Date.now() + KEEP_MS + 1000);
+    expect(localStorage.length === 0 || !Object.keys(localStorage).some((key) => key.startsWith("scene.sheetChat."))).toBe(true);
   });
 });

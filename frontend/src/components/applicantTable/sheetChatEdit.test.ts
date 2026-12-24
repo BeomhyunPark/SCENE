@@ -4,7 +4,7 @@ import { applyOps, EMPTY_DOC, type SheetDoc, type SheetTab } from "../../api/ros
 import type { ChatProposal } from "../../api/sheetChat";
 import type { ColumnDef } from "./model";
 import { linkTabs, ROSTER_TAB, tabWorkbook, Workbook, type SheetRowRef } from "./sheet";
-import { historyOf, madeTabsOf, planOf, previewOf, proposalProblem, tabNameOf, wholeColumns } from "./sheetChat";
+import { followColumns, historyOf, madeTabsOf, planOf, previewOf, proposalProblem, tabNameOf, wholeColumns } from "./sheetChat";
 
 /** 참가자: A = 이름, B = 방; four participants and one operator row. */
 const text = (key: "name" | "room"): ColumnDef => ({
@@ -178,9 +178,25 @@ describe("the conversation sent with an ask (#869)", () => {
       { ask: "자동으로 돼?", kind: "ANSWER", summary: "네, 돼요.", tabName: "", applied: false },
     ]);
     const made = new Map([
-      ["t1", [["구분"]]],
-      ["gone", [["x"]]],
+      ["t1", { cells: [["구분", "=COUNTA(참가자!A:A)"]], cols: ["room", "name"] }],
+      ["gone", { cells: [["x"]], cols: ["name", "room"] }],
     ]);
-    expect(madeTabsOf(made, tabs)).toEqual([{ name: "참가 요약", cells: [["구분"]] }]);
+    // Its formula follows the 방 column, which was A when it was written and is B now.
+    expect(madeTabsOf(made, tabs, sheet(tabs))).toEqual([{ name: "참가 요약", cells: [["구분", "=COUNTA(참가자!B:B)"]] }]);
+  });
+});
+
+describe("a proposal kept while the columns moved (DEC-162)", () => {
+  // Asked for when 방 was A, 참가자 B and a column that is gone since C.
+  const from = ["room", "name", "gone"];
+
+  it("follows the 참가자 columns in a table, and leaves the table's own cells", () => {
+    const moved = followColumns({ kind: "CELLS", summary: "", cells: [["=COUNTIF(A:A,A6)", "=$A$1", "=SUM(C:C)"]] }, from, 5, sheet());
+    expect(moved).toMatchObject({ cells: [["=COUNTIF(B:B,A6)", "=$B$1", "=SUM(#REF!)"]] });
+  });
+
+  it("follows only 참가자! in a tab, and every reference of a new column", () => {
+    expect(followColumns(edit({ cells: [["=COUNTIF(참가자!A:A,A2)"]] }), from, 5, sheet([tab()]))).toMatchObject({ cells: [["=COUNTIF(참가자!B:B,A2)"]] });
+    expect(followColumns({ kind: "COLUMN", summary: "", columnLabel: "확인", formula: "=IF(A1=\"\",0,1)" }, from, 5, sheet())).toMatchObject({ formula: "=IF(B1=\"\",0,1)" });
   });
 });

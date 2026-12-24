@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import type { ApplicationTable } from "../../api/applications";
 import { isApiError } from "../../api/errors";
+import { newSheetId } from "../../api/rosterSheet";
 import { askSheetChat, type ChatProposal } from "../../api/sheetChat";
 import { AiCreditLine } from "../AiCreditLine";
 import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "../aiCredits";
@@ -13,6 +14,7 @@ import type { Workbook } from "./sheet";
 import {
   chatSheetOf,
   editedTab,
+  followColumns,
   formulasOf,
   historyOf,
   madeTabsOf,
@@ -25,25 +27,12 @@ import {
   type PreviewCell,
 } from "./sheetChat";
 import type { SheetEditor } from "./useRosterSheet";
+import { ASK_FAILED, type SheetChat, type Turn } from "./useSheetChat";
 import "../AiButton.css";
 import "./SheetChatPanel.css";
 import { useSay } from "../eventWordsContext";
 
 export const ASK_MAX = 500;
-
-type Turn = {
-  id: number;
-  message: string;
-  state: "asking" | "ready" | "failed" | "applied";
-  proposal?: ChatProposal;
-  /** Rows of the sheet when the proposal was asked for: a table's own references count from here. */
-  base?: number;
-  /** What the turn showed when it was applied; it no longer follows the sheet. */
-  frozen?: Shown;
-  /** The tab a TAB or EDIT_TAB made or changed, as it was named when applied. */
-  tabName?: string;
-  failure?: string;
-};
 
 type Shown = {
   preview: PreviewCell[][];
@@ -56,10 +45,12 @@ type Shown = {
  * new tab or a change to a tab (#869). The panel shows it with values computed here on the real
  * data, and only "적용" writes it (one undo step). A proposal whose formula does not parse in
  * formula.ts is asked for once more with the reason. The panel is one conversation: each ask goes
- * with the earlier turns and the tabs it made, so "그렇게 바꿔줘" knows what "그렇게" is.
+ * with the earlier turns and the tabs it made, so "그렇게 바꿔줘" knows what "그렇게" is. The
+ * conversation outlives the panel (DEC-162); "새 대화" empties it.
  */
 export function SheetChatPanel({
   eventId,
+  chat,
   table,
   book,
   columns,
@@ -69,6 +60,7 @@ export function SheetChatPanel({
   onClose,
 }: {
   eventId: string;
+  chat: SheetChat;
   table: ApplicationTable;
   book: Workbook;
   /** Every column of the sheet (shown and hidden). */
@@ -83,10 +75,8 @@ export function SheetChatPanel({
   const t = useSay();
   const titleId = useId();
   const [text, setText] = useState("");
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const next = useRef(1);
-  /** Tabs this conversation made or changed, by id, with the cells the model last wrote there. */
-  const [made, setMade] = useState<ReadonlyMap<string, string[][]>>(new Map());
+  /** `made`: tabs this conversation made or changed, by id, with the cells the model last wrote there. */
+  const { turns, made, add, update, setMade } = chat;
   const refreshCredits = useRefreshAiCredits(eventId);
   const tabs = editor.doc.tabs;
   const asking = turns.some((turn) => turn.state === "asking");
@@ -98,22 +88,17 @@ export function SheetChatPanel({
     if (el) el.scrollTop = el.scrollHeight;
   }, [turns.length, last?.state]);
 
-  function update(id: number, patch: Partial<Turn>) {
-    setTurns((before) =>
-      before.map((turn) => (turn.id === id ? { ...turn, ...patch } : turn)),
-    );
-  }
-
   async function ask() {
     const message = text.trim();
     if (!message || asking) return;
-    const id = next.current++;
-    setTurns((before) => [...before, { id, message, state: "asking" }]);
+    const id = newSheetId();
+    add({ id, message, state: "asking" });
     setText("");
     const sheet = chatSheetOf(book, columns, table, tabs);
     const base = book.layout.rowKeys.length;
+    const cols = [...book.layout.colIds];
     const history = historyOf(turns, tabs);
-    const madeTabs = madeTabsOf(made, tabs);
+    const madeTabs = madeTabsOf(made, tabs, book);
     const input = { message, sheet, history, tabs: madeTabs };
     try {
       let proposal = wholeColumns(await askSheetChat(eventId, input), book);
@@ -131,7 +116,7 @@ export function SheetChatPanel({
           failure:
             "쓸 수 있는 수식을 만들지 못했어요. 조금 다르게 말해 주세요.",
         });
-      else update(id, { state: "ready", proposal, base });
+      else update(id, { state: "ready", proposal, base, cols });
     } catch (error) {
       update(id, {
         state: "failed",
@@ -139,25 +124,32 @@ export function SheetChatPanel({
           ? AI_CREDITS_EXHAUSTED_TEXT
           : isApiError(error, "AI_DAILY_LIMIT")
             ? "오늘은 더 요청할 수 없어요."
-            : "답을 받지 못했어요. 잠시 뒤 다시 해 주세요.",
+            : ASK_FAILED,
       });
     } finally {
       refreshCredits();
     }
   }
 
-  /** The proposal placed under the sheet as it is now. */
-  const placed = (turn: Turn) =>
-    rebase(
-      turn.proposal!,
-      turn.base ?? book.layout.rowKeys.length,
-      book.layout.rowKeys.length,
-    );
+  /** The proposal placed under the sheet as it is now, on the columns as they are now. */
+  const placed = (turn: Turn) => {
+    const rows = book.layout.rowKeys.length;
+    const base = turn.base ?? rows;
+    const moved = followColumns(turn.proposal!, turn.cols ?? book.layout.colIds, base, book);
+    return rebase(moved, base, rows);
+  };
 
   /** What this conversation last wrote in the tab an EDIT_TAB names, so a rewrite clears it. */
   const previousOf = (proposal: ChatProposal) => {
     const tab = editedTab(proposal, tabs);
-    return tab ? made.get(tab.id) : undefined;
+    return tab ? made.get(tab.id)?.cells : undefined;
+  };
+
+  /** An applied turn shows what it wrote then; one read back from the device has no values left to show. */
+  const shownOf = (turn: Turn): Shown => {
+    if (turn.state === "applied") return { preview: turn.preview ?? [], formulas: turn.formulas ?? [] };
+    const proposal = placed(turn);
+    return { preview: previewOf(proposal, book, tabs, previousOf(proposal)), formulas: formulasOf(proposal, book) };
   };
 
   function apply(turn: Turn) {
@@ -176,14 +168,11 @@ export function SheetChatPanel({
       return;
     }
     const tabName = tabNameOf(proposal, tabs);
-    const frozen = {
-      preview: previewOf(proposal, book, tabs, previous),
-      formulas: formulasOf(proposal, book),
-    };
+    const shown = shownOf(turn);
     editor.change(plan.forward, plan.backward);
     update(turn.id, {
       state: "applied",
-      frozen,
+      ...shown,
       tabName: tabName || undefined,
     });
     if (
@@ -191,12 +180,9 @@ export function SheetChatPanel({
       (proposal.kind === "TAB" || proposal.kind === "EDIT_TAB")
     ) {
       const id = plan.tabId;
-      const cells =
-        proposal.cells.length > 0 ? proposal.cells : (previous ?? []);
-      setMade(
-        (before) =>
-          new Map([...[...before].filter(([key]) => key !== id), [id, cells]]),
-      );
+      const cols = [...book.layout.colIds];
+      // A restyle writes no cells: the ones it wrote before stay the tab's.
+      setMade(id, proposal.cells.length > 0 ? { cells: proposal.cells, cols } : (made.get(id) ?? { cells: [], cols }));
       onOpenTab?.(id);
     }
   }
@@ -212,14 +198,21 @@ export function SheetChatPanel({
           <SparkleIcon size={16} />
           AI에게 부탁하기
         </h2>
-        <IconButton
-          className="sheet-chat__close"
-          label="닫기"
-          variant="tertiary"
-          size={40}
-          icon={<CloseIcon />}
-          onClick={onClose}
-        />
+        <span className="sheet-chat__head-tools">
+          {turns.length > 0 ? (
+            <Button type="button" variant="tertiary" size={32} onClick={chat.clear}>
+              새 대화
+            </Button>
+          ) : null}
+          <IconButton
+            className="sheet-chat__close"
+            label="닫기"
+            variant="tertiary"
+            size={40}
+            icon={<CloseIcon />}
+            onClick={onClose}
+          />
+        </span>
       </header>
       <div className="sheet-chat__body" ref={body}>
         <p className="sheet-chat__note">
@@ -247,17 +240,7 @@ export function SheetChatPanel({
                 <Proposal
                   proposal={turn.proposal}
                   tabName={turn.tabName ?? tabNameOf(turn.proposal, tabs)}
-                  shown={
-                    turn.frozen ?? {
-                      preview: previewOf(
-                        placed(turn),
-                        book,
-                        tabs,
-                        previousOf(turn.proposal),
-                      ),
-                      formulas: formulasOf(placed(turn), book),
-                    }
-                  }
+                  shown={shownOf(turn)}
                   applied={turn.state === "applied"}
                   mayWrite={editor.mayWrite}
                   onApply={() => apply(turn)}
@@ -348,25 +331,27 @@ function Proposal({
       {proposal.kind === "EDIT_TAB" ? (
         <p className="sheet-chat__label">탭 고치기 · {tabName}</p>
       ) : null}
-      <div className="sheet-chat__scroll">
-        <table className="sheet-chat__preview" aria-label="미리보기">
-          <tbody>
-            {preview.map((row, r) => (
-              <tr key={r}>
-                {row.map((cell, c) => (
-                  <td
-                    key={c}
-                    className={cell.formula ? "sheet-chat__value" : undefined}
-                    style={cellStyle(cell)}
-                  >
-                    {cell.text}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {preview.length > 0 ? (
+        <div className="sheet-chat__scroll">
+          <table className="sheet-chat__preview" aria-label="미리보기">
+            <tbody>
+              {preview.map((row, r) => (
+                <tr key={r}>
+                  {row.map((cell, c) => (
+                    <td
+                      key={c}
+                      className={cell.formula ? "sheet-chat__value" : undefined}
+                      style={cellStyle(cell)}
+                    >
+                      {cell.text}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
       {formulas.length > FORMULAS_SHOWN ? (
         <details className="sheet-chat__more">
           <summary>수식 {formulas.length}개</summary>
