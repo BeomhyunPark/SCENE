@@ -47,6 +47,10 @@ final class EventPurge {
           // 회비 (DEC-132): the per-person rows point at participants.
           "event_fee_payments",
           "event_fee_settings",
+          // 지출 (DEC-159): the photos before the rows they belong to.
+          "event_expense_photos",
+          "event_expenses",
+          "event_expense_settings",
           // Tasks before the operators they are assigned to.
           "task_assignees",
           "task_checklist_items",

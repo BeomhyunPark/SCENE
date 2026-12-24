@@ -25,7 +25,9 @@ public enum EventFeature {
   /** 회비 (DEC-132): the fee, 입금 안내 and per-person 입금 확인. */
   FEES("fees"),
   /** 팀 (#1273): teams such as 방송팀 next to the 준비팀, each with its own tasks. */
-  TEAMS("teams");
+  TEAMS("teams"),
+  /** 지출 (DEC-159): receipts photographed as they come, and the 정산표 after the event. */
+  EXPENSES("expenses");
 
   private final String key;
 

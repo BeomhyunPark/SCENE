@@ -220,7 +220,7 @@ public class SchedulePaste {
   }
 
   /** The file's first bytes match the type it claims. */
-  static boolean looksLike(String mediaType, byte[] b) {
+  public static boolean looksLike(String mediaType, byte[] b) {
     return switch (mediaType) {
       case "image/jpeg" ->
           b.length > 3 && (b[0] & 0xff) == 0xff && (b[1] & 0xff) == 0xd8 && (b[2] & 0xff) == 0xff;

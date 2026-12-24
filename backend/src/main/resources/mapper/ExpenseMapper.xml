@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.expense.mapper.ExpenseMapper">
+
+  <!-- 지출 (DEC-159, api.md "지출"). Newest receipt day first, then the newest upload. -->
+
+  <select id="findSettings" resultType="app.scene.event.expense.ExpenseSettingsRow">
+    SELECT budget, incomes::text AS incomes, version
+    FROM event_expense_settings
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
+  <insert id="upsertSettings">
+    INSERT INTO event_expense_settings (
+      space_id, event_id, budget, incomes, version, updated_by, updated_at)
+    VALUES (#{spaceId}, #{eventId}, #{budget}, #{incomes}::jsonb, #{version}, #{actorUserId}, #{at})
+    ON CONFLICT (space_id, event_id) DO UPDATE
+    SET budget = excluded.budget, incomes = excluded.incomes, version = excluded.version,
+        updated_by = excluded.updated_by, updated_at = excluded.updated_at
+  </insert>
+
+  <sql id="columns">
+    e.id, e.client_id, e.spent_on, e.store, e.amount, e.category, e.payer, e.repaid, e.memo,
+    e.needs_check,
+    EXISTS (SELECT 1 FROM event_expense_photos ph
+            WHERE ph.space_id = e.space_id AND ph.event_id = e.event_id
+              AND ph.expense_id = e.id) AS has_photo,
+    e.version, e.created_at
+  </sql>
+
+  <select id="findAll" resultType="app.scene.event.expense.ExpenseRow">
+    SELECT <include refid="columns"/>
+    FROM event_expenses e
+    WHERE e.space_id = #{spaceId} AND e.event_id = #{eventId}
+    ORDER BY e.spent_on DESC NULLS FIRST, e.created_at DESC, e.id
+  </select>
+
+  <select id="find" resultType="app.scene.event.expense.ExpenseRow">
+    SELECT <include refid="columns"/>
+    FROM event_expenses e
+    WHERE e.space_id = #{spaceId} AND e.event_id = #{eventId} AND e.id = #{id}
+  </select>
+
+  <select id="findByClientId" resultType="app.scene.event.expense.ExpenseRow">
+    SELECT <include refid="columns"/>
+    FROM event_expenses e
+    WHERE e.space_id = #{spaceId} AND e.event_id = #{eventId} AND e.client_id = #{clientId}
+  </select>
+
+  <select id="count" resultType="int">
+    SELECT count(*) FROM event_expenses WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
+  <!-- ON CONFLICT DO NOTHING: two tries of the same photo at once leave one row. -->
+  <insert id="insert">
+    INSERT INTO event_expenses (
+      space_id, event_id, id, client_id, spent_on, store, amount, category, payer, repaid, memo,
+      needs_check, version, created_by, created_at, updated_by, updated_at)
+    VALUES (
+      #{spaceId}, #{eventId}, #{id}, #{clientId}, #{spentOn}, #{store}, #{amount}, #{category},
+      #{payer}, false, #{memo}, #{needsCheck}, 1, #{actorUserId}, #{at}, #{actorUserId}, #{at})
+    ON CONFLICT (space_id, event_id, client_id) DO NOTHING
+  </insert>
+
+  <insert id="insertPhoto">
+    INSERT INTO event_expense_photos (space_id, event_id, expense_id, media_type, data, created_at)
+    VALUES (#{spaceId}, #{eventId}, #{expenseId}, #{mediaType}, #{data}, #{at})
+  </insert>
+
+  <!-- What the model read, only while no operator has saved the row (version 1). -->
+  <update id="fillRead">
+    UPDATE event_expenses
+    SET spent_on = #{spentOn}, store = #{store}, amount = #{amount}, category = #{category},
+        needs_check = #{needsCheck}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{id} AND version = 1
+  </update>
+
+  <update id="update">
+    UPDATE event_expenses
+    SET spent_on = #{spentOn}, store = #{store}, amount = #{amount}, category = #{category},
+        payer = #{payer}, repaid = #{repaid}, memo = #{memo}, needs_check = false,
+        version = #{version}, updated_by = #{actorUserId}, updated_at = #{at}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{id}
+  </update>
+
+  <delete id="deletePhoto">
+    DELETE FROM event_expense_photos
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND expense_id = #{id}
+  </delete>
+
+  <delete id="delete">
+    DELETE FROM event_expenses
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{id}
+  </delete>
+
+  <select id="findPhoto" resultType="app.scene.event.expense.ExpensePhoto">
+    SELECT media_type, data
+    FROM event_expense_photos
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND expense_id = #{id}
+  </select>
+
+  <!-- 회비 income for the 정산표: confirmed payments at each person's own amount or the event's. -->
+  <select id="feeIncome" resultType="app.scene.event.expense.FeeIncome">
+    SELECT count(*)::int AS paid_count,
+           coalesce(sum(coalesce(fp.custom_amount, fs.amount, 0)), 0)::bigint AS received
+    FROM event_fee_payments fp
+    JOIN participants p
+      ON p.space_id = fp.space_id AND p.event_id = fp.event_id AND p.id = fp.participant_id
+    LEFT JOIN event_fee_settings fs ON fs.space_id = fp.space_id AND fs.event_id = fp.event_id
+    WHERE fp.space_id = #{spaceId} AND fp.event_id = #{eventId} AND fp.paid
+      AND EXISTS (SELECT 1 FROM applications a
+                  WHERE a.space_id = p.space_id AND a.event_id = p.event_id
+                    AND a.participant_id = p.id AND a.status = 'SUBMITTED')
+  </select>
+
+</mapper>
