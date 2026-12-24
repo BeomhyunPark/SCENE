@@ -40,7 +40,7 @@ function dueText(date: string): string {
 
 /** A template's date is only a hint (DEC-127, user 2026-12-14): "1월 19일쯤". An AI one keeps "까지". */
 function whenText(item: TaskSuggestion): string {
-  if (!item.dueDate) return "";
+  if (!item.dueDate) return " · 미정";
   return item.daysBefore === undefined ? ` · ${dueText(item.dueDate)}까지` : ` · ${dueText(item.dueDate)}쯤`;
 }
 

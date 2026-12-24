@@ -251,8 +251,9 @@ describe("operator entry", () => {
 
     // An event may arrive in two pieces.
     await waitFor(() => expect(() => send(task("장소 확정") + task("회비 안내").slice(0, 25))).not.toThrow());
-    expect(await screen.findByRole("checkbox", { name: "장소 확정" })).toBeChecked();
-    expect(screen.queryByRole("checkbox", { name: "회비 안내" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("checkbox", { name: /장소 확정/ })).toBeChecked();
+    expect(screen.getByText("미정")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /회비 안내/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "할 일 넣기 (1)" })).toBeDisabled();
 
     // The connection drops: what came stays and can be put in, or asked again.

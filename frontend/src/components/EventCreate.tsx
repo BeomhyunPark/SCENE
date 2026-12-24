@@ -558,11 +558,9 @@ export function EventCreate() {
                           }
                         />
                         <span>{item.title}</span>
-                        {item.dueDate ? (
-                          <span className="event-create__plan-date">
-                            {planDate(item.dueDate)}쯤
-                          </span>
-                        ) : null}
+                        <span className="event-create__plan-date">
+                          {item.dueDate ? `${planDate(item.dueDate)}쯤` : "미정"}
+                        </span>
                       </label>
                     </li>
                   ))}
