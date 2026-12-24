@@ -5,7 +5,8 @@ import { CompletionNotice } from "../CompletionNotice";
 import { AnswerInput } from "../apply/AnswerInput";
 import { RangeSummary } from "../apply/RangeSummary";
 import { departureFieldId, rangeProblem } from "../apply/attendanceRange";
-import { prune, visibleFields, type RawAnswer, type RawAnswers } from "../apply/answerModel";
+import { prune, type RawAnswer, type RawAnswers } from "../apply/answerModel";
+import { screenFields } from "../apply/screenFields";
 import { optionView } from "../apply/optionView";
 import "../ParticipantGate.css";
 
@@ -32,7 +33,7 @@ export function FormPreview({
     );
   const [values, setValues] = useState<RawAnswers>({});
   const pruned = prune(shownFields, values);
-  const shown = visibleFields(shownFields, pruned);
+  const shown = screenFields(shownFields, pruned);
   const departureId = departureFieldId(shownFields);
 
   function change(fieldId: string, next: RawAnswer) {

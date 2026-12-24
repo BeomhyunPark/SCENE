@@ -19,7 +19,8 @@ import { ConfirmDialog, DialogAction } from "../ConfirmDialog";
 import { formatAnswer, NO_ANSWER } from "../answerDisplay";
 import { AnswerInput } from "../apply/AnswerInput";
 import { AnswerFields } from "../apply/AnswerFields";
-import { toAnswerItems, toRawAnswers, visibleFields } from "../apply/answerModel";
+import { toAnswerItems, toRawAnswers } from "../apply/answerModel";
+import { screenFields } from "../apply/screenFields";
 import { carryFrom } from "../apply/carryOver";
 import { useAnswerDraft } from "../apply/useAnswerDraft";
 import { formatPublishedAt } from "../eventFormat";
@@ -296,7 +297,7 @@ function WithdrawOwn({
 
 function AnswerList({ application }: { application: ParticipantApplication }) {
   const values = new Map(application.answers.map((answer) => [answer.fieldId, answer.value]));
-  const shown = visibleFields(application.fields, toRawAnswers(application.fields, application.answers));
+  const shown = screenFields(application.fields, toRawAnswers(application.fields, application.answers));
   return (
     <dl className="participant-answers">
       {shown.map((field) => {

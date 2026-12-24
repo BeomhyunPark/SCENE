@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { FormField } from "../../api/forms";
 import { findingsFor } from "../../ai/fieldPrivacy/localRules";
-import { baseRewording, bundleDone, bundleInputs, bundlesFor, childQuestionsToNarrow, missingQuestions, QUESTION_BUNDLES } from "./questionBundles";
+import { baseRewording, bundleDone, bundlesFor, childQuestionsToNarrow, missingQuestions, questionInput, QUESTION_BUNDLES, type QuestionBundle } from "./questionBundles";
 
 const byKey = (key: string) => QUESTION_BUNDLES.find((bundle) => bundle.key === key)!;
+
+const bundleInputs = (bundle: QuestionBundle, fields: FormField[]) => missingQuestions(bundle, fields).map((input) => questionInput(input, fields));
 
 function field(label: string, hidden = false): FormField {
   return {
@@ -36,9 +38,11 @@ describe("question bundles (DEC-129)", () => {
   it("skips questions whose title is already on the form, hidden ones included", () => {
     const missing = missingQuestions(byKey("OVERSEAS"), [field("비상연락처", true), field("여권 영문 이름")]);
     expect(missing.map((input) => input.label)).toEqual(["여권 만료일"]);
+    // Whose emergency contact it is and the passport gate come only with the questions they belong to.
+    expect(missingQuestions(byKey("OVERSEAS"), []).map((input) => input.label)).toEqual(["비상 연락처 이름", "비상 연락처 관계", "비상 연락처", "여권이 있나요?", "여권 영문 이름", "여권 만료일"]);
     expect(missingQuestions(byKey("GUARDIAN"), [])).toHaveLength(3);
     // A form that has the old 학년 question does not get 나이·학년 next to it.
-    expect(missingQuestions(byKey("CHILD"), [field("학년")]).map((input) => input.label)).toEqual(["알레르기·복용약", "건강 정보 수집·이용에 동의해요", "사진 촬영·게시 동의"]);
+    expect(missingQuestions(byKey("CHILD"), [field("학년")]).map((input) => input.label)).toEqual(["알레르기나 복용약이 있나요?", "알레르기·복용약", "건강 정보 수집·이용에 동의해요", "사진 촬영·게시 동의"]);
   });
 
   it("never asks the passport number", () => {
@@ -47,7 +51,7 @@ describe("question bundles (DEC-129)", () => {
   });
 
   it("asks phones in the phone format, so they stay behind contact permission", () => {
-    const phones = QUESTION_BUNDLES.flatMap((bundle) => bundle.questions).filter((input) => input.label.includes("연락처"));
+    const phones = QUESTION_BUNDLES.flatMap((bundle) => bundle.questions).filter((input) => input.label.endsWith("연락처"));
     expect(phones.length).toBeGreaterThan(0);
     for (const input of phones) expect(input.config).toMatchObject({ format: "PHONE" });
   });
@@ -57,8 +61,8 @@ describe("question bundles (DEC-129)", () => {
     expect(guardian).toMatchObject({ answerType: "YES_NO", required: true, config: { style: "CONSENT" } });
     const health = byKey("CHILD").questions.find((input) => input.label === "건강 정보 수집·이용에 동의해요");
     expect(health).toMatchObject({ answerType: "YES_NO", config: { style: "CONSENT" } });
-    // Only asked of those who wrote an allergy or medicine, so it never blocks an application.
-    expect(health?.required).toBe(false);
+    // Only asked of a child who has an allergy or medicine, so it never blocks an application (#1384).
+    expect(health).toMatchObject({ required: true, after: { title: "알레르기나 복용약이 있나요?", answer: true } });
     // Neither is part of the overseas bundle or the general consent.
     expect(byKey("OVERSEAS").questions.some((input) => input.label.includes("동의"))).toBe(false);
   });
@@ -99,8 +103,12 @@ describe("question bundles with 구분 (#1303)", () => {
       ["보호자로서 아이의 개인정보 수집·이용에 동의해요", onlyParticipants],
     ]);
     const child = bundleInputs(byKey("CHILD"), [role()]);
-    expect(child.find((input) => input.label === "알레르기·복용약")?.showWhen).toBeNull();
-    expect(child.find((input) => input.label === "건강 정보 수집·이용에 동의해요")?.showWhen).toBeNull();
+    // Health is asked of the child alone, and the rest of it only after 예 (#1384).
+    expect(child.find((input) => input.label === "알레르기나 복용약이 있나요?")?.showWhen).toEqual(onlyParticipants);
+    const gate = { ...field("알레르기나 복용약이 있나요?"), fieldId: "gate" };
+    const opened = bundleInputs(byKey("CHILD"), [role(), gate]);
+    expect(opened.find((input) => input.label === "알레르기·복용약")?.showWhen).toEqual({ fieldId: "gate", equals: true });
+    expect(opened.find((input) => input.label === "건강 정보 수집·이용에 동의해요")?.showWhen).toEqual({ fieldId: "gate", equals: true });
     expect(child.find((input) => input.label === "나이·학년")?.showWhen).toEqual(onlyParticipants);
     expect(bundleInputs(byKey("OVERSEAS"), [role()]).every((input) => input.showWhen === null)).toBe(true);
     // Without 구분, or with it turned off, everyone is asked as before.

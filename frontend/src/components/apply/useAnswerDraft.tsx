@@ -1,10 +1,11 @@
 import { useState, type ComponentProps } from "react";
 import type { FormField } from "../../api/forms";
 import type { AnswerInput } from "./AnswerInput";
-import { problemFor, prune, visibleFields, visibleOptions, type RawAnswer, type RawAnswers } from "./answerModel";
+import { problemFor, prune, visibleOptions, type RawAnswer, type RawAnswers } from "./answerModel";
 import { ARRIVAL, DEPARTURE, REVERSED_COPY, departureFieldId, rangeProblem } from "./attendanceRange";
 import { optionView } from "./optionView";
 import { RangeSummary } from "./RangeSummary";
+import { screenFields } from "./screenFields";
 import type { RangePicker } from "./RangePicker";
 
 /**
@@ -20,7 +21,7 @@ export function useAnswerDraft(fields: FormField[], initial: RawAnswers = {}) {
   // while both are answered is shown on 출발 until either one changes.
   const [rangeRefused, setRangeRefused] = useState(false);
   const departureId = departureFieldId(fields);
-  const shown = visibleFields(fields, values);
+  const shown = screenFields(fields, values);
   const problems = new Map(
     shown.map((field) => {
       const own = problemFor(field, values[field.fieldId]);

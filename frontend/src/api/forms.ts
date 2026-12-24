@@ -243,6 +243,11 @@ export type FormSetup = {
    * it reads as false; leaving it out keeps the stored value.
    */
   roles?: boolean;
+  /**
+   * Which rules made the questions (#1384). The server sets it on a form's first setup and keeps it;
+   * one saved before it has none, and its questions keep their conditions.
+   */
+  version?: number;
   /** The event period the questions were generated for. Set by the server. */
   generatedFor?: { startDate: string; endDate: string; dates?: string[] };
 };

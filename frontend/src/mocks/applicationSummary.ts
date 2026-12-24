@@ -6,7 +6,7 @@ import type {
   SummaryDay,
   SummaryNight,
 } from "../api/applicationSummary";
-import { dayByDay, type FormField } from "../api/forms";
+import { conditionHolds, dayByDay, type FormField } from "../api/forms";
 import { attendanceMode, attendedSlotIds, eventMeeting, formSlots, rangeEnds, slotDay } from "./attendedSlots";
 import { dayLabel, eventDays } from "./formPreset";
 import { eventFormDetail } from "./formStore";
@@ -209,6 +209,14 @@ export function applicationSummary(eventId: string, peopleVisible = true): Appli
     return { nights, unanswered: range ? rangeUnknown : field || byDay ? 0 : groups.partial.length };
   }
 
+  /** The chosen way, 따로 for someone the question was not asked of (#1384), or null. */
+  function chosenWay(person: Person, field: FormField | undefined): string | null {
+    if (!field) return null;
+    const id = optionId(answer(person, field));
+    if (!id && hasOption(field, "opt_own") && !conditionHolds(field.showWhen, (fieldId) => person.answers.get(fieldId))) return "opt_own";
+    return id && hasOption(field, id) ? id : null;
+  }
+
   function transport(): ApplicationSummary["transport"] {
     const way = shown("TRANSPORT_IN");
     if (!way) return null;
@@ -218,27 +226,21 @@ export function applicationSummary(eventId: string, peopleVisible = true): Appli
     let thereNone = 0;
     let homeNone = 0;
     for (const person of people) {
-      const id = optionId(answer(person, way));
-      if (!id || !hasOption(way, id)) {
-        thereNone++;
-        homeNone++;
-        continue;
-      }
-      bump(there, id);
-      if (id === "opt_car" || id === "opt_ride") {
-        // Drivers and riders come back the way they went (DEC-070 §3, #324).
-        bump(home, id);
-        continue;
-      }
-      const backId = optionId(answer(person, back));
-      if (!backId || !back || !hasOption(back, backId)) homeNone++;
-      else bump(home, backId);
+      const id = chosenWay(person, way);
+      if (id) bump(there, id);
+      else thereNone++;
+      // A driver comes back the way they went (DEC-070 §3), and so does a rider on a form whose way
+      // back has no 카풀 (before #1384).
+      const sameBack = id === "opt_car" || (id === "opt_ride" && !(back && hasOption(back, "opt_ride")));
+      const backId = sameBack ? id : chosenWay(person, back);
+      if (backId) bump(home, backId);
+      else homeNone++;
     }
     const rows: SummaryChoice["options"] = [];
     const listed = new Set<string>();
     for (const option of way.config.options ?? []) {
       listed.add(option.optionId);
-      const source = option.optionId === "opt_car" || option.optionId === "opt_ride" || !back ? undefined : findOption(back, option.optionId);
+      const source = !back ? undefined : findOption(back, option.optionId);
       const label = source ?? option;
       rows.push({
         optionId: option.optionId,
