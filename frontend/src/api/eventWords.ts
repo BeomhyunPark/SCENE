@@ -56,15 +56,23 @@ export function groupWordLabel(key: GroupWord): string {
   return `${GROUP[key].group}·${GROUP[key].leader}`;
 }
 
+/** One object per set of words: every screen under it draws again when the words are a new object. */
+const made = new Map<string, EventWords>();
+
 export function eventWords(keys?: Partial<EventWordKeys> | null, groupsOn = false): EventWords {
   const filled = parseWordKeys(keys);
-  return {
+  const id = [filled.cohort, filled.meeting, filled.group, groupsOn].join("|");
+  const known = made.get(id);
+  if (known) return known;
+  const words: EventWords = {
     keys: filled,
     cohort: COHORT[filled.cohort],
     meeting: MEETING[filled.meeting],
     ...GROUP[filled.group],
     staffTeam: groupsOn && filled.group === "TEAM" ? "운영팀" : "팀",
   };
+  made.set(id, words);
+  return words;
 }
 
 export const DEFAULT_WORDS: EventWords = eventWords(DEFAULT_WORD_KEYS);

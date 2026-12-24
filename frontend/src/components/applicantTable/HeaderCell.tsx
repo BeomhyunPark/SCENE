@@ -34,7 +34,7 @@ export function HeaderCell({
   filtered: boolean;
   width: number;
   frozen: boolean;
-  left: number;
+  left?: number;
   selected: boolean;
   dragging: boolean;
   onSort: (add: boolean) => void;
