@@ -207,3 +207,17 @@
   min-height: 0;
   pointer-events: none;
 }
+
+/* 이 기기에서 알림 받기: 차단·실패를 이름 아래 한 줄로. */
+.operator-account__item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 0;
+}
+
+.operator-account__item-note {
+  color: var(--color-text-secondary);
+  font: var(--scene-caption-m);
+}
