@@ -229,3 +229,21 @@
 .apply .participant-gate__choices:not(.participant-gate__choices--buttons):has(> .participant-gate__choice:only-child) {
   grid-template-columns: 1fr;
 }
+
+.apply-footer {
+  display: flex;
+  justify-content: center;
+  padding: 8px 16px 32px;
+}
+
+.apply-footer__link {
+  padding: 8px 4px;
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.apply-footer__link:hover {
+  color: var(--color-text-secondary);
+}

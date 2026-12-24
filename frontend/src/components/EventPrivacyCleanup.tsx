@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router";
-import { downloadApplicationsCsv } from "../api/applications";
+import { downloadApplications } from "../api/applications";
 import type { EventDetail } from "../api/events";
 import { isApiError } from "../api/errors";
 import { getPrivacyCleanup, runPrivacyCleanup } from "../api/privacyCleanup";
@@ -12,6 +12,8 @@ import { Button } from "./Button";
 import { DownloadIcon } from "./Icon";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
+import { ProtectedDownloadDialog } from "./ProtectedDownloadDialog";
+import { saveFile } from "./saveFile";
 import { RetryButton } from "./RetryButton";
 import { useEventOwner } from "./useEventOwner";
 import "./EventCreate.css";
@@ -47,17 +49,8 @@ function CleanupBody({ event, spaceName, fromSettings }: { event: EventDetail; s
   });
   const [typed, setTyped] = useState("");
   const [failed, setFailed] = useState<string | null>(null);
-  const [downloadFailed, setDownloadFailed] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const settings = `/events/${event.eventId}/settings`;
-
-  const download = useMutation({
-    mutationFn: () => downloadApplicationsCsv(event.eventId),
-    onSuccess: ({ blob, fileName }) => {
-      setDownloadFailed(false);
-      saveFile(blob, fileName);
-    },
-    onError: () => setDownloadFailed(true),
-  });
   const run = useMutation({
     mutationFn: () => runPrivacyCleanup(event.eventId, typed.trim()),
     onSuccess: (result) => {
@@ -111,11 +104,20 @@ function CleanupBody({ event, spaceName, fromSettings }: { event: EventDetail; s
     <>
       <h2 className="event-flow__title">참가자 {count}명의 개인정보를 지울까요?</h2>
       <p className="event-flow__body">{sentenceLines("이름·전화번호·신청 답을 지우고 인원·식수 숫자만 남겨요. 되돌릴 수 없어요.")}</p>
-      <Button type="button" variant="secondary" size={40} disabled={download.isPending} onClick={() => download.mutate()}>
+      <Button type="button" variant="secondary" size={40} onClick={() => setDownloading(true)}>
         <DownloadIcon />
         명단 내려받기
       </Button>
-      {downloadFailed ? <p className="event-flow__alert">{sentenceLines("내려받지 못했어요. 잠시 후 다시 시도해 주세요.")}</p> : null}
+      {downloading ? (
+        <ProtectedDownloadDialog
+          title="명단을 내려받을까요?"
+          onClose={() => setDownloading(false)}
+          onDownload={async (lock) => {
+            const file = await downloadApplications(event.eventId, lock);
+            saveFile(file.blob, file.fileName);
+          }}
+        />
+      ) : null}
       <div className="event-create__field privacy-cleanup__name">
         <label className="event-create__label" htmlFor="privacy-cleanup-name">
           행사 이름을 입력해 주세요
@@ -145,15 +147,4 @@ function CleanupBody({ event, spaceName, fromSettings }: { event: EventDetail; s
       </div>
     </>,
   );
-}
-
-function saveFile(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
 }

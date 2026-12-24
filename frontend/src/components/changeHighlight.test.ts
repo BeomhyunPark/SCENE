@@ -11,6 +11,7 @@ function detail(revision: number, previousSeenRevision: number | null, status = 
     contactVisible: true,
     answers: [],
     operation: { memo: "", version: 0, updatedAt: null, updatedBy: null, updatedByDisplayName: null } as unknown as ApplicationDetail["operation"],
+    participantId: "participant",
     withdrawal: null,
     revision,
     previousSeenRevision,

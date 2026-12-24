@@ -14,8 +14,8 @@ import app.scene.event.form.FieldRules;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.param.FieldValues;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.ProtectedSheets;
 import jakarta.servlet.http.Cookie;
-import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -130,17 +130,16 @@ class ApplicationExportHttpIT {
     MockHttpServletResponse response = download(event.owner, event.eventId, "req-export");
 
     assertThat(response.getStatus()).isEqualTo(200);
-    assertThat(response.getContentType()).isEqualTo("text/csv;charset=UTF-8");
+    assertThat(response.getContentType())
+        .isEqualTo("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     assertThat(response.getHeader("Content-Disposition"))
         .startsWith("attachment;")
         .contains("filename*=UTF-8''")
-        .contains(".csv");
+        .contains(".xlsx");
     assertThat(response.getHeader("Cache-Control")).contains("no-store");
     assertThat(response.getHeader("X-Export-Count")).isEqualTo("2");
-    byte[] bytes = response.getContentAsByteArray();
-    assertThat(Arrays.copyOf(bytes, 3)).containsExactly(0xEF, 0xBB, 0xBF);
-    String text = new String(bytes, 3, bytes.length - 3, StandardCharsets.UTF_8);
-    assertThat(text).endsWith("\r\n").doesNotContain("철회자", "010-9999-9999");
+    String text = csv(response);
+    assertThat(text).doesNotContain("철회자", "010-9999-9999");
 
     List<List<String>> rows = parse(text);
     assertThat(rows).hasSize(3);
@@ -172,7 +171,7 @@ class ApplicationExportHttpIT {
             "2027. 1. 22. ~ 2027. 1. 24.",
             "3 명",
             "첫 줄, 쉼표\n둘째 줄 \"따옴표\"",
-            "'=HYPERLINK(\"http://x\",\"y\")",
+            "=HYPERLINK(\"http://x\",\"y\")",
             "숨긴답",
             "동의함",
             "");
@@ -186,18 +185,17 @@ class ApplicationExportHttpIT {
             "단체 차량",
             "2027. 1. 22.",
             "",
-            "'-2 명",
+            "-2 명",
             "",
-            "'+82 @x",
+            "+82 @x",
             "",
             "동의 안 함",
             "");
-    assertThat(text).contains("\"첫 줄, 쉼표\n둘째 줄 \"\"따옴표\"\"\"");
 
     assertThat(auditCount(event.eventId)).isEqualTo(audits + 1);
     List<String> details = auditDetails(event.eventId, "APPLICATIONS_EXPORTED");
     assertThat(details).hasSize(1);
-    assertThat(json.readTree(details.get(0)).propertyNames()).containsExactly("count");
+    assertThat(json.readTree(details.get(0)).propertyNames()).containsExactly("count", "protected");
     assertThat(json.readTree(details.get(0)).get("count").asInt()).isEqualTo(2);
     assertThat(details.get(0))
         .doesNotContain("김하나", "010", "숨긴답", "HYPERLINK", first.toString(), "phone");
@@ -341,6 +339,96 @@ class ApplicationExportHttpIT {
     assertThat(parse(csv(none))).containsExactly(List.of("제출 시각", "방"));
   }
 
+  /** #1406: no purpose or a short password downloads nothing and leaves no record. */
+  @Test
+  void aPurposeAndAPasswordAreRequired() throws Exception {
+    Held event = openEvent("Password owner");
+    seedForm(event);
+    for (String body :
+        List.of(
+            "{}",
+            "{\"purpose\":\" \",\"password\":\"test-1234\"}",
+            "{\"purpose\":\"명단 확인\",\"password\":\"12345\"}")) {
+      MockHttpServletResponse response =
+          mvc.perform(
+                  post(exportPath(event.eventId))
+                      .cookie(event.owner, csrf())
+                      .header(CSRF_HEADER, CSRF)
+                      .contentType(MediaType.APPLICATION_JSON)
+                      .content(body))
+              .andReturn()
+              .getResponse();
+      problem(response, 400, "VALIDATION_FAILED");
+    }
+    assertThat(auditDetails(event.eventId, "APPLICATIONS_EXPORTED")).isEmpty();
+  }
+
+  /** #1406: a download is kept in the 처리 기록 with its purpose and the people in it. */
+  @Test
+  void aDownloadIsRecordedWithItsPurposeAndPeople() throws Exception {
+    Held event = openEvent("Record owner");
+    Form form = seedForm(event);
+    UUID first =
+        application(
+            event,
+            form,
+            "SUBMITTED",
+            FIRST,
+            form.answers("{\"text\":\"김\"}", "{\"text\":\"" + LEAKED_PHONE + "\"}"));
+
+    assertThat(download(event.owner, event.eventId, "req-record").getStatus()).isEqualTo(200);
+
+    var row =
+        jdbc.queryForMap(
+            "SELECT action, purpose, array_to_string(subject_ids, ',') AS subjects, subject_count"
+                + " FROM personal_data_logs WHERE event_id = ? AND action = 'DOWNLOAD'",
+            event.eventId);
+    assertThat(row)
+        .containsEntry("purpose", ProtectedSheets.PURPOSE)
+        .containsEntry("subjects", first.toString())
+        .containsEntry("subject_count", 1);
+  }
+
+  /** #1406: the 참가 현황 table comes back as the screen sent it, behind the password. */
+  @Test
+  void theScreenTableIsEncryptedAndRecorded() throws Exception {
+    Held event = openEvent("Sheet owner");
+    seedForm(event);
+    UUID someone = UUID.randomUUID();
+    String body =
+        json.writeValueAsString(
+            java.util.Map.of(
+                "purpose", "방 배정",
+                "password", ProtectedSheets.PASSWORD,
+                "header", List.of("이름", "방"),
+                "rows", List.of(List.of("김하나", "101"), List.of("=1+2", "")),
+                "widths", List.of(10, 6),
+                "applicationIds", List.of(someone)));
+
+    MockHttpServletResponse response =
+        mvc.perform(
+                post("/api/v1/operator/events/" + event.eventId + "/applications/sheet")
+                    .cookie(event.owner, csrf())
+                    .header(CSRF_HEADER, CSRF)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body))
+            .andReturn()
+            .getResponse();
+
+    assertThat(response.getStatus()).isEqualTo(200);
+    assertThat(response.getHeader("Content-Disposition")).contains(".xlsx");
+    assertThat(response.getHeader("X-Export-Count")).isEqualTo("2");
+    assertThat(ProtectedSheets.rows(response.getContentAsByteArray()))
+        .containsExactly(List.of("이름", "방"), List.of("김하나", "101"), List.of("=1+2", ""));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT purpose FROM personal_data_logs WHERE event_id = ? AND action = 'DOWNLOAD'",
+                String.class,
+                event.eventId))
+        .isEqualTo("방 배정");
+    assertThat(auditDetails(event.eventId, "APPLICATIONS_EXPORTED")).hasSize(1);
+  }
+
   @Test
   void csrfIsRequired() throws Exception {
     Held event = openEvent("Csrf owner");
@@ -469,10 +557,11 @@ class ApplicationExportHttpIT {
 
   private MockHttpServletRequestBuilder exportRequest(
       Cookie session, UUID eventId, String requestId) {
-    return post(exportPath(eventId))
-        .cookie(session, csrf())
-        .header(CSRF_HEADER, CSRF)
-        .header("X-Request-Id", requestId);
+    return ProtectedSheets.withPassword(
+        post(exportPath(eventId))
+            .cookie(session, csrf())
+            .header(CSRF_HEADER, CSRF)
+            .header("X-Request-Id", requestId));
   }
 
   private void problem(MockHttpServletResponse response, int httpStatus, String code)
@@ -485,9 +574,7 @@ class ApplicationExportHttpIT {
   }
 
   private static String csv(MockHttpServletResponse response) {
-    byte[] bytes = response.getContentAsByteArray();
-    assertThat(Arrays.copyOf(bytes, 3)).containsExactly(0xEF, 0xBB, 0xBF);
-    return new String(bytes, 3, bytes.length - 3, StandardCharsets.UTF_8);
+    return ProtectedSheets.csv(response.getContentAsByteArray());
   }
 
   /** RFC 4180 reader: quoted cells may hold commas, doubled quotes and line breaks. */

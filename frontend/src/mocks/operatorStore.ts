@@ -52,7 +52,41 @@ export type LoggedRequest = {
 
 export const operatorRequests: LoggedRequest[] = [];
 
+/**
+ * Spaces that have not agreed to the current 이용약관 (V82). Seeded spaces count as agreed so no
+ * screen opens with the agreement dialog; a test marks one, and on the mock dev server
+ * `localStorage["scene.mock.termsUnagreed"] = "1"` makes every space unagreed until its OWNER agrees.
+ */
+const termsUnagreed = new Set<string>();
+const UNAGREED_KEY = "scene.mock.termsUnagreed";
+
+function unagreedOnDevice(): boolean {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(UNAGREED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function termsAgreedIn(spaceId: string): boolean {
+  return !termsUnagreed.has(spaceId) && !unagreedOnDevice();
+}
+
+export function markTermsUnagreed(spaceId: string): void {
+  termsUnagreed.add(spaceId);
+}
+
+export function markTermsAgreed(spaceId: string): void {
+  termsUnagreed.delete(spaceId);
+  try {
+    localStorage.removeItem(UNAGREED_KEY);
+  } catch {
+    // Nothing kept on this device.
+  }
+}
+
 export function resetOperatorStore(): void {
+  termsUnagreed.clear();
   events = [seedEvent()];
   trashed.clear();
   spaceNames.clear();

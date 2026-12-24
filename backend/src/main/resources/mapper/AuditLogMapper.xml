@@ -4,14 +4,14 @@
 <mapper namespace="app.scene.common.audit.AuditLogMapper">
 
   <sql id="columns">
-    id, space_id, event_id, actor_user_id, action, detail, occurred_at
+    id, space_id, event_id, actor_user_id, action, detail, occurred_at, ip
   </sql>
 
   <insert id="save">
     INSERT INTO audit_logs (<include refid="columns"/>)
     VALUES (
       #{id}, #{spaceId}, #{eventId}, #{actorUserId}, #{action},
-      CAST(#{detail} AS jsonb), #{occurredAt})
+      CAST(#{detail} AS jsonb), #{occurredAt}, #{ip})
   </insert>
 
 </mapper>

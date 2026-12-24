@@ -2,6 +2,7 @@ package app.scene.identity;
 
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
+import app.scene.identity.access.AccessLog;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -27,11 +28,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class DevLoginController {
 
   private final OperatorAccountRepository accounts;
+  private final AccessLog access;
+  private final OperatorIdleLock idleLock;
   private final SecurityContextRepository securityContexts =
       new HttpSessionSecurityContextRepository();
 
-  public DevLoginController(OperatorAccountRepository accounts) {
+  public DevLoginController(
+      OperatorAccountRepository accounts, AccessLog access, OperatorIdleLock idleLock) {
     this.accounts = accounts;
+    this.access = access;
+    this.idleLock = idleLock;
   }
 
   @PostMapping("/api/v1/operator/auth/login")
@@ -54,6 +60,8 @@ public class DevLoginController {
     context.setAuthentication(authentication);
     SecurityContextHolder.setContext(context);
     securityContexts.saveContext(context, request, response);
+    idleLock.signedIn(request);
+    access.signedIn(principal.userId(), request);
     return OperatorView.of(principal);
   }
 

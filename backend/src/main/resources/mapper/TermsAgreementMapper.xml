@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.space.terms.TermsAgreementMapper">
+
+  <insert id="insert">
+    INSERT INTO terms_agreements (id, space_id, user_id, version, agreed_at)
+    VALUES (#{id}, #{spaceId}, #{userId}, #{version}, #{agreedAt})
+    ON CONFLICT ON CONSTRAINT terms_agreements_once DO NOTHING
+  </insert>
+
+  <select id="findAgreed" resultType="java.util.UUID">
+    SELECT space_id FROM terms_agreements
+    WHERE version = #{version}
+      AND space_id IN
+      <foreach collection="spaceIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+
+</mapper>

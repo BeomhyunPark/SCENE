@@ -6,6 +6,8 @@ import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
+import { ProtectedDownloadDialog } from "./ProtectedDownloadDialog";
+import { saveFile } from "./saveFile";
 import { QuestionEditor } from "./formBuilder/QuestionEditor";
 import { typeLabel, draftFromField, emptyDraft, isConditionTarget, toInput, type QuestionDraft } from "./formBuilder/questionDraft";
 import { RetryButton } from "./RetryButton";
@@ -69,6 +71,7 @@ function SurveyBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState<"open" | "close" | null>(null);
+  const [downloading, setDownloading] = useState(false);
 
   const stored = (next: Survey) => {
     queryClient.setQueryData(queryKeys.survey(eventId), next);
@@ -134,20 +137,6 @@ function SurveyBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
 
   function remove(field: FormField) {
     save.mutate(questions.filter((item) => item.fieldId !== field.fieldId).map(toQuestionInput));
-  }
-
-  async function download() {
-    try {
-      const file = await exportSurvey(eventId);
-      const url = URL.createObjectURL(file.blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = file.fileName ?? "survey.csv";
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      setError("CSV를 받지 못했어요. 잠시 후 다시 시도해 주세요.");
-    }
   }
 
   const period = { startDate: event.startDate, endDate: event.endDate };
@@ -285,11 +274,21 @@ function SurveyBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
               <div className="registration-setup__heading">
                 <h3 id="survey-results-title">결과</h3>
                 {data.responseCount > 0 ? (
-                  <Button type="button" variant="secondary" size={32} onClick={() => void download()}>
-                    CSV
+                  <Button type="button" variant="secondary" size={32} onClick={() => setDownloading(true)}>
+                    엑셀
                   </Button>
                 ) : null}
               </div>
+              {downloading ? (
+                <ProtectedDownloadDialog
+                  title="설문 응답을 내려받을까요?"
+                  onClose={() => setDownloading(false)}
+                  onDownload={async (lock) => {
+                    const file = await exportSurvey(eventId, lock);
+                    saveFile(file.blob, file.fileName ?? "survey.xlsx");
+                  }}
+                />
+              ) : null}
               {data.responseCount === 0 ? <p className="event-flow__meta">아직 응답이 없어요.</p> : null}
               {results.data ? <SurveyResultList questions={results.data.questions} /> : null}
               {results.isError ? <RetryButton onClick={() => reloadQuery(results)}>다시 시도</RetryButton> : null}

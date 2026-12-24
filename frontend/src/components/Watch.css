@@ -372,3 +372,49 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* 삭제 요청 (#1394). */
+.watch__section--delete {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.watch__section--use .watch__section--delete .watch__section-title {
+  margin-bottom: 0;
+}
+
+.watch__find {
+  display: flex;
+  gap: 8px;
+}
+
+.watch__find-input {
+  flex: 1;
+  min-width: 0;
+  padding-left: 14px;
+}
+
+.watch__found {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.watch__block {
+  margin: 0;
+  color: var(--color-danger-fg);
+  font: var(--scene-body-s);
+}
+
+.watch__tag--inline {
+  display: inline-block;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+
+.watch__space-delete {
+  margin-top: 8px;
+}

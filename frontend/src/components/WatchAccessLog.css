@@ -1,0 +1,15 @@
+.watch-access__toggle:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.watch__did.watch-access__row {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+}
+
+.watch-access__ip {
+  color: var(--color-text-secondary);
+  font: var(--scene-label-s);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

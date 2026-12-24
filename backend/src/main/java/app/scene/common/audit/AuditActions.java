@@ -48,6 +48,12 @@ public final class AuditActions {
   public static final String EVENT_PRIVACY_CLEANED = "EVENT_PRIVACY_CLEANED";
 
   /**
+   * The OWNER changed how long participants are kept after the event (#1395, DEC-153). Details are
+   * {@code from} and {@code to} in months.
+   */
+  public static final String EVENT_PRIVACY_RETENTION_CHANGED = "EVENT_PRIVACY_RETENTION_CHANGED";
+
+  /**
    * A new event was made from a past event's settings (#965, DEC-115). Written on the new event.
    * Details are {@code sourceEventId} and the copied counts {@code fields}, {@code scheduleItems},
    * {@code tasks}, {@code groups} and {@code rooms}.
@@ -204,11 +210,29 @@ public final class AuditActions {
   public static final String SPACE_PROFILE_UPDATED = "SPACE_PROFILE_UPDATED";
 
   /**
+   * An organization made before the current 이용약관 agreed to them (V82). Detail is {@code
+   * termsVersion}. A new organization's agreement is in its {@link #SPACE_CREATED} row instead.
+   */
+  public static final String TERMS_AGREED = "TERMS_AGREED";
+
+  /**
    * The only active member left and the space went with them (DEC-123). Written after the space's
    * rows are gone, so it is the last row with that {@code spaceId}. Detail is {@code
    * deletedEvents}, the number of events deleted with it. No name.
    */
   public static final String SPACE_DELETED = "SPACE_DELETED";
+
+  /**
+   * An account was deleted (#1394), by itself or by the app's owner. No space or event. Detail is
+   * {@code userId}, {@code deletedSpaces} and {@code self}. No name or email.
+   */
+  public static final String ACCOUNT_DELETED = "ACCOUNT_DELETED";
+
+  /**
+   * One participant was deleted on a deletion request (#1394). Detail is {@code participantId} and
+   * {@code rows}, the number of rows deleted. No name or phone.
+   */
+  public static final String PARTICIPANT_DELETED = "PARTICIPANT_DELETED";
 
   /**
    * Notices (DEC-082, #434). {@code NOTICE_PUBLISHED} details are {@code noticeId}, {@code

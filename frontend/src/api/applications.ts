@@ -12,6 +12,8 @@ export type PublicForm = {
   /** The operator's plain text above the questions (#1374). Null when there is none. */
   startNotice: string | null;
   fields: FormField[];
+  /** 보관 기간 (#1395): answers go this many months after the last day; 12 from an older server. */
+  retentionMonths: number;
 };
 
 /** Name, period (`YYYY-MM-DD`), and place of the event the form is for. */
@@ -114,6 +116,8 @@ export type ApplicationDetail = {
   contactVisible: boolean;
   answers: ApplicationAnswer[];
   operation: ApplicationOperation;
+  /** The applicant, for 참가자 삭제 (#1394). Empty from an older server. */
+  participantId: string;
   /** Set while this is the participant's latest, withdrawn application (DEC-084 §9). */
   withdrawal: ApplicationWithdrawal | null;
   /** Counts edits from 1 (DEC-078 §4). 1 from an older server. */
@@ -208,15 +212,30 @@ export function getApplication(
   }).then(parseDetail);
 }
 
+/** What every list download asks for (#1406): what it is for, and the password the file opens with. */
+export type DownloadLock = { purpose: string; password: string };
+
 /**
- * Applicant CSV (#233). Needs effective `DATA_EXPORT`; `EVENT_READ` alone is `403 FORBIDDEN`. The
- * server writes one audit row per download.
+ * The applicant list as a password-protected .xlsx (#233, #1406). Needs effective `DATA_EXPORT`;
+ * `EVENT_READ` alone is `403 FORBIDDEN`. The server keeps who downloaded whom and why.
  */
-export function downloadApplicationsCsv(eventId: string): Promise<{ blob: Blob; fileName: string }> {
-  return apiDownload(`/api/v1/operator/events/${eventId}/applications/export`, { method: "POST" }).then((file) => ({
+export function downloadApplications(eventId: string, lock: DownloadLock): Promise<{ blob: Blob; fileName: string }> {
+  return apiDownload(`/api/v1/operator/events/${eventId}/applications/export`, { method: "POST", body: lock }).then((file) => ({
     blob: file.blob,
-    fileName: file.fileName ?? "신청자.csv",
+    fileName: file.fileName ?? "신청자.xlsx",
   }));
+}
+
+/** The 참가 현황 table as the screen shows it, encrypted and recorded by the server (#846, #1406). */
+export function downloadApplicationSheet(
+  eventId: string,
+  lock: DownloadLock,
+  sheet: { header: string[]; rows: string[][]; widths: number[]; applicationIds: string[] },
+): Promise<{ blob: Blob; fileName: string }> {
+  return apiDownload(`/api/v1/operator/events/${eventId}/applications/sheet`, {
+    method: "POST",
+    body: { ...lock, ...sheet },
+  }).then((file) => ({ blob: file.blob, fileName: file.fileName ?? "참가현황.xlsx" }));
 }
 
 /** One question of the 참가 현황 table (#308): the detail's answer fields without `value`. */
@@ -423,6 +442,14 @@ export function withdrawApplication(
   });
 }
 
+/**
+ * 참가자 삭제 (#1394): one person and every record of them in this event, for a deletion request.
+ * The event's Owner (or the organization's) only; anyone else is `403`. Cannot be undone.
+ */
+export function deleteParticipant(eventId: string, participantId: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/operator/events/${eventId}/participants/${participantId}/delete`, { method: "POST" });
+}
+
 export type RestoreResult = {
   result: "RESTORED" | "ALREADY_SUBMITTED";
   previousGroup: { groupId: string; name: string } | null;
@@ -544,6 +571,7 @@ function parseForm(value: unknown): PublicForm {
     event: parseFormEvent(value.event),
     startNotice: typeof value.startNotice === "string" && value.startNotice.trim() !== "" ? value.startNotice : null,
     fields: parseFormFields(value.fields),
+    retentionMonths: [1, 3, 6, 12].includes(value.retentionMonths as number) ? (value.retentionMonths as number) : 12,
   };
 }
 
@@ -652,6 +680,7 @@ function parseDetail(value: unknown): ApplicationDetail {
     contactVisible: value.contactVisible !== false,
     answers,
     operation: parseOperation(value.operation) ?? EMPTY_OPERATION,
+    participantId: typeof value.participantId === "string" ? value.participantId : "",
     withdrawal: parseWithdrawal(value.withdrawal),
     revision: typeof value.revision === "number" ? value.revision : 1,
     previousSeenRevision: typeof value.previousSeenRevision === "number" ? value.previousSeenRevision : null,

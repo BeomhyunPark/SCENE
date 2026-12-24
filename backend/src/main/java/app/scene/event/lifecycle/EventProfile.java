@@ -8,7 +8,8 @@ import java.util.UUID;
  * Event detail columns. Period, place, and type stay off {@link EventLocation} so access checks do
  * not take them. The space name is the event's organization name (#387). {@code timeZone} is the
  * event's IANA zone (DEC-131). {@code checkInDaily} is 날마다 도착·귀가 (#1305). The three words are the
- * stored columns, NULL for 또래·집회·조 (#1302).
+ * stored columns, NULL for 또래·집회·조 (#1302). {@code privacyRetentionMonths} is how long after the
+ * last day participants are kept (#1395).
  */
 public record EventProfile(
     UUID eventId,
@@ -26,7 +27,8 @@ public record EventProfile(
     String cohortWord,
     String meetingWord,
     String groupWord,
-    String eventDates) {
+    String eventDates,
+    int privacyRetentionMonths) {
 
   /** The event days (#1324). */
   public EventDays days() {

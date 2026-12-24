@@ -3,7 +3,7 @@ import type { TableRow } from "../../api/applications";
 import type { ColumnDef } from "./model";
 import { OPERATOR_COLUMN, PARTICIPANT_ROW } from "../../api/rosterSheet";
 import type { SheetRowRef } from "./sheet";
-import { buildSheetData, exportFileName, widthOf } from "./xlsxSheet";
+import { buildSheetData, widthOf } from "./xlsxSheet";
 
 const row = (id: string): TableRow => ({ applicationId: id, participantId: `p-${id}` }) as TableRow;
 const column = (id: string, label: string, text: (row: TableRow) => string): ColumnDef => ({
@@ -58,20 +58,5 @@ describe("widthOf", () => {
     expect(widthOf("a", ["b"])).toBe(8);
     expect(widthOf("x", ["가".repeat(100)])).toBe(48);
     expect(widthOf("x", ["ab\n" + "가".repeat(100)])).toBe(8);
-  });
-});
-
-describe("exportFileName", () => {
-  const at = new Date("2026-11-17T05:30:00Z");
-  it("is the CSV rule with .xlsx and a Seoul timestamp", () => {
-    expect(exportFileName("2027 겨울수련회", at)).toBe("2027 겨울수련회_신청자_20261117-1430.xlsx");
-  });
-  it("drops path characters, trims, and falls back without a name", () => {
-    expect(exportFileName(' a/b:c*"d  e ', at)).toBe("abcd e_신청자_20261117-1430.xlsx");
-    expect(exportFileName("  ", at)).toBe("신청자_20261117-1430.xlsx");
-    expect(exportFileName(null, at)).toBe("신청자_20261117-1430.xlsx");
-  });
-  it("cuts the name at 60 characters", () => {
-    expect(exportFileName("가".repeat(80), at)).toBe(`${"가".repeat(60)}_신청자_20261117-1430.xlsx`);
   });
 });

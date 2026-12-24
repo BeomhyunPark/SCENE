@@ -217,6 +217,12 @@ export function PublicHome() {
           <Link className="public-home__footer-link" to="/history">
             히스토리
           </Link>
+          <Link className="public-home__footer-link" to="/terms">
+            이용약관
+          </Link>
+          <Link className="public-home__footer-link public-home__footer-link--strong" to="/privacy">
+            개인정보처리방침
+          </Link>
           © SCENE
         </span>
       </footer>
