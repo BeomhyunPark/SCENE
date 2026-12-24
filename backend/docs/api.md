@@ -550,6 +550,15 @@ curl -sS \
 
 `name`은 `spaces.name` 하나라서 `GET /spaces`, 행사의 `spaceName`, 초대 미리보기의 `spaceName`이 모두 이 값을 따른다. 바뀐 값이 있으면 `SPACE_PROFILE_UPDATED`를 남긴다. 상세는 `{ "fields": ["region", …] }`로 바뀐 이름만 있고 값은 없다. 바뀐 것이 없으면 남기지 않는다.
 
+## 계정 삭제
+
+#1394, DEC-155. 로그인한 운영자가 자기 계정을 지운다. 컨트롤러는 `space/AccountDeletionController`다.
+
+- `GET /api/v1/operator/me/deletion` → `{ "spaces": [...], "blocks": [...] }`. 모양은 [삭제 요청](#삭제-요청)의 계정과 같고 `SELF`는 없다.
+- `POST /api/v1/operator/me/delete` → `204`, 세션이 끝난다. 막히면 `409 CONFLICT`와 `blocks`.
+- 지우는 것: Google 연결(이메일), 조직·행사 표시 이름, 세션, 운영자 푸시 구독, 알림 끔 설정, 받은 알림, 그 주소로 온 초대. 행사 접근은 나가기처럼 회수하고, 혼자인 조직은 행사까지 지운다. `users` 행은 이름이 "삭제된 계정"으로 남는다.
+- 법정 보관 기록은 `retained_records`로 옮겨 기간(계약 5년 등)이 지나면 지운다.
+
 ## 공간 탈퇴
 
 활성 공간 멤버가 그 공간에서 나간다. 컨트롤러는 `space/OperatorLeaveController`다. 막는 순서와 유지·제거는 `MembershipLeaveService`가 한다. 행사만 나가는 URL은 없다.
@@ -2813,6 +2822,18 @@ data: {}
 ### 새 조직 알림
 
 조직이 만들어지면 `SCENE_WATCH_EMAIL` 계정이 "이 기기에서 받기"를 켠 기기로 푸시를 보낸다. 제목 "새 조직", 본문은 조직 이름이고, 누르면 이 화면이 열린다. 사람 이름은 넣지 않는다. 설정이 비어 있거나 푸시가 꺼진 서버는 보내지 않는다.
+
+
+### 삭제 요청
+
+#1394, DEC-155. 조직 현황과 같은 열쇠와 계정 검사를 한다. 다른 계정은 없는 경로와 같은 `404`다. 모두 `POST`라 CSRF 머리말이 필요하다.
+
+- `POST /api/v1/operator/watch/deletions/find` `{ "query": "haneul@example.com" }` → `{ "accounts": [...], "participants": [] }`. `@`가 있으면 Google 이메일로 계정을, 없으면 전화번호(숫자 9자 이상, `+82`는 `0`으로 본다)로 모든 행사의 참가자를 찾는다. 이메일·전화번호는 경로에 넣지 않는다.
+  - 계정: `{ "userId", "name": "김*늘", "signedUpAt", "lastActiveAt", "spaces": [{ "spaceId", "name", "role", "deleted", "events" }], "blocks": [{ "kind", "spaceName", "eventName" }] }`. `deleted`는 계정과 같이 지워지는 조직이다. `kind`는 `SPACE_OWNER`(다른 멤버가 있는 조직의 유일한 대표), `EVENT_OWNER`(다른 Owner가 없는 행사), `RECEIVING`(넘겨받는 중), `RUNNING`(같이 지워질 조직에 진행 중 행사), `SELF`(현황을 여는 계정)다. `blocks`가 비어야 지울 수 있다.
+  - 참가자: `{ "participantId", "name": "김*이", "spaceName", "eventName", "startDate", "endDate", "appliedAt" }`.
+- `POST /api/v1/operator/watch/accounts/{userId}/delete` → `200 { "deletedSpaces": 1 }`. 막히면 `409 CONFLICT`와 `blocks`, 현황을 여는 계정이면 `403`.
+- `POST /api/v1/operator/watch/participants/{participantId}/delete` → `204`. 없으면 `404 RESOURCE_NOT_FOUND`.
+- `POST /api/v1/operator/watch/spaces/{spaceId}/delete` `{ "name": "사랑교회" }` → `200 { "deletedEvents": 3 }`. 이름이 다르면 `400 VALIDATION_FAILED`(`field: name`), 진행 중 행사가 있으면 `409 ACTIVE_EVENT`.
 
 ## 공지 다듬기
 
