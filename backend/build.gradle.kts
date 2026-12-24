@@ -50,6 +50,8 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.withType<Test>().configureEach {
   useJUnitPlatform()
+  // The cached Spring contexts of the HTTP tests outgrew Gradle's default 512 MB (#1390).
+  maxHeapSize = "1g"
   testLogging {
     events("passed", "skipped", "failed")
     exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

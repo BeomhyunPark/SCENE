@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Navigate, Route, createRoutesFromChildren, matchRoutes, useLocation, useParams, useRoutes, type RouteObject } from "react-router";
-import { createQueryClient } from "./api/queryClient";
+import { isApiError } from "./api/errors";
+import { createQueryClient, reloadQuery } from "./api/queryClient";
+import { queryKeys } from "./api/queryKeys";
+import { getWatch } from "./api/watch";
 import { GlassFilter } from "./components/GlassFilter";
 import { MockBanner } from "./components/MockBanner";
 import { OperatorStatus, RequireOperator } from "./components/RequireOperator";
@@ -78,6 +81,7 @@ const PublicForgotPassword = lazyScreen(() => import("./components/PublicForgotP
 const PublicRegisterOrganization = lazyScreen(() => import("./components/PublicRegisterOrganization"), "PublicRegisterOrganization");
 const PublicResetPassword = lazyScreen(() => import("./components/PublicResetPassword"), "PublicResetPassword");
 const PublicVerifyEmail = lazyScreen(() => import("./components/PublicVerifyEmail"), "PublicVerifyEmail");
+const Watch = lazyScreen(() => import("./components/Watch"), "Watch");
 const LoginDone = lazyScreen(() => import("./components/LoginDone"), "LoginDone");
 
 // Unit tests render and click, then read the screen at once: there every screen has arrived before
@@ -142,6 +146,24 @@ function NotFound() {
         <p>페이지를 찾을 수 없어요.</p>
       </main>
     </>
+  );
+}
+
+/**
+ * The app owner's overview (#1390). The server decides by account and address; signed out, another account
+ * and a wrong address all see the page of an address that does not exist, and the screen's code is not fetched.
+ */
+function WatchRoute() {
+  const { key = "" } = useParams();
+  const watch = useQuery({ queryKey: queryKeys.watch(key), queryFn: ({ signal }) => getWatch(key, signal) });
+  if (isApiError(watch.error) && watch.error.status >= 400 && watch.error.status < 500) return <NotFound />;
+  if (watch.data) return <Watch spaces={watch.data} />;
+  if (watch.isPending) return null;
+  return (
+    <main>
+      <p>불러오지 못했어요.</p>
+      <RetryButton onClick={() => reloadQuery(watch)}>다시 시도</RetryButton>
+    </main>
   );
 }
 
@@ -238,6 +260,7 @@ function appRoutes(prototypes: boolean): RouteObject[] {
       <Route element={publicScreens}>
         <Route path="/login" element={<PublicLogin />} />
         <Route path="/login/done" element={<LoginDone />} />
+        <Route path="/x/:key" element={<WatchRoute />} />
         <Route path="/privacy" element={<PublicPrivacy />} />
         <Route path="/history" element={<PublicHistory />} />
         {/* 랜딩·로그인과 같은 다크 (#1279). */}

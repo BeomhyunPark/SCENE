@@ -86,6 +86,11 @@ scene:
   # refused for the plan. true: an organization at its plan's limit of events in progress gets 409.
   plans:
     enforce-limits: ${SCENE_PLANS_ENFORCELIMITS:false}
+  # The app owner's overview of every organization (#1390, DEC-151). It opens only for this account at
+  # the address that ends in this key (24+ characters). Either one blank (default): it does not exist.
+  watch:
+    email: ${SCENE_WATCH_EMAIL:}
+    key: ${SCENE_WATCH_KEY:}
   mail:
     enabled: ${SCENE_MAIL_ENABLED:false}
     from: ${SCENE_MAIL_FROM:}

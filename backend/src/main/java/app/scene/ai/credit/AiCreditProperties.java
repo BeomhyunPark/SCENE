@@ -1,5 +1,6 @@
 package app.scene.ai.credit;
 
+import java.math.BigDecimal;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -15,6 +16,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties("scene.ai.credits")
 public record AiCreditProperties(Integer monthlyLimit, Map<String, Rate> rates) {
+
+  /** What one credit is worth, see {@link #KNOWN_RATES}. */
+  private static final BigDecimal USD_PER_CREDIT = new BigDecimal("0.004");
 
   public static final int DEFAULT_MONTHLY_LIMIT = 3000;
   public static final Rate DEFAULT_RATE = new Rate(1000, 5000);
@@ -46,12 +50,22 @@ public record AiCreditProperties(Integer monthlyLimit, Map<String, Rate> rates) 
     return own != null ? own : KNOWN_RATES.getOrDefault(model, DEFAULT_RATE);
   }
 
+  /** About what the tokens cost in USD, free calls (#1185) included. Not rounded up per call. */
+  public BigDecimal usd(String model, long inputTokens, long outputTokens) {
+    return BigDecimal.valueOf(weighted(model, inputTokens, outputTokens))
+        .movePointLeft(6)
+        .multiply(USD_PER_CREDIT);
+  }
+
   /** Whole credits for one call, rounded up: a call that used any token costs at least one. */
   public long credits(String model, long inputTokens, long outputTokens) {
+    return (weighted(model, inputTokens, outputTokens) + 999_999) / 1_000_000;
+  }
+
+  /** Credits times a million. */
+  private long weighted(String model, long inputTokens, long outputTokens) {
     Rate rate = rate(model);
-    long weighted =
-        Math.multiplyExact(Math.max(0, inputTokens), rate.input())
-            + Math.multiplyExact(Math.max(0, outputTokens), rate.output());
-    return (weighted + 999_999) / 1_000_000;
+    return Math.multiplyExact(Math.max(0, inputTokens), rate.input())
+        + Math.multiplyExact(Math.max(0, outputTokens), rate.output());
   }
 }

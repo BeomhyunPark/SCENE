@@ -1,0 +1,188 @@
+/* 조직 현황 (#1390): 앱을 만든 사람만 여는 화면. 행사 목록과 같은 토큰을 쓴다. */
+.watch {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 20px 48px;
+}
+
+.watch__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.watch__title {
+  margin: 0;
+  font: var(--scene-heading-m);
+  letter-spacing: 0;
+}
+
+.watch__cost,
+.watch__none,
+.watch__facts {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.watch__search {
+  position: relative;
+}
+
+.watch__search-icon {
+  position: absolute;
+  top: calc((var(--scene-control-height) - 20px) / 2);
+  left: 14px;
+  pointer-events: none;
+}
+
+.watch__search-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--scene-control-height);
+  padding: 0 14px 0 46px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  /* 16px keeps iOS Safari from zooming in on focus. */
+  font-size: 16px;
+}
+
+.watch__search-input::placeholder {
+  color: var(--color-text-tertiary);
+  font-size: 14px;
+}
+
+.watch__search-input:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.watch__spaces,
+.watch__events,
+.watch__steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.watch__spaces {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.watch__space {
+  padding: 16px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+}
+
+.watch__space-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.watch__space-head > .last-active {
+  flex: none;
+}
+
+.watch__space-name {
+  min-width: 0;
+  margin: 0;
+  font: var(--scene-title);
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.watch__space-head + .watch__facts {
+  margin-top: 4px;
+}
+
+.watch__events {
+  margin-top: 12px;
+}
+
+.watch__event {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border-default);
+}
+
+.watch__event:last-child {
+  padding-bottom: 0;
+}
+
+.watch__event-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.watch__event-name {
+  font: var(--scene-body-m);
+  overflow-wrap: anywhere;
+}
+
+/* Four columns of one width, so the same step lines up from event to event. */
+.watch__steps {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(4, 88px);
+  gap: 6px;
+}
+
+.watch__step {
+  box-sizing: border-box;
+  padding: 3px 4px;
+  border: 1px dashed var(--color-border-default);
+  border-radius: 36px;
+  color: var(--color-text-tertiary);
+  font: var(--scene-label-s);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.watch__step--done {
+  border: 1px solid transparent;
+  background: var(--color-success-bg);
+  color: var(--color-success-fg);
+}
+
+.watch__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .watch {
+    padding-top: 20px;
+  }
+
+  .watch__event {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .watch__steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

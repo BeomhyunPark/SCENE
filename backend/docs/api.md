@@ -2746,6 +2746,45 @@ data: {}
 
 - 조직의 활성 `OWNER`만 읽는다. 다른 역할은 `403 FORBIDDEN`, 멤버 행이 없으면 `404 RESOURCE_NOT_FOUND`, 떠난 멤버는 `403 NOT_A_MEMBER`. 응답은 `Cache-Control: no-store`.
 
+## 조직 현황
+
+#1390, DEC-151. 앱을 만든 사람만 여는 보기 전용 조회다. 컨트롤러는 `watch/WatchController`다. 화면 주소는 `/x/{열쇠}`이고 앱 어디에도 링크가 없다.
+
+### `GET /api/v1/operator/watch`
+
+머리말 `X-Watch-Key`에 열쇠를 넣는다. 접속 기록에 경로가 남으므로 경로에는 넣지 않는다.
+
+```json
+{
+  "spaces": [
+    {
+      "spaceId": "…",
+      "name": "사랑교회 청년부",
+      "ownerNames": ["김대표"],
+      "memberCount": 2,
+      "lastActiveAt": "2026-12-20T01:00:00Z",
+      "aiCalls": 4,
+      "aiCostUsd": 0.42,
+      "events": [
+        {
+          "eventId": "…", "name": "겨울 행사", "lifecycleStatus": "DRAFT",
+          "startDate": "2027-01-09", "endDate": "2027-01-10", "dates": null,
+          "formMade": true, "formOpened": true, "applied": true, "applications": 12,
+          "schedulePublished": false
+        }
+      ]
+    }
+  ]
+}
+```
+
+- 세션의 검증된 이메일이 `SCENE_WATCH_EMAIL`과 같고 열쇠가 `SCENE_WATCH_KEY`(24자 이상)와 같을 때만 답한다. 다른 계정, 틀린 열쇠, 설정이 없는 서버는 없는 경로와 같은 `404`다(`code` 없음). 세션이 없으면 없는 경로와 같은 `401`이다.
+- 참가자 이름·연락처·답변은 읽지 않는다. 조직·행사·조직 대표 이름과 개수만 준다. 휴지통에 있는 행사는 빠진다.
+- `lastActiveAt`은 활성 멤버가 앱을 마지막으로 쓴 때다. 여러 조직에 속한 멤버는 모든 조직에 잡힌다.
+- `formOpened`는 신청을 받는 중이거나 한 번이라도 신청이 들어왔으면 `true`다. `applications`는 취소한 신청을 빼고 센다.
+- `aiCalls`·`aiCostUsd`는 이번 달(1일 0시부터, Asia/Seoul) 답을 받은 AI 호출과 토큰으로 계산한 어림값이다. 크레딧을 받지 않은 호출도 센다. 조직의 크레딧 기간(결제일부터)과 다르다.
+- 응답은 `Cache-Control: no-store`.
+
 ## 공지 다듬기
 
 [DEC-099](../../docs/product/PRODUCT_DECISIONS.md), #598. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없어 감사 기록은 없다. 컨트롤러는 `event/notice/polish/NoticePolishController`다.
