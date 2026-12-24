@@ -78,6 +78,18 @@ public class TaskRepository {
     return queries.countDue(spaceId, eventId, userId, teamId, withUnassigned, today, until, OPEN);
   }
 
+  /** The tasks {@link #countDue} counts, earliest due first, at most {@code limit} (DEC-163). */
+  public List<DueTask> listDue(
+      UUID spaceId,
+      UUID eventId,
+      UUID userId,
+      UUID teamId,
+      boolean withUnassigned,
+      LocalDate until,
+      int limit) {
+    return queries.findDue(spaceId, eventId, userId, teamId, withUnassigned, until, OPEN, limit);
+  }
+
   /** 팀 (#1273): one team's tasks; {@code teamId} null is the 준비팀's. */
   public long count(UUID spaceId, UUID eventId, UUID teamId) {
     return queries.countByTeam(spaceId, eventId, teamId);

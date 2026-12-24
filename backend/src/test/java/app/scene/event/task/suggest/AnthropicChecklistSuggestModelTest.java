@@ -22,7 +22,9 @@ class AnthropicChecklistSuggestModelTest {
             "교인과 이웃",
             "차량 배차",
             "45인승 2대, 기사님 [연락처1]",
-            List.of("버스 예약"));
+            List.of("버스 예약"),
+            List.of("1일차 09:00 출발 (교회 앞)"),
+            List.of("간식 준비"));
     MessageCreateParams params =
         AnthropicChecklistSuggestModel.params("claude-opus-5-5", request).rawParams();
 
@@ -39,7 +41,11 @@ class AnthropicChecklistSuggestModelTest {
         .contains("대상: 교인과 이웃")
         .contains("할 일 제목: 차량 배차")
         .contains("[연락처1]")
-        .contains("- 버스 예약");
+        .contains("- 버스 예약")
+        .contains("일정표:")
+        .contains("- 1일차 09:00 출발 (교회 앞)")
+        .contains("다른 할 일:")
+        .contains("- 간식 준비");
   }
 
   @Test
@@ -47,9 +53,13 @@ class AnthropicChecklistSuggestModelTest {
     String text =
         AnthropicChecklistSuggestModel.userText(
             new ChecklistSuggestModel.Request(
-                "행사", "미정", "미정", "날짜 미정", "", "", "", "간식", "", List.of()));
+                "행사", "미정", "미정", "날짜 미정", "", "", "", "간식", "", List.of(), List.of(), List.of()));
     assertThat(text).contains("장소: 미정").contains("설명: 없음").contains("이미 있는 항목: 없음");
-    assertThat(text).doesNotContain("목적:").doesNotContain("대상:");
+    assertThat(text)
+        .doesNotContain("목적:")
+        .doesNotContain("대상:")
+        .doesNotContain("일정표")
+        .doesNotContain("다른 할 일");
   }
 
   @Test

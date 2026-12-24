@@ -33,6 +33,7 @@ public class RetrospectiveDraft {
   private final DraftModel model;
   private final RetrospectiveService retrospectives;
   private final DraftMaterials materials;
+  private final DraftExtras extras;
   private final AiDailyCalls daily;
 
   public RetrospectiveDraft(
@@ -40,11 +41,13 @@ public class RetrospectiveDraft {
       DraftModel model,
       RetrospectiveService retrospectives,
       DraftMaterials materials,
+      DraftExtras extras,
       AiDailyCalls daily) {
     this.properties = properties;
     this.model = model;
     this.retrospectives = retrospectives;
     this.materials = materials;
+    this.extras = extras;
     this.daily = daily;
   }
 
@@ -59,7 +62,8 @@ public class RetrospectiveDraft {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     UUID spaceId = retrospectives.openForDraft(actorId, eventId);
-    String material = materials.read(spaceId, eventId);
+    String material =
+        (materials.read(spaceId, eventId, actorId) + "\n" + extras.read(actorId, eventId)).strip();
     daily.take(FEATURE, spaceId, eventId);
 
     long started = System.nanoTime();

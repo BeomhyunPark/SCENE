@@ -3,6 +3,7 @@ package app.scene.event.task.suggest;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.web.PageRequest;
+import app.scene.event.aicontext.EventContext;
 import app.scene.event.lifecycle.EventDays;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
@@ -37,11 +38,11 @@ import org.springframework.stereotype.Service;
  * place, the titles of tasks that already exist, and the latest finished event of the same type's
  * retrospective with that event's name (#1202, #1359, names and contacts masked in the text, cut to
  * 2,000 characters), and the event overview (#1208: purpose, audience, budget as a rough size) go
- * to the model once; it answers with up to ten task candidates with a short checklist. Nothing is
- * saved: the screen lets the operator pick, and the picked ones are created through the ordinary
- * task create. The server turns "N days before" into a date. No participant and no operator name
- * goes out. Logs carry the event, the outcome, tokens and time (whole, and until the first task),
- * never the text.
+ * and, when there are any, the schedule and how many have applied (DEC-163) go to the model once;
+ * it answers with up to ten task candidates with a short checklist. Nothing is saved: the screen
+ * lets the operator pick, and the picked ones are created through the ordinary task create. The
+ * server turns "N days before" into a date. No participant and no operator name goes out. Logs
+ * carry the event, the outcome, tokens and time (whole, and until the first task), never the text.
  *
  * <p>The model writes its answer task by task, and {@link #suggest(UUID, UUID, Consumer)} hands
  * each one on as soon as it is checked (#1363). Only a whole answer is charged.
@@ -56,7 +57,7 @@ public class TaskSuggest {
   static final int ITEM_MAX = 80;
   static final int MAX_DAYS_BEFORE = 365;
   static final int TITLES_SENT = 100;
-  static final int RETRO_MAX = 2000;
+  public static final int RETRO_MAX = 2000;
 
   private static final Logger log = LoggerFactory.getLogger(TaskSuggest.class);
   private static final Map<String, String> TYPES =
@@ -83,6 +84,7 @@ public class TaskSuggest {
   private final AiDailyCalls daily;
   private final RetrospectiveRepository retrospectives;
   private final EventOverviewService overviews;
+  private final EventContext context;
   private final Clock clock;
 
   public TaskSuggest(
@@ -94,6 +96,7 @@ public class TaskSuggest {
       AiDailyCalls daily,
       RetrospectiveRepository retrospectives,
       EventOverviewService overviews,
+      EventContext context,
       Clock clock) {
     this.properties = properties;
     this.model = model;
@@ -103,6 +106,7 @@ public class TaskSuggest {
     this.daily = daily;
     this.retrospectives = retrospectives;
     this.overviews = overviews;
+    this.context = context;
     this.clock = clock;
   }
 
@@ -161,7 +165,9 @@ public class TaskSuggest {
             last == null ? "" : RetrospectiveCut.cut(mask.mask(last.body().strip()), RETRO_MAX),
             overview.purpose() == null ? "" : mask.mask(overview.purpose()),
             overview.audience() == null ? "" : mask.mask(overview.audience()),
-            budgetWords(overview.budgetWon()));
+            budgetWords(overview.budgetWon()),
+            context.schedule(actorId, eventId),
+            context.applicants(actorId, eventId));
     Picker picker = new Picker(existing, event.startDate(), today);
     AtomicLong firstMs = new AtomicLong(-1);
     long started = System.nanoTime();

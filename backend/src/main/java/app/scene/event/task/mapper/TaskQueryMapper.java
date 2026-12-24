@@ -1,5 +1,6 @@
 package app.scene.event.task.mapper;
 
+import app.scene.event.task.DueTask;
 import app.scene.event.task.DueTaskCounts;
 import app.scene.event.task.TaskAssigneeRow;
 import app.scene.event.task.TaskListRow;
@@ -35,6 +36,16 @@ public interface TaskQueryMapper {
       @Param("today") LocalDate today,
       @Param("until") LocalDate until,
       @Param("openStatuses") List<String> openStatuses);
+
+  List<DueTask> findDue(
+      @Param("spaceId") UUID spaceId,
+      @Param("eventId") UUID eventId,
+      @Param("userId") UUID userId,
+      @Param("teamId") UUID teamId,
+      @Param("withUnassigned") boolean withUnassigned,
+      @Param("until") LocalDate until,
+      @Param("openStatuses") List<String> openStatuses,
+      @Param("limit") int limit);
 
   List<TaskListRow> findPage(TaskListQuery query);
 

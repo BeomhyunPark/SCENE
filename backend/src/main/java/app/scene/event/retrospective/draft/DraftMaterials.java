@@ -8,6 +8,7 @@ import app.scene.event.notice.polish.ContactMask;
 import app.scene.event.overview.EventOverview;
 import app.scene.event.overview.EventOverviewService;
 import app.scene.event.retrospective.draft.mapper.RetroDraftQueryMapper;
+import app.scene.event.team.TeamScope;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -29,8 +30,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The material the retrospective draft sends (DEC-101 §2–4): one block of fixed sentences built
  * from counts. Schedule changes are told by day, start time, kind and changed fields, never by
- * title, place or description. Notice titles go with phone numbers and emails masked. Nothing here
- * reads a person's name, phone, answer, memo, or the current retrospective text.
+ * title, place or description. Late tasks are named (DEC-163). Notice and task titles go with phone
+ * numbers and emails masked. Nothing here reads a person's name, phone, answer, memo, or the
+ * current retrospective text.
  */
 @Component
 public class DraftMaterials {
@@ -38,6 +40,7 @@ public class DraftMaterials {
   static final int REPUBLICATIONS_MAX = 20;
   static final int NOTICES_MAX = 30;
   static final int NOTICE_TITLE_MAX = 60;
+  static final int LATE_TASKS_MAX = 10;
 
   static final Map<String, String> EVENT_TYPES =
       Map.of(
@@ -78,18 +81,21 @@ public class DraftMaterials {
   private final EventOverviewService overviews;
   private final JsonMapper json;
   private final Clock clock;
+  private final TeamScope teams;
 
   public DraftMaterials(
       RetroDraftQueryMapper queries,
       EventRepository events,
       EventOverviewService overviews,
       JsonMapper json,
-      Clock clock) {
+      Clock clock,
+      TeamScope teams) {
     this.queries = queries;
     this.events = events;
     this.overviews = overviews;
     this.json = json;
     this.clock = clock;
+    this.teams = teams;
   }
 
   /** The event's facts, read in one snapshot. {@code zone} is the event's (DEC-131). */
@@ -105,7 +111,8 @@ public class DraftMaterials {
       ZoneId zone,
       EventDays days,
       EventWords words,
-      EventOverview overview) {
+      EventOverview overview,
+      List<String> lateTasks) {
 
     public Facts(
         String eventName,
@@ -129,15 +136,21 @@ public class DraftMaterials {
           zone,
           EventDays.range(startDate, endDate),
           EventWords.DEFAULT,
-          EventOverview.EMPTY);
+          EventOverview.EMPTY,
+          List.of());
     }
   }
 
   @Transactional(readOnly = true)
-  public String read(UUID spaceId, UUID eventId) {
+  public String read(UUID spaceId, UUID eventId, UUID actorId) {
     EventProfile profile = events.findProfile(eventId).orElseThrow();
     ZoneId zone = profile.zone();
     LocalDate today = LocalDate.now(clock.withZone(zone));
+    // 팀 (#1273): a team STAFF does not see the other tasks, so no title goes for them.
+    List<String> lateTasks =
+        teams.memberTeam(spaceId, eventId, actorId) == null
+            ? queries.lateTasks(spaceId, eventId, today, zone.getId(), LATE_TASKS_MAX)
+            : List.of();
     Facts facts =
         new Facts(
             profile.name(),
@@ -151,7 +164,8 @@ public class DraftMaterials {
             zone,
             profile.days(),
             events.findWords(spaceId, eventId),
-            overviews.stored(spaceId, eventId));
+            overviews.stored(spaceId, eventId),
+            lateTasks);
     return render(facts, json);
   }
 
@@ -240,6 +254,11 @@ public class DraftMaterials {
             .append("개");
       }
       out.append('\n');
+      for (String title : f.lateTasks()) {
+        out.append("- 마감을 넘긴 일: ")
+            .append(cut(oneLine(mask.mask(title)), NOTICE_TITLE_MAX))
+            .append('\n');
+      }
     }
     return out.toString().strip();
   }

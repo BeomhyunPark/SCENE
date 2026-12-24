@@ -3,7 +3,9 @@ package app.scene.event.nextstep;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import app.scene.event.task.DueTask;
 import com.anthropic.models.messages.MessageCreateParams;
+import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -22,7 +24,8 @@ class AnthropicNextStepModelTest {
             23,
             List.of(
                 new NextStepModel.Candidate("ASSIGN_ROOMS", "숙소 배정", 23L, true),
-                new NextStepModel.Candidate("ADD_SCHEDULE", "일정표에 일정 넣기", null, false)));
+                new NextStepModel.Candidate("ADD_SCHEDULE", "일정표에 일정 넣기", null, false)),
+            List.of("차량 예약 (마감 2일 지남)"));
     MessageCreateParams params =
         AnthropicNextStepModel.params("claude-opus-5-5", request).rawParams();
 
@@ -42,7 +45,19 @@ class AnthropicNextStepModelTest {
         .contains("켠 기능: 조 편성")
         .contains("신청 인원: 23명")
         .contains("- ASSIGN_ROOMS: 숙소 배정 (관련 인원·개수 23) (이 기능을 새로 켬)")
-        .contains("- ADD_SCHEDULE: 일정표에 일정 넣기\n");
+        .contains("- ADD_SCHEDULE: 일정표에 일정 넣기\n")
+        .contains("급한 할 일:\n- 차량 예약 (마감 2일 지남)");
+  }
+
+  @Test
+  void urgentTasksSayHowLateWithoutContacts() {
+    LocalDate today = LocalDate.of(2027, 1, 10);
+    assertThat(NextStepAsk.urgent(new DueTask("기사님 010-1234-5678 연락", today.minusDays(2)), today))
+        .isEqualTo("기사님 연락 (마감 2일 지남)");
+    assertThat(NextStepAsk.urgent(new DueTask("명단", today), today)).isEqualTo("명단 (오늘 마감)");
+    assertThat(NextStepAsk.urgent(new DueTask("명단", today.plusDays(3)), today))
+        .isEqualTo("명단 (마감까지 3일 남음)");
+    assertThat(NextStepAsk.urgent(new DueTask("010-1234-5678", today), today)).isEmpty();
   }
 
   @Test

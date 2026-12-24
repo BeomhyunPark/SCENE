@@ -129,7 +129,7 @@ class DraftMaterialsTest {
             "BIBLE_SCHOOL",
             LocalDate.parse("2026-12-26"),
             LocalDate.parse("2026-12-27"),
-            new DraftCounts(10, 0, 8, 2, 10, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0),
+            new DraftCounts(10, 0, 8, 2, 10, 2, 1, 0, 1, 0, 0, 1, 0, 1, 1),
             false,
             List.of(
                 new DraftPublicationRow(
@@ -147,12 +147,14 @@ class DraftMaterialsTest {
             EventZone.DEFAULT,
             EventDays.range(LocalDate.parse("2026-12-26"), LocalDate.parse("2026-12-27")),
             EventWords.of("AGE", "WORSHIP", "CLASS"),
-            new EventOverview("복음 전하기 010-2222-3333", "초등학생", null));
+            new EventOverview("복음 전하기 010-2222-3333", "초등학생", null),
+            List.of("간식 주문 010-2222-3333"));
 
     assertThat(DraftMaterials.render(facts, json))
         .contains("목적: 복음 전하기 [연락처1]\n대상: 초등학생\n")
         .contains("반 편성: 반 2개")
         .contains("교사 2명")
+        .contains("- 마감을 넘긴 일: 간식 주문 [연락처1]")
         .contains("11:00 예배의 시작 시각")
         .doesNotContain("조장")
         .doesNotContain("집회");

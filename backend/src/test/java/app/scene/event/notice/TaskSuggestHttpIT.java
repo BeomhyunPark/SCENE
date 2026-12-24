@@ -126,6 +126,8 @@ class TaskSuggestHttpIT {
     assertThat(sent.timing()).isEqualTo("행사 시작까지 30일 남음");
     assertThat(sent.place()).isEqualTo("가평 수양관 [연락처1]");
     assertThat(sent.existingTitles()).contains("차량 배차", "문의 [연락처2] 정리");
+    assertThat(sent.schedule()).isEmpty();
+    assertThat(sent.applicants()).isZero();
     assertThat(tasks()).isEqualTo(before + 2);
     assertThat(output.getAll()).contains("task suggest ok").doesNotContain("회비 안내");
   }
@@ -295,6 +297,29 @@ class TaskSuggestHttpIT {
     assertThat(model.requests.getFirst().lastRetrospective())
         .isEqualTo("[이름]가 방 배정을 늦게 해서 방이 모자랐다. [이름] 확인. 문의 [연락처2]");
     assertThat(model.requests.getFirst().lastEventName()).isEqualTo("지난 행사");
+  }
+
+  @Test
+  void theTimetableAndTheNumberOfApplicantsGoOutWhenThereAreAny() throws Exception {
+    // DEC-163
+    model.answer =
+        r ->
+            new TaskSuggestModel.Reply(
+                List.of(new TaskSuggestModel.Candidate("장작 준비", List.of(), 7)), 1, 1);
+    w.participant("김가람", "010-1234-5678", false);
+    f.mvc
+        .perform(
+            write(post(w.path("/schedule/items")), w.owner.session())
+                .content(
+                    "{\"day\":1,\"startTime\":\"20:00\",\"title\":\"캠프파이어 문의 010-1234-5678\",\"category\":\"PROGRAM\",\"audience\":[{\"type\":\"ALL\"}]}"))
+        .andExpect(status().isCreated());
+
+    suggest(w.owner).andExpect(status().isOk());
+
+    TaskSuggestModel.Request sent = model.requests.getFirst();
+    assertThat(sent.schedule()).containsExactly("1일차 20:00 캠프파이어 문의");
+    assertThat(sent.applicants()).isEqualTo(1);
+    assertThat(sent.toString()).doesNotContain("김가람").doesNotContain("5678");
   }
 
   @Test

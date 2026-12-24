@@ -9,8 +9,9 @@ import java.util.List;
 public interface NextStepModel {
 
   /**
-   * What goes out: words and numbers the server made. No date, no name, no contact, no event name,
-   * no free text. {@code features} are the Korean names of the features that are on.
+   * What goes out: words and numbers the server made, and in {@code urgentTasks} the titles of the
+   * asker's tasks that are late or due soon, contacts taken out (DEC-163). No date, no contact, no
+   * event name. {@code features} are the Korean names of the features that are on.
    */
   record Request(
       String eventType,
@@ -19,7 +20,8 @@ public interface NextStepModel {
       String status,
       List<String> features,
       long applicants,
-      List<Candidate> candidates) {}
+      List<Candidate> candidates,
+      List<String> urgentTasks) {}
 
   /**
    * One candidate: the action key, its fixed description, its number and whether doing it turns a

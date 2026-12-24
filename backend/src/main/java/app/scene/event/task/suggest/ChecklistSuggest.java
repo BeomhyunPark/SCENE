@@ -2,6 +2,7 @@ package app.scene.event.task.suggest;
 
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
+import app.scene.event.aicontext.EventContext;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
@@ -14,6 +15,7 @@ import app.scene.event.task.ChecklistItemRow;
 import app.scene.event.task.TaskChecklistItemRepository;
 import app.scene.event.task.TaskProgressService;
 import app.scene.event.task.TaskRow;
+import app.scene.event.team.TeamScope;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -28,10 +30,11 @@ import org.springframework.stereotype.Service;
 
 /**
  * "AI로 체크리스트 추천" on the task detail (#1072). Plan A (user decision 2026-12-10, widened 2026-12-23):
- * the event, the task title and description, and the items it already has go to the model once,
- * with phones and emails masked; it answers with a few items. Nothing is saved: the screen lets the
- * operator pick, and the picked ones are added through {@code POST …/items}. The same people who
- * may add an item may ask. Logs carry the event, task, outcome, tokens and time, never the text.
+ * the event, the task title and description, the items it already has, and the schedule and other
+ * tasks' titles as far as the asker sees them (DEC-163) go to the model once, with phones and
+ * emails masked; it answers with a few items. Nothing is saved: the screen lets the operator pick,
+ * and the picked ones are added through {@code POST …/items}. The same people who may add an item
+ * may ask. Logs carry the event, task, outcome, tokens and time, never the text.
  */
 @Service
 public class ChecklistSuggest {
@@ -53,6 +56,8 @@ public class ChecklistSuggest {
   private final EventRepository events;
   private final AiDailyCalls daily;
   private final EventOverviewService overviews;
+  private final EventContext context;
+  private final TeamScope teams;
   private final Clock clock;
 
   public ChecklistSuggest(
@@ -64,6 +69,8 @@ public class ChecklistSuggest {
       EventRepository events,
       AiDailyCalls daily,
       EventOverviewService overviews,
+      EventContext context,
+      TeamScope teams,
       Clock clock) {
     this.properties = properties;
     this.model = model;
@@ -73,6 +80,8 @@ public class ChecklistSuggest {
     this.events = events;
     this.daily = daily;
     this.overviews = overviews;
+    this.context = context;
+    this.teams = teams;
     this.clock = clock;
   }
 
@@ -117,7 +126,9 @@ public class ChecklistSuggest {
             overview.audience() == null ? "" : mask.mask(overview.audience()),
             mask.mask(task.title().strip()),
             mask.mask(description),
-            existing.stream().map(label -> mask.mask(label.strip())).toList());
+            existing.stream().map(label -> mask.mask(label.strip())).toList(),
+            context.schedule(actorId, eventId),
+            context.taskTitles(actorId, eventId, teams.taskTeam(spaceId, eventId, taskId), taskId));
     long started = System.nanoTime();
     try {
       ChecklistSuggestModel.Reply reply = model.suggest(request);

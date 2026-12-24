@@ -3,6 +3,13 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="app.scene.event.retrospective.draft.mapper.RetroDraftQueryMapper">
 
+  <sql id="late">
+    due_date IS NOT NULL AND (
+      (status = 'DONE' AND completed_at IS NOT NULL
+        AND (completed_at AT TIME ZONE #{zone})::date &gt; due_date)
+      OR (status IN ('TODO', 'DOING') AND due_date &lt; #{today}))
+  </sql>
+
   <!-- DEC-101 §2. Numbers only: no name, phone, answer, memo or title leaves this query. -->
   <select id="counts" resultType="app.scene.event.retrospective.draft.DraftCounts">
     SELECT
@@ -40,13 +47,20 @@
              (count(*) FILTER (WHERE status = 'CANCELLED'))::int AS cancelled,
              (count(*) FILTER (WHERE status &lt;&gt; 'CANCELLED' AND due_date IS NOT NULL))::int
                AS with_due,
-             (count(*) FILTER (WHERE due_date IS NOT NULL AND (
-                (status = 'DONE' AND completed_at IS NOT NULL
-                  AND (completed_at AT TIME ZONE #{zone})::date &gt; due_date)
-                OR (status IN ('TODO', 'DOING') AND due_date &lt; #{today}))))::int AS late
+             (count(*) FILTER (WHERE <include refid="late"/>))::int AS late
       FROM tasks
       WHERE space_id = #{spaceId} AND event_id = #{eventId}
     ) t
+  </select>
+
+  <!-- DEC-163: which tasks were late, by title only. -->
+  <select id="lateTasks" resultType="string">
+    SELECT title
+    FROM tasks
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+      AND <include refid="late"/>
+    ORDER BY due_date, id
+    LIMIT #{limit}
   </select>
 
   <select id="privacyCleaned" resultType="boolean">

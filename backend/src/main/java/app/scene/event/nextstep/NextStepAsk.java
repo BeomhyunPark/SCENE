@@ -4,7 +4,11 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.event.notice.polish.AiDailyCalls;
 import app.scene.event.notice.polish.AiProperties;
+import app.scene.event.notice.polish.ContactMask;
+import app.scene.event.task.DueTask;
 import app.scene.event.task.suggest.TaskSuggest;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -21,8 +25,9 @@ import org.springframework.stereotype.Service;
  * to the model once, and it answers with up to three of them in order, each with one reason line. A
  * key not among the candidates, a repeat, or a blank reason is dropped by the code (DEC-103). Only
  * the event kind, length, how far away it is, its state, the features that are on and counts go
- * out: no name, no contact, no event name, no free text. Nothing is saved and nothing changes
- * (DEC-066). Logs carry the event, the outcome, tokens and time, never the text.
+ * out, and the titles of the asker's late or due tasks without contacts (DEC-163): no event name.
+ * Nothing is saved and nothing changes (DEC-066). Logs carry the event, the outcome, tokens and
+ * time, never the text.
  */
 @Service
 public class NextStepAsk {
@@ -128,7 +133,22 @@ public class NextStepAsk {
         STATUS.getOrDefault(state.event().lifecycleStatus(), "미정"),
         state.features().stream().map(key -> FEATURES.getOrDefault(key, key)).toList(),
         state.applicants(),
-        candidates);
+        candidates,
+        state.dueTasks().stream()
+            .map(task -> urgent(task, state.today()))
+            .filter(line -> !line.isEmpty())
+            .toList());
+  }
+
+  /** {@code 차량 예약 (마감 2일 지남)}; empty when only a contact was in the title. */
+  static String urgent(DueTask task, LocalDate today) {
+    String title = ContactMask.strip(task.title());
+    if (title.isEmpty()) {
+      return "";
+    }
+    long days = ChronoUnit.DAYS.between(today, task.dueDate());
+    String when = days < 0 ? "마감 " + -days + "일 지남" : days == 0 ? "오늘 마감" : "마감까지 " + days + "일 남음";
+    return title + " (" + when + ")";
   }
 
   /**
