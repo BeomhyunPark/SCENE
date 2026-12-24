@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.erasure.mapper.ParticipantErasureMapper">
+
+  <!-- #1394. Across every space on purpose: only the app's owner reaches it, through WatchGate. -->
+  <select id="findByPhoneKeys" resultType="app.scene.event.erasure.ParticipantErasure$Found">
+    SELECT p.id AS participant_id, p.name, s.name AS space_name, e.name AS event_name,
+           e.start_date, e.end_date,
+           (SELECT max(a.submitted_at) FROM applications a
+             WHERE a.space_id = p.space_id AND a.event_id = p.event_id
+               AND a.participant_id = p.id) AS applied_at
+    FROM participants p
+    JOIN events e ON e.id = p.event_id AND e.space_id = p.space_id
+    JOIN spaces s ON s.id = p.space_id
+    WHERE p.phone_key IN
+      <foreach collection="keys" item="key" open="(" separator="," close=")">#{key}</foreach>
+    ORDER BY e.start_date DESC NULLS LAST, e.name, p.name, p.id
+  </select>
+
+  <select id="lock" resultType="app.scene.event.erasure.mapper.ParticipantErasureMapper$Location">
+    SELECT space_id, event_id FROM participants WHERE id = #{participantId} FOR UPDATE
+  </select>
+
+  <update id="dropSheetCells">
+    UPDATE event_roster_sheets
+    SET doc = jsonb_set(doc, '{cells}',
+          coalesce((SELECT jsonb_object_agg(c.key, c.value)
+                    FROM jsonb_each(doc -> 'cells') AS c
+                    WHERE left(c.key, length(#{prefix})) &lt;&gt; #{prefix}), '{}'::jsonb)),
+        version = version + 1
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+      AND jsonb_typeof(doc -> 'cells') = 'object'
+      AND EXISTS (SELECT 1 FROM jsonb_object_keys(doc -> 'cells') AS k
+                  WHERE left(k, length(#{prefix})) = #{prefix})
+  </update>
+
+  <delete id="delete">
+    DELETE FROM ${table}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+    <choose>
+      <when test="application and table == 'notifications'">
+        AND target_type = 'APPLICATION' AND target_id IN (
+          SELECT id FROM applications
+          WHERE space_id = #{spaceId} AND event_id = #{eventId} AND participant_id = #{participantId})
+      </when>
+      <when test="application">
+        AND application_id IN (
+          SELECT id FROM applications
+          WHERE space_id = #{spaceId} AND event_id = #{eventId} AND participant_id = #{participantId})
+      </when>
+      <otherwise>
+        AND ${column} = #{participantId}
+      </otherwise>
+    </choose>
+  </delete>
+
+</mapper>

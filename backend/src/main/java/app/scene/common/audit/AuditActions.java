@@ -211,6 +211,18 @@ public final class AuditActions {
   public static final String SPACE_DELETED = "SPACE_DELETED";
 
   /**
+   * An account was deleted (#1394), by itself or by the app's owner. No space or event. Detail is
+   * {@code userId}, {@code deletedSpaces} and {@code self}. No name or email.
+   */
+  public static final String ACCOUNT_DELETED = "ACCOUNT_DELETED";
+
+  /**
+   * One participant was deleted on a deletion request (#1394). Detail is {@code participantId} and
+   * {@code rows}, the number of rows deleted. No name or phone.
+   */
+  public static final String PARTICIPANT_DELETED = "PARTICIPANT_DELETED";
+
+  /**
    * Notices (DEC-082, #434). {@code NOTICE_PUBLISHED} details are {@code noticeId}, {@code
    * version}, {@code audienceTypes}, {@code important}, {@code notifiedCount}; {@code
    * NOTICE_UPDATED} (a published notice's content changed) {@code noticeId}, {@code version},
