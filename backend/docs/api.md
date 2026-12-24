@@ -4969,6 +4969,64 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 5. 참가자는 꺼졌거나 금액이 없으면 `OFF`이고 `features.fees`가 없다. 켜고 금액을 정하면 내 금액·입금 안내·상태가 보이고, 확인하면 `updates.fee`가 바뀐다.
 6. CSV의 `회비 확인` 열은 기능이 켜져 있고 `FINANCE_READ`가 있을 때만 있다.
 
+## 지출
+
+> [#1422](https://github.com/BeomhyunPark/SCENE/issues/1422). 컨트롤러 `event/expense/ExpenseController`, 서비스 `ExpenseService`, 스키마 `V90__event_expenses.sql`. 정책은 [DEC-159](../../docs/product/PRODUCT_DECISIONS.md)이다. 운영자 화면 `/events/{eventId}/expenses`. 참가자 경로는 없다.
+
+행사 기능 `expenses`(지출)다. 기존 행사와 새 행사 모두 꺼진 채이고 OWNER가 [행사 기능](#행사-기능)에서 켠다. 권한과 판정 순서는 [회비](#회비)와 같다: 조회는 `FINANCE_READ`, 영수증 올리기·고치기·지우기·예산과 들어온 돈 저장은 `FINANCE_WRITE`. 쓰기는 `ARCHIVED`에서 `409 EVENT_ARCHIVED`다. 행사 하나에 2,000건까지(`400 VALIDATION_FAILED`, `field: items`).
+
+### `GET /api/v1/operator/events/{eventId}/expenses`
+
+`200`
+
+```json
+{
+  "settings": { "budget": 6000000, "incomes": [{ "label": "교회 지원", "amount": 1000000 }], "version": 2 },
+  "items": [
+    {
+      "id": "…", "clientId": "…", "spentOn": "2027-02-26", "store": "하나로마트", "amount": 284300,
+      "category": "식비", "payer": "김하은", "repaid": false, "memo": null,
+      "needsCheck": true, "hasPhoto": true, "version": 1, "createdAt": "2027-02-26T03:10:00Z"
+    }
+  ],
+  "fee": { "paidCount": 86, "received": 5160000 },
+  "categories": ["식비", "간식", "교통", "숙소", "물품", "인쇄", "기타"],
+  "aiAvailable": true
+}
+```
+
+- `items`는 쓴 날 최근 순(아직 날짜 없는 행 먼저), 같은 날은 최근에 올린 것 먼저다. `payer`가 `null`이면 행사 돈으로 낸 것, 이름이 있으면 그 사람이 먼저 내서 돌려줄 돈이다.
+- `needsCheck`는 AI가 확신하지 못했거나 못 읽은 행이다. 사람이 한 번 고치면 `false`다.
+- `fee`는 회비에서 입금 확인된 사람 수와 금액이다(회비 기능을 꺼도 값은 온다. 화면과 정산표는 회비가 켜졌을 때만 쓴다).
+
+### `POST /api/v1/operator/events/{eventId}/expenses`
+
+```json
+{ "clientId": "…", "image": { "mediaType": "image/jpeg", "data": "<base64>" } }
+```
+
+또는 사진 없이 `spentOn`·`store`·`amount`·`category`·`payer`·`memo`를 직접 보낸다. `clientId`는 기기가 만든 UUID이고, 같은 `clientId`가 다시 오면 새로 만들지 않고 그 행을 `200`으로 돌려준다(약한 연결에서 다시 보내기). 사진은 jpeg·png·webp, 3MB까지이고(화면은 긴 변 1,568px JPEG로 줄여 보낸다) 서버에 저장한다. 저장한 뒤 AI(`RECEIPT_READ`, 행사 하루 제한을 따른다)가 날짜·가게·합계·분류를 읽어 채운다. AI가 없거나 제한을 넘었거나 실패해도 행은 남고 오늘 날짜에 `needsCheck: true`다. nginx는 이 경로만 본문 5MB, 응답 95초까지 기다린다.
+
+### `PATCH /api/v1/operator/events/{eventId}/expenses/{expenseId}`
+
+보낸 칸만 바꾼다: `spentOn`, `store`(60자), `amount`(0–1,000,000,000), `category`(20자), `payer`(30자, `null`은 행사 돈), `repaid`(`payer`가 있을 때만), `memo`(100자). `expectedVersion` 필수, 어긋나면 `409 CONCURRENT_MODIFICATION`(`version`). 고치면 `needsCheck`가 풀린다.
+
+### `DELETE /api/v1/operator/events/{eventId}/expenses/{expenseId}`
+
+`204`. 사진도 함께 지운다.
+
+### `PUT /api/v1/operator/events/{eventId}/expenses/settings`
+
+`{ "budget": 6000000, "incomes": [{ "label": "교회 지원", "amount": 1000000 }], "expectedVersion": 1 }`. 들어온 돈은 10줄까지. `200`은 `settings`.
+
+### 사진과 파일
+
+- `GET …/expenses/{expenseId}/photo`: 저장한 사진 그대로(`Cache-Control: private, max-age=86400`). 사진이 없으면 `404`.
+- `GET …/expenses/export`: `정산표.xlsx`. "정산표" 시트(들어온 돈: 회비 기능이 켜졌을 때 회비, 직접 더한 돈 / 나간 돈: 분류별 / 남은 돈 / 돌려줄 돈: 사람별)와 "지출" 시트(한 건 한 줄).
+- `GET …/expenses/photos`: `영수증.zip`. 이름은 `2027-02-26_284300원_하나로마트.jpg`.
+
+사진(`event_expense_photos`)은 참가자 개인정보 자동 삭제(DEC-153) 때 함께 지운다. 금액·가게 표는 남는다. 행사를 영구 삭제하면 모두 지운다.
+
 ## 일정표
 
 > [#435](https://github.com/BeomhyunPark/SCENE/issues/435)(로드맵 C2·C3)에서 서버에 열었다. 컨트롤러 `event/schedule/ScheduleController`·`ParticipantScheduleController`, 스키마 `V23__schedule.sql`. 정책은 [DEC-081](../../docs/product/PRODUCT_DECISIONS.md)과 그 Follow-up(2026-11-20, #435)이다. 화면 규칙(운영자 편집·참가자 일정 탭)은 [일정표 계약 초안](../../docs/architecture/schedule-contract.md)에 남아 있다.

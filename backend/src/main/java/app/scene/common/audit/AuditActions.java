@@ -189,6 +189,19 @@ public final class AuditActions {
   public static final String FAQ_DELETED = "FAQ_DELETED";
 
   /**
+   * 지출 (DEC-159): a receipt or an expense added, changed or deleted, and the budget or other
+   * incomes saved. Details are {@code expenseId} (and {@code photo} on add) or the new {@code
+   * version}. Never the shop, the amount, the payer or the photo.
+   */
+  public static final String EXPENSE_ADDED = "EXPENSE_ADDED";
+
+  public static final String EXPENSE_UPDATED = "EXPENSE_UPDATED";
+
+  public static final String EXPENSE_DELETED = "EXPENSE_DELETED";
+
+  public static final String EXPENSE_SETTINGS_UPDATED = "EXPENSE_SETTINGS_UPDATED";
+
+  /**
    * Schedule publication (#435, DEC-081). Details are {@code publicationId}, {@code boardVersion},
    * {@code added}, {@code changed}, {@code removed} (counts), {@code notify}, and {@code
    * notifiedCount}. Not written for {@code ALREADY_PUBLISHED}. Item edits are not audited.

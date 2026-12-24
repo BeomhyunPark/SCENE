@@ -7,14 +7,14 @@ import type { EventDetail, EventType } from "./events";
  * event has, so they are not in this list. A feature that is off is hidden, never deleted: its data
  * comes back as it was when it is turned on again.
  */
-export const EVENT_FEATURES = ["groups", "rooms", "meals", "rides", "checkin", "tasks", "wrapup", "fees", "teams", "questions"] as const;
+export const EVENT_FEATURES = ["groups", "rooms", "meals", "rides", "checkin", "tasks", "wrapup", "fees", "teams", "questions", "expenses"] as const;
 export type EventFeature = (typeof EVENT_FEATURES)[number];
 
 /**
  * The seven features every event had before 기능 더하기 (#1004). 회비 (DEC-132) came later and no existing
- * event has it, so it is not in the "server has not said" default. Nor is 팀 (#1273) or 질문 (DEC-157).
+ * event has it, so it is not in the "server has not said" default. Nor are 팀 (#1273), 질문 (DEC-157) and 지출 (DEC-159).
  */
-const LATER: readonly EventFeature[] = ["fees", "teams", "questions"];
+const LATER: readonly EventFeature[] = ["fees", "teams", "questions", "expenses"];
 const DEFAULT_ON: readonly EventFeature[] = EVENT_FEATURES.filter((feature) => !LATER.includes(feature));
 
 /** Whether a menu of `feature` shows when the event's features are not known (`undefined`). */
@@ -66,6 +66,7 @@ const PATH_FEATURE: Record<string, EventFeature> = {
   survey: "wrapup",
   fees: "fees",
   questions: "questions",
+  expenses: "expenses",
 };
 
 /** The menu label of a feature, for the "꺼져 있어요" notice. */
@@ -80,6 +81,7 @@ export const FEATURE_LABEL: Record<EventFeature, string> = {
   fees: "회비",
   teams: "팀",
   questions: "질문",
+  expenses: "지출",
 };
 
 /** Turns a feature on (#1003, event OWNER only). The answer is the event's features after the change. */

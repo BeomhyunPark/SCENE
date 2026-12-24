@@ -116,4 +116,5 @@ export const START_BUTTON: Record<EventFeature, string> = {
   fees: "회비 시작",
   teams: "팀 시작",
   questions: "질문 시작",
+  expenses: "지출 시작",
 };

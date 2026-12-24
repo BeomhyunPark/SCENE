@@ -19,6 +19,7 @@ import bus from "../assets/event-nav/bus.svg";
 import clockCounter from "../assets/event-nav/clock-counter.svg";
 import wallet from "../assets/event-nav/wallet.svg";
 import chatCircle from "../assets/event-nav/chat-circle.svg";
+import receipt from "../assets/event-nav/receipt.svg";
 // 명찰 (#1118) is not a menu, so its own icon: a tag on a lanyard, apart from 참가 현황.
 import nameTag from "../assets/event-nav/name-tag.svg";
 import { onByDefault, type EventFeature } from "../api/eventFeatures";
@@ -116,6 +117,7 @@ export type MenuKey =
   | "rooms"
   | "rides"
   | "fees"
+  | "expenses"
   | "notices"
   | "questions"
   | "areas";
@@ -192,6 +194,8 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string, t: Sa
         ...optional("rides", item("rides", menu.ridesName ?? "차량", bus, `${eventHref}/rides`)),
         // 회비 (DEC-132): after the vehicles.
         ...optional("fees", item("fees", "회비", wallet, `${eventHref}/fees`)),
+        // 지출 (DEC-159): receipts and the 정산표, next to 회비.
+        ...optional("expenses", item("expenses", "지출", receipt, `${eventHref}/expenses`)),
         item("operators", "운영 멤버", userGear, `${eventHref}/operators`),
       ],
     });

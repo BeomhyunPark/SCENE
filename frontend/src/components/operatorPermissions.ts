@@ -64,7 +64,8 @@ export function roleSummary(role: "MANAGER" | "STAFF", features: ReadonlySet<Eve
 
 /** The editor's groups for this event: items of features that are off left out, 회비 only with 회비 on. */
 export function permissionGroups(features: ReadonlySet<EventFeature>): PermissionGroup[] {
-  const all = features.has("fees") ? [...PERMISSION_GROUPS, FEE_PERMISSION_GROUP] : PERMISSION_GROUPS;
+  const money = moneyPermissionGroup(features);
+  const all = money ? [...PERMISSION_GROUPS, money] : PERMISSION_GROUPS;
   return all
     .map((group) => ({ ...group, items: group.items.filter((item) => !item.feature || features.has(item.feature)) }))
     .filter((group) => group.items.length > 0);
@@ -81,6 +82,32 @@ export const FEE_PERMISSION_GROUP: PermissionGroup = {
     { key: "FINANCE_WRITE", label: "입금 확인", hint: "회비를 정하고 입금 확인을 해요" },
   ],
 };
+
+/**
+ * 지출 (DEC-159) uses the same two keys as 회비: the person who keeps the money is given both. The words name
+ * only the features the event has on.
+ */
+export function moneyPermissionGroup(features: ReadonlySet<EventFeature>): PermissionGroup | null {
+  const fees = features.has("fees");
+  const expenses = features.has("expenses");
+  if (!fees && !expenses) return null;
+  if (!expenses) return FEE_PERMISSION_GROUP;
+  if (!fees)
+    return {
+      title: "지출",
+      items: [
+        { key: "FINANCE_READ", label: "지출 보기", hint: "영수증과 정산표를 봐요" },
+        { key: "FINANCE_WRITE", label: "영수증 올리기", hint: "영수증을 올리고 고쳐요" },
+      ],
+    };
+  return {
+    title: "회비·지출",
+    items: [
+      { key: "FINANCE_READ", label: "회비·지출 보기", hint: "입금 확인과 영수증, 정산표를 봐요" },
+      { key: "FINANCE_WRITE", label: "입금 확인·영수증 올리기", hint: "입금을 확인하고 영수증을 올려요" },
+    ],
+  };
+}
 
 // 회비 keys stay out: on an event without 회비 the editor does not show them, so they never read as 조정됨.
 export const EDITABLE_KEYS = PERMISSION_GROUPS.flatMap((group) => group.items.map((item) => item.key));

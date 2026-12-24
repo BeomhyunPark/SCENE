@@ -17,6 +17,7 @@ export const EVENT_FEATURE_CATALOG: {
   { key: "rooms", does: "방을 만들고 참가자를 배정해요.", path: "rooms" },
   { key: "rides", does: "차량과 탑승자를 정해요.", path: "rides" },
   { key: "fees", does: "회비와 입금 안내를 정하고 입금을 확인해요.", path: "fees" },
+  { key: "expenses", does: "영수증을 찍어 올리고 정산표를 받아요.", path: "expenses" },
   { key: "meals", does: "식사 인원을 집계해요.", path: "meals" },
   { key: "checkin", does: "현장에서 체크인하고 귀가를 확인해요.", path: "field" },
   { key: "teams", does: "팀마다 할 일을 나눠요.", path: "operators" },

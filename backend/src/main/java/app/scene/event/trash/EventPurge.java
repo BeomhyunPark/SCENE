@@ -49,6 +49,10 @@ final class EventPurge {
           "event_fee_settings",
           // 정원 (DEC-158).
           "event_capacities",
+          // 지출 (DEC-159): the photos before the rows they belong to.
+          "event_expense_photos",
+          "event_expenses",
+          "event_expense_settings",
           // Tasks before the operators they are assigned to.
           "task_assignees",
           "task_checklist_items",
