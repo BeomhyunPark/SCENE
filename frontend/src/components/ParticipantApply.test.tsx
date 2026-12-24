@@ -114,7 +114,9 @@ describe("participant apply", () => {
     expect(screen.getByText("다음에는 아래 주소에서 이름, 전화번호, 생년월일로 들어와요.")).toBeInTheDocument();
     expect(posted).toEqual([{ birthDate: BIRTH, answers: [{ fieldId: NAME, text: "김" }, { fieldId: PHONE, text: "010-1234-5678" }] }]);
     expect(document.body.textContent ?? "").not.toContain(BIRTH);
-    expect(setItem).not.toHaveBeenCalled();
+    // Answers were kept on the device while typing (#1420), never the birth date, and gone after submit.
+    expect(setItem.mock.calls.every(([, value]) => !String(value).includes(BIRTH))).toBe(true);
+    expect(Object.keys(window.localStorage).filter((key) => key.startsWith("scene.applyDraft."))).toEqual([]);
 
     // The submit response opened the session, so the participant page is already signed in.
     fireEvent.click(screen.getByRole("link", { name: "내 신청 보기" }));
@@ -141,6 +143,51 @@ describe("participant apply", () => {
     expect(screen.getByRole("link", { name: "카카오로 다시 확인하기" })).toHaveAttribute("href", `/api/v1/public/events/${EVENT}/kakao`);
     expect(screen.getByLabelText(/^이름/)).toHaveValue("김");
     expect(posted).toEqual([{ kakao: true, answers: [{ fieldId: NAME, text: "김" }, { fieldId: PHONE, text: "010-1234-5678" }] }]);
+  });
+
+  it("keeps typed answers on the device when the window closes, without consent ticks, and forgets them after submit (#1420)", async () => {
+    const CONSENT = "00000000-0000-4000-8000-0000000000b3";
+    const MEAL = "00000000-0000-4000-8000-0000000000b4";
+    const fields = (withMeal: boolean) => ({
+      formId: FORM,
+      fields: [
+        ...formResponse().fields,
+        ...(withMeal
+          ? [{ fieldId: MEAL, kind: "CUSTOM", systemKey: null, label: "식사", position: 2, description: null, showWhen: null, hidden: false, required: false, answerType: "SHORT_TEXT", config: {} }]
+          : []),
+        { fieldId: CONSENT, kind: "CUSTOM", systemKey: null, presetKey: "CONSENT", label: "개인정보 수집에 동의해요", position: 3, description: null, showWhen: null, hidden: false, required: true, answerType: "YES_NO", config: { style: "CONSENT" } },
+      ],
+    });
+    let withMeal = true;
+    const posted: unknown[] = [];
+    server.use(
+      http.get("/api/v1/public/events/:eventId/forms/:formId", () => HttpResponse.json(fields(withMeal))),
+      http.post("/api/v1/public/events/:eventId/forms/:formId/applications", async ({ request }) => {
+        posted.push(await request.json());
+        return HttpResponse.json({ applicationId: "app-1", participantId: "person-1", revision: 1, revised: false, completionNotice: null }, { status: 201 });
+      }),
+    );
+    const first = await openApp(`/apply/${EVENT}/${FORM}?kakao=1`);
+    await fillNameAndPhone();
+    fireEvent.change(screen.getByLabelText(/^식사/), { target: { value: "채식" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /개인정보 수집에 동의해요/ }));
+    first.unmount();
+
+    // Opened again from the chat, after the operator took the 식사 question out.
+    withMeal = false;
+    const second = await openApp(`/apply/${EVENT}/${FORM}?kakao=1`);
+    expect(await screen.findByLabelText(/^이름/)).toHaveValue("김");
+    expect(screen.getByLabelText(/^전화/)).toHaveValue("010-1234-5678");
+    expect(screen.queryByLabelText(/^식사/)).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /개인정보 수집에 동의해요/ })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: /개인정보 수집에 동의해요/ }));
+    fireEvent.click(screen.getByRole("button", { name: "신청하기" }));
+    expect(await screen.findByRole("heading", { name: "신청했어요" })).toBeInTheDocument();
+    expect(posted).toHaveLength(1);
+    second.unmount();
+
+    await openApp(`/apply/${EVENT}/${FORM}?kakao=1`);
+    expect(await screen.findByLabelText(/^이름/)).toHaveValue("");
   });
 
   it("says the next way in is Kakao after a Kakao submit", async () => {
