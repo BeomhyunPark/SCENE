@@ -25,12 +25,12 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * "새로 짜기" on the AI timetable screen (DEC-149): the model drafts the whole timetable from the event
- * (name, kind, place, days, overview, the items already there) and, when the operator put something
- * in, from an earlier event's timetable or notes. Every row passes the same check as a pasted one
- * ({@link PasteRows}) and goes to the screen as soon as it is written; nothing is saved until "작업본에
- * 추가". No participant goes out; phones and emails are masked, and any the model still wrote are
- * taken out. Only a whole answer is charged. Logs carry counts, tokens and times, never the text or
- * photos.
+ * (name, kind, place, days, overview, the items already there), from what the operator tapped
+ * ({@link DraftAnswers}) and, when there is any, from an earlier event's timetable or notes. Every
+ * row passes the same check as a pasted one ({@link PasteRows}) and goes to the screen as soon as
+ * it is written; nothing is saved until "작업본에 추가". No participant goes out; phones and emails are
+ * masked, and any the model still wrote are taken out. Only a whole answer is charged. Logs carry
+ * counts, tokens and times, never the text or photos.
  */
 @Service
 public class ScheduleDraft {
@@ -74,10 +74,12 @@ public class ScheduleDraft {
       throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "text"));
     }
     List<PasteModel.Image> images = SchedulePaste.images(body);
+    DraftAnswers answers = DraftAnswers.of(body);
     daily.take(FEATURE, target.spaceId(), eventId);
 
     ContactMask mask = new ContactMask();
-    ScheduleDraftModel.Request request = request(target, eventId, mask.mask(reference), images);
+    ScheduleDraftModel.Request request =
+        request(target, eventId, answers, mask.mask(reference), images);
     EventDays period = target.event().days();
     AtomicInteger kept = new AtomicInteger();
     AtomicLong firstMs = new AtomicLong(-1);
@@ -129,6 +131,7 @@ public class ScheduleDraft {
   private ScheduleDraftModel.Request request(
       ScheduleService.DraftTarget target,
       UUID eventId,
+      DraftAnswers answers,
       String reference,
       List<PasteModel.Image> images) {
     EventProfile event = target.event();
@@ -144,6 +147,7 @@ public class ScheduleDraft {
         masked(overview.purpose()),
         masked(overview.audience()),
         target.items().stream().limit(EXISTING_SENT).map(ScheduleDraft::line).toList(),
+        answers.lines(event, target.days(), ScheduleDraft::masked),
         reference,
         images);
   }
