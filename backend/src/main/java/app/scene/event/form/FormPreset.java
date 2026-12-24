@@ -69,6 +69,11 @@ public final class FormPreset {
   static final String PUBLIC = "opt_public";
   static final String SUPPORT = "opt_support";
 
+  /**
+   * 따로 (#1384): offered when the church's vehicles are the only other way, so they stay a choice.
+   */
+  static final String OWN = "opt_own";
+
   /** The one option of {@code NO_LODGING}: the participant sleeps at home (DEC-074 Follow-up). */
   public static final String NO_LODGING = "opt_no_lodging";
 
@@ -391,11 +396,16 @@ public final class FormPreset {
       }
     }
     if (setup.partial()) {
+      // 숙박 already asks who does not sleep there, so the note asks only the rest (#1384).
+      String partialNote =
+          setup.version() >= 2 && setup.asksNoLodging(days)
+              ? "중간에 나갔다가 다시 온다면 적어 주세요."
+              : wording.partialNote();
       out.add(
           new Question(
               "PARTIAL_NOTE",
               "부분 참석과 관련해 운영진에게 알릴 내용이 있나요?",
-              setup.range() ? wording.partialNote() : null,
+              setup.range() ? partialNote : null,
               AnswerType.LONG_TEXT,
               false,
               longText(),
@@ -606,6 +616,17 @@ public final class FormPreset {
       }
     }
 
+    boolean second = setup.version() >= 2;
+    // Only the church's vehicles are on offer: someone who does not take one comes on their own.
+    boolean churchOnly =
+        second
+            && (setup.groupBus() || shuttle)
+            && !setup.car()
+            && !setup.publicTransit()
+            && !setup.support();
+    // With the group bus alone, someone who cannot take it has nothing to choose.
+    boolean busOnly = churchOnly && !shuttle;
+
     ArrayNode in = NODES.arrayNode();
     in.add(option(GROUP_BUS, "단체 이동 차량", null, !setup.groupBus(), busIn));
     in.add(option(SHUTTLE, meeting + " 차량", null, !shuttle, shuttleIn));
@@ -613,6 +634,9 @@ public final class FormPreset {
     in.add(option(RIDE, "카풀 (다른 사람 차를 타요)", null, !setup.car(), null));
     in.add(option(PUBLIC, "대중교통", null, !setup.publicTransit(), null));
     in.add(option(SUPPORT, "이동 지원 요청", null, !setup.support(), null));
+    if (churchOnly) {
+      in.add(option(OWN, "따로 이동해요", null, false, null));
+    }
     out.add(
         new Question(
             "TRANSPORT_IN",
@@ -621,7 +645,7 @@ public final class FormPreset {
             AnswerType.SINGLE_CHOICE,
             true,
             single(in, false),
-            null));
+            busOnly ? busIn : null));
     if (shuttle) {
       out.add(
           new Question(
@@ -688,14 +712,31 @@ public final class FormPreset {
               when(ids, "TRANSPORT_IN", SUPPORT)));
     }
 
-    // A participant who drives or rides a car there comes back the same way, so the way back is
-    // asked of everyone else.
+    // A participant who drives there drives back, so the way back is asked of everyone else. Under
+    // version 1 a 카풀 rider is not asked either.
     if (setup.groupBus() || shuttle || setup.publicTransit() || setup.support()) {
       ArrayNode back = NODES.arrayNode();
       back.add(option(GROUP_BUS, "단체 이동 차량", null, !setup.groupBus(), busOut));
       back.add(option(SHUTTLE, meeting + " 차량", null, !shuttle, shuttleOut));
+      if (second) {
+        back.add(option(RIDE, "카풀 (다른 사람 차를 타요)", null, !setup.car(), null));
+      }
       back.add(option(PUBLIC, "대중교통", null, !setup.publicTransit(), null));
       back.add(option(SUPPORT, "이동 지원 요청", null, !setup.support(), null));
+      if (churchOnly) {
+        back.add(option(OWN, "따로 이동해요", null, false, null));
+      }
+      JsonNode asked;
+      if (busOnly) {
+        // Someone who came late may still take the bus back, so this does not follow the way there.
+        asked = busOut;
+      } else if (churchOnly) {
+        asked = when(ids, "TRANSPORT_IN", GROUP_BUS, SHUTTLE, OWN);
+      } else if (second) {
+        asked = when(ids, "TRANSPORT_IN", GROUP_BUS, SHUTTLE, RIDE, PUBLIC, SUPPORT);
+      } else {
+        asked = when(ids, "TRANSPORT_IN", GROUP_BUS, SHUTTLE, PUBLIC, SUPPORT);
+      }
       out.add(
           new Question(
               "TRANSPORT_OUT",
@@ -704,7 +745,7 @@ public final class FormPreset {
               AnswerType.SINGLE_CHOICE,
               true,
               single(back, false),
-              when(ids, "TRANSPORT_IN", GROUP_BUS, SHUTTLE, PUBLIC, SUPPORT)));
+              asked));
       if (shuttle) {
         out.add(
             new Question(

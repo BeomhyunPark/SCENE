@@ -179,7 +179,8 @@ class DaysModeTest {
         List.of(
             new FormSetup.Column("worship", null, "WORSHIP", "10:00"),
             new FormSetup.Column("lunch", null, "LUNCH", "12:00")),
-        false);
+        false,
+        1);
   }
 
   private List<FormPreset.Question> generate(FormSetup setup) {

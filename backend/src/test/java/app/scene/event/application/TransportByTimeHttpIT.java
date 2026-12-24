@@ -126,7 +126,7 @@ class TransportByTimeHttpIT {
     worship.put("TRANSPORT_OUT", opt("opt_shuttle"));
     worship.put("SHUTTLE_OUT", opts("opt_d2"));
     form.submit(201, "라온", 4, worship);
-    // Full, rides someone's car: no seat question, and the way back answer is dropped.
+    // Full, rides someone's car there: no seat question, and the way back is their own choice.
     form.submit(
         201,
         "마루",
@@ -160,10 +160,10 @@ class TransportByTimeHttpIT {
             entry("opt_support", 0));
     assertThat(counts(transport.get("out")))
         .containsExactly(
-            entry("opt_group", 2),
+            entry("opt_group", 3),
             entry("opt_shuttle", 2),
             entry("opt_car", 0),
-            entry("opt_ride", 1),
+            entry("opt_ride", 0),
             entry("opt_public", 1),
             entry("opt_support", 0));
     assertThat(transport.get("in").get("noAnswer").asLong()).isZero();
@@ -274,6 +274,43 @@ class TransportByTimeHttpIT {
     assertThat(option(noPublic, "TRANSPORT_IN", "opt_public").get("hidden").booleanValue())
         .isTrue();
     assertThat(option(noPublic, "TRANSPORT_IN", "opt_group").get("showWhen").has("anyOf")).isTrue();
+  }
+
+  @Test
+  void aFormMadeBeforeTheWayBackWasAskedKeepsItsQuestionsAndCounts() throws Exception {
+    Held event = openEvent("Earlier owner");
+    period(event);
+    String formId =
+        json.readTree(created(write(post(forms(event)), event.owner, "{}")))
+            .get("formId")
+            .asString();
+    // Stored by the version before #1384: a setup without `version`.
+    String path = forms(event) + "/" + formId;
+    jdbc.update(
+        "UPDATE forms SET setup = CAST(? AS jsonb) WHERE id = ?",
+        setup("RANGE", "true", true),
+        UUID.fromString(formId));
+    JsonNode saved =
+        json.readTree(ok(write(put(path + "/setup"), event.owner, setup("RANGE", "true", true))));
+    assertThat(saved.get("setup").has("version")).isFalse();
+    Form form = open(event, formId);
+    form.submit(
+        201, "가람", 1, values("ATTENDANCE", opt("opt_full"), "TRANSPORT_IN", opt("opt_ride")));
+
+    // The rider was not asked the way back, so they still count as riding back.
+    JsonNode out = summary(event).get("transport").get("out");
+    assertThat(counts(out)).contains(entry("opt_ride", 1), entry("opt_public", 0));
+    assertThat(out.get("noAnswer").asLong()).isZero();
+
+    // Taking the current rules is refused once an application is in: the form keeps what it asks.
+    JsonNode kept =
+        json.readTree(
+            ok(
+                write(
+                    put(path + "/setup"),
+                    event.owner,
+                    setup("RANGE", "true", true).replaceFirst("\\{", "{\"version\":2,"))));
+    assertThat(kept.get("setup").has("version")).isFalse();
   }
 
   // ---- form and submit ----

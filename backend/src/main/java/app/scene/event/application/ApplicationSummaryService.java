@@ -44,6 +44,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Operator summary of the event's {@code SUBMITTED} applications (#251, DEC-073). Read access is
@@ -66,8 +67,8 @@ public class ApplicationSummaryService {
   static final String CAR = "opt_car";
   static final String RIDE = "opt_ride";
 
-  /** Ways there whose way back is not asked: the same car comes back (DEC-070 §3). */
-  private static final Set<String> SAME_WAY_BACK = Set.of(CAR, RIDE);
+  /** 따로 (#1384): what someone does who is not asked because no church vehicle runs for them. */
+  static final String OWN = "opt_own";
 
   static final String SHUTTLE = "opt_shuttle";
 
@@ -133,7 +134,7 @@ public class ApplicationSummaryService {
     Question name = null;
     Question cohort = null;
     for (FormFieldRow field : forms.findFields(spaceId, eventId, form.id())) {
-      Question question = new Question(field, read(field.config()));
+      Question question = new Question(field, read(field.config()), read(field.showWhen()));
       if (field.presetKey() != null) {
         byKey.put(field.presetKey(), question);
       } else if ("NAME".equals(field.systemKey())) {
@@ -357,8 +358,9 @@ public class ApplicationSummaryService {
   }
 
   /**
-   * Ways there and back, in the way-there option order. The way back of a driver or a car rider
-   * there is the same, because the way-back question is not asked of them (DEC-070 §3).
+   * Ways there and back, in the way-there option order. The way back of a driver is the same,
+   * because the way-back question is not asked of them (DEC-070 §3), and so is a car rider's on a
+   * form whose way-back question has no 카풀 (before #1384).
    */
   private static Transport transport(Answers answers, List<Applicant> people) {
     Question in = answers.visible("TRANSPORT_IN");
@@ -371,19 +373,16 @@ public class ApplicationSummaryService {
     long thereNone = 0;
     long backNone = 0;
     for (Applicant person : people) {
-      String way = optionId(person.answer(in));
-      if (way == null || in.option(way) == null) {
+      String way = way(person, in);
+      if (way == null) {
         thereNone++;
-        backNone++;
-        continue;
+      } else {
+        there.merge(way, 1L, Long::sum);
       }
-      there.merge(way, 1L, Long::sum);
-      if (SAME_WAY_BACK.contains(way)) {
-        back.merge(way, 1L, Long::sum);
-        continue;
-      }
-      String wayBack = optionId(person.answer(out));
-      if (wayBack == null || out.option(wayBack) == null) {
+      boolean sameBack =
+          CAR.equals(way) || (RIDE.equals(way) && (out == null || out.option(RIDE) == null));
+      String wayBack = sameBack ? way : way(person, out);
+      if (wayBack == null) {
         backNone++;
       } else {
         back.merge(wayBack, 1L, Long::sum);
@@ -394,7 +393,7 @@ public class ApplicationSummaryService {
     for (JsonNode option : in.options()) {
       String id = option.path("optionId").asString();
       listed.add(id);
-      JsonNode source = SAME_WAY_BACK.contains(id) || out == null ? null : out.option(id);
+      JsonNode source = out == null ? null : out.option(id);
       JsonNode shown = source == null ? option : source;
       backRows.add(new OptionCount(id, label(shown), hidden(shown), back.getOrDefault(id, 0L)));
     }
@@ -408,6 +407,18 @@ public class ApplicationSummaryService {
       }
     }
     return new Transport(new Choice(in.counts(there), thereNone), new Choice(backRows, backNone));
+  }
+
+  /** The chosen way, {@link #OWN} for someone the question was not asked of, or null. */
+  private static String way(Applicant person, Question question) {
+    if (question == null) {
+      return null;
+    }
+    String chosen = optionId(person.answer(question));
+    if (chosen == null && question.option(OWN) != null && !question.askedOf(person)) {
+      return OWN;
+    }
+    return chosen == null || question.option(chosen) == null ? null : chosen;
   }
 
   private static Shuttle shuttle(Answers answers, List<Applicant> people) {
@@ -563,7 +574,7 @@ public class ApplicationSummaryService {
   }
 
   /** One field with its parsed config. */
-  private record Question(FormFieldRow row, JsonNode config) {
+  private record Question(FormFieldRow row, JsonNode config, JsonNode showWhen) {
 
     List<JsonNode> options() {
       List<JsonNode> out = new ArrayList<>();
@@ -581,6 +592,20 @@ public class ApplicationSummaryService {
         }
       }
       return null;
+    }
+
+    /** True when the question's condition holds for the person's answers. */
+    boolean askedOf(Applicant person) {
+      Map<UUID, ObjectNode> given = new HashMap<>();
+      person
+          .answers()
+          .forEach(
+              (id, value) -> {
+                if (value instanceof ObjectNode answer) {
+                  given.put(id, answer);
+                }
+              });
+      return AnswerEvaluator.holds(showWhen, given);
     }
 
     String label(String optionId) {

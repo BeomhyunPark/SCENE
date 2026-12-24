@@ -24,7 +24,9 @@ import tools.jackson.databind.node.ObjectNode;
  * and {@code cellWord} are what the event calls its two units of 소속 (#1320), null for 중그룹 and 셀.
  * {@code columns} are the slots a day can have (#1320), in time order: 아침·점심·저녁·집회 unless the
  * operator changed them. {@code newcomerOption} adds 새가족 to the first 소속 list (#1320); an event
- * whose church lists its own 새가족 group, or a children's event, turns it off.
+ * whose church lists its own 새가족 group, or a children's event, turns it off. {@code version} is
+ * which rules make the questions ({@link #VERSION}): the current ones on a first save, and the
+ * stored ones after it unless a form without applications asks for the current ones.
  */
 public record FormSetup(
     boolean gender,
@@ -47,7 +49,16 @@ public record FormSetup(
     String middleGroupWord,
     String cellWord,
     List<Column> columns,
-    boolean newcomerOption) {
+    boolean newcomerOption,
+    int version) {
+
+  /**
+   * The rules a form made now gets (#1384). 1, a stored setup without the key, keeps every
+   * condition its questions were made with, since a form with applications cannot change them. 2
+   * asks a 카풀 rider and a partial attendee of 카풀 the way back, offers {@code 따로} beside a lone
+   * church vehicle, and asks 또래 of 참가자 only while the form asks 구분.
+   */
+  public static final int VERSION = 2;
 
   /**
    * Most entries in the middle group or cell list. One more option, {@code 새가족}, may join them, and
@@ -127,7 +138,40 @@ public record FormSetup(
         null,
         null,
         DEFAULT_COLUMNS,
-        true);
+        true,
+        1);
+  }
+
+  /** The same choices under another version's rules. */
+  public FormSetup withVersion(int next) {
+    return new FormSetup(
+        gender,
+        middleGroup,
+        cell,
+        middleGroups,
+        cells,
+        partial,
+        worshipOnly,
+        mode,
+        schedule,
+        groupBus,
+        worshipShuttle,
+        car,
+        publicTransit,
+        support,
+        partialByTime,
+        noLodging,
+        roles,
+        middleGroupWord,
+        cellWord,
+        columns,
+        newcomerOption,
+        next);
+  }
+
+  /** {@code version} of a stored setup: 1 when it was saved before the key existed. */
+  public static int version(JsonNode setup) {
+    return setup == null ? 1 : setup.path("version").asInt(1);
   }
 
   /** A setup without the {@code roles} switch (#1303): nobody is asked 구분. */
@@ -488,7 +532,9 @@ public record FormSetup(
    * is accepted and ignored. {@code attendance.mode} may be missing; then {@code fallback} is used
    * (the stored mode, or RANGE for a form without a setup). {@code transport.partialByTime} may be
    * missing too; then {@code fallbackByTime} is used (the stored value, or false). {@code roles}
-   * (#1303) may be missing; then {@code fallbackRoles} is used (the stored value, or false).
+   * (#1303) may be missing; then {@code fallbackRoles} is used (the stored value, or false). {@code
+   * version} is accepted and left to the caller: the result is version 1 until {@link
+   * #withVersion}.
    */
   public static FormSetup parse(
       JsonNode body,
@@ -517,6 +563,7 @@ public record FormSetup(
         "cellWord",
         "columns",
         "newcomerOption",
+        "version",
         "generatedFor");
     JsonNode attendance = object(body.get("attendance"), "attendance");
     only(attendance, "attendance", "partial", "worshipOnly", "mode", "noLodging");
@@ -594,7 +641,8 @@ public record FormSetup(
         word(body.get("cellWord"), "cellWord"),
         columns,
         // A setup saved before #1320 always offered 새가족.
-        !body.has("newcomerOption") || flag(body, "newcomerOption", "newcomerOption"));
+        !body.has("newcomerOption") || flag(body, "newcomerOption", "newcomerOption"),
+        1);
   }
 
   /**
@@ -639,6 +687,9 @@ public record FormSetup(
     out.put("middleGroup", middleGroup);
     out.put("cell", cell);
     out.put("roles", roles);
+    if (version > 1) {
+      out.put("version", version);
+    }
     // Written only when set, so a setup that keeps 중그룹·셀 and the four columns stays as before.
     if (middleGroupWord != null) {
       out.put("middleGroupWord", middleGroupWord);
