@@ -328,11 +328,13 @@ function TypeSettings({
     case "DATE_RANGE": {
       const type = draft.includeTime ? "datetime-local" : "date";
       return (
-        <div className="question-editor__inline">
+        <>
           <IncludeTime draft={draft} locked={stored !== null} lockedSetting={lockedSetting} set={set} />
-          {field("min", "고를 수 있는 처음", undefined, type)}
-          {field("max", "고를 수 있는 끝", undefined, type)}
-        </div>
+          <div className="question-editor__inline">
+            {field("min", "고를 수 있는 처음", undefined, type)}
+            {field("max", "고를 수 있는 끝", undefined, type)}
+          </div>
+        </>
       );
     }
     case "NUMBER":
