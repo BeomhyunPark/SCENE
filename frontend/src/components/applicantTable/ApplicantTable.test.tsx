@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../App";
 import { login } from "../../api/session";
 import { seedDemoRoster } from "../../mocks/fixtures/demoRoster";
@@ -15,8 +15,8 @@ const OWNER = localUsers[0].userId;
 const PATH = `/events/${EVENT}/participants`;
 
 /**
- * jsdom has no height, so it draws every row where the real sheet draws only those on screen. One test
- * draws all 200; those about filters, sorting and groups need only enough people for every case.
+ * jsdom has no height, so it draws every row where the real sheet draws only those on screen. The tests
+ * about filters, sorting and groups need only enough people for every case.
  */
 const FEWER = 60;
 
@@ -47,15 +47,21 @@ function cellAt(grid: HTMLElement, r: number, c: number): HTMLElement {
 }
 
 describe("참가 현황 table at retreat size", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("shows all 200 applicants in one scrolling sheet with the design's columns, then every question, and a summary line", async () => {
+    // A screen's height, so the sheet is drawn as it is in a browser.
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(700);
     seedDemoRoster(200);
     await login({ userId: OWNER });
     openApp();
 
     const grid = await screen.findByRole("grid", { name: "신청자 명단" });
     expect(summary()).toBe("200명");
-    // header + 200 rows + summary line, no pages
-    expect(within(grid).getAllByRole("row")).toHaveLength(202);
+    // header + 200 rows + summary line, no pages; only the rows near the screen are drawn
+    expect(grid).toHaveAttribute("aria-rowcount", "202");
+    expect(cellAt(grid, 0, 0)).toBeInTheDocument();
+    expect(cellAt(grid, 199, 0)).not.toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "쪽" })).not.toBeInTheDocument();
     const labels = within(grid).getAllByRole("columnheader").map((cell) => cell.querySelector(".roster__label")?.textContent ?? cell.textContent);
     expect(labels.slice(0, 10)).toEqual([
@@ -77,6 +83,12 @@ describe("참가 현황 table at retreat size", () => {
     expect(totals).toHaveTextContent("200명");
     expect(totals).toHaveTextContent(/미도착 \d+ · (도착 예정 \d+ · )?도착 \d+/);
     expect(totals).toHaveTextContent(/응답 \d+ · 고유 \d+/);
+    // Scrolled down, the last person is there and the first is not.
+    const sheet = grid.closest<HTMLElement>(".roster__sheet")!;
+    sheet.scrollTop = 200 * 44;
+    fireEvent.scroll(sheet);
+    expect(cellAt(grid, 199, 0)).toBeInTheDocument();
+    expect(cellAt(grid, 0, 0)).not.toBeInTheDocument();
   });
 
   it("filters two questions together, including 응답 없음, and keeps choices in the address", async () => {

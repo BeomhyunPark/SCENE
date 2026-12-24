@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../../App";
 import { login } from "../../api/session";
 import { seedDemoRoster } from "../../mocks/fixtures/demoRoster";
@@ -22,6 +22,22 @@ vi.mock("./DataCell", async (original) => {
 
 beforeEach(() => {
   drawn.rows = [];
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+it("never draws the rows below the screen while a long sheet opens", async () => {
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(700);
+  seedDemoRoster(200);
+  await login({ userId: localUsers[0].userId });
+  render(
+    <MemoryRouter initialEntries={[`/events/${localEvent.eventId}/participants`]}>
+      <App />
+    </MemoryRouter>,
+  );
+  await screen.findByRole("grid", { name: "신청자 명단" });
+  expect(drawn.rows).toContain(0);
+  expect(Math.max(...drawn.rows)).toBeLessThan(40);
 });
 
 it("draws the sheet once on opening, and not again for a filter panel or a column width", async () => {
