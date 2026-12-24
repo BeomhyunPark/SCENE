@@ -87,6 +87,8 @@ Event API는 `eventId`를 tenant anchor로 사용하고 서버가 `spaceId`를 r
 
 하위 resource ID에도 Event 소속 검사가 필요하다. UUID를 알거나 Event가 존재한다는 사실만으로 접근을 허용하지 않는다.
 
+예외는 조직 현황(DEC-151) 하나다. 서버 설정에 적은 계정 하나가 모든 조직의 이름과 개수를 본다. 참가자 정보는 읽지 않는다.
+
 ## 5. 데이터 분류와 응답
 
 현재 분류: `PUBLIC / INTERNAL / PERSONAL / SENSITIVE / SECURITY`.

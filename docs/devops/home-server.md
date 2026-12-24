@@ -202,6 +202,19 @@ IP는 nginx가 넘기는 `CF-Connecting-IP`(→ `X-Forwarded-For`, `SERVER_FORWA
 - **시간 제한 (#1182):** AI 한 번은 최대 85초, 재시도 없음. nginx는 AI 경로에서 95초를 기다려 Cloudflare(100초)보다 먼저 답한다. 실제로 걸린 시간은 로그 끝의 `ms=`다: `docker compose logs backend | grep "model=.*ms="`.
 - 같은 키로 조 편성판의 "자동 편성"(DEC-103)도 AI를 쓴다. 키가 없으면 자동 편성은 코드 분배로만 동작한다. 확인: `docker compose logs backend | grep "group auto"`의 `method=AI`와 토큰 수.
 
+### 조직 현황 화면 (DEC-151, #1390)
+
+앱을 만든 사람만 여는 보기 전용 화면이다. 두 값을 모두 채워야 열린다. 비워 두면 없는 주소다.
+
+1. 열쇠를 만든다: `openssl rand -hex 16`.
+2. `~/scene/deploy/home/.env`에 `SCENE_WATCH_EMAIL=`(내 Google 계정)과 `SCENE_WATCH_KEY=`(열쇠)를 채운다. 두 값은 `.env`에만 둔다. 저장소·PR·메신저에 붙여 넣지 않는다.
+3. `cd ~/scene/deploy/home && docker compose up -d backend`.
+4. 그 계정으로 로그인한 브라우저에서 `https://scene.greengroove.app/x/`(열쇠)를 열고 즐겨찾기에 넣는다.
+
+- 로그아웃했거나 다른 계정이면 "페이지를 찾을 수 없어요."가 보인다. 먼저 로그인한 뒤 주소를 다시 연다.
+- 주소가 새어 나갔으면 열쇠를 새로 만들어 바꾸고 3번을 다시 한다. 계정이 다르면 주소를 알아도 열리지 않는다.
+- 열리지 않으면 `docker compose logs backend | grep "watch overview"`에 설정이 빠졌는지 남는다.
+
 ## 6. 수련회 당일 (가장 큰 위험: 집 정전·인터넷 장애)
 
 - 전날 밤: 신청자 명단 CSV를 내려받아(#233) 운영진 휴대폰과 종이에 보관한다. 서버가 멈춰도 명단으로 체크인을 이어 간다.
