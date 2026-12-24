@@ -162,7 +162,7 @@ function AnswerPane({ eventId, question, faqs, mayWrite }: { eventId: string; qu
       <p className="event-questions__meta">{askedBy(question)}</p>
       <NoticeText text={question.body} className="notice-text event-questions__body" />
       <label className="event-questions__label" htmlFor="question-answer">
-        답
+        답변
       </label>
       <textarea
         id="question-answer"
@@ -205,7 +205,7 @@ function AnswerPane({ eventId, question, faqs, mayWrite }: { eventId: string; qu
       {mayWrite ? (
         <div className="event-questions__actions">
           <Button type="submit" loading={send.isPending} disabled={!ready}>
-            {question.answer ? "답 고치기" : "답 보내기"}
+            {question.answer ? "답변 수정" : "답변 등록"}
           </Button>
         </div>
       ) : null}
@@ -308,7 +308,7 @@ function FaqForm({ eventId, faq, onDone }: { eventId: string; faq: Faq | null; o
         onChange={(change) => setQuestion(change.target.value)}
       />
       <label className="event-questions__label" htmlFor={`faq-answer-${id}`}>
-        답
+        답변
       </label>
       <textarea
         id={`faq-answer-${id}`}

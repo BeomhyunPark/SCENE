@@ -130,9 +130,9 @@ function QuestionList() {
 
 function QuestionState({ question }: { question: MyQuestion }) {
   return question.answer ? (
-    <span className="participant-questions__state participant-questions__state--answered">답이 왔어요</span>
+    <span className="participant-questions__state participant-questions__state--answered">답변 완료</span>
   ) : (
-    <span className="participant-questions__state">답 기다리는 중</span>
+    <span className="participant-questions__state">답변 대기</span>
   );
 }
 
@@ -230,7 +230,7 @@ function QuestionDetail() {
           <NoticeText text={question.answer} className="notice-text participant-questions__body" />
         </div>
       ) : (
-        <p className="participant-questions__waiting">답 기다리는 중</p>
+        <p className="participant-questions__waiting">답변을 기다리고 있어요</p>
       )}
     </article>
   );

@@ -68,7 +68,7 @@ describe("질문 (DEC-157)", () => {
     fireEvent.click(screen.getByRole("button", { name: "보내기" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "보내기" })).not.toBeInTheDocument(), WAIT);
     expect(screen.getByText("수건 챙겨야 하나요?")).toBeInTheDocument();
-    expect(screen.getByText("답 기다리는 중")).toBeInTheDocument();
+    expect(screen.getByText("답변 대기")).toBeInTheDocument();
     expect(questionsOf(EVENT, me).map((row) => row.body)).toEqual(["수건 챙겨야 하나요?"]);
     // The owner hears about it, without the text.
     const operatorRows = pageOf(EVENT, OWNER, null, 20).items;
