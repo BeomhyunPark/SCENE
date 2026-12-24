@@ -57,4 +57,13 @@ describe("event period", () => {
     expect(eventPeriod("2027-02-25", null)).toBe("2월 25일 (목)");
     expect(eventPeriod(null, "2027-02-25")).toBeNull();
   });
+
+  it("puts every 동의 closing the form in 확인 together (DEC-148)", () => {
+    const consent = (id: string): FormField => ({ ...field(id), answerType: "YES_NO", config: { style: "CONSENT" } });
+    const shown = [field("name", { systemKey: "NAME" }), field("allergy"), consent("health"), consent("privacy")];
+    expect(ids(applySections(shown, false))).toEqual([
+      ["PERSON", ["name", "allergy"]],
+      ["CONFIRM", ["health", "privacy"]],
+    ]);
+  });
 });

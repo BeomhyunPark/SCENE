@@ -1239,7 +1239,7 @@ describe("신청 기간 (DEC-095, #574)", () => {
     const labels = detail.fields.map((field) => field.label);
     expect(labels.filter((label) => label === "비상 연락처")).toHaveLength(1);
     expect(labels[1]).toBe("보호자 전화");
-    expect(labels.slice(3)).toEqual(["보호자 이름", "보호자 관계", "보호자로서 아이의 개인정보 수집·이용에 동의해요", "여권 영문 이름", "여권 만료일", "비상 연락처"]);
+    expect(labels.slice(3)).toEqual(["보호자 이름", "보호자 관계", "여권 영문 이름", "여권 만료일", "비상 연락처", "보호자로서 아이의 개인정보 수집·이용에 동의해요"]);
     const phone = detail.fields.find((field) => field.label === "비상 연락처")!;
     expect(phone).toMatchObject({ kind: "CUSTOM", answerType: "SHORT_TEXT", required: true, config: { format: "PHONE" } });
   });
@@ -1306,10 +1306,10 @@ describe("신청 기간 (DEC-095, #574)", () => {
       "성별",
       "보호자 이름",
       "보호자 관계",
-      "보호자로서 아이의 개인정보 수집·이용에 동의해요",
       "알레르기·복용약",
-      "건강 정보 수집·이용에 동의해요",
       "사진 촬영·게시 동의",
+      "보호자로서 아이의 개인정보 수집·이용에 동의해요",
+      "건강 정보 수집·이용에 동의해요",
       "개인정보 수집·이용에 동의해요",
     ]);
     const role = fields.find((field) => field.presetKey === "ROLE")!;

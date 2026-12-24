@@ -1319,7 +1319,14 @@ class OperatorApplicationEditHttpIT {
   private JsonNode addField(Form form, String body) throws Exception {
     JsonNode fields =
         json.readTree(created(form.owner(post(formPath(form) + "/fields"), body))).get("fields");
-    return fields.get(fields.size() - 1);
+    // A 동의 question stays last (DEC-148), so the new one is found by its title.
+    String label = json.readTree(body).get("label").asString();
+    for (JsonNode field : fields) {
+      if (label.equals(field.get("label").asString())) {
+        return field;
+      }
+    }
+    throw new AssertionError("no field " + label);
   }
 
   private static String optionId(JsonNode field, int index) {

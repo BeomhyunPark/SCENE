@@ -42,6 +42,10 @@ const BY_KEY: Record<string, SectionKey> = {
 
 export type Section = { key: SectionKey; fields: FormField[] };
 
+function isConsent(field: FormField): boolean {
+  return field.answerType === "YES_NO" && field.config.style === "CONSENT";
+}
+
 /**
  * The shown questions in cards: who, when, how they come, the operator's other questions, and the
  * consent last. A question the operator added joins the card of the question before it (or 그 밖에
@@ -50,9 +54,12 @@ export type Section = { key: SectionKey; fields: FormField[] };
 /** `birthDate`: the 생년월일 box goes in 확인 too (without Kakao), so the card shows even with no consent. */
 export function applySections(shown: FormField[], birthDate: boolean): Section[] {
   const sections = new Map<SectionKey, FormField[]>();
+  // The 동의 questions closing the form go together in 확인 (DEC-148).
+  let closing = shown.length;
+  while (closing > 0 && isConsent(shown[closing - 1]!)) closing -= 1;
   let previous: SectionKey | null = null;
-  for (const field of shown) {
-    const own = BY_KEY[field.systemKey ?? ""] ?? BY_KEY[field.presetKey ?? ""] ?? null;
+  for (const [index, field] of shown.entries()) {
+    const own = index >= closing ? "CONFIRM" : BY_KEY[field.systemKey ?? ""] ?? BY_KEY[field.presetKey ?? ""] ?? null;
     const key: SectionKey = own ?? (previous === null ? "PERSON" : previous === "CONFIRM" ? "MORE" : previous);
     const list = sections.get(key) ?? [];
     list.push(field);

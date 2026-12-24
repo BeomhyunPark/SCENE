@@ -1,6 +1,6 @@
 import { eventKind } from "../../api/eventKinds";
 import type { EventType } from "../../api/events";
-import { addField, putSetup, reorderFields, updateField, type FormDetail, type FormField, type FormSetup } from "../../api/forms";
+import { addField, putSetup, updateField, type FormDetail, type FormField, type FormSetup } from "../../api/forms";
 import { QUESTION_BUNDLES, baseRewording, bundleInputs, childQuestionsToNarrow, participantsOnly, type QuestionBundle } from "./questionBundles";
 
 /** The form after each write, so the screen follows even when a later one fails. */
@@ -41,7 +41,7 @@ export async function applyBundle(eventId: string, form: FormDetail, bundle: Que
 
 /**
  * The first questions of a form (DEC-146): the setup's, 개인정보 동의 among them, then the bundles the
- * event's kind starts with. The general consent stays last, after everything it covers.
+ * event's kind starts with. The server keeps the 동의 questions at the end (DEC-148).
  */
 export async function startQuestions(
   eventId: string,
@@ -53,16 +53,8 @@ export async function startQuestions(
   let detail = await applySetup(eventId, formId, setup, onStep);
   const keys = eventKind(eventType).startBundles;
   if (keys.length === 0 || detail.locked) return detail;
-  const before = detail.fields.length;
   for (const bundle of QUESTION_BUNDLES.filter((item) => keys.includes(item.key))) {
     detail = await applyBundle(eventId, detail, bundle, onStep);
-  }
-  const ordered = [...detail.fields].sort((left, right) => left.position - right.position);
-  const consent = ordered.find((field) => field.presetKey === "CONSENT");
-  if (consent && detail.fields.length > before && ordered[ordered.length - 1] !== consent) {
-    const ids = ordered.filter((field) => field !== consent).map((field) => field.fieldId);
-    detail = await reorderFields(eventId, formId, [...ids, consent.fieldId]);
-    onStep(detail);
   }
   return detail;
 }
