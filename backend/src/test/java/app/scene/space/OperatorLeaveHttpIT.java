@@ -858,7 +858,7 @@ class OperatorLeaveHttpIT {
             """
             SELECT table_name FROM information_schema.columns
             WHERE table_schema = 'public' AND column_name = 'space_id'
-              AND table_name <> 'audit_logs'
+              AND table_name NOT IN ('audit_logs', 'personal_data_logs')
             """,
             String.class);
     int total = 0;

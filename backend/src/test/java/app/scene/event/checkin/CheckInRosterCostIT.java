@@ -199,6 +199,8 @@ class CheckInRosterCostIT {
   private static List<Read> product(List<Read> reads) {
     return reads.stream()
         .filter(r -> !r.sql().toUpperCase(Locale.ROOT).contains("SPRING_SESSION"))
+        // #1406: the per-request 처리 기록 is one write after the response, not part of the roster.
+        .filter(r -> !r.sql().contains("personal_data_logs"))
         .toList();
   }
 
