@@ -14,7 +14,7 @@ import { Select } from "./Select";
 import "./EventCreate.css";
 import "./PrivacyCleanup.css";
 
-export function retentionLabel(months: RetentionMonths): string {
+function retentionLabel(months: RetentionMonths): string {
   return months === 12 ? "행사 끝나고 1년" : `행사 끝나고 ${months}개월`;
 }
 
@@ -39,7 +39,9 @@ export function PrivacyRetention({ eventId }: { eventId: string }) {
     },
     onError: (error) => {
       setFailed(true);
-      if (isApiError(error, "VALIDATION_FAILED")) void state.refetch();
+      if (isApiError(error, "VALIDATION_FAILED")) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.privacyCleanup(eventId) });
+      }
     },
   });
 
