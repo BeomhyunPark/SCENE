@@ -1,0 +1,87 @@
+/* 새로 짜기의 질문 (DEC-149 Follow-up). No label or button breaks into two lines, down to 320px. */
+.draft-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.draft-questions__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.draft-questions__times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+}
+
+.draft-questions__time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.draft-questions__name {
+  min-width: 44px;
+  color: var(--color-text-primary);
+  font: var(--scene-body-s);
+}
+
+.draft-questions__clock {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.draft-questions__input {
+  width: 134px;
+  padding: 4px 10px;
+}
+
+/* A long item of the operator's own is cut, not broken. */
+.draft-questions__item {
+  overflow: hidden;
+  max-width: 220px;
+  text-overflow: ellipsis;
+}
+
+.draft-questions__own {
+  display: flex;
+  gap: 8px;
+}
+
+.draft-questions__own .event-schedule__input {
+  width: 160px;
+}
+
+/* On a phone the other clock goes under the field it follows. */
+@media (max-width: 479px) {
+  .draft-questions__time--flight {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    row-gap: 4px;
+  }
+
+  .draft-questions__clock--other {
+    grid-column: 3;
+    padding-left: 11px;
+  }
+}
+
+@media (max-width: 359px) {
+  .draft-questions__input {
+    width: 104px;
+  }
+
+  .draft-questions__input::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+}

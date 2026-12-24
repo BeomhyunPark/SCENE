@@ -14,6 +14,7 @@ import { enabledFeatures, featureOfPath } from "../api/eventFeatures";
 import { getEvent } from "../api/events";
 import { ridesName } from "../api/eventKinds";
 import { queryKeys } from "../api/queryKeys";
+import { IdleCountdown } from "./IdleCountdown";
 import "./OperatorShell.css";
 import { TermsAgreementGate } from "./TermsAgreementGate";
 
@@ -183,7 +184,10 @@ export function OperatorShell({
               {eventName ? <p className="operator-shell__event">{eventName}</p> : null}
             </div>
           </div>
-          {showOff ? null : action}
+          <div className="operator-shell__end">
+            <IdleCountdown />
+            {showOff ? null : action}
+          </div>
         </header>
         {showOff && eventId && offFeature ? <FeatureOff eventId={eventId} feature={offFeature} eventType={eventQuery.data?.eventType} /> : children}
       </main>

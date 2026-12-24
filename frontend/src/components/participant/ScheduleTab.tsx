@@ -10,6 +10,8 @@ import { useMinuteClock } from "../useMinuteClock";
 import { useParticipantFeed } from "./participantFeed";
 import { initialDay, scheduleNowNext } from "./scheduleNow";
 import { eventTimeZone } from "../eventTimeZone";
+import { KoreaTimeTag, OtherClock } from "../KoreaTime";
+import { koreaDays, lineZone, otherClock } from "../koreaClock";
 import { LocalTimeTag } from "../LocalTimeTag";
 import { useParticipantScheduleQuery } from "./scheduleQuery";
 import { previousLines, timeRange } from "./scheduleView";
@@ -76,10 +78,14 @@ export function ScheduleTab() {
     return list;
   }, [items, data?.removedItems, day]);
   const timeZone = eventTimeZone(data);
+  const crossing = koreaDays(items);
   const todayDay = running?.day ?? days.find((entry) => entry.date === zonedClock(now, timeZone).date)?.day ?? null;
   const [jumps, setJumps] = useState(0);
   const date = days.find((entry) => entry.day === day)?.date ?? null;
-  const live = days.some((entry) => nowLineMinute(entry.date, items.filter((item) => item.day === entry.day), now, timeZone) !== null);
+  const live = days.some((entry) => {
+    const onDay = items.filter((item) => item.day === entry.day);
+    return nowLineMinute(entry.date, onDay, now, lineZone(onDay, now, timeZone)) !== null;
+  });
   const columns: TimetableColumn<Row>[] =
     date === null
       ? []
@@ -88,7 +94,7 @@ export function ScheduleTab() {
             key: String(day),
             label: days.find((entry) => entry.day === day)?.dayLabel ?? "일정",
             rows,
-            nowMinute: nowLineMinute(date, rows.filter((row) => row.kind === "item"), now, timeZone),
+            nowMinute: nowLineMinute(date, rows.filter((row) => row.kind === "item"), now, lineZone(items.filter((item) => item.day === day), now, timeZone)),
             header: (
               <>
                 <span>{days.find((entry) => entry.day === day)?.dayLabel}</span>
@@ -146,7 +152,9 @@ export function ScheduleTab() {
               scrollKey={`${day}:${jumps}`}
               block={(placed) => {
                 const row = placed.row;
-                const past = live && date !== null && isPast(placed, nowOnDay(date, now, timeZone));
+                // A Korea-time item (#1411) sits at its own clock, so its end is read from the instant.
+                const koreaEnd = row.kind === "item" && row.item.koreaTime ? (row.item.endsAt ?? row.item.startsAt) : null;
+                const past = live && date !== null && (koreaEnd ? Date.parse(koreaEnd) <= now : isPast(placed, nowOnDay(date, now, timeZone)));
                 if (row.kind === "removed") {
                   return {
                     key: `removed-${row.item.itemId}`,
@@ -173,7 +181,7 @@ export function ScheduleTab() {
                   key: row.item.itemId,
                   className: classes.join(" "),
                   current: isNow,
-                  content: <ItemRow item={row.item} days={days} now={isNow} next={row.item.itemId === nextId} />,
+                  content: <ItemRow item={row.item} days={days} now={isNow} next={row.item.itemId === nextId} other={otherClock(row.item, timeZone, crossing)} />,
                 };
               }}
             />
@@ -200,16 +208,18 @@ export function ScheduleTab() {
   );
 }
 
-function ItemRow({ item, days, now, next }: { item: ParticipantScheduleItem; days: ScheduleDay[]; now: boolean; next: boolean }) {
+function ItemRow({ item, days, now, next, other }: { item: ParticipantScheduleItem; days: ScheduleDay[]; now: boolean; next: boolean; other: string | null }) {
   const t = useSay();
   const lines = previousLines(item, days);
   return (
     // Focusable so a tap opens the whole block (changes and the description) when it is short.
     // The title attribute keeps the whole time when a narrow block draws only part of it.
-    <div className="participant-schedule__block timetable__content" tabIndex={0} title={[timeRange(item), item.title, item.place].filter(Boolean).join(" · ")}>
+    <div className="participant-schedule__block timetable__content" tabIndex={0} title={[[timeRange(item), item.koreaTime ? "한국 시간" : null, other].filter(Boolean).join(" "), item.title, item.place].filter(Boolean).join(" · ")}>
       <span className="participant-schedule__time timetable__when">
         {item.startTime}
         <span className="timetable__time-end">{timeRange(item).slice(item.startTime.length)}</span>
+        <KoreaTimeTag item={item} />
+        <OtherClock text={other} />
       </span>
       <div className="participant-schedule__main">
         <p className="participant-schedule__title timetable__title">
