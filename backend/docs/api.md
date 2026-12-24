@@ -2318,7 +2318,8 @@ CSRF가 필요하다.
   "features": { "schedule": true, "notices": true, "groups": true, "rooms": true, "mealOrder": false, "checkin": true, "wrapup": true },
   "updates": { "…": "아래 updates와 같은 객체" },
   "family": [{ "participantId": "…", "name": "김" }],
-  "applyFormId": "…"
+  "applyFormId": "…",
+  "emergencyContacts": [{ "name": "담당자 김은혜 전도사", "phone": "010-2345-6789", "address": null }]
 }
 ```
 
@@ -2328,6 +2329,7 @@ CSRF가 필요하다.
 - `features`: 행사 유형이 `RETREAT`·`CAMP`면 `schedule`·`notices`·`groups`·`rooms`, 그 밖과 유형 없음은 `schedule`·`notices`만 켠다. `mealOrder`는 유형 기본값으로 켜지 않는다: 식사 순서는 1월 범위 밖이라(DEC-086 보류, 2026-11-20) **1월에는 쓰지 않는다. 키는 응답에 남는다**(늘 `false`). 그와 상관없이 그 영역의 갱신 값(아래 `participant_feed_versions`)이 0보다 크면(무엇이든 공개된 적이 있으면) 켠다. 다만 운영자가 [행사 기능](#행사-기능)에서 `groups`·`rooms`·`rides`를 끄면 그 영역은 위 규칙과 상관없이 꺼진다(DEC-120). #1003 전에 있던 행사는 모든 기능이 켜져 있어 응답이 전과 같다.
 - `family`(DEC-130 §5): 이 세션이 함께 보는 사람들, 먼저 신청한 순서(자기 자신 포함). 거의 모두 한 명이다. 카카오로 여러 아이를 신청한 보호자는 아이마다 한 줄이고, 화면은 개인 카드를 아이마다 이름 아래에 보인다. [가족](#가족-participantid).
 - `applyFormId`: 행사 신청서가 지금 신청을 받으면 그 id, 아니면 `null`("한 명 더 신청하기", DEC-130 §7).
+- `emergencyContacts`(DEC-160): 운영자가 넣은 [비상 연락](#비상-연락) 줄, 넣은 순서. 없거나 행사가 끝났으면(`ENDED`·`ARCHIVED`, 또는 마지막 날 다음 0시, 행사 시간대) 빈 배열이다.
 - 전화·카카오 회원번호·생년월일·접근 키·가족 밖 다른 참가자 정보는 없다.
 
 ### `GET /api/v1/participant/updates`
@@ -4917,6 +4919,40 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 5. 참가자는 꺼졌거나 금액이 없으면 `OFF`이고 `features.fees`가 없다. 켜고 금액을 정하면 내 금액·입금 안내·상태가 보이고, 확인하면 `updates.fee`가 바뀐다.
 6. CSV의 `회비 확인` 열은 기능이 켜져 있고 `FINANCE_READ`가 있을 때만 있다.
 
+## 비상 연락
+
+> 컨트롤러 `event/emergency/EmergencyContactController`, 서비스 `EmergencyContactService`, 스키마 `V91__event_emergency_contacts.sql`. 정책은 [DEC-160](../../docs/product/PRODUCT_DECISIONS.md)이다. 운영자 화면은 행사 설정의 "비상 연락", 참가자는 홈 맨 아래 "비상 연락" 카드.
+
+운영자가 담당자, 숙소, 가까운 병원, 현지 긴급 번호처럼 급할 때 걸 곳을 한 줄씩 넣는다. 서버는 아무것도 찾거나 채우지 않는다. 기능 켜기가 없다: 줄이 하나라도 있으면 참가자 홈에 카드가 생긴다.
+
+| 동작 | 권한 |
+|---|---|
+| 조회 | `EVENT_READ` |
+| 저장 | 유효한 `EVENT_UPDATE` |
+
+판정 순서는 행사 없음·멤버 아님 → 권한(`403 FORBIDDEN`) → 형식(`400 VALIDATION_FAILED`) → 행사 상태(`ARCHIVED`면 `409 EVENT_ARCHIVED`)다. `ENDED`는 막지 않는다. 새 ErrorCode는 없다.
+
+### `GET /api/v1/operator/events/{eventId}/emergency-contacts`
+
+`200 { "contacts": [{ "name": "숙소 한화리조트 산정호수", "phone": "031-534-5500", "address": "경기 포천시 영북면 산정호수로 411번길" }] }`. 없으면 `contacts`가 빈 배열이다.
+
+### `PUT /api/v1/operator/events/{eventId}/emergency-contacts`
+
+`{ "contacts": [{ "name": "…", "phone": "…", "address": "…" }] }` → `200 { GET과 같은 객체 }`.
+
+- 모든 줄을 보낸 순서대로 바꾼다. 빈 배열은 모두 지운다.
+- 값은 앞뒤 공백을 지우고 공백 여러 개를 하나로 줄인다. 빠진 키·`null`·빈 글자는 없음이다.
+- 형식(`400`, 필드): 본문이 객체가 아니거나 `contacts`가 배열이 아니거나 21줄 이상이면 `contacts`. `name` 필수 1–60자. `phone`·`address` 중 하나는 있어야 하고 둘 다 없으면 `phone`. `phone`은 30자까지, 숫자로 시작하고(앞에 `+` 하나는 됨) 숫자·공백·`-`·`.`·괄호만. `address` 200자까지.
+- 같은 줄이면 저장하지 않는다. 바뀌면 audit `EMERGENCY_CONTACTS_UPDATED`(`{"count":N}`, 이름·전화·주소 없음)를 남기고 같은 트랜잭션에서 참가자 피드 `home`을 올린다.
+- 참가자 정보 삭제(DEC-113, 보관 기간 자동 삭제 포함)와 행사 영구 삭제 때 함께 지운다. 행사 복사는 옮기지 않는다.
+
+### 시험 조건
+
+1. 저장은 순서대로 바꾸고 다듬으며, audit은 줄 수만 남기고, 같은 줄은 저장하지 않는다.
+2. 이름이 없거나, 전화·주소가 다 없거나, 전화 모양이 아니거나, 너무 길거나 많으면 `400`(필드).
+3. `STAFF`는 조회만 되고 저장은 `403`. `ARCHIVED`는 `409 EVENT_ARCHIVED`.
+4. 참가자 홈 `emergencyContacts`가 줄을 싣고 저장 때 `home`이 오른다. `ENDED`이거나 마지막 날이 지나면 빈 배열이다.
+
 ## 일정표
 
 > [#435](https://github.com/BeomhyunPark/SCENE/issues/435)(로드맵 C2·C3)에서 서버에 열었다. 컨트롤러 `event/schedule/ScheduleController`·`ParticipantScheduleController`, 스키마 `V23__schedule.sql`. 정책은 [DEC-081](../../docs/product/PRODUCT_DECISIONS.md)과 그 Follow-up(2026-11-20, #435)이다. 화면 규칙(운영자 편집·참가자 일정 탭)은 [일정표 계약 초안](../../docs/architecture/schedule-contract.md)에 남아 있다.
@@ -5702,6 +5738,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 | `NOTICE_UPDATED` | **발행된** 공지의 제목·본문·중요·대상을 고칠 때. detail은 `noticeId`·`version`·`fields`(바뀐 필드 이름, 고정을 같이 바꿨으면 `pinned` 포함)·`notify`·`notifiedCount` |
 | `NOTICE_ARCHIVED`, `NOTICE_UNARCHIVED` | 보관·보관 해제가 실제로 일어날 때. detail은 `noticeId`·`version` |
 | `FEE_SETTINGS_UPDATED` | 회비 설정 값이 바뀔 때. detail은 `fields`·`version`이고 값은 없다([회비](#회비)) |
+| `EMERGENCY_CONTACTS_UPDATED` | 비상 연락 줄이 바뀔 때. detail은 `count`뿐이고 이름·전화·주소는 없다([비상 연락](#비상-연락)) |
 | `FEE_CONFIRMED`, `FEE_UNCONFIRMED`, `FEE_AMOUNT_CHANGED` | 사람별 입금 확인·취소, 사람별 금액 변경. detail은 `participantId`·`version`이고 금액·메모는 없다 |
 
 이름 상수는 `common/audit/AuditActions`에 있다. 업무 진행의 네 이름은 그 클래스 밖에 있고, `TaskProgressService`가 문자열로 넣는다. `OWNER_TRANSFER_ACCEPTED`도 그 클래스 밖에 있고, `OwnerTransferService`가 문자열로 넣는다. detail은 `transferId`, `toUserId`, `recipientPriorRole`, `deletedOverrides`다. actor는 받는 사람이다.
