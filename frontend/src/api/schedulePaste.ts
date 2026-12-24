@@ -27,6 +27,8 @@ export type PasteDraftRow = {
   problems: PasteProblem[];
   /** What the model wrote for the three values the code checks. */
   original: { day: string; startTime: string; endTime: string };
+  /** #1411: the model wrote this row in Korea time (an event abroad only). */
+  koreaTime: boolean;
 };
 
 export type PasteAddItem = {
@@ -36,6 +38,7 @@ export type PasteAddItem = {
   title: string;
   place: string | null;
   category: ScheduleCategory;
+  koreaTime: boolean;
 };
 
 export function getSchedulePasteAvailable(signal?: AbortSignal): Promise<boolean> {
@@ -100,5 +103,6 @@ function parseRow(value: unknown): PasteDraftRow {
     category,
     problems: Array.isArray(row.problems) ? (row.problems.filter((p) => typeof p === "string") as PasteProblem[]) : [],
     original: { day: text(original.day) ?? "", startTime: text(original.startTime) ?? "", endTime: text(original.endTime) ?? "" },
+    koreaTime: row.koreaTime === true,
   };
 }

@@ -29,6 +29,8 @@ type Content = {
   audience: Audience;
   slotId: string | null;
   sortOrder: number;
+  /** #1411: the times are Korea's. */
+  koreaTime?: boolean;
 };
 type Item = Content & { itemId: string; version: number; updatedAt: string; updatedBy: string; autoFilled?: boolean };
 type Change = { kind: "ADDED" | "CHANGED"; changedAt: string; fields: string[]; previous: Record<string, unknown> | null };
@@ -37,7 +39,7 @@ type Removed = { itemId: string; day: number; title: string; startTime: string; 
 type Publication = { publicationId: string; publishedAt: string; publishedBy: string; boardVersion: number; items: SnapItem[]; removedItems: Removed[] };
 type Board = { version: number; items: Item[]; publications: Publication[] };
 
-const COMPARE: (keyof Content)[] = ["day", "startTime", "endTime", "title", "place", "description", "category", "audience", "slotId", "sortOrder"];
+const COMPARE: (keyof Content)[] = ["day", "startTime", "endTime", "title", "place", "description", "category", "audience", "slotId", "sortOrder", "koreaTime"];
 const PREVIOUS: (keyof Content)[] = ["day", "startTime", "endTime", "place"];
 const CATEGORIES = ["WORSHIP", "MEAL", "PROGRAM", "GROUP", "FREE", "MOVE", "OTHER"];
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -195,15 +197,17 @@ function dateOf(eventId: string, day: number): string | null {
     .slice(0, 10);
 }
 
-function times(eventId: string, content: Pick<Content, "day" | "startTime" | "endTime">) {
+function times(eventId: string, content: Pick<Content, "day" | "startTime" | "endTime" | "koreaTime">) {
+  const zone = content.koreaTime ? "Asia/Seoul" : eventZoneOf(eventId);
   const date = dateOf(eventId, content.day);
   const endsNextDay = content.endTime !== null && content.endTime < content.startTime;
   const endDate = date && endsNextDay ? new Date(Date.parse(`${date}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10) : date;
   return {
     date,
     endsNextDay,
-    startsAt: date ? wallTimeToIso(`${date}T${content.startTime}`, eventZoneOf(eventId)) : null,
-    endsAt: date && content.endTime ? wallTimeToIso(`${endDate}T${content.endTime}`, eventZoneOf(eventId)) : null,
+    startsAt: date ? wallTimeToIso(`${date}T${content.startTime}`, zone) : null,
+    endsAt: date && content.endTime ? wallTimeToIso(`${endDate}T${content.endTime}`, zone) : null,
+    koreaTime: content.koreaTime === true,
   };
 }
 
@@ -213,12 +217,17 @@ function ordered<T extends Content & { itemId: string }>(items: T[]): T[] {
   );
 }
 
+/** A field's value to compare; an item from before #1411 has no `koreaTime`, which is false. */
+function valueOf(content: Content, key: keyof Content): unknown {
+  return key === "koreaTime" ? content.koreaTime === true : content[key];
+}
+
 function sameContent(a: Content, b: Content): boolean {
-  return COMPARE.every((key) => a[key] === b[key]);
+  return COMPARE.every((key) => valueOf(a, key) === valueOf(b, key));
 }
 
 function contentOf(item: Content): Content {
-  return Object.fromEntries(COMPARE.map((key) => [key, item[key]])) as Content;
+  return Object.fromEntries(COMPARE.map((key) => [key, valueOf(item, key)])) as Content;
 }
 
 function displayName(userId: string): string {
@@ -238,7 +247,7 @@ function pending(board: Board, exceptItemId: string | null = null) {
   const removed = (latest?.items ?? []).filter((item) => !workingIds.has(item.itemId) && item.itemId !== exceptItemId);
   return {
     added,
-    changed: changed.map((item) => ({ item, fields: COMPARE.filter((key) => snapshot.get(item.itemId)![key] !== item[key]) })),
+    changed: changed.map((item) => ({ item, fields: COMPARE.filter((key) => valueOf(snapshot.get(item.itemId)!, key) !== valueOf(item, key)) })),
     removed,
   };
 }
@@ -496,6 +505,10 @@ function merge(eventId: string, base: Content, body: Record<string, unknown>, cr
     if (body.slotId !== null && typeof body.slotId !== "string") return field("slotId");
     next.slotId = body.slotId as string | null;
   }
+  if ("koreaTime" in body) {
+    if (typeof body.koreaTime !== "boolean") return field("koreaTime");
+    next.koreaTime = body.koreaTime;
+  }
   if (!creating && "sortOrder" in body) {
     if (typeof body.sortOrder !== "number" || !Number.isInteger(body.sortOrder) || body.sortOrder < 0 || body.sortOrder > 100_000) return field("sortOrder");
     next.sortOrder = body.sortOrder;
@@ -750,7 +763,7 @@ function publishNow(eventId: string, actorId: string, notify: boolean, now = new
 /** The change mark of one item against the previous publication, merged with a mark younger than 24 hours. */
 function changeOf(before: SnapItem | undefined, next: Content, at: string, fresh: (value: string) => boolean): Change | null {
   if (!before) return { kind: "ADDED", changedAt: at, fields: [], previous: null };
-  const diff = COMPARE.filter((key) => before[key] !== next[key]);
+  const diff = COMPARE.filter((key) => valueOf(before, key) !== valueOf(next, key));
   const old = before.change && fresh(before.change.changedAt) ? before.change : null;
   if (old?.kind === "ADDED") return diff.length > 0 ? { ...old, changedAt: at } : old;
   if (!old && diff.length === 0) return null;

@@ -167,7 +167,7 @@ describe("붙여넣기 줄 검사", () => {
     { day: 2, date: "2027-01-23", dayLabel: "1월 23일 (토)" },
   ];
   const base = rowOf(
-    { day: 1, startTime: "12:30", endTime: null, title: "점심", place: null, category: "MEAL", problems: [], original: { day: "1", startTime: "12:30", endTime: "" } },
+    { day: 1, startTime: "12:30", endTime: null, title: "점심", place: null, category: "MEAL", problems: [], original: { day: "1", startTime: "12:30", endTime: "" }, koreaTime: false },
     "k",
   );
   const item = (patch: Partial<ScheduleItem>) => ({ itemId: "i", day: 1, startTime: "12:00", title: "점심", category: "MEAL", outOfPeriod: false, ...patch }) as ScheduleItem;
