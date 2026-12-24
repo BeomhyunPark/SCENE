@@ -11,7 +11,6 @@ import { server } from "../mocks/server";
 import { operatorRequests } from "../mocks/operatorStore";
 import { taskSuggestState } from "../mocks/handlers/taskSuggest";
 import { makeNewEvent } from "../test/newEvent";
-import { chooseOption } from "../test/select";
 
 function renderAt(path: string) {
   return render(
@@ -324,8 +323,12 @@ describe("operator entry", () => {
     fireEvent.change(document.getElementById("event-start-picker")!, { target: { value: "2027-01-20" } });
     fireEvent.change(document.getElementById("event-end-picker")!, { target: { value: "2027-01-27" } });
     const zone = screen.getByRole("combobox", { name: "시간대" });
-    expect(zone).toHaveTextContent("한국 (서울)");
-    chooseOption(zone, "Asia/Phnom_Penh");
+    expect(zone).toHaveValue("한국");
+    // A city finds its country (#1415).
+    fireEvent.focus(zone);
+    fireEvent.change(zone, { target: { value: "프놈펜" } });
+    fireEvent.keyDown(zone, { key: "Enter" });
+    expect(zone).toHaveValue("캄보디아");
     fireEvent.click(screen.getByRole("button", { name: "추천 없이 만들기" }));
     expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
     const created = operatorRequests.find((request) => request.method === "POST");

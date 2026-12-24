@@ -11,7 +11,7 @@ import "./OperatorIdleGate.css";
 
 /** At most one "still here" to the server per this long, while someone types or taps. */
 const PING_MS = 5 * 60_000;
-const CHECK_MS = 30_000;
+const CHECK_MS = 1000;
 const POLL_MS = 1500;
 const INPUTS = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
 

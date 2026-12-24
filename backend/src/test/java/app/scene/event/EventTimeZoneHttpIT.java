@@ -158,6 +158,77 @@ class EventTimeZoneHttpIT {
         .isEqualTo(PHNOM_PENH);
   }
 
+  /** #1411: what an event abroad does in Korea keeps Korea's clock, and its instant follows it. */
+  @Test
+  void aKoreaTimeItemIsOnKoreasClock() throws Exception {
+    World abroad = world(PHNOM_PENH);
+    String items = "/api/v1/operator/events/" + abroad.eventId + "/schedule/items";
+    JsonNode leave =
+        json.readTree(
+            mvc.perform(
+                    write(
+                        post(items),
+                        abroad.owner,
+                        "{\"day\":1,\"startTime\":\"05:00\",\"endTime\":\"06:00\","
+                            + "\"title\":\"인천 출발\",\"category\":\"MOVE\","
+                            + "\"audience\":[{\"type\":\"ALL\"}],\"koreaTime\":true}"))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    JsonNode item = leave.get("item");
+    assertThat(item.get("koreaTime").asBoolean()).isTrue();
+    assertThat(item.get("startTime").asString()).isEqualTo("05:00");
+    assertThat(item.get("startsAt").asString()).isEqualTo("2027-03-10T05:00:00+09:00");
+    assertThat(item.get("endsAt").asString()).isEqualTo("2027-03-10T06:00:00+09:00");
+
+    JsonNode arrive =
+        json.readTree(
+                mvc.perform(
+                        write(
+                            post(items),
+                            abroad.owner,
+                            "{\"day\":1,\"startTime\":\"12:00\",\"title\":\"프놈펜 도착\","
+                                + "\"category\":\"MOVE\",\"audience\":[{\"type\":\"ALL\"}]}"))
+                    .andExpect(status().isCreated())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+            .get("item");
+    assertThat(arrive.get("koreaTime").asBoolean()).isFalse();
+    assertThat(arrive.get("startsAt").asString()).isEqualTo("2027-03-10T12:00:00+07:00");
+
+    mvc.perform(
+            write(
+                post(items),
+                abroad.owner,
+                "{\"day\":1,\"startTime\":\"07:00\",\"title\":\"집합\",\"category\":\"MOVE\","
+                    + "\"audience\":[{\"type\":\"ALL\"}],\"koreaTime\":\"yes\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("koreaTime"));
+
+    // Switching to the local clock keeps the numbers and moves the instant.
+    String id = item.get("itemId").asString();
+    JsonNode local =
+        json.readTree(
+                ok(
+                    write(
+                        patch(items + "/" + id),
+                        abroad.owner,
+                        "{\"koreaTime\":false,\"expectedVersion\":"
+                            + item.get("version").asInt()
+                            + "}")))
+            .get("item");
+    assertThat(local.get("startTime").asString()).isEqualTo("05:00");
+    assertThat(local.get("startsAt").asString()).isEqualTo("2027-03-10T05:00:00+07:00");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT korea_time FROM schedule_items WHERE id = ?",
+                Boolean.class,
+                UUID.fromString(id)))
+        .isFalse();
+  }
+
   @Test
   void theFirstEventDayComesAtMidnightInTheEventZone() throws Exception {
     World seoul = world(null);

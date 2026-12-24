@@ -89,11 +89,16 @@ describe("행사 정보: 시간대 (DEC-131)", () => {
     );
 
     const zone = await screen.findByRole("combobox", { name: "시간대" }, { timeout: 4000 });
-    expect(zone).toHaveTextContent("한국 (서울) · UTC+9");
+    expect(zone).toHaveValue("한국");
     expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
 
-    chooseOption(zone, "Asia/Phnom_Penh");
-    expect(zone).toHaveTextContent("캄보디아 · UTC+7");
+    // Typed with a slip, as people do (#1415).
+    fireEvent.focus(zone);
+    fireEvent.change(zone, { target: { value: "캄보디어" } });
+    const option = screen.getByRole("option", { name: /캄보디아/ });
+    expect(option).toHaveTextContent("2시간 느림");
+    fireEvent.click(option);
+    expect(zone).toHaveValue("캄보디아");
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     expect(await screen.findByRole("status")).toHaveTextContent("저장했어요.");
     expect(eventById(event.eventId)?.timeZone).toBe("Asia/Phnom_Penh");

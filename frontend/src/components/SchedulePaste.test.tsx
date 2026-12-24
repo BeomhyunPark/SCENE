@@ -110,7 +110,7 @@ describe("일정표 붙여넣기 (DEC-104)", () => {
 });
 
 describe("AI로 새로 짜기 (DEC-149)", () => {
-  const LABEL = "참고할 예전 일정표나 메모 (선택)";
+  const LABEL = "더 알려 줄 것 (선택)";
 
   it("drafts from nothing, keeps rows that repeat the board out, and adds the rest without publishing", async () => {
     seedScheduleItem(EVENT, { day: 1, startTime: "12:00", title: "점심", category: "MEAL" });
@@ -129,20 +129,47 @@ describe("AI로 새로 짜기 (DEC-149)", () => {
     expect(board().publication.lastPublishedAt).toBeNull();
   });
 
-  it("sends an earlier timetable as the reference and brings it back with 다시 짜기", async () => {
+  /** Runs the draft and gives back what was sent. */
+  async function sentBody() {
     let sent: unknown = null;
     server.events.on("request:start", async ({ request }) => {
       if (request.url.endsWith("/schedule-draft/stream")) sent = await request.clone().json();
     });
-    await open(`/events/${EVENT}/schedule/paste`);
-    fireEvent.change(await screen.findByLabelText(LABEL, {}, WAIT), { target: { value: "1일차\n14:00 도착" } });
     fireEvent.click(screen.getByRole("button", { name: "AI로 일정표 짜기" }));
     const again = await screen.findByRole("button", { name: "다시 짜기" }, WAIT);
     await waitFor(() => expect(again).toBeEnabled(), WAIT);
-    expect(sent).toEqual({ text: "1일차\n14:00 도착" });
-    fireEvent.click(again);
-    expect(screen.getByLabelText(LABEL)).toHaveValue("1일차\n14:00 도착");
     server.events.removeAllListeners();
+    fireEvent.click(again);
+    return sent;
+  }
+
+  it("sends an earlier timetable apart from the memo and brings both back with 다시 짜기", async () => {
+    await open(`/events/${EVENT}/schedule/paste`);
+    fireEvent.change(await screen.findByLabelText(LABEL, {}, WAIT), { target: { value: "첫날 저녁은 바비큐" } });
+    fireEvent.click(screen.getByRole("button", { name: "예전 일정표 붙여넣기" }));
+    fireEvent.change(screen.getByLabelText("예전 일정표"), { target: { value: "1일차\n14:00 도착" } });
+
+    expect(await sentBody()).toEqual({ text: "이번 행사 메모\n첫날 저녁은 바비큐\n\n예전 일정표\n1일차\n14:00 도착" });
+    expect(screen.getByLabelText(LABEL)).toHaveValue("첫날 저녁은 바비큐");
+    expect(screen.getByLabelText("예전 일정표")).toHaveValue("1일차\n14:00 도착");
+  });
+
+  it("sends nothing when nothing was answered, and only what was tapped otherwise", async () => {
+    await open(`/events/${EVENT}/schedule/paste`);
+    await screen.findByLabelText("모이는 시간", {}, WAIT);
+    expect(await sentBody()).toEqual({ text: "" });
+
+    fireEvent.change(screen.getByLabelText("모이는 시간"), { target: { value: "09:30" } });
+    fireEvent.click(screen.getByRole("button", { name: "특강" }));
+    fireEvent.click(screen.getByRole("button", { name: "자유 시간" }));
+    fireEvent.click(screen.getByRole("button", { name: "자유 시간" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ 직접 추가" }));
+    fireEvent.change(screen.getByLabelText("직접 추가할 일정"), { target: { value: " 바비큐 " } });
+    fireEvent.keyDown(screen.getByLabelText("직접 추가할 일정"), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "여유 있게" }));
+
+    expect(await sentBody()).toEqual({ text: "", answers: { startTime: "09:30", include: ["특강", "바비큐"], pace: "RELAXED" } });
+    expect(screen.getByRole("button", { name: "바비큐" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("keeps the rows it got when the answer stops midway", async () => {
@@ -157,7 +184,7 @@ describe("AI로 새로 짜기 (DEC-149)", () => {
     await open(`/events/${EVENT}/schedule/paste`);
     fireEvent.change(await screen.findByLabelText(LABEL, {}, WAIT), { target: { value: "실패" } });
     fireEvent.click(screen.getByRole("button", { name: "AI로 일정표 짜기" }));
-    expect(await screen.findByText("일정표를 짜지 못했어요. 붙여 넣은 글은 그대로예요.", {}, WAIT)).toBeInTheDocument();
+    expect(await screen.findByText("일정표를 짜지 못했어요. 적은 글은 그대로예요.", {}, WAIT)).toBeInTheDocument();
   });
 });
 
@@ -167,7 +194,7 @@ describe("붙여넣기 줄 검사", () => {
     { day: 2, date: "2027-01-23", dayLabel: "1월 23일 (토)" },
   ];
   const base = rowOf(
-    { day: 1, startTime: "12:30", endTime: null, title: "점심", place: null, category: "MEAL", problems: [], original: { day: "1", startTime: "12:30", endTime: "" } },
+    { day: 1, startTime: "12:30", endTime: null, title: "점심", place: null, category: "MEAL", problems: [], original: { day: "1", startTime: "12:30", endTime: "" }, koreaTime: false },
     "k",
   );
   const item = (patch: Partial<ScheduleItem>) => ({ itemId: "i", day: 1, startTime: "12:00", title: "점심", category: "MEAL", outOfPeriod: false, ...patch }) as ScheduleItem;

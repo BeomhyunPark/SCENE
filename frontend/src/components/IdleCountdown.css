@@ -1,0 +1,16 @@
+.idle-countdown {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+  font-variant-numeric: tabular-nums;
+}
+
+.operator-shell__end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+}

@@ -101,7 +101,10 @@ export function mockPasteRows(text: string, dayCount: number) {
     );
     if (heading) day = heading[1];
     if (!time) continue;
-    const [, rawStart, rawEnd = "", rest] = time;
+    const [, rawStart, rawEnd = "", written] = time;
+    // #1411: "[한국 시간]" at the end stands for a row the model wrote in Korea time.
+    const koreaTime = /\s*\[한국 시간\]$/.test(written);
+    const rest = written.replace(/\s*\[한국 시간\]$/, "");
     const place = /\(([^)]+)\)\s*$/.exec(rest) ?? /\/\s*(.+)$/.exec(rest);
     const title = (place ? rest.slice(0, place.index) : rest).trim();
     const start = clock(rawStart);
@@ -122,6 +125,7 @@ export function mockPasteRows(text: string, dayCount: number) {
       category: CATEGORY.find(([pattern]) => pattern.test(title))?.[1] ?? "OTHER",
       problems,
       original: { day, startTime: rawStart.trim(), endTime: rawEnd.trim() },
+      koreaTime,
     });
   }
   return rows.slice(0, 100);

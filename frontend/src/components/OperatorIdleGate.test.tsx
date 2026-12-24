@@ -65,3 +65,14 @@ describe("operator idle lock (#1406)", () => {
     expect(screen.queryByRole("dialog", { name: "잠겼어요" })).not.toBeInTheDocument();
   });
 });
+
+describe("time left before the lock (#1406)", () => {
+  it("shows mm:ss in the header and starts again on a tap", async () => {
+    await openNotices();
+    await screen.findByRole("timer", {}, { timeout: 4000 });
+    act(() => noteActivity(Date.now() - 30 * 60_000 - 5_000));
+    await vi.waitFor(() => expect(screen.getByRole("timer")).toHaveTextContent(/29:5\d/), { timeout: 3000 });
+    fireEvent.pointerDown(document.body);
+    await vi.waitFor(() => expect(screen.getByRole("timer")).toHaveTextContent(/59:5\d/), { timeout: 3000 });
+  });
+});

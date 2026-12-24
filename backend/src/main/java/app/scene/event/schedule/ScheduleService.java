@@ -233,8 +233,14 @@ public class ScheduleService {
               item.startTime(),
               item.endTime(),
               ScheduleViews.endsNextDay(item.startTime(), item.endTime()),
-              ScheduleViews.startsAt(start, item.day(), item.startTime(), zone),
-              ScheduleViews.endsAt(start, item.day(), item.startTime(), item.endTime(), zone),
+              ScheduleViews.startsAt(
+                  start, item.day(), item.startTime(), ScheduleViews.zone(zone, item.inKorea())),
+              ScheduleViews.endsAt(
+                  start,
+                  item.day(),
+                  item.startTime(),
+                  item.endTime(),
+                  ScheduleViews.zone(zone, item.inKorea())),
               item.title(),
               item.place(),
               item.description(),
@@ -243,7 +249,8 @@ public class ScheduleService {
               audience.leadersOnly(),
               item.slotId(),
               item.sortOrder(),
-              visibleChange(item.change(), now)));
+              visibleChange(item.change(), now),
+              item.inKorea()));
     }
     List<PublishedRemoved> removed = new ArrayList<>();
     for (ScheduleSnapshot.Removed item : recent(snapshot.removedItems(), now)) {
@@ -375,7 +382,8 @@ public class ScheduleService {
   }
 
   /** What 일정표 붙여넣기 needs about the event (DEC-104 §1). */
-  public record PasteTarget(UUID spaceId, String eventName, List<ScheduleViews.Day> days) {}
+  public record PasteTarget(
+      UUID spaceId, String eventName, List<ScheduleViews.Day> days, ZoneId zone) {}
 
   /**
    * The checks of an item write without the lock, before a pasted timetable goes to the model:
@@ -385,7 +393,8 @@ public class ScheduleService {
   @Transactional(readOnly = true)
   public PasteTarget openForPaste(UUID actorId, UUID eventId) {
     DraftTarget target = openForDraft(actorId, eventId);
-    return new PasteTarget(target.spaceId(), target.event().name(), target.days());
+    return new PasteTarget(
+        target.spaceId(), target.event().name(), target.days(), target.event().zone());
   }
 
   /** What a drafted timetable (DEC-149) starts from: the event, its days, and what is there. */
@@ -641,7 +650,8 @@ public class ScheduleService {
               json.readTree(content.audience().toJson(json)),
               content.slotId(),
               content.sortOrder(),
-              change));
+              change,
+              content.koreaTime() ? Boolean.TRUE : null));
     }
     List<ScheduleSnapshot.Removed> removed = new ArrayList<>();
     if (previous != null) {
@@ -895,8 +905,14 @@ public class ScheduleService {
               item.startTime(),
               item.endTime(),
               ScheduleViews.endsNextDay(item.startTime(), item.endTime()),
-              ScheduleViews.startsAt(start, item.day(), item.startTime(), zone),
-              ScheduleViews.endsAt(start, item.day(), item.startTime(), item.endTime(), zone),
+              ScheduleViews.startsAt(
+                  start, item.day(), item.startTime(), ScheduleViews.zone(zone, item.inKorea())),
+              ScheduleViews.endsAt(
+                  start,
+                  item.day(),
+                  item.startTime(),
+                  item.endTime(),
+                  ScheduleViews.zone(zone, item.inKorea())),
               item.title(),
               item.place(),
               item.description(),
@@ -904,7 +920,8 @@ public class ScheduleService {
               item.slotId(),
               item.sortOrder(),
               audience.leadersOnly(),
-              visibleChange(item.change(), now)));
+              visibleChange(item.change(), now),
+              item.inKorea()));
     }
     List<ParticipantRemoved> removed = new ArrayList<>();
     for (ScheduleSnapshot.Removed item : recent(snapshot.removedItems(), now)) {
@@ -1033,8 +1050,14 @@ public class ScheduleService {
         row.startTime(),
         row.endTime(),
         ScheduleViews.endsNextDay(row.startTime(), row.endTime()),
-        ScheduleViews.startsAt(start, row.day(), row.startTime(), zone),
-        ScheduleViews.endsAt(start, row.day(), row.startTime(), row.endTime(), zone),
+        ScheduleViews.startsAt(
+            start, row.day(), row.startTime(), ScheduleViews.zone(zone, row.koreaTime())),
+        ScheduleViews.endsAt(
+            start,
+            row.day(),
+            row.startTime(),
+            row.endTime(),
+            ScheduleViews.zone(zone, row.koreaTime())),
         row.title(),
         row.place(),
         row.description(),
@@ -1049,7 +1072,8 @@ public class ScheduleService {
         state,
         row.day() > dayCount,
         row.autoFilled(),
-        List.copyOf(teamIds));
+        List.copyOf(teamIds),
+        row.koreaTime());
   }
 
   /**
@@ -1081,8 +1105,14 @@ public class ScheduleService {
               row.startTime(),
               row.endTime(),
               ScheduleViews.endsNextDay(row.startTime(), row.endTime()),
-              ScheduleViews.startsAt(start, row.day(), row.startTime(), zone),
-              ScheduleViews.endsAt(start, row.day(), row.startTime(), row.endTime(), zone),
+              ScheduleViews.startsAt(
+                  start, row.day(), row.startTime(), ScheduleViews.zone(zone, row.koreaTime())),
+              ScheduleViews.endsAt(
+                  start,
+                  row.day(),
+                  row.startTime(),
+                  row.endTime(),
+                  ScheduleViews.zone(zone, row.koreaTime())),
               row.title(),
               row.place(),
               null,
@@ -1097,7 +1127,8 @@ public class ScheduleService {
               ScheduleResponses.UNCHANGED,
               false,
               false,
-              List.of(team)));
+              List.of(team),
+              row.koreaTime()));
     }
     return new Board(
         profile.lifecycleStatus(),

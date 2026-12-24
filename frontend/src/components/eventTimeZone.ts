@@ -1,4 +1,4 @@
-import type { SelectOption } from "./Select";
+import { zonePlace } from "./zonePlaces";
 
 /**
  * Each event's time zone (DEC-131, #1227). The server stores an IANA id on the event and computes
@@ -7,47 +7,6 @@ import type { SelectOption } from "./Select";
  * event that never chose one is in Seoul.
  */
 export const DEFAULT_TIME_ZONE = "Asia/Seoul";
-
-/** Where Korean churches go, labelled in Korean. Seoul first, then roughly east to west. */
-export const TIME_ZONES: readonly { id: string; label: string }[] = [
-  { id: "Asia/Seoul", label: "한국 (서울)" },
-  { id: "Asia/Tokyo", label: "일본" },
-  { id: "Asia/Shanghai", label: "중국" },
-  { id: "Asia/Taipei", label: "대만" },
-  { id: "Asia/Hong_Kong", label: "홍콩" },
-  { id: "Asia/Manila", label: "필리핀" },
-  { id: "Asia/Ho_Chi_Minh", label: "베트남" },
-  { id: "Asia/Bangkok", label: "태국" },
-  { id: "Asia/Phnom_Penh", label: "캄보디아" },
-  { id: "Asia/Vientiane", label: "라오스" },
-  { id: "Asia/Yangon", label: "미얀마" },
-  { id: "Asia/Kuala_Lumpur", label: "말레이시아" },
-  { id: "Asia/Singapore", label: "싱가포르" },
-  { id: "Asia/Jakarta", label: "인도네시아 (자카르타)" },
-  { id: "Asia/Makassar", label: "인도네시아 (발리)" },
-  { id: "Asia/Ulaanbaatar", label: "몽골" },
-  { id: "Asia/Dhaka", label: "방글라데시" },
-  { id: "Asia/Kathmandu", label: "네팔" },
-  { id: "Asia/Kolkata", label: "인도" },
-  { id: "Asia/Colombo", label: "스리랑카" },
-  { id: "Asia/Almaty", label: "카자흐스탄 (알마티)" },
-  { id: "Asia/Bishkek", label: "키르기스스탄" },
-  { id: "Asia/Tashkent", label: "우즈베키스탄" },
-  { id: "Europe/Istanbul", label: "튀르키예" },
-  { id: "Africa/Nairobi", label: "케냐" },
-  { id: "Africa/Kampala", label: "우간다" },
-  { id: "Africa/Dar_es_Salaam", label: "탄자니아" },
-  { id: "Europe/Berlin", label: "독일" },
-  { id: "Europe/London", label: "영국" },
-  { id: "Pacific/Guam", label: "괌" },
-  { id: "Pacific/Saipan", label: "사이판" },
-  { id: "Australia/Sydney", label: "호주 (시드니)" },
-  { id: "Pacific/Auckland", label: "뉴질랜드" },
-  { id: "Pacific/Honolulu", label: "하와이" },
-  { id: "America/Los_Angeles", label: "미국 서부" },
-  { id: "America/Chicago", label: "미국 중부" },
-  { id: "America/New_York", label: "미국 동부" },
-];
 
 /** The event's zone, Seoul when the event (or an older server) does not say. */
 export function eventTimeZone(event: { timeZone?: string | null } | null | undefined): string {
@@ -106,22 +65,28 @@ export function utcOffsetLabel(timeZone: string, atMs: number = Date.now()): str
   return `UTC${sign}${Math.floor(abs / 60)}${rest}`;
 }
 
-/** "캄보디아 · UTC+7". A zone outside the list shows its id. */
+/** "캄보디아 · UTC+7", "미국 동부·뉴욕 · UTC−5". A zone outside the place list shows its id. */
 export function timeZoneLabel(timeZone: string, atMs: number = Date.now()): string {
-  const known = TIME_ZONES.find((zone) => zone.id === timeZone);
-  return `${known?.label ?? timeZone} · ${utcOffsetLabel(timeZone, atMs)}`;
+  return `${zonePlace(timeZone)?.label ?? timeZone} · ${utcOffsetLabel(timeZone, atMs)}`;
 }
 
 /**
- * The select's options, offsets as of `atMs` (the event's first day, so summer time abroad shows
- * as it will be). A stored zone outside the list stays selectable.
+ * How far the zone's clock is from Korea's then: "2시간 느림", "5시간 30분 느림", "1시간 빠름",
+ * "한국과 같음". Empty for a zone this browser does not know.
  */
-export function timeZoneOptions(current: string, atMs: number = Date.now()): SelectOption[] {
-  const options = TIME_ZONES.map((zone) => ({ value: zone.id, label: timeZoneLabel(zone.id, atMs) }));
-  if (current && !TIME_ZONES.some((zone) => zone.id === current)) {
-    options.push({ value: current, label: timeZoneLabel(current, atMs) });
+export function koreaGapLabel(timeZone: string, atMs: number = Date.now()): string {
+  let gap: number;
+  try {
+    gap = offsetMinutes(timeZone, atMs) - offsetMinutes(DEFAULT_TIME_ZONE, atMs);
+  } catch {
+    return "";
   }
-  return options;
+  if (gap === 0) return "한국과 같음";
+  const abs = Math.abs(gap);
+  const hours = Math.floor(abs / 60);
+  const minutes = abs % 60;
+  const amount = [hours ? `${hours}시간` : "", minutes ? `${minutes}분` : ""].filter(Boolean).join(" ");
+  return `${amount} ${gap < 0 ? "느림" : "빠름"}`;
 }
 
 /**

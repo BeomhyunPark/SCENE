@@ -46,10 +46,10 @@
     INSERT INTO schedule_items (
       id, space_id, event_id, day, start_time, end_time, title, place, description, category,
       audience, slot_id, sort_order, version, created_by, created_at, updated_by, updated_at,
-      auto_filled)
+      auto_filled, korea_time)
     SELECT gen_random_uuid(), space_id, #{eventId}, day, start_time, end_time, title, place,
            description, category, audience, slot_id, sort_order, 1, #{actorId}, #{at},
-           #{actorId}, #{at}, auto_filled AND version = 1
+           #{actorId}, #{at}, auto_filled AND version = 1, korea_time
     FROM schedule_items
     WHERE space_id = #{spaceId} AND event_id = #{sourceEventId} AND day &lt;= #{dayCount}
   </insert>
