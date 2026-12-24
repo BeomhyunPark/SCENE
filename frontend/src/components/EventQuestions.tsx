@@ -50,7 +50,7 @@ function QuestionsBody({ event, spaceName }: { event: EventDetail; spaceName?: s
   });
   const mayWrite = event.lifecycleStatus !== "ARCHIVED";
   return (
-    <OperatorShell title="질문" spaceName={spaceName} eventName={event.name} eventHref={`/events/${eventId}`} framed>
+    <OperatorShell title="질문·답변" spaceName={spaceName} eventName={event.name} eventHref={`/events/${eventId}`} framed>
       <div className="event-questions">
         {board.data ? (
           <Questions eventId={eventId} board={board.data} mayWrite={mayWrite} />
