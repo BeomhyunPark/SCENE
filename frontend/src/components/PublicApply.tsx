@@ -184,8 +184,12 @@ function ApplyForm({
 }) {
   const draft = useAnswerDraft(fields, carryInto(fields, carried));
   const { values, shown, firstProblem, showAll, setShowAll } = draft;
-  const notes = useMemo(() => consentNotes(fields, retentionMonths, kakao ? [] : ["생년월일"]),
-    [fields, retentionMonths, kakao],
+  // A parent applying for a child (아이 이름) enters the child's birth date: it is the child's way back in (#1440).
+  const forChild = shown.some((field) => field.kind === "SYSTEM" && field.label === "아이 이름");
+  const birthLabel = forChild ? "아이 생년월일" : "생년월일";
+  // The questions this person answers, as worded for them (a 교사 reads 이름, not 아이 이름).
+  const notes = useMemo(() => consentNotes(shown, retentionMonths, kakao ? [] : [birthLabel]),
+    [shown, retentionMonths, kakao, birthLabel],
   );
   const [failure, setFailure] = useState<string | null>(null);
   // The Kakao check (60 minutes) ran out: the answers stay, the button goes back to Kakao.
@@ -237,6 +241,8 @@ function ApplyForm({
             {section.key === "CONFIRM" && !kakao ? (
               <BirthDateField
                 id="apply-birth-date"
+                label={birthLabel}
+                placeholder={forChild ? "예: 20200315" : undefined}
                 required={false}
                 value={birthDate}
                 error={showAll || birthDate.length === 8 ? birthError : null}
