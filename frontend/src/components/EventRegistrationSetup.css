@@ -564,7 +564,7 @@
   .registration-setup__status {
     display: grid;
     /* The last cell is as wide as the right panel, so its divider runs on into the panel's edge. */
-    grid-template-columns: minmax(258px, 1.2fr) minmax(0, 1fr) max(320px, calc((100% - 16px) * 0.385));
+    grid-template-columns: minmax(290px, 1.2fr) minmax(0, 1fr) max(320px, calc((100% - 16px) * 0.385));
     align-items: stretch;
   }
 
