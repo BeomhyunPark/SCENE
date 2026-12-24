@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.scene.common.web.RequestIdFilter;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.ProtectedSheets;
 import jakarta.servlet.http.Cookie;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -92,9 +93,10 @@ class PersonalDataLogHttpIT {
       mvc.perform(get("/api/v1/operator/events/" + event + "/applications").cookie(session));
     }
     mvc.perform(
-        post("/api/v1/operator/events/" + event + "/applications/export")
-            .cookie(session, new Cookie("XSRF-TOKEN", CSRF))
-            .header("X-XSRF-TOKEN", CSRF));
+        ProtectedSheets.withPassword(
+            post("/api/v1/operator/events/" + event + "/applications/export")
+                .cookie(session, new Cookie("XSRF-TOKEN", CSRF))
+                .header("X-XSRF-TOKEN", CSRF)));
 
     assertThat(
             jdbc.queryForList(

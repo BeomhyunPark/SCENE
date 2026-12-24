@@ -12,6 +12,7 @@ import app.scene.common.web.RequestIdFilter;
 import app.scene.event.audience.ParticipantAudience;
 import app.scene.support.MovableClock;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.ProtectedSheets;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.io.InputStream;
@@ -1053,7 +1054,8 @@ class ApplicationWithdrawalHttpIT {
 
   private MockHttpServletResponse export(Form form) throws Exception {
     MockHttpServletResponse response =
-        mvc.perform(form.owner(post(eventPath(form) + "/applications/export"), null))
+        mvc.perform(
+                form.owner(post(eventPath(form) + "/applications/export"), ProtectedSheets.BODY))
             .andReturn()
             .getResponse();
     assertThat(response.getStatus()).isEqualTo(200);
@@ -1061,8 +1063,7 @@ class ApplicationWithdrawalHttpIT {
   }
 
   private static String csvText(MockHttpServletResponse response) {
-    byte[] bytes = response.getContentAsByteArray();
-    return new String(bytes, 3, bytes.length - 3, StandardCharsets.UTF_8);
+    return ProtectedSheets.csv(response.getContentAsByteArray());
   }
 
   private void signIn(Form form, String name, int number, String pin, int httpStatus)

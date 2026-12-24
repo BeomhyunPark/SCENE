@@ -14,6 +14,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * Writes {@code personal_data_logs} rows: 개인정보 처리 기록 (안전성 확보조치 기준 제8조). Who worked on which event's
@@ -82,8 +84,8 @@ public class PersonalDataLog {
   }
 
   /**
-   * One file handed to an operator. {@code subjectIds} are the people in it; {@code purpose} is
-   * what the operator said it is for.
+   * One file handed to an operator, from the request being served. {@code subjectIds} are the
+   * people in it; {@code purpose} is what the operator said it is for.
    */
   public void downloaded(
       UUID actorUserId,
@@ -91,8 +93,11 @@ public class PersonalDataLog {
       UUID eventId,
       String route,
       List<UUID> subjectIds,
-      String purpose,
-      HttpServletRequest request) {
+      String purpose) {
+    HttpServletRequest request =
+        RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
+            ? attributes.getRequest()
+            : null;
     write(
         actorUserId,
         spaceId,
