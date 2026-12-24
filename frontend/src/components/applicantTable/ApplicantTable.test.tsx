@@ -40,7 +40,8 @@ function cellAt(grid: HTMLElement, r: number, c: number): HTMLElement {
   return grid.querySelector<HTMLElement>(`[data-r="${r}"][data-c="${c}"]`)!;
 }
 
-describe("참가 현황 table at retreat size", () => {
+// 200 people with every question as a column: a few seconds each on CI, over the 5s default when it is busy.
+describe("참가 현황 table at retreat size", { timeout: 15_000 }, () => {
   it("shows all 200 applicants in one scrolling sheet with the design's columns, then every question, and a summary line", async () => {
     seedDemoRoster(200);
     await login({ userId: OWNER });
