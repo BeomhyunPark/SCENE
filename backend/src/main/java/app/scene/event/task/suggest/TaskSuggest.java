@@ -57,7 +57,7 @@ public class TaskSuggest {
   static final int ITEM_MAX = 80;
   static final int MAX_DAYS_BEFORE = 365;
   static final int TITLES_SENT = 100;
-  public static final int RETRO_MAX = 2000;
+  static final int RETRO_MAX = 2000;
 
   private static final Logger log = LoggerFactory.getLogger(TaskSuggest.class);
   private static final Map<String, String> TYPES =

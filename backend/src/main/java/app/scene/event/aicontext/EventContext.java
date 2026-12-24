@@ -26,7 +26,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class EventContext {
 
-  static final int LINES_MAX = 100;
+  // What is added to a request is paid for on every press, so it stays short.
+  static final int SCHEDULE_MAX = 40;
+  static final int TASKS_MAX = 30;
+  static final int TEXT_MAX = 40;
+  private static final int TASKS_READ = 100;
 
   private final ScheduleService schedule;
   private final OperatorTaskCommandService tasks;
@@ -41,7 +45,7 @@ public class EventContext {
     this.applications = applications;
   }
 
-  /** One line per item within the event days: {@code 1일차 18:00~19:00 저녁 식사 (식당)}. */
+  /** One line per item within the event days: {@code 1일차 18:00 저녁 식사 (식당)}. */
   public List<String> schedule(UUID actorId, UUID eventId) {
     Board board = ifAllowed(() -> schedule.board(actorId, eventId));
     if (board == null) {
@@ -49,7 +53,7 @@ public class EventContext {
     }
     return board.items().stream()
         .filter(item -> !item.outOfPeriod())
-        .limit(LINES_MAX)
+        .limit(SCHEDULE_MAX)
         .map(EventContext::line)
         .toList();
   }
@@ -59,7 +63,7 @@ public class EventContext {
    * exceptTaskId}. A team STAFF gets their own team's, as on the task screen.
    */
   public List<String> taskTitles(UUID actorId, UUID eventId, UUID team, UUID exceptTaskId) {
-    var page = ifAllowed(() -> tasks.list(actorId, eventId, 0, LINES_MAX, null, team));
+    var page = ifAllowed(() -> tasks.list(actorId, eventId, 0, TASKS_READ, null, team));
     if (page == null) {
       return List.of();
     }
@@ -68,6 +72,8 @@ public class EventContext {
         .map(TaskListItem::title)
         .map(ContactMask::strip)
         .filter(title -> !title.isEmpty())
+        .limit(TASKS_MAX)
+        .map(EventContext::clip)
         .toList();
   }
 
@@ -90,14 +96,19 @@ public class EventContext {
   }
 
   private static String line(OperatorItem item) {
-    String place = item.place() == null ? "" : ContactMask.strip(item.place());
+    String place = item.place() == null ? "" : clip(ContactMask.strip(item.place()));
     return item.day()
         + "일차 "
         + item.startTime()
-        + (item.endTime() == null ? "" : "~" + item.endTime())
         + (item.koreaTime() ? " (한국 시각)" : "")
         + " "
-        + ContactMask.strip(item.title())
+        + clip(ContactMask.strip(item.title()))
         + (place.isEmpty() ? "" : " (" + place + ")");
+  }
+
+  private static String clip(String text) {
+    return text.codePointCount(0, text.length()) <= TEXT_MAX
+        ? text
+        : text.substring(0, text.offsetByCodePoints(0, TEXT_MAX)) + "…";
   }
 }

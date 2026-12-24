@@ -73,7 +73,7 @@ class DraftExtrasTest {
             DraftExtras.expenses(
                 board(1_000_000, item(300_000, "식비"), item(500_000, "식비"), item(50_000, null))))
         .containsExactly(
-            "지출: 모두 850,000원, 예산 1,000,000원보다 150,000원 적음", "- 기타 50,000원", "- 식비 800,000원");
+            "지출: 모두 850,000원, 예산 1,000,000원보다 150,000원 적음", "- 식비 800,000원", "- 기타 50,000원");
     assertThat(DraftExtras.expenses(board(100, item(150, "교통"), item(null, null))).getFirst())
         .isEqualTo("지출: 모두 150원, 예산 100원보다 50원 많음. 금액을 적지 않은 지출 1건은 뺀 수");
     assertThat(DraftExtras.expenses(board(null, item(150, "교통"))).getFirst())

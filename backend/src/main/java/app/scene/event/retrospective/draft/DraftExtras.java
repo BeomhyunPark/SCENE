@@ -9,6 +9,7 @@ import app.scene.event.question.QuestionViews;
 import app.scene.event.survey.SurveyResults;
 import app.scene.event.survey.SurveyService;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -24,8 +25,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class DraftExtras {
 
-  static final int QUESTIONS_MAX = 20;
-  static final int FAQS_MAX = 10;
+  static final int QUESTIONS_MAX = 10;
+  static final int OPTIONS_MAX = 6;
+  static final int FAQS_MAX = 5;
+  static final int CATEGORIES_MAX = 10;
   static final int LABEL_MAX = 60;
 
   private final SurveyService surveys;
@@ -68,9 +71,11 @@ public class DraftExtras {
       }
       List<String> counts = new ArrayList<>();
       if (question.options() != null) {
-        for (SurveyResults.OptionCount option : question.options()) {
-          counts.add(clean(option.label()) + " " + option.count() + "명");
-        }
+        question.options().stream()
+            .filter(option -> option.count() > 0)
+            .sorted(Comparator.comparingLong(SurveyResults.OptionCount::count).reversed())
+            .limit(OPTIONS_MAX)
+            .forEach(option -> counts.add(clean(option.label()) + " " + option.count() + "명"));
       } else if (question.yes() != null) {
         counts.add("예 " + question.yes() + "명");
         counts.add("아니요 " + question.no() + "명");
@@ -111,7 +116,10 @@ public class DraftExtras {
     }
     List<String> lines = new ArrayList<>();
     lines.add(line.toString());
-    byCategory.forEach((category, amount) -> lines.add("- " + clean(category) + " " + won(amount)));
+    byCategory.entrySet().stream()
+        .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+        .limit(CATEGORIES_MAX)
+        .forEach(entry -> lines.add("- " + clean(entry.getKey()) + " " + won(entry.getValue())));
     return lines;
   }
 

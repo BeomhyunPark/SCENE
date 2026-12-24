@@ -40,6 +40,9 @@ import tools.jackson.databind.JsonNode;
 @Service
 public class ScheduleDraft {
 
+  /** Shorter than the task suggestion's: only how the days went matters here (DEC-163). */
+  static final int RETRO_MAX = 800;
+
   static final String FEATURE = "SCHEDULE_DRAFT";
   static final int EXISTING_SENT = 100;
 
@@ -172,7 +175,7 @@ public class ScheduleDraft {
         SchedulePaste.abroad(event.zone(), target.days()),
         context.taskTitles(actorId, eventId, null, null),
         last == null ? "" : masked(last.eventName()),
-        last == null ? "" : RetrospectiveCut.cut(masked(last.body()), TaskSuggest.RETRO_MAX));
+        last == null ? "" : RetrospectiveCut.cut(masked(last.body()), RETRO_MAX));
   }
 
   /** {@code 1일차 18:00~19:00 저녁 식사}. */
