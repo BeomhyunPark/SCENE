@@ -13,7 +13,7 @@ import java.util.Set;
  */
 public final class ConsentWording {
 
-  static final String RETREAT = "적은 정보는 신청 접수와 행사 운영(조 배정, 숙박·식사·이동 준비, 현장 확인)에만 써요.";
+  static final String RETREAT = "적은 정보는 신청 접수와 행사 운영(조 배정, 숙박·식사·이동 준비, 현장 확인)에만 사용해요.";
 
   private ConsentWording() {}
 
@@ -41,6 +41,6 @@ public final class ConsentWording {
     }
     uses.add("현장 확인");
     // "등": a feature turned on after the form was made is event operation too.
-    return "적은 정보는 신청 접수와 행사 운영(" + String.join(", ", uses) + " 등)에만 써요.";
+    return "적은 정보는 신청 접수와 행사 운영(" + String.join(", ", uses) + " 등)에만 사용해요.";
   }
 }

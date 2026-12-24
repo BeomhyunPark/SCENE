@@ -170,9 +170,9 @@ describe("participant personal data deletion (DEC-113)", () => {
     await openApp(`/events/${EVENT}/settings`);
     const select = await screen.findByRole("combobox", { name: "참가자 정보 보관" }, { timeout: 4000 });
     expect(select).toHaveTextContent("행사 끝나고 1년");
-    expect(await screen.findByText("2028년 2월 27일에 지워요.")).toBeInTheDocument();
+    expect(await screen.findByText("2028년 2월 27일에 삭제해요.")).toBeInTheDocument();
     chooseOptionByLabel(select, "행사 끝나고 3개월");
-    expect(await screen.findByText("2027년 5월 27일에 지워요.")).toBeInTheDocument();
+    expect(await screen.findByText("2027년 5월 27일에 삭제해요.")).toBeInTheDocument();
     expect(put).toEqual([{ months: 3 }]);
   });
 });

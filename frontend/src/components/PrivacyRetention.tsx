@@ -76,7 +76,7 @@ export function PrivacyRetention({ eventId }: { eventId: string }) {
       </span>
       {deleteOn ? (
         <p id="privacy-retention-day" className="privacy-retention__day">
-          {formatKoreanDate(deleteOn)}에 지워요.
+          {formatKoreanDate(deleteOn)}에 삭제해요.
         </p>
       ) : null}
       {failed ? <p className="event-flow__alert">바꾸지 못했어요. 잠시 후 다시 시도해 주세요.</p> : null}

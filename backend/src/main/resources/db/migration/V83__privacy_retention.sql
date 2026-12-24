@@ -17,3 +17,16 @@ ALTER TABLE events ADD COLUMN privacy_warned_at timestamptz;
 
 -- An automatic run has no person behind it: executed_by is NULL then.
 ALTER TABLE event_privacy_cleanups ALTER COLUMN executed_by DROP NOT NULL;
+
+-- The consent purpose says 사용해요 instead of 써요 (사용자 2026-12-24). Only the generated sentence,
+-- in the question and in what it was generated from, so a later setup change still sees it untouched.
+UPDATE fields
+SET description = regexp_replace(description, '에만 써요\.$', '에만 사용해요.')
+WHERE preset_key = 'CONSENT'
+  AND description LIKE '적은 정보는 신청 접수와 행사 운영(%)에만 써요.';
+UPDATE fields
+SET preset_state = jsonb_set(
+      preset_state, '{description}',
+      to_jsonb(regexp_replace(preset_state ->> 'description', '에만 써요\.$', '에만 사용해요.')))
+WHERE preset_key = 'CONSENT'
+  AND preset_state ->> 'description' LIKE '적은 정보는 신청 접수와 행사 운영(%)에만 써요.';

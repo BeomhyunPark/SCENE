@@ -10,7 +10,7 @@ function isConsent(field: FormField): boolean {
 }
 
 export function retentionText(months: number): string {
-  return months === 12 ? "행사가 끝나고 1년 뒤 지워요." : `행사가 끝나고 ${months}개월 뒤 지워요.`;
+  return months === 12 ? "행사가 끝나고 1년 뒤 삭제해요." : `행사가 끝나고 ${months}개월 뒤 삭제해요.`;
 }
 
 /**
@@ -20,15 +20,20 @@ export function retentionText(months: number): string {
  * shorter 보관 기간 shows at once. The general consent (preset `CONSENT`) names the form's short
  * question titles; a consent of its own (건강 정보, 보호자) names its information in its label.
  */
-export function consentNotes(fields: readonly FormField[], months: number): ReadonlyMap<string, string> {
+export function consentNotes(
+  fields: readonly FormField[],
+  months: number,
+  /** What the page asks besides the questions, such as 생년월일 without Kakao. */
+  asked: readonly string[] = [],
+): ReadonlyMap<string, string> {
   const notes = new Map<string, string>();
-  const asked = fields.filter((field) => !isConsent(field));
-  const short = asked
+  const short = fields
+    .filter((field) => !isConsent(field))
     .map((field) => field.label.trim())
     .filter((label) => label.length > 0 && label.length <= SHORT && !/[?？]$/.test(label));
-  const names = [...new Set(short)].slice(0, NAMED);
+  const names = [...new Set([...short.slice(0, NAMED), ...asked])];
   const items =
-    names.length > 0 ? `${names.join("·")} 등 이 신청서에 적는 답을 모아요.` : "이 신청서에 적는 답을 모아요.";
+    names.length > 0 ? `${names.join("·")} 등 이 신청서에 적는 답을 수집해요.` : "이 신청서에 적는 답을 수집해요.";
   for (const field of fields) {
     if (!isConsent(field)) continue;
     const refuse = field.required ? "동의하지 않으면 신청할 수 없어요." : "동의하지 않아도 신청할 수 있어요.";

@@ -184,7 +184,9 @@ function ApplyForm({
 }) {
   const draft = useAnswerDraft(fields, carryInto(fields, carried));
   const { values, shown, firstProblem, showAll, setShowAll } = draft;
-  const notes = useMemo(() => consentNotes(fields, retentionMonths), [fields, retentionMonths]);
+  const notes = useMemo(() => consentNotes(fields, retentionMonths, kakao ? [] : ["생년월일"]),
+    [fields, retentionMonths, kakao],
+  );
   const [failure, setFailure] = useState<string | null>(null);
   // The Kakao check (60 minutes) ran out: the answers stay, the button goes back to Kakao.
   const [kakaoAgain, setKakaoAgain] = useState(false);
@@ -231,11 +233,7 @@ function ApplyForm({
       >
         {applySections(shown, !kakao).map((section, index) => (
           <ApplyCard key={section.key} number={index + 1} title={SECTION_TITLES[section.key]}>
-            {section.fields.length > 0 ? (
-              <div className="participant-gate__fields">
-                <AnswerFields fields={section.fields} draft={draft} consentNotes={notes} />
-              </div>
-            ) : null}
+            {/* 생년월일 is asked before the consent that names it (#1395). */}
             {section.key === "CONFIRM" && !kakao ? (
               <BirthDateField
                 id="apply-birth-date"
@@ -244,6 +242,11 @@ function ApplyForm({
                 error={showAll || birthDate.length === 8 ? birthError : null}
                 onChange={setBirthDate}
               />
+            ) : null}
+            {section.fields.length > 0 ? (
+              <div className="participant-gate__fields">
+                <AnswerFields fields={section.fields} draft={draft} consentNotes={notes} />
+              </div>
             ) : null}
           </ApplyCard>
         ))}

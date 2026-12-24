@@ -1385,7 +1385,7 @@ describe("신청 기간 (DEC-095, #574)", () => {
     ]);
     const role = fields.find((field) => field.presetKey === "ROLE")!;
     expect(fields.find((field) => field.label === "보호자 이름")?.showWhen).toEqual({ fieldId: role.fieldId, optionIds: ["opt_participant"] });
-    expect(fields.at(-1)?.description).toBe("적은 정보는 신청 접수와 행사 운영(반 배정, 현장 확인 등)에만 써요.");
+    expect(fields.at(-1)?.description).toBe("적은 정보는 신청 접수와 행사 운영(반 배정, 현장 확인 등)에만 사용해요.");
   });
 
   it("starts from the picked example and swaps it for another until applications arrive (#1385)", async () => {

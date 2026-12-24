@@ -178,8 +178,8 @@ public class PrivacyCleanupService {
     tellOwners(
         due,
         "PRIVACY_DELETE_SOON",
-        "참가자 개인정보를 곧 지워요",
-        on.getYear() + "년 " + on.getMonthValue() + "월 " + on.getDayOfMonth() + "일에 지워요.");
+        "참가자 개인정보를 곧 삭제해요",
+        on.getYear() + "년 " + on.getMonthValue() + "월 " + on.getDayOfMonth() + "일에 삭제해요.");
     cleanups.markWarned(due.spaceId(), due.eventId(), now);
   }
 
@@ -200,8 +200,8 @@ public class PrivacyCleanupService {
     tellOwners(
         due,
         "PRIVACY_DELETED",
-        "참가자 개인정보를 지웠어요",
-        "보관 기간이 끝난 참가자 " + cleared.participants() + "명의 정보를 지웠어요.");
+        "참가자 개인정보를 삭제했어요",
+        "보관 기간이 끝난 참가자 " + cleared.participants() + "명의 정보를 삭제했어요.");
   }
 
   private void tellOwners(PrivacyDueEvent due, String kind, String title, String body) {
