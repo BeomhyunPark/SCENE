@@ -116,6 +116,7 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `PERMISSION_OWNER_NOT_OVERRIDABLE` | 422 | 소유자의 권한은 개별 설정할 수 없다 |
 | `PERMISSION_OWNER_ONLY` | 422 | `EVENT_LIFECYCLE`, `EVENT_USER_MANAGE`는 소유자만 가진다 |
 | `PERMISSION_NOT_OVERRIDABLE` | 422 | `EVENT_READ`는 개별 설정으로 뺄 수 없다 |
+| `OPERATOR_LOCKED` | 403 | 운영자 화면을 1시간 쓰지 않아 잠겼다. Google로 다시 로그인하면 풀린다 (#1406) |
 | `RATE_LIMITED` | 429 | 공개 신청, 참가자 들어오기 실패가 IP별 한도를 넘었다 (DEC-078) |
 | `HANDOVER_NOT_ACCEPTED` | 409 | 수락되지 않은 인수인계가 있어 공간 탈퇴가 막힌다 |
 | `LAST_OWNER` | 409 | 마지막 소유자라 공간 탈퇴가 막힌다 |
@@ -182,6 +183,14 @@ curl -sS \
 
 세션을 버린다. `204`이고 본문이 없다. 세션이 없어도 `204`다. 다음 Google 로그인 한 번만 계정 선택 화면이 뜨도록 `SCENE_PICK_ACCOUNT` 쿠키를 남긴다([Google 로그인](#google-로그인), #537).
 
+### 1시간 자리 비움 잠금 (#1406)
+
+로그인(세션 400일)은 그대로 두고, 운영자 화면을 1시간(`scene.operator.idle-lock`, 기본 `1h`, `0`이면 끔) 쓰지 않으면 잠근다(「개인정보의 안전성 확보조치 기준」 제6조 ④). 세션에 마지막 사용 시각을 두고, 로그인과 운영자 쓰기 요청(POST·PUT·PATCH·DELETE, 현장 체크인 스캔 포함)과 아래 사용 알림이 시각을 새로 한다. 읽기만 하는 요청(자동 새로고침)은 세지 않는다. 시간이 지나면 `/api/v1/operator/**` 요청은 `403 OPERATOR_LOCKED`다. `auth/**`, `me`, `push`, `push-subscription`은 잠그지 않아 휴대폰 알림은 그대로 온다. 다시 Google로 로그인하면 풀린다. 이 기능 전부터 있던 세션은 다음 요청부터 시각을 잰다.
+
+### `POST /api/v1/operator/activity`
+
+화면을 쓰는 중이라는 알림이다. 화면은 누르거나 입력할 때 5분에 한 번까지 보낸다. CSRF가 필요하다. `204`, 잠겼으면 `403 OPERATOR_LOCKED`.
+
 ## 공간과 행사
 
 ### `GET /api/v1/operator/spaces`
@@ -192,12 +201,12 @@ curl -sS \
 
 ```json
 {
-  "items": [{ "spaceId": "…", "name": "Local space", "role": "OWNER" }],
+  "items": [{ "spaceId": "…", "name": "Local space", "role": "OWNER", "termsAgreed": true }],
   "page": { "number": 0, "size": 50, "totalItems": 1, "totalPages": 1 }
 }
 ```
 
-`role`은 그 공간에서 호출자의 역할이다. `OWNER`, `ADMIN`, `MEMBER` 중 하나다.
+`role`은 그 공간에서 호출자의 역할이다. `OWNER`, `ADMIN`, `MEMBER` 중 하나다. `termsAgreed`는 그 조직이 지금 버전의 이용약관(`space/terms/TermsAgreements.CURRENT`)에 동의했는지다. 화면은 `false`인 조직의 `OWNER`에게 한 번 묻는다([약관 동의](#post-apiv1operatorspacesspaceidterms-agreement)).
 
 ### `GET /api/v1/operator/spaces/{spaceId}`
 
@@ -489,7 +498,8 @@ curl -sS \
   "region": "서울 강남구",
   "contactPhone": "02-123-4567",
   "leaderName": "김목사",
-  "authorityConfirmed": true
+  "authorityConfirmed": true,
+  "termsAgreed": true
 }
 ```
 
@@ -502,6 +512,7 @@ curl -sS \
 | `contactPhone` | 필수 문자열. 한국 전화번호만 받는다(아래). 하이픈·공백은 있어도 없어도 되고, 하이픈을 넣은 한 가지 표기로 저장·응답한다. 그 밖의 문자(괄호, 점, `+82` 등)는 `400`이다 |
 | `leaderName` | 필수 문자열. 앞뒤 공백을 자르고 1–100자. 대표자 또는 담당 목회자 성명 |
 | `authorityConfirmed` | 필수. JSON `true`만 받는다 |
+| `termsAgreed` | 필수. JSON `true`만 받는다. 이용약관(참가자 정보 처리 위탁과 처리방침에 적은 업체로의 재위탁 포함)에 동의했다는 뜻이다. `authorityConfirmed` 다음에 본다 |
 | 그 밖의 키 | `400`이고 필드는 그 키다(`role` 포함) |
 
 `contactPhone`이 받는 번호와 저장 표기(`space/organization/KoreanPhoneNumbers`):
@@ -524,7 +535,19 @@ curl -sS \
 { "spaceId": "…", "name": "새빛교회", "role": "OWNER" }
 ```
 
-`audit_logs`에 `SPACE_CREATED`(공간 id, 행사 없음)를 남긴다. 상세는 `{ "authorityConfirmed": true }`이고 네 값은 넣지 않는다. 만든 사람은 바로 [행사 생성](#post-apiv1operatorspacesspaceidevents)을 할 수 있다. 조직 검색·가입 요청·중복 후보는 없다.
+`audit_logs`에 `SPACE_CREATED`(공간 id, 행사 없음)를 남긴다. 상세는 `{ "termsVersion": "2026-12-24", "authorityConfirmed": true }`이고 네 값은 넣지 않는다. 같은 트랜잭션에서 `terms_agreements`에 (조직, 만든 계정, 약관 버전, 시각) 한 행을 쌓는다. 만든 사람은 바로 [행사 생성](#post-apiv1operatorspacesspaceidevents)을 할 수 있다. 조직 검색·가입 요청·중복 후보는 없다.
+
+### `POST /api/v1/operator/spaces/{spaceId}/terms-agreement`
+
+약관이 생기기 전에 만든 조직(또는 약관 버전이 바뀐 조직)의 `OWNER`가 지금 버전에 동의한다(V82).
+
+```json
+{ "version": "2026-12-24" }
+```
+
+권한 판정은 조직 정보 읽기와 같다(멤버 행 없음 `404`, `LEFT` `403 NOT_A_MEMBER`, 다른 역할 `403 FORBIDDEN`). 본문은 `version` 하나이고 지금 버전과 같아야 한다. 다르거나 다른 키가 있으면 `400 VALIDATION_FAILED`이고 필드는 `version`이다. 화면이 보여 준 버전만 받으므로 옛 화면이 새 버전에 동의할 수 없다. `204`이고, 처음 동의할 때만 `terms_agreements`에 한 행과 `audit_logs`에 `TERMS_AGREED`(`{ "termsVersion": "…" }`)를 남긴다. 같은 버전에 다시 동의하면 아무것도 쓰지 않는다.
+
+`terms_agreements`는 고치거나 지우지 않고 쌓기만 한다. 외래키가 없고, 조직을 지워도 `audit_logs`처럼 남는다(`SpaceDeletion.KEPT`). 이름·연락처는 없다.
 
 ### `GET /api/v1/operator/spaces/{spaceId}/profile`
 
@@ -549,6 +572,15 @@ curl -sS \
 네 값을 한꺼번에 바꾼다. 권한 판정은 읽기와 같고 본문 검증보다 먼저다. 본문은 `authorityConfirmed`가 없는 만들기 본문이고 필드 규칙도 같다. `authorityConfirmed`를 포함한 그 밖의 키는 `400`이다. `200` 본문은 읽기와 같다. version은 없고 마지막 저장이 남는다.
 
 `name`은 `spaces.name` 하나라서 `GET /spaces`, 행사의 `spaceName`, 초대 미리보기의 `spaceName`이 모두 이 값을 따른다. 바뀐 값이 있으면 `SPACE_PROFILE_UPDATED`를 남긴다. 상세는 `{ "fields": ["region", …] }`로 바뀐 이름만 있고 값은 없다. 바뀐 것이 없으면 남기지 않는다.
+
+## 계정 삭제
+
+#1394, DEC-155. 로그인한 운영자가 자기 계정을 지운다. 컨트롤러는 `space/AccountDeletionController`다.
+
+- `GET /api/v1/operator/me/deletion` → `{ "spaces": [...], "blocks": [...] }`. 모양은 [삭제 요청](#삭제-요청)의 계정과 같고 `SELF`는 없다.
+- `POST /api/v1/operator/me/delete` → `204`, 세션이 끝난다. 막히면 `409 CONFLICT`와 `blocks`.
+- 지우는 것: Google 연결(이메일), 조직·행사 표시 이름, 세션, 운영자 푸시 구독, 알림 끔 설정, 받은 알림, 그 주소로 온 초대. 행사 접근은 나가기처럼 회수하고, 혼자인 조직은 행사까지 지운다. `users` 행은 이름이 "삭제된 계정"으로 남는다.
+- 법정 보관 기록은 `retained_records`로 옮겨 기간(계약 5년 등)이 지나면 지운다.
 
 ## 공간 탈퇴
 
@@ -1625,6 +1657,13 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 `revisedBy`는 첫 신청이면 `null`, 참가자가 고쳤으면 `PARTICIPANT`, 운영자가 고쳤으면 `OPERATOR`다. 운영자가 직접 추가한 첫 revision도 `OPERATOR`다(DEC-088 §3). `revisedByDisplayName`은 `OPERATOR`일 때 그 운영자의 표시 이름이다(탈퇴 등으로 없으면 `null`). `changes`는 바뀐 질문을 그 revision을 저장할 때의 질문 제목으로 담는다. 이름이 바뀌었으면 `key: NAME`이다. 답 값은 없다. 변경 전후 값은 각 `applicationId`의 한 건 조회로 읽는다(연락처 규칙도 그대로). 신청 상세 화면은 revision을 펼칠 때 그 revision과 바로 앞 revision을 한 건씩 읽어 `changes`의 질문만 비교한다(#437).
 
+### `POST /api/v1/operator/events/{eventId}/participants/{participantId}/delete`
+
+참가자 삭제(#1394, DEC-155 §5). 한 사람이 교회에 삭제를 요청했을 때 그 사람과 이 행사의 모든 기록을 지운다. [참가자 개인정보 삭제](#참가자-개인정보-삭제)와 같은 사람만 쓴다: 넘김이 끝나지 않은 행사 `OWNER`, 또는 조직 대표. 그 밖에는 `403 FORBIDDEN`, 그 행사의 참가자가 아니거나 이미 지웠으면 `404 RESOURCE_NOT_FOUND`. 본문 없이 `204`. CSRF 머리말이 필요하다.
+
+- 한 transaction에서 신청·답변·처리 기록·체크인·귀가·조·방·차량·회비·설문·푸시 구독·세션·접근 기록, 그 사람을 대상으로 한 알림, 명단 시트에서 그 사람 줄의 칸을 지운다. 공개한 편성은 id만 들고 있어 그 사람이 빠져 보인다.
+- audit `PARTICIPANT_DELETED` — details `{ "participantId", "rows", "sheetCells" }`. 이름·전화번호는 없다. 되돌릴 수 없다.
+
 ### `PUT /api/v1/operator/events/{eventId}/participants/{participantId}/sign-in`
 
 "생년월일로 들어오게 하기"([DEC-121](../../docs/product/PRODUCT_DECISIONS.md) §8). 운영자가 본인에게 들은 생년월일을 넣는다. CSRF가 필요하다. effective `PARTICIPANT_WRITE`가 필요하다.
@@ -1805,16 +1844,16 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 ### `POST /api/v1/operator/events/{eventId}/applications/export`
 
-신청자 명단 CSV를 내려받는다(#233). 본문은 없다. CSRF가 필요하다. `Idempotency-Key`는 읽지 않는다. 컨트롤러는 같은 `OperatorApplicationController`이고 서비스는 `ApplicationExportService`다.
+신청자 명단을 암호 걸린 엑셀 파일(.xlsx)로 내려받는다(#233, #1406). 본문은 `{ "purpose": "방 배정", "password": "…" }`이다. 용도는 1~100자, 암호는 6~64자이고 어기면 `400 VALIDATION_FAILED`다. CSRF가 필요하다. `Idempotency-Key`는 읽지 않는다. 컨트롤러는 같은 `OperatorApplicationController`이고 서비스는 `ApplicationExportService`다.
 
 권한은 그 행사의 effective `DATA_EXPORT`다(DEC-054). 행사 `OWNER`·`MANAGER`는 기본으로 갖고(DEC-079 Follow-up 2026-11-20), `STAFF`는 개인별 `GRANT`로 받는다. 개별 `REVOKE`된 MANAGER, `EVENT_READ`만 있는 운영자, 행사 역할 없는 공간 `OWNER`·`ADMIN`은 `403 FORBIDDEN`이다. 판정 순서는 행사 없음·멤버 아님(`404`·`403 NOT_A_MEMBER`) → 권한(`403 FORBIDDEN`)이다. 다른 공간의 행사는 `404 RESOURCE_NOT_FOUND`다. 행사 상태로 막지 않는다(`ARCHIVED` 포함, DEC-061). 실패는 다른 경로와 같은 problem JSON이다.
 
 `200`은 파일이다.
 
-- `Content-Type: text/csv;charset=UTF-8`, `Cache-Control: no-store`, `X-Export-Count`(명단 행 수).
-- `Content-Disposition: attachment`이고 파일 이름은 `filename*=UTF-8''…`로 온다. 이름은 `{행사 이름}_신청자_{yyyyMMdd-HHmm}.csv`(서울 시각)이고, 행사 이름의 `\ / : * ? " < > |`와 제어 문자는 뺀다.
-- 본문은 UTF-8 BOM(`EF BB BF`)으로 시작하고, 줄은 CRLF로 끝난다(RFC 4180). 쉼표·따옴표·CR·LF가 있는 칸은 큰따옴표로 감싸고 안의 따옴표는 두 번 쓴다.
-- `=`, `+`, `-`, `@`, 탭, CR로 시작하는 칸은 앞에 `'`를 붙여 스프레드시트가 수식으로 실행하지 않게 한다. 머리글(질문 제목)도 같다. 그래서 음수 `-2`는 `'-2`로 보인다.
+- `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Cache-Control: no-store`, `X-Export-Count`(명단 행 수).
+- `Content-Disposition: attachment`이고 파일 이름은 `filename*=UTF-8''…`로 온다. 이름은 `{행사 이름}_신청자_{yyyyMMdd-HHmm}.xlsx`(서울 시각)이고, 행사 이름의 `\ / : * ? " < > |`와 제어 문자는 뺀다.
+- 파일은 받은 암호로만 열린다(ECMA-376 agile 암호화, AES-256, 「개인정보의 안전성 확보조치 기준」 제7조 ⑤). 서버는 암호를 저장하지 않는다.
+- 칸은 모두 글자 칸이라 `=1+2`나 `-2`도 쓴 그대로 보이고 수식으로 실행되지 않는다. 머리글은 굵게, 첫 줄은 고정이다.
 
 행은 `SUBMITTED` 신청만, 목록과 같은 순서(`submittedAt`, 그다음 신청 id)다. 첫 열은 `제출 시각`(`2026. 12. 15. 12:00`, 서울 시각)이고, 그 뒤로 신청서 질문마다 한 열이 position 순으로 온다. 질문 제목이 열 이름이다.
 
@@ -1826,7 +1865,11 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 신청이 0건이면 머리글 한 줄만 있는 파일이다. 신청서가 없으면 `제출 시각`과 `방` 열만 있다.
 
-파일은 요청 안에서 만들어 바로 보낸다. 그래서 권한은 내려받을 때마다 다시 본다. #12의 목적 선택, 재인증, 생성 작업과 만료 다운로드 링크는 없다. 내려받을 때마다 audit `APPLICATIONS_EXPORTED` 한 줄을 남긴다. 행사·실행자·시각은 그 행의 열이고, detail은 `{ "count" }`(행 수)뿐이다. 답·이름·전화는 audit·로그·오류 응답에 넣지 않는다. 권한이 없어 막힌 요청은 남기지 않는다.
+파일은 요청 안에서 만들어 바로 보낸다. 그래서 권한은 내려받을 때마다 다시 본다. 재인증, 생성 작업과 만료 다운로드 링크는 없다. 내려받을 때마다 audit `APPLICATIONS_EXPORTED` 한 줄을 남긴다. 행사·실행자·시각은 그 행의 열이고, detail은 `{ "count", "protected": true }`뿐이다. 개인정보 처리 기록(`personal_data_logs`, V86)에는 `DOWNLOAD` 한 줄로 용도와 파일에 든 신청 id를 남긴다. 답·이름·전화는 audit·로그·오류 응답에 넣지 않는다. 권한이 없어 막힌 요청은 남기지 않는다.
+
+### `POST /api/v1/operator/events/{eventId}/applications/sheet`
+
+참가 현황 표를 화면에 보이는 그대로 암호 걸린 .xlsx로 내려받는다(#846, #1406). 본문은 `{ "purpose", "password", "header": ["…"], "rows": [["…"]], "widths": [10], "applicationIds": ["…"] }`이다. 칸은 화면이 만들고 서버는 권한 확인·기록·암호화만 한다. 권한·실패·파일 규칙은 위 `export`와 같다. 20,000행, 500열까지다. 파일 이름은 `{행사 이름}_참가현황_{yyyyMMdd-HHmm}.xlsx`다. audit detail은 `{ "count", "protected": true, "screen": true }`이고, 처리 기록에는 용도와 `applicationIds`를 남긴다.
 
 ### `GET /api/v1/operator/events/{eventId}/applications/summary`
 
@@ -2810,9 +2853,44 @@ data: {}
 - `kind`는 정해 둔 감사 기록 action, 또는 `EVENT_CREATED`·`FORM_CREATED`·`FORM_OPENED`·`FIRST_SCHEDULE_ITEM`·`FIRST_APPLICATION`·`AI`·`ERROR`다. `detail`은 기능 이름, AI 기능, 오류 이름이거나 `null`이다.
 - 행사와 신청서를 만든 때는 V81부터 남는다. 그 전 것은 나오지 않는다.
 
+### `GET /api/v1/operator/watch/access`
+
+#1396. 지난 35일의 접속 기록을 최신 순으로 준다. 한 달에 한 번 점검할 때 본다. 여는 조건과 `404`는 위와 같다. 컨트롤러는 `watch/WatchAccessController`다.
+
+```json
+{
+  "rows": [
+    {
+      "at": "2026-12-24T03:00:00Z", "kind": "APPLICATIONS_EXPORTED", "name": "박*영",
+      "spaceName": "사랑교회", "eventName": "겨울 행사", "reason": null, "count": 42, "ip": "203.0.113.5"
+    },
+    {
+      "at": "2026-12-24T02:30:00Z", "kind": "SIGN_IN_FAILED", "name": null,
+      "spaceName": null, "eventName": null, "reason": "GOOGLE_ERROR", "count": null, "ip": "198.51.100.8"
+    }
+  ],
+  "more": false
+}
+```
+
+- `kind`는 `operator_access_logs`의 `SIGN_IN`·`SIGN_IN_FAILED`·`SIGN_OUT`, 또는 감사 기록 `APPLICANT_CONTACTS_VIEWED`·`APPLICATIONS_EXPORTED`·`NAME_TAGS_READ`·`EVENT_SURVEY_EXPORTED`다.
+- `name`은 서버가 가린 표시 이름이다. 계정을 알기 전에 실패한 로그인은 `null`이다. `reason`은 실패한 로그인의 `GOOGLE_ERROR`·`EMAIL_UNVERIFIED`다. `count`는 감사 기록 detail의 사람 수다.
+- 최대 1,000줄이다. 더 있으면 `more`가 `true`다.
+- 응답은 `Cache-Control: no-store`.
+
 ### 새 조직 알림
 
 조직이 만들어지면 `SCENE_WATCH_EMAIL` 계정이 "이 기기에서 받기"를 켠 기기로 푸시를 보낸다. 제목 "새 조직", 본문은 조직 이름이고, 누르면 이 화면이 열린다. 사람 이름은 넣지 않는다. 설정이 비어 있거나 푸시가 꺼진 서버는 보내지 않는다.
+
+
+### 삭제 요청
+
+#1394, DEC-155. 조직 현황과 같은 열쇠와 계정 검사를 한다. 다른 계정은 없는 경로와 같은 `404`다. 모두 `POST`라 CSRF 머리말이 필요하다.
+
+- `POST /api/v1/operator/watch/deletions/find` `{ "query": "haneul@example.com" }` → `{ "accounts": [...] }`. Google 이메일로 계정을 찾는다. 이메일은 경로에 넣지 않는다. 참가자는 여기서 찾지 않는다. 그 교회의 행사 Owner가 [참가자 삭제](#post-apiv1operatoreventseventidparticipantsparticipantiddelete)로 지운다.
+  - 계정: `{ "userId", "name": "김*늘", "signedUpAt", "lastActiveAt", "spaces": [{ "spaceId", "name", "role", "deleted", "events" }], "blocks": [{ "kind", "spaceName", "eventName" }] }`. `deleted`는 계정과 같이 지워지는 조직이다. `kind`는 `SPACE_OWNER`(다른 멤버가 있는 조직의 유일한 대표), `EVENT_OWNER`(다른 Owner가 없는 행사), `RECEIVING`(넘겨받는 중), `RUNNING`(같이 지워질 조직에 진행 중 행사), `SELF`(현황을 여는 계정)다. `blocks`가 비어야 지울 수 있다.
+- `POST /api/v1/operator/watch/accounts/{userId}/delete` → `200 { "deletedSpaces": 1 }`. 막히면 `409 CONFLICT`와 `blocks`, 현황을 여는 계정이면 `403`.
+- `POST /api/v1/operator/watch/spaces/{spaceId}/delete` `{ "name": "사랑교회" }` → `200 { "deletedEvents": 3 }`. 이름이 다르면 `400 VALIDATION_FAILED`(`field: name`), 진행 중 행사가 있으면 `409 ACTIVE_EVENT`.
 
 ## 공지 다듬기
 
@@ -5460,7 +5538,7 @@ CSRF가 필요하다. 열려 있지 않으면 그대로 `200`. 응답은 남는�
 
 ### `POST /api/v1/operator/events/{eventId}/survey/export`
 
-CSRF가 필요하다. `200 text/csv`(`survey.csv`, UTF-8 BOM, CRLF, 수식 문자 앞 `'`, 신청자 CSV와 같은 규칙). 첫 줄은 문항 제목, 한 줄에 응답 하나, 이름·시각 열은 없다. 예/아니요는 문항의 `yesLabel`·`noLabel` 또는 "예"·"아니요", 객관식은 보기 이름을 ", "로 잇는다. 헤더 `X-Export-Count`. 감사 `EVENT_SURVEY_EXPORTED`(`{"count"}`).
+CSRF가 필요하다. 본문은 신청자 명단과 같은 `{ "purpose", "password" }`다(#1406). `200`은 암호 걸린 .xlsx(`survey.xlsx`)다. 첫 줄은 문항 제목, 한 줄에 응답 하나, 이름·시각 열은 없다. 예/아니요는 문항의 `yesLabel`·`noLabel` 또는 "예"·"아니요", 객관식은 보기 이름을 ", "로 잇는다. 헤더 `X-Export-Count`. 감사 `EVENT_SURVEY_EXPORTED`(`{"count", "protected": true}`), 처리 기록 `DOWNLOAD`(용도, 사람 없음).
 
 ### `GET /api/v1/participant/survey`
 

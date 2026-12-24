@@ -9,6 +9,8 @@
 
 .public-signup {
   display: grid;
+  /* A plain grid column would be as wide as the 440px form and run off a phone. */
+  grid-template-columns: minmax(0, 1fr);
   min-height: 100vh;
   background: var(--color-bg-canvas);
 }

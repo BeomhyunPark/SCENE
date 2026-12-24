@@ -67,7 +67,7 @@ function openApp() {
 const BUTTON = "엑셀로 내려받기";
 
 describe("참가현황 .xlsx download", () => {
-  it("asks once about personal data, then saves the screen as .xlsx", async () => {
+  it("asks what it is for and a file password, then the server sends the screen's cells", async () => {
     seedApplicants();
     await login({ userId: OWNER });
     openApp();
@@ -78,19 +78,27 @@ describe("참가현황 .xlsx download", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "지금 보이는 명단을 내려받을까요?" });
     expect(dialog).toHaveTextContent("2명");
+    const action = within(dialog).getByRole("button", { name: "내려받기" });
+    expect(action).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText("용도"), { target: { value: "방 배정" } });
+    fireEvent.change(within(dialog).getByLabelText("파일 암호"), { target: { value: "12345" } });
+    expect(action).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText("파일 암호"), { target: { value: "123456" } });
     expect(saved).toHaveLength(0);
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "내려받기" }));
+    fireEvent.click(action);
 
     await waitFor(() => expect(saved).toHaveLength(1));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1);
-    expect(downloadName).toMatch(/_신청자_\d{8}-\d{4}\.xlsx$/);
-    // An .xlsx is a zip: "PK".
-    const bytes = new Uint8Array(await saved[0].arrayBuffer());
-    expect([...bytes.slice(0, 2)]).toEqual([0x50, 0x4b]);
-    // No CSV is asked from the server; the file is made from what is on screen.
-    expect(operatorRequests.some((request) => request.url.endsWith("/applications/export"))).toBe(false);
+    expect(downloadName).toMatch(/_참가현황\.xlsx$/);
+    const sent = operatorRequests.find((request) => request.url.endsWith("/applications/sheet"));
+    const body = sent?.body as { purpose: string; password: string; header: string[]; rows: string[][]; applicationIds: string[] };
+    expect(body.purpose).toBe("방 배정");
+    expect(body.password).toBe("123456");
+    expect(body.header).toContain("참가자");
+    expect(body.rows.map((row) => row[body.header.indexOf("참가자")])).toEqual(["94 김하나", "95 박둘"]);
+    expect(body.applicationIds).toHaveLength(2);
   });
 
   it("closes the confirmation without downloading", async () => {

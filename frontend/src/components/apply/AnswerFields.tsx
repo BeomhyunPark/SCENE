@@ -9,7 +9,10 @@ export function AnswerFields({
   fields,
   draft,
   render,
+  consentNotes,
 }: {
+  /** Field id → what its consent adds (#1395). */
+  consentNotes?: ReadonlyMap<string, string>;
   fields: FormField[];
   draft: ReturnType<typeof useAnswerDraft>;
   /** Draws one ordinary question; the default is `AnswerInput` with the draft's props. */
@@ -21,7 +24,14 @@ export function AnswerFields({
         if (draft.covered(field)) return null;
         const range = draft.rangeFor(field);
         if (range) return <RangePicker key={field.fieldId} {...range} />;
-        return render ? render(field) : <AnswerInput key={field.fieldId} {...draft.inputProps(field)} markOptional />;
+        return render ? render(field) : (
+          <AnswerInput
+            key={field.fieldId}
+            {...draft.inputProps(field)}
+            markOptional
+            consentNote={consentNotes?.get(field.fieldId) ?? null}
+          />
+        );
       })}
     </>
   );

@@ -93,6 +93,12 @@
   font: var(--scene-body-m);
 }
 
+.nta__hint {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--scene-caption-m);
+}
+
 .nta__error {
   margin: 0;
   color: var(--color-danger-fg);

@@ -90,6 +90,7 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
   );
 }
 
+
 function PhotoPick({ label, photo, onPick }: { label: string; photo: { url: string } | null; onPick: (file: File) => void }) {
   return (
     <label className="nta__photo">
@@ -131,6 +132,7 @@ function ReferenceDialog({ eventId, card, onClose, onDraft }: { eventId: string;
         <PhotoPick label="앞면" photo={front} onPick={pick(setFront)} />
         <PhotoPick label="뒷면(선택)" photo={back} onPick={pick(setBack)} />
       </div>
+      <p className="nta__hint">이름, 연락처 등 개인정보는 가리고 올려 주세요.</p>
       {error ? (
         <p className="nta__error" role="alert">
           {error}

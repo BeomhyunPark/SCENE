@@ -8,6 +8,7 @@ import { departureFieldId, rangeProblem } from "../apply/attendanceRange";
 import { prune, type RawAnswer, type RawAnswers } from "../apply/answerModel";
 import { screenFields } from "../apply/screenFields";
 import { optionView } from "../apply/optionView";
+import { consentNotes } from "../apply/consentNotes";
 import "../ParticipantGate.css";
 
 /**
@@ -18,10 +19,13 @@ export function FormPreview({
   fields,
   startNotice,
   completionNotice,
+  retentionMonths = 12,
 }: {
   fields: FormField[];
   startNotice: string;
   completionNotice: string;
+  /** 보관 기간 (#1395), told under each consent as on the public form. */
+  retentionMonths?: number;
 }) {
   // Same view the public form gets: hidden questions and hidden options are left out.
   const shownFields = fields
@@ -35,6 +39,7 @@ export function FormPreview({
   const pruned = prune(shownFields, values);
   const shown = screenFields(shownFields, pruned);
   const departureId = departureFieldId(shownFields);
+  const notes = consentNotes(shownFields, retentionMonths);
 
   function change(fieldId: string, next: RawAnswer) {
     setValues((current) => prune(shownFields, { ...current, [fieldId]: next }));
@@ -61,6 +66,7 @@ export function FormPreview({
             error={field.fieldId === departureId ? rangeProblem(shownFields, pruned) : null}
             onChange={(next) => change(field.fieldId, next)}
             extra={field.fieldId === departureId ? <RangeSummary fields={shownFields} values={pruned} /> : null}
+            consentNote={notes.get(field.fieldId) ?? null}
           />
         ))}
       </div>

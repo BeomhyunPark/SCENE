@@ -757,7 +757,8 @@ class EventCommandHttpIT {
       "myTeamId",
       "myUnassigned",
       "checkInDaily",
-      "dates"
+      "dates",
+      "privacyRetentionMonths"
     };
   }
 

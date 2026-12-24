@@ -55,6 +55,11 @@ export function ApplyFrame({
         ) : null}
         {children}
       </main>
+      <footer className="apply-footer">
+        <Link className="apply-footer__link" to="/privacy">
+          개인정보처리방침
+        </Link>
+      </footer>
     </div>
   );
 }

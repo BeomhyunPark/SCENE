@@ -87,7 +87,8 @@ class PublicFormReadHttpIT {
 
     String listed = ok(publicForm(form.eventId, form.formId, "req-get"));
     JsonNode body = json.readTree(listed);
-    assertThat(body.propertyNames()).containsExactly("formId", "event", "startNotice", "fields");
+    assertThat(body.propertyNames())
+        .containsExactly("formId", "event", "startNotice", "fields", "retentionMonths");
     assertThat(body.get("formId").asString()).isEqualTo(form.formId.toString());
     // The page's heading: name, period, and place only (no space, status, or type).
     JsonNode heading = body.get("event");

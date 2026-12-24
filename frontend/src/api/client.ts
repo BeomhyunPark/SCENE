@@ -1,3 +1,4 @@
+import { announceLocked, countsAsUse, noteActivity } from "./operatorActivity";
 import { ApiError, isApiErrorCode, type ApiErrorCode, type ApiFieldError } from "./errors";
 import { noteMockResponse } from "./mockNotice";
 
@@ -47,6 +48,7 @@ export async function apiRequest<T>(path: string, options?: ApiRequestOptions): 
   if (MUTATING.has(method)) {
     headers.set(CSRF_HEADER, ensureCsrfToken());
   }
+  if (countsAsUse(method, url.pathname)) noteActivity();
 
   let response: Response;
   try {
@@ -89,10 +91,14 @@ export type ApiFile = { blob: Blob; fileName: string | null };
  * A request whose success body is a file, such as the applicant CSV. CSRF and session work as in
  * `apiRequest`; a failure is the same problem `ApiError`.
  */
-export async function apiDownload(path: string, options?: { method?: ApiMethod; signal?: AbortSignal }): Promise<ApiFile> {
+export async function apiDownload(
+  path: string,
+  options?: { method?: ApiMethod; body?: unknown; signal?: AbortSignal },
+): Promise<ApiFile> {
   const method = options?.method ?? "GET";
   const headers = new Headers();
-  headers.set("Accept", "text/csv, application/problem+json");
+  headers.set("Accept", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/csv, application/problem+json");
+  if (options?.body !== undefined) headers.set("Content-Type", "application/json");
   if (MUTATING.has(method)) {
     headers.set(CSRF_HEADER, ensureCsrfToken());
   }
@@ -102,6 +108,7 @@ export async function apiDownload(path: string, options?: { method?: ApiMethod; 
       method,
       headers,
       credentials: "include",
+      body: options?.body === undefined ? undefined : JSON.stringify(options.body),
       signal: options?.signal,
     });
   } catch {
@@ -225,6 +232,7 @@ function problemError(status: number, text: string): ApiError {
       }
     }
   }
+  if (code === "OPERATOR_LOCKED") announceLocked();
   return new ApiError({
     status,
     code,

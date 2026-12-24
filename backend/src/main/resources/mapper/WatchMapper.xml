@@ -97,6 +97,17 @@
     SELECT user_id FROM user_google_identities WHERE lower(email) = lower(#{email})
   </select>
 
+  <select id="findAccountsByEmail" resultType="app.scene.watch.WatchMapper$AccountRow">
+    SELECT u.id AS user_id, u.display_name AS name, g.created_at AS signed_up_at, u.last_active_at
+    FROM user_google_identities g
+    JOIN users u ON u.id = g.user_id
+    WHERE lower(g.email) = lower(#{email})
+  </select>
+
+  <select id="lockSpaceName" resultType="string">
+    SELECT name FROM spaces WHERE id = #{spaceId} FOR UPDATE
+  </select>
+
   <!-- Of audit_logs only the listed actions, and of detail only the feature key: other details hold
        ids of people. -->
   <select id="findActivity" resultType="app.scene.watch.WatchActivity$Step">

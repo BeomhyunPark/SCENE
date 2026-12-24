@@ -26,6 +26,7 @@ import { EventScreen } from "./EventScreen";
 import { answerLabel, formatAnswer } from "./answerDisplay";
 import { applicantName, formatSubmittedAt } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
+import { ParticipantDelete } from "./ParticipantDelete";
 import { editBlocked, useEffectivePermissions, type EditNotice } from "./operatorAnswers";
 import "./EventHome.css";
 import "./ApplicationWithdraw.css";
@@ -237,6 +238,9 @@ function Detail({
           </section>
         ) : null}
         {application.data ? <ApplicationRevisionHistory eventId={eventId} applicationId={applicationId} /> : null}
+        {application.data && !superseded ? (
+          <ParticipantDelete eventId={eventId} participantId={application.data.participantId} name={title} />
+        ) : null}
       </div>
   );
   if (panel) {

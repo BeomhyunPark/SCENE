@@ -10,6 +10,7 @@ import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
 import { useEventOwner } from "./useEventOwner";
 import { PrivacyZone } from "./PrivacyZone";
+import { PrivacyRetention } from "./PrivacyRetention";
 import "./EventFlow.css";
 import { RetryButton } from "./RetryButton";
 import { EventStartButton } from "./EventStartButton";
@@ -41,6 +42,7 @@ function SettingsBody({ event, spaceName }: { event: EventDetail; spaceName?: st
     >
       <div className="event-flow">
         <EventInfoForm event={event} />
+        {!owner.isPending && !owner.isError && owner.isOwner ? <PrivacyRetention eventId={event.eventId} /> : null}
         {owner.isPending ? <p className="event-flow__body">불러오는 중이에요.</p> : null}
         {owner.isError ? (
           <>

@@ -71,6 +71,10 @@ describe("organization registration (DEC-097, #584)", () => {
     expect(operatorRequests.some((request) => request.method === "POST")).toBe(false);
 
     fireEvent.click(submit);
+    // The terms come first: the button waits for the one checkbox (V82).
+    expect(screen.getByRole("button", { name: "권한이 있어요, 만들기" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "보기" })).toHaveAttribute("href", "/terms");
+    fireEvent.click(screen.getByRole("checkbox", { name: "이용약관·개인정보 처리 위탁 동의 (필수)" }));
     fireEvent.click(screen.getByRole("button", { name: "권한이 있어요, 만들기" }));
     // One organization: the list has no "OO의 행사" title (#656); the account menu names it.
     expect(await screen.findByRole("heading", { level: 1, name: "행사" })).toBeInTheDocument();
@@ -83,6 +87,7 @@ describe("organization registration (DEC-097, #584)", () => {
       contactPhone: "02-123-4567",
       leaderName: "김목사",
       authorityConfirmed: true,
+      termsAgreed: true,
     });
   });
 
@@ -102,6 +107,7 @@ describe("organization registration (DEC-097, #584)", () => {
     await screen.findByRole("textbox", { name: "교회·단체명" });
     fill(SAEBIT);
     fireEvent.click(screen.getByRole("button", { name: "교회·단체 만들기" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "이용약관·개인정보 처리 위탁 동의 (필수)" }));
     fireEvent.click(screen.getByRole("button", { name: "권한이 있어요, 만들기" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("이미 들어간 조직이 있어 새로 만들 수 없어요.");
     expect(screen.getByRole("heading", { name: "새 교회·단체 등록" })).toBeInTheDocument();
@@ -114,6 +120,7 @@ describe("organization registration (DEC-097, #584)", () => {
     await screen.findByRole("textbox", { name: "교회·단체명" });
     fill(SAEBIT);
     fireEvent.click(screen.getByRole("button", { name: "교회·단체 만들기" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "이용약관·개인정보 처리 위탁 동의 (필수)" }));
     fireEvent.click(screen.getByRole("button", { name: "권한이 있어요, 만들기" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Google에서 인증한 이메일로 다시 로그인해 주세요.");
   });
@@ -226,6 +233,7 @@ describe("contact number format (DEC-097, #584)", () => {
     fireEvent.change(phone, { target: { value: "02 123 4567" } });
     expect(screen.queryByText("전화번호 형식을 확인해 주세요. 예: 010-1234-5678")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "교회·단체 만들기" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "이용약관·개인정보 처리 위탁 동의 (필수)" }));
     fireEvent.click(screen.getByRole("button", { name: "권한이 있어요, 만들기" }));
     // One organization: the list has no "OO의 행사" title (#656); the account menu names it.
     expect(await screen.findByRole("heading", { level: 1, name: "행사" })).toBeInTheDocument();
@@ -244,6 +252,7 @@ describe("contact number format (DEC-097, #584)", () => {
     await screen.findByRole("textbox", { name: "교회·단체명" });
     fill(SAEBIT);
     fireEvent.click(screen.getByRole("button", { name: "교회·단체 만들기" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "이용약관·개인정보 처리 위탁 동의 (필수)" }));
     fireEvent.click(screen.getByRole("button", { name: "권한이 있어요, 만들기" }));
     expect(await screen.findByText("전화번호 형식을 확인해 주세요. 예: 010-1234-5678")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();

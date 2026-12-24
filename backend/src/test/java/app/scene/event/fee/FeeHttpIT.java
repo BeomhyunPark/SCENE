@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import app.scene.common.web.RequestIdFilter;
 import app.scene.support.ParticipantSessions;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.ProtectedSheets;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
@@ -461,12 +462,16 @@ class FeeHttpIT {
   }
 
   private String csv(World w, Cookie session) throws Exception {
-    return mvc.perform(write(post(eventPath(w) + "/applications/export"), session, null))
+    return ProtectedSheets.csv(bytes(w, session));
+  }
+
+  private byte[] bytes(World w, Cookie session) throws Exception {
+    return mvc.perform(
+            write(post(eventPath(w) + "/applications/export"), session, ProtectedSheets.BODY))
         .andExpect(status().isOk())
         .andReturn()
         .getResponse()
-        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8)
-        .replace("\uFEFF", "");
+        .getContentAsByteArray();
   }
 
   private void grant(World w, UUID userId, String permission, String effect) {

@@ -11,8 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import app.scene.common.web.RequestIdFilter;
 import app.scene.support.ParticipantSessions;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.ProtectedSheets;
 import jakarta.servlet.http.Cookie;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -128,14 +128,16 @@ class SurveyHttpIT {
     assertThat(results.toString()).doesNotContain("김참가").doesNotContain("이참가");
 
     String csv =
-        new String(
-            op(post(path(e, "/export")), e.owner)
+        ProtectedSheets.csv(
+            op(ProtectedSheets.withPassword(post(path(e, "/export"))), e.owner)
                 .andExpect(status().isOk())
-                .andExpect(content().contentTypeCompatibleWith("text/csv"))
+                .andExpect(
+                    content()
+                        .contentTypeCompatibleWith(
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .andReturn()
                 .getResponse()
-                .getContentAsByteArray(),
-            StandardCharsets.UTF_8);
+                .getContentAsByteArray());
     assertThat(csv).contains("전체 만족도").contains("조 모임").contains("아니요");
     assertThat(csv).doesNotContain("김참가").doesNotContain("010");
     assertThat(csv.split("\r\n")).hasSize(3);

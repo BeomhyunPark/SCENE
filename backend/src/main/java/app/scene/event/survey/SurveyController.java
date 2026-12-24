@@ -1,5 +1,6 @@
 package app.scene.event.survey;
 
+import app.scene.common.sheet.ProtectedSheet;
 import app.scene.identity.OperatorPrincipal;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -20,8 +21,6 @@ import tools.jackson.databind.JsonNode;
 /** Operator survey: questions, open and close, results and CSV (DEC-116). */
 @RestController
 public class SurveyController {
-
-  private static final MediaType CSV = new MediaType("text", "csv", StandardCharsets.UTF_8);
 
   private final SurveyService surveys;
 
@@ -56,16 +55,25 @@ public class SurveyController {
         .body(surveys.results(actor(), eventId));
   }
 
-  /** POST with CSRF because each download writes an audit row, like the applicant CSV. */
+  /** Purpose and file password (#1406). */
+  record DownloadBody(String purpose, String password) {}
+
+  /** POST with CSRF because each download writes an audit row, like the applicant list. */
   @PostMapping("/api/v1/operator/events/{eventId}/survey/export")
-  ResponseEntity<byte[]> export(@PathVariable UUID eventId) {
-    SurveyService.ExportFile file = surveys.export(actor(), eventId);
+  ResponseEntity<byte[]> export(
+      @PathVariable UUID eventId, @RequestBody(required = false) DownloadBody body) {
+    SurveyService.ExportFile file =
+        surveys.export(
+            actor(),
+            eventId,
+            body == null ? null : body.purpose(),
+            body == null ? null : body.password());
     return ResponseEntity.ok()
-        .contentType(CSV)
+        .contentType(MediaType.parseMediaType(ProtectedSheet.CONTENT_TYPE))
         .header(
             HttpHeaders.CONTENT_DISPOSITION,
             ContentDisposition.attachment()
-                .filename("survey.csv", StandardCharsets.UTF_8)
+                .filename("survey.xlsx", StandardCharsets.UTF_8)
                 .build()
                 .toString())
         .header("X-Export-Count", Integer.toString(file.count()))

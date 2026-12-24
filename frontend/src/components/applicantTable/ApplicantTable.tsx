@@ -79,8 +79,8 @@ export function ApplicantTable({
   exportXlsx,
 }: {
   eventId: string;
-  /** 엑셀로 내려받기 (#846): pass it only for an operator with effective DATA_EXPORT. */
-  exportXlsx?: { eventName: string };
+  /** 엑셀로 내려받기 (#846): only for an operator with effective DATA_EXPORT. */
+  exportXlsx?: boolean;
   table: ApplicationTable;
   /** Effective PARTICIPANT_WRITE on an event that is not archived: cells, columns and rows can change (#509). */
   mayWrite?: boolean;
@@ -293,7 +293,7 @@ export function ApplicantTable({
             {actions}
             {exportXlsx ? (
               <XlsxExportButton
-                eventName={exportXlsx.eventName}
+                eventId={eventId}
                 count={filtered.length}
                 read={() => buildSheetData({ columns: shown, sorted, groupBy, operatorRows, book })}
               />

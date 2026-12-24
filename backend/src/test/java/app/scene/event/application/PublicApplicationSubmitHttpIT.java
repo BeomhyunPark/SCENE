@@ -453,7 +453,7 @@ class PublicApplicationSubmitHttpIT {
 
     String publicForm = ok(get("/api/v1/public/events/" + form.eventId + "/forms/" + form.formId));
     assertThat(json.readTree(publicForm).propertyNames())
-        .containsExactly("formId", "event", "startNotice", "fields");
+        .containsExactly("formId", "event", "startNotice", "fields", "retentionMonths");
 
     String body = answers(form.nameId, "김", form.phoneId, "010-2222-3333");
     JsonNode submitted =

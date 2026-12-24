@@ -89,7 +89,8 @@
            e.cohort_word,
            e.meeting_word,
            e.group_word,
-           array_to_string(e.event_dates, ',') AS event_dates
+           array_to_string(e.event_dates, ',') AS event_dates,
+           e.privacy_retention_months
     FROM events e
     JOIN spaces s ON s.id = e.space_id
     WHERE e.id = #{eventId}

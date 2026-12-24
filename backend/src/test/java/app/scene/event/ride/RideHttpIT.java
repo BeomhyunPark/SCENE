@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import app.scene.common.web.RequestIdFilter;
 import app.scene.support.ParticipantSessions;
 import app.scene.support.PostgresTestcontainer;
+import app.scene.support.ProtectedSheets;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
@@ -353,13 +354,7 @@ class RideHttpIT {
     table = json.readTree(ok(get(eventPath(w) + "/applications/table").cookie(w.owner)));
     assertThat(table.get("ridePublishedAt").isNull()).isFalse();
     assertThat(table.get("rows").get(0).get("ride").get("name").asString()).isEqualTo("1호차");
-    String csv =
-        mvc.perform(write(post(eventPath(w) + "/applications/export"), w.owner, null))
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-    String[] lines = csv.replace("﻿", "").split("\r?\n");
+    String[] lines = csv(w).split("\r?\n");
     assertThat(lines[0]).endsWith(",방,차량");
     assertThat(lines[1]).endsWith(",1호차");
 
@@ -612,12 +607,13 @@ class RideHttpIT {
   // ---- helpers ----
 
   private String csv(World w) throws Exception {
-    return mvc.perform(write(post(eventPath(w) + "/applications/export"), w.owner, null))
-        .andExpect(status().isOk())
-        .andReturn()
-        .getResponse()
-        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8)
-        .replace("\uFEFF", "");
+    return ProtectedSheets.csv(
+        mvc.perform(
+                write(post(eventPath(w) + "/applications/export"), w.owner, ProtectedSheets.BODY))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsByteArray());
   }
 
   private String createRide(World w, String name) throws Exception {
