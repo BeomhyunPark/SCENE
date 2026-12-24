@@ -698,6 +698,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                     trigger={{ className: "scene-button scene-button--secondary scene-button--size-32", content: "질문 묶음 추가" }}
                     items={[...bundles.fitting, ...bundles.others].map((bundle, index) => ({
                       label: bundle.name,
+                      details: bundle.questions.map((input) => input.label ?? ""),
                       disabled: bundleDone(bundle, allFields),
                       separated: bundles.fitting.length > 0 && index === bundles.fitting.length,
                       onSelect: () => void addBundle(bundle),

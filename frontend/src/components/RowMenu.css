@@ -56,6 +56,32 @@
   width: 180px;
 }
 
+/* Wider for the lines under each name; on a phone it still ends inside the screen. */
+.row-menu__menu--detailed {
+  width: min(260px, 56vw);
+  /* Scrolled into view, it clears the phone's bottom bar. */
+  scroll-margin-bottom: 80px;
+}
+
+.row-menu__item:has(.row-menu__details) {
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px 10px;
+}
+
+.row-menu__details {
+  display: flex;
+  flex-direction: column;
+  margin-top: 2px;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+  word-break: keep-all;
+}
+
+.row-menu__item:disabled .row-menu__details {
+  color: inherit;
+}
+
 .row-menu__item {
   display: flex;
   align-items: center;
