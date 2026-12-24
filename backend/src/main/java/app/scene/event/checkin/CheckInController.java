@@ -2,6 +2,8 @@ package app.scene.event.checkin;
 
 import app.scene.common.web.ItemPage;
 import app.scene.identity.OperatorPrincipal;
+import app.scene.identity.access.PersonalDataLog;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -59,7 +61,9 @@ public class CheckInController {
       @PathVariable UUID eventId,
       @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
       @RequestBody(required = false) JsonNode body) {
-    return checkIns.checkIn(actor(), eventId, idempotencyKey, body);
+    CheckInResult result = checkIns.checkIn(actor(), eventId, idempotencyKey, body);
+    PersonalDataLog.subjects(List.of(result.participant().participantId()));
+    return result;
   }
 
   @PostMapping(BASE + "/check-ins/{checkInId}/cancel")
@@ -77,7 +81,11 @@ public class CheckInController {
       @PathVariable UUID eventId,
       @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
       @RequestBody(required = false) JsonNode body) {
-    return checkIns.checkInBatch(actor(), eventId, idempotencyKey, body);
+    BatchResult<CheckInResult> result =
+        checkIns.checkInBatch(actor(), eventId, idempotencyKey, body);
+    PersonalDataLog.subjects(
+        result.items().stream().map(item -> item.participant().participantId()).toList());
+    return result;
   }
 
   private static UUID actor() {

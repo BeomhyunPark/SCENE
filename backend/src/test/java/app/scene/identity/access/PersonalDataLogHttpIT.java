@@ -106,6 +106,24 @@ class PersonalDataLogHttpIT {
         .containsExactly("READ", "WRITE");
   }
 
+  /** #1440: the screen's 쓰는 중 signal names nobody, so it leaves no 처리 기록. */
+  @Test
+  void theActivitySignalLeavesNoRecord() throws Exception {
+    Cookie session = login();
+    mvc.perform(
+            post("/api/v1/operator/activity")
+                .cookie(session, new Cookie("XSRF-TOKEN", CSRF))
+                .header("X-XSRF-TOKEN", CSRF))
+        .andExpect(status().isNoContent());
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM personal_data_logs WHERE actor_user_id = ?",
+                Integer.class,
+                user))
+        .isZero();
+  }
+
   @Test
   void aRecordCannotBeChangedOrDeletedBeforeItsTwoYears() {
     UUID id = row(Instant.now());

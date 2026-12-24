@@ -36,10 +36,11 @@ class PersonalDataLogInterceptor implements HandlerInterceptor, WebMvcConfigurer
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
     // Sign-in and sign-out are the 접속 기록 of operator_access_logs (#1396).
+    // The screen's 쓰는 중 signal (#1406) touches nobody's information, and comes every few seconds.
     registry
         .addInterceptor(this)
         .addPathPatterns("/api/v1/operator/**")
-        .excludePathPatterns("/api/v1/operator/auth/**");
+        .excludePathPatterns("/api/v1/operator/auth/**", "/api/v1/operator/activity");
   }
 
   @Override
@@ -67,7 +68,7 @@ class PersonalDataLogInterceptor implements HandlerInterceptor, WebMvcConfigurer
         route(method, pattern.toString()),
         read,
         response.getStatus(),
-        subjects(variables),
+        subjects(variables, request.getAttribute(PersonalDataLog.SUBJECTS)),
         request);
   }
 
@@ -77,11 +78,23 @@ class PersonalDataLogInterceptor implements HandlerInterceptor, WebMvcConfigurer
   }
 
   static List<UUID> subjects(Map<String, String> variables) {
+    return subjects(variables, null);
+  }
+
+  /** The path's people, then those the handler named ({@link PersonalDataLog#subjects}). */
+  static List<UUID> subjects(Map<String, String> variables, Object named) {
     List<UUID> subjects = new ArrayList<>();
     for (String name : SUBJECT_VARIABLES) {
       UUID id = uuid(variables.get(name));
       if (id != null) {
         subjects.add(id);
+      }
+    }
+    if (named instanceof List<?> list) {
+      for (Object id : list) {
+        if (id instanceof UUID uuid && !subjects.contains(uuid)) {
+          subjects.add(uuid);
+        }
       }
     }
     return subjects;
