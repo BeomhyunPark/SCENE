@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { isApiError } from "../api/errors";
 import { reloadQuery } from "../api/queryClient";
+import { dropKeptChats } from "../api/keptSheetChat";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
 import { clearSignedIn, markSignedIn } from "../api/signedInHint";
@@ -33,6 +34,11 @@ export function RequireOperator() {
     if (signedIn) markSignedIn();
     else if (signedOut) clearSignedIn();
   }, [signedIn, signedOut]);
+  // DEC-162: AI conversations another operator left on this device, or old ones, go.
+  const userId = me.data?.userId;
+  useEffect(() => {
+    if (userId) dropKeptChats(userId);
+  }, [userId]);
 
   if (me.isPending) {
     return <OperatorStatus busy message="불러오는 중이에요." />;

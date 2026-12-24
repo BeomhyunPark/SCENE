@@ -172,7 +172,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string, t: Sa
       item("schedule", "일정표", calendar, `${eventHref}/schedule`),
     );
     // 질문 (DEC-157): next to 공지, the other way the event talks with its participants. Not for a team.
-    if (!menu.teamOnly) top.push(...optional("questions", item("questions", "질문", chatCircle, `${eventHref}/questions`)));
+    if (!menu.teamOnly) top.push(...optional("questions", item("questions", "질문·답변", chatCircle, `${eventHref}/questions`)));
   }
   if (eventHref && menu.unassigned) return withoutPending([{ items: top.slice(0, 2) }]);
   const sections: MenuSection[] = [{ items: top }];

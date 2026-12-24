@@ -74,8 +74,8 @@ describe("event participation applicants", () => {
     expect(screen.queryByText("참가 운영")).not.toBeInTheDocument();
     expect(screen.queryByText("신청 주소")).not.toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "참가자 주소 QR" })).not.toBeInTheDocument();
-    // 식사 is not one of the design's columns: it is off until the operator turns it on.
-    expect(within(table).queryByText("채식")).not.toBeInTheDocument();
+    // Every question of the form has a column (DEC-162).
+    expect(within(rows[0]).getByText("채식")).toBeInTheDocument();
     expect(document.body.textContent ?? "").not.toContain("730914");
   });
 

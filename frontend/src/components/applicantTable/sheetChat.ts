@@ -1,3 +1,4 @@
+import type { MadeCells } from "../../api/keptSheetChat";
 import type { ApplicationTable } from "../../api/applications";
 import {
   applyOps,
@@ -160,6 +161,34 @@ export function rebase(proposal: ChatProposal, from: number, to: number): ChatPr
   return { ...proposal, cells: proposal.cells.map((row) => row.map(move)) };
 }
 
+
+/**
+ * The proposal with its references to the 참가자 columns moved from the order they were asked for
+ * (`from`, column ids) to the sheet's order now (DEC-162): a column shown, hidden or moved since then
+ * has another letter. A column that is gone reads #REF!. Rows from `base` down are the table's own.
+ */
+export function followColumns(proposal: ChatProposal, from: readonly string[], base: number, book: Workbook): ChatProposal {
+  if (proposal.kind === "ANSWER" || proposal.kind === "NONE") return proposal;
+  if (proposal.kind === "COLUMN") return { ...proposal, formula: moveColumns(proposal.formula, from, book, () => true) };
+  const own = proposal.kind === "CELLS" ? (row: number | null) => row === null || row < base : () => false;
+  return { ...proposal, cells: proposal.cells.map((row) => row.map((text) => moveColumns(text, from, book, own))) };
+}
+
+/** `own` says whether a reference without a tab name is to the 참가자 sheet. */
+function moveColumns(text: string, from: readonly string[], book: Workbook, own: (row: number | null) => boolean): string {
+  const { colIds, colAt } = book.layout;
+  if (!text.startsWith("=") || (from.length === colIds.length && from.every((id, index) => id === colIds[index]))) return text;
+  return (
+    "=" +
+    rewriteRefs(text.slice(1), ({ col, row, absCol, absRow, sheet, prefix }) => {
+      const roster = sheet === null ? own(row) : sameName(sheet, ROSTER_TAB_NAME);
+      const to = roster ? colAt.get(from[col] ?? "") : col;
+      if (to === undefined) return null;
+      const letter = `${prefix}${absCol ? "$" : ""}${columnLetter(to)}`;
+      return row === null ? letter : `${letter}${absRow ? "$" : ""}${row + 1}`;
+    }).replaceAll("#REF!:#REF!", "#REF!")
+  );
+}
 
 /** The proposals that write in a tab: a new one, or one that is there (#869). */
 type TabProposal = Extract<ChatProposal, { kind: "TAB" | "EDIT_TAB" }>;
@@ -584,11 +613,11 @@ export function historyOf(turns: readonly AskedTurn[], tabs: readonly SheetTab[]
 }
 
 /** The tabs this conversation made or changed that are still there, under their names now. */
-export function madeTabsOf(made: ReadonlyMap<string, string[][]>, tabs: readonly SheetTab[]): ChatMadeTab[] {
+export function madeTabsOf(made: ReadonlyMap<string, MadeCells>, tabs: readonly SheetTab[], book: Workbook): ChatMadeTab[] {
   return [...made]
-    .flatMap(([id, cells]) => {
+    .flatMap(([id, { cells, cols }]) => {
       const tab = tabs.find((item) => item.id === id);
-      return tab ? [{ name: tab.name, cells }] : [];
+      return tab ? [{ name: tab.name, cells: cells.map((row) => row.map((text) => moveColumns(text, cols, book, () => false))) }] : [];
     })
     .slice(-MADE_TABS_SENT);
 }

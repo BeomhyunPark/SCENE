@@ -132,40 +132,64 @@
   letter-spacing: 0;
 }
 
-/* F3 (#453, DEC-083): 조원 명단, 조장 조원 현황, 조원 상세. Phone first: rows stay one line at 360 px. */
+/* F3 (#453, DEC-083): 조원 명단, 조장 조원 현황, 조원 상세. Phone first: the name line
+   stays one line at 360 px, and 참석 기간·방·최근 수정 go on a second line. */
 .participant-group__summary--compact .participant-group__name {
   font: var(--scene-heading-m);
 }
 
-.participant-group__member-name {
+.participant-group__member-body {
+  display: flex;
   flex: 1 1 auto;
-  min-width: 5em;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 0;
+}
+
+.participant-group__member-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.participant-group__member-name {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* Pushed to the right edge, so 성별 lines up down the list whatever marks follow the name. */
 .participant-group__member-gender {
-  flex: 0 0 2em;
+  flex: 0 0 auto;
+  margin-left: auto;
   color: var(--color-text-tertiary);
   font: var(--scene-body-m);
+  white-space: nowrap;
+}
+
+.participant-group__member-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
 }
 
 .participant-group__member-note {
-  /* Shrinks first, so a long 참석 범위 never cuts the name (#978). */
-  flex: 0 8 auto;
   min-width: 0;
-  overflow: hidden;
   color: var(--color-text-tertiary);
   font: var(--scene-body-s);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .participant-group__marks {
   display: inline-flex;
   flex: 0 0 auto;
   gap: 4px;
+  white-space: nowrap;
 }
 
 .participant-group__badge--me {
@@ -252,10 +276,16 @@
   font: var(--scene-body-m);
 }
 
+/* One width for "도착 10:30", "귀가 13:05" and "미도착", so the 성별 before it lines up too. */
 .participant-group__arrived {
+  box-sizing: border-box;
   flex: 0 0 auto;
+  min-width: 5.5em;
+  text-align: right;
+  white-space: nowrap;
   color: var(--color-success-fg);
   font: var(--scene-label-s);
+  font-variant-numeric: tabular-nums;
 }
 
 .participant-group__arrived--absent {
