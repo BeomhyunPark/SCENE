@@ -10,7 +10,7 @@ spotless = "8.12.0"
 #   (gjf 1.37.0 turned JavaFormatterOptions$Style from an enum into a record; Spotless calls Style.valueOf(String)).
 google-java-format = "1.36.1"
 # Anthropic Java SDK for notice polish (DEC-099). Pinned to a release at least two weeks old.
-anthropic-java = "3.21.0"
+anthropic-java = "3.25.0"
 # Password-protected download files (#1406, 제7조 ⑤). Released 2026-12-10.
 poi = "6.0.1"
 
