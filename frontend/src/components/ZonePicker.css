@@ -1,0 +1,37 @@
+/* 시간대 검색 칸 (#1415): 바깥 상자(.event-create__control)가 테두리를 맡고, 목록은 공용 Select 패널 모양을 쓴다. */
+.zone-picker {
+  display: contents;
+}
+
+.event-create__control input.zone-picker__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.event-create__control input.zone-picker__input:focus::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.zone-picker__gap,
+.zone-picker__option-gap {
+  flex: none;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+  white-space: nowrap;
+}
+
+.zone-picker__panel {
+  min-width: 240px;
+}
+
+.zone-picker__none {
+  color: var(--color-text-tertiary);
+  cursor: default;
+}
+
+@media (max-width: 639px) {
+  .event-create__control input.zone-picker__input {
+    font-size: 16px;
+  }
+}

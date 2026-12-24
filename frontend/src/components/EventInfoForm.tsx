@@ -26,7 +26,8 @@ import {
 } from "../api/eventOverview";
 import { EventOverviewFields } from "./EventOverviewFields";
 import { Select } from "./Select";
-import { eventTimeZone, timeZoneLabel, timeZoneOptions } from "./eventTimeZone";
+import { eventTimeZone, timeZoneLabel } from "./eventTimeZone";
+import { ZonePicker } from "./ZonePicker";
 import { showsCheckInChoice, startsDaily } from "./fieldState";
 import { eventKind } from "../api/eventKinds";
 import { EVENT_TYPE_OPTIONS, eventTypeLabel } from "../api/eventTypes";
@@ -536,12 +537,11 @@ export function EventInfoForm({ event }: { event: EventDetail }) {
             시간대
           </label>
           <span className="event-create__control">
-            <Select
+            <ZonePicker
               id="event-info-zone"
               aria-labelledby="event-info-zone-label"
-              className="event-create__select"
               value={zone}
-              options={timeZoneOptions(zone, zoneAt)}
+              atMs={zoneAt}
               disabled={!mayUpdate}
               onChange={(value) => {
                 setMessage(null);
