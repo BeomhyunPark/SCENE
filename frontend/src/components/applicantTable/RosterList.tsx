@@ -31,7 +31,8 @@ export function RosterList({
 }) {
   // Every line and the header share one template, so each column sits at the same x on every line.
   const template = columns.map((column, index) => (index === columns.length - 1 ? `minmax(${listWidth(column)}px, 1fr)` : `${listWidth(column)}px`)).join(" ");
-  const style = { "--roster-list-columns": template } as CSSProperties;
+  // Lines out of view are not laid out (content-visibility), so their width is given rather than measured.
+  const style = { "--roster-list-columns": template, "--roster-list-width": `${columns.reduce((sum, column) => sum + listWidth(column), 0)}px` } as CSSProperties;
   return (
     <div className="roster-list" role="table" aria-label="신청자 목록" aria-rowcount={rows.length + 1} style={style}>
       <div className="roster-list__head" role="row">

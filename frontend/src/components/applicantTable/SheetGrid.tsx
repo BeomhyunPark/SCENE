@@ -935,8 +935,25 @@ export function SheetGrid({
     pickRow: (index: number, extend: boolean) => void;
     open: (r: number, c: number) => void;
     type: (r: number, c: number, text: string) => void;
+    rowResize: (index: number, event: ReactPointerEvent<HTMLSpanElement>) => void;
+    rowFit: (index: number) => void;
+    fillStart: (event: ReactPointerEvent<HTMLSpanElement>) => void;
+    editKey: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
+    editBlur: () => void;
+    choose: (text: string) => void;
   };
-  const handlers = useRef<Handlers>({ pick: () => {}, pickRow: () => {}, open: () => {}, type: () => {} });
+  const handlers = useRef<Handlers>({
+    pick: () => {},
+    pickRow: () => {},
+    open: () => {},
+    type: () => {},
+    rowResize: () => {},
+    rowFit: () => {},
+    fillStart: () => {},
+    editKey: () => {},
+    editBlur: () => {},
+    choose: () => {},
+  });
   useLayoutEffect(() => {
     handlers.current.pick = (r, c, extend, event) => {
       // While a formula is typed, a click puts the cell's address in it, or moves the one it just put there (#946).
@@ -981,6 +998,18 @@ export function SheetGrid({
       if (editing) return;
       startEdit(r, c, text);
     };
+    handlers.current.rowResize = startRowResize;
+    handlers.current.rowFit = fitRows;
+    handlers.current.fillStart = startFill;
+    handlers.current.editKey = editKey;
+    handlers.current.editBlur = commitEdit;
+    handlers.current.choose = (text) => {
+      if (!editing) return;
+      const { r, c } = editing;
+      setEditing(null);
+      editor.commit([{ ...keyOf(r, c), text }], book);
+      move({ r: r + 1, c }, false);
+    };
   });
   const pick = useCallback((r: number, c: number, extend: boolean, event: ReactMouseEvent) => handlers.current.pick(r, c, extend, event), []);
   const pickRow = useCallback((index: number, extend: boolean) => handlers.current.pickRow(index, extend), []);
@@ -990,16 +1019,30 @@ export function SheetGrid({
     event.preventDefault();
     setMenu({ kind, r, c, x: event.clientX, y: event.clientY });
   }, [setMenu]);
+  const rowResize = useCallback((index: number, event: ReactPointerEvent<HTMLSpanElement>) => handlers.current.rowResize(index, event), []);
+  const rowFit = useCallback((index: number) => handlers.current.rowFit(index), []);
+  const fillStart = useCallback((event: ReactPointerEvent<HTMLSpanElement>) => handlers.current.fillStart(event), []);
+  const editChange = useCallback((text: string) => setEditing((before) => (before ? { ...before, text, point: null } : before)), []);
+  const editKeyDown = useCallback((event: KeyboardEvent<HTMLTextAreaElement>) => handlers.current.editKey(event), []);
+  const editBlur = useCallback(() => {
+    // A click on another cell commits through pick; a click elsewhere commits here.
+    const commit = handlers.current.editBlur;
+    setTimeout(() => {
+      if (!gone.current && !sheet.current?.contains(document.activeElement)) commit();
+    }, 0);
+  }, []);
+  const choose = useCallback((text: string) => handlers.current.choose(text), []);
 
   // Frozen columns stay put at these offsets from the row numbers.
-  const lefts: number[] = [];
-  {
-    let x = GUTTER;
-    columns.forEach((column, c) => {
-      lefts.push(x);
-      if (c < frozenCols) x += width(column);
-    });
-  }
+  const widthKey = columns.map(width).join();
+  // One array while the widths stay, so a memoized row is not drawn again.
+  const lefts = useMemo(() => {
+    const out = [GUTTER];
+    widthKey.split(",").forEach((own, c) => out.push(out[c] + (c < frozenCols ? Number(own) : 0)));
+    return out;
+  }, [widthKey, frozenCols]);
+  // Every column's total reads every row, so it is worked out again only when they change.
+  const summaries = useMemo(() => new Map(free ? [] : columns.map((column) => [column.id, summarize(summaryRows, column, t)] as const)), [free, columns, summaryRows, t]);
   const frozenStyle = (c: number) => (c < frozenCols ? { left: lefts[c] } : undefined);
   const frozenRight = frozenCols > 0 ? lefts[frozenCols - 1] + width(columns[frozenCols - 1]) : GUTTER;
 
@@ -1041,27 +1084,18 @@ export function SheetGrid({
         colors={editing && editing.r === index && !editing.bar ? refMarks : null}
         onPick={pick}
         onPickRow={pickRow}
-        onRowResize={startRowResize}
-        onRowFit={fitRows}
+        onRowResize={rowResize}
+        onRowFit={rowFit}
         onOpen={open}
         onMenu={menuAt}
-        onFillStart={startFill}
-        onEditChange={(text) => setEditing((before) => (before ? { ...before, text, point: null } : before))}
+        onFillStart={fillStart}
+        onEditChange={editChange}
         onType={type}
         onCompositionStart={onCompositionStart}
         onCompositionEnd={onCompositionEnd}
-        onEditKey={editKey}
-        onEditBlur={() => {
-          // A click on another cell commits through pick; a click elsewhere commits here.
-          setTimeout(() => {
-            if (!gone.current && !sheet.current?.contains(document.activeElement)) commitEdit();
-          }, 0);
-        }}
-        onChoose={(text) => {
-          setEditing(null);
-          editor.commit([{ ...keyOf(index, cur.c), text }], book);
-          move({ r: index + 1, c: cur.c }, false);
-        }}
+        onEditKey={editKeyDown}
+        onEditBlur={editBlur}
+        onChoose={choose}
       />
     );
   }
@@ -1320,13 +1354,8 @@ export function SheetGrid({
             <tr className="roster__totals" aria-rowindex={flat.length + 2}>
               <td className="sheet-gutter roster__sticky" />
               {columns.map((column, c) => (
-                <td
-                  key={column.id}
-                  className={c < frozenCols ? "roster__sticky" : undefined}
-                  style={frozenStyle(c)}
-                  title={summarize(summaryRows, column, t)}
-                >
-                  {summarize(summaryRows, column, t)}
+                <td key={column.id} className={c < frozenCols ? "roster__sticky" : undefined} style={frozenStyle(c)} title={summaries.get(column.id)}>
+                  {summaries.get(column.id)}
                 </td>
               ))}
             </tr>

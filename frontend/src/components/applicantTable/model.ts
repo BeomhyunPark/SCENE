@@ -149,8 +149,9 @@ const STATE_LABEL = new Map(FIELD_STATE_LABELS);
 
 /**
  * Columns in screen order. The design's fixed columns come first (참가자, 소속, 연락처, 현재 상태, 조
- * 배정, 참석 범위); every other question follows in form order, hidden by default. 이름 lives in the
- * 참가자 column and is not repeated.
+ * 배정, 참석 범위); every other question follows in form order and shows too (DEC-162), except a consent
+ * (everyone's answer is the same) and a question the operator took off the form. 이름 lives in the 참가자
+ * column and is not repeated.
  */
 export function buildColumns(table: ApplicationTable, t: Say = plain): ColumnDef[] {
   const bySystem = (key: string) => table.columns.find((column) => column.systemKey === key);
@@ -234,7 +235,8 @@ export function buildColumns(table: ApplicationTable, t: Say = plain): ColumnDef
   const used = new Set([name, phone, attendance, middle, cell, wayIn, wayOut].filter(Boolean).map((column) => column!.fieldId));
   for (const column of [...table.columns].sort((a, b) => a.position - b.position)) {
     if (used.has(column.fieldId)) continue;
-    const def = questionColumn(column);
+    const consent = column.answerType === "YES_NO" && column.config.style === "CONSENT";
+    const def = { ...questionColumn(column), defaultVisible: !column.hidden && !consent };
     if (column.systemKey === "COHORT" && def.type === "text") {
       columns.push({
         ...def,

@@ -1,5 +1,6 @@
 import { currentOperatorPushEndpoint, turnOperatorPushOff } from "../pwa/operatorPush";
 import { apiRequest } from "./client";
+import { dropKeptChats } from "./keptSheetChat";
 import { clearSignedIn } from "./signedInHint";
 
 export type OperatorSession = {
@@ -23,6 +24,7 @@ export function getMe(): Promise<OperatorSession> {
 /** Push on this browser stops first (#1214), waited for at most 2 seconds, so the next person gets none. */
 export async function logout(): Promise<void> {
   clearSignedIn();
+  dropKeptChats(null);
   await Promise.race([turnOperatorPushOff().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 2000))]);
   return apiRequest<void>("/api/v1/operator/auth/logout", { method: "POST" });
 }
@@ -46,6 +48,7 @@ export function getOwnAccountDeletion(): Promise<OwnAccountDeletion> {
 /** Deletes the signed-in account; the session ends with it. Push on this browser stops first. */
 export async function deleteOwnAccount(): Promise<void> {
   clearSignedIn();
+  dropKeptChats(null);
   await Promise.race([turnOperatorPushOff().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 2000))]);
   return apiRequest<void>("/api/v1/operator/me/delete", { method: "POST" });
 }

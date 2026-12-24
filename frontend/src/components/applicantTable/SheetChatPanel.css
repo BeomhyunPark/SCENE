@@ -34,6 +34,13 @@
   font: 500 16px/24px "Noto Sans KR", sans-serif;
 }
 
+.sheet-chat__head-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  white-space: nowrap;
+}
+
 .sheet-chat__close.scene-icon-button {
   width: 44px;
   height: 44px;

@@ -41,7 +41,7 @@ function cellAt(grid: HTMLElement, r: number, c: number): HTMLElement {
 }
 
 describe("참가 현황 table at retreat size", () => {
-  it("shows all 200 applicants in one scrolling sheet with the design's columns and a summary line", async () => {
+  it("shows all 200 applicants in one scrolling sheet with the design's columns, then every question, and a summary line", async () => {
     seedDemoRoster(200);
     await login({ userId: OWNER });
     openApp();
@@ -51,7 +51,8 @@ describe("참가 현황 table at retreat size", () => {
     // header + 200 rows + summary line, no pages
     expect(within(grid).getAllByRole("row")).toHaveLength(202);
     expect(screen.queryByRole("navigation", { name: "쪽" })).not.toBeInTheDocument();
-    expect(within(grid).getAllByRole("columnheader").map((cell) => cell.querySelector(".roster__label")?.textContent ?? cell.textContent)).toEqual([
+    const labels = within(grid).getAllByRole("columnheader").map((cell) => cell.querySelector(".roster__label")?.textContent ?? cell.textContent);
+    expect(labels.slice(0, 10)).toEqual([
       "참가자",
       "중그룹",
       "셀",
@@ -63,6 +64,9 @@ describe("참가 현황 table at retreat size", () => {
       "가는 편",
       "오는 편",
     ]);
+    // DEC-162: the form's other answers are there without asking; consents, removed questions and the app's own marks are not.
+    expect(labels).toEqual(expect.arrayContaining(["또래", "성별", "티셔츠 크기", "섬기고 싶은 곳"]));
+    for (const label of ["옛 질문 (숨김)", "운영 메모", "수정됨 표시", "제출 시각"]) expect(labels).not.toContain(label);
     const totals = within(grid).getAllByRole("row").at(-1)!;
     expect(totals).toHaveTextContent("200명");
     expect(totals).toHaveTextContent(/미도착 \d+ · (도착 예정 \d+ · )?도착 \d+/);
@@ -165,17 +169,17 @@ describe("참가 현황 table at retreat size", () => {
 
     fireEvent.click(within(table).getByRole("button", { name: "연락처 열 메뉴" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "열 숨기기" }));
-    expect(within(table).queryByRole("columnheader", { name: /연락처/ })).not.toBeInTheDocument();
+    expect(within(table).queryByRole("columnheader", { name: /^연락처/ })).not.toBeInTheDocument();
 
     fireEvent.click(within(table).getByRole("button", { name: "현재 상태 열 메뉴" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /^숨긴 열 보이기/ }));
     const hidden = screen.getByRole("group", { name: "숨긴 열" });
     expect(within(hidden).getByRole("menuitem", { name: "연락처" })).toBeInTheDocument();
     expect(within(hidden).getByRole("menuitem", { name: "옛 질문 (숨김)" })).toBeInTheDocument();
-    fireEvent.click(within(hidden).getByRole("menuitem", { name: "티셔츠 크기" }));
+    fireEvent.click(within(hidden).getByRole("menuitem", { name: "운영 메모" }));
     const headers = within(table).getAllByRole("columnheader").map((cell) => cell.querySelector(".roster__label")?.textContent);
     // It comes back right of the column whose menu was used.
-    expect(headers.indexOf("티셔츠 크기")).toBe(headers.indexOf("현재 상태") + 1);
+    expect(headers.indexOf("운영 메모")).toBe(headers.indexOf("현재 상태") + 1);
   });
 
   it("counts one question per option and crosses two, then opens the people behind a cell", async () => {

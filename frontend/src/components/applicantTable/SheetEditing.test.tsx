@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
+import { columnLetter } from "./formula";
 import { App } from "../../App";
 import { login } from "../../api/session";
 import { seedDemoRoster } from "../../mocks/fixtures/demoRoster";
@@ -63,7 +64,7 @@ describe("참가 현황 as a spreadsheet (#509)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "+ 행" }));
     await waitFor(() => expect(grid.querySelector(".sheet-row--operator")).not.toBeNull());
-    const letter = String.fromCharCode(65 + c);
+    const letter = columnLetter(c);
     type(grid, 5, c, `=COUNTIF(${letter}:${letter},"입금")&"명"`);
     expect(cellAt(grid, 5, c)).toHaveTextContent("2명");
     // The operator row is numbered after the five participants.
@@ -332,7 +333,7 @@ describe("sheet keys and clipboard as in Sheets", () => {
     fireEvent.click(screen.getByRole("button", { name: "+ 열" }));
     await waitFor(() => expect(headers(grid)).toContain("새 열"));
     const c = headers(grid).indexOf("새 열");
-    return { grid, c, letter: String.fromCharCode(65 + c) };
+    return { grid, c, letter: columnLetter(c) };
   }
   const nameBox = () => screen.getByRole("textbox", { name: "칸 주소" }) as HTMLInputElement;
 

@@ -156,7 +156,7 @@ const col = (id: string): ColumnDef => COLS.find((item) => item.id === id)!;
 const names = (rows: TableRow[]) => rows.map((item) => item.answers.name.text);
 
 describe("columns", () => {
-  it("puts the design's columns first and every other question after, hidden by default", () => {
+  it("puts the design's columns first and every other question after, shown unless a consent or removed", () => {
     expect(COLS.map((item) => item.label)).toEqual([
       "참가자",
       "중그룹",
@@ -185,6 +185,11 @@ describe("columns", () => {
       "status",
       "group",
       "attendance",
+      "cohort",
+      "gender",
+      "meals",
+      "age",
+      "arrive",
     ]);
   });
 
