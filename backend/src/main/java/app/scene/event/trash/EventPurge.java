@@ -62,6 +62,8 @@ final class EventPurge {
           "owner_transfers",
           // Participants and what points at them.
           "event_survey_responses",
+          "participant_questions",
+          "event_faqs",
           "event_surveys",
           "notifications",
           "privacy_logs",

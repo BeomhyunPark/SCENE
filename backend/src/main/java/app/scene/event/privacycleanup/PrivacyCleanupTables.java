@@ -44,6 +44,8 @@ final class PrivacyCleanupTables {
           // 회비 (DEC-132): who paid, their own amount and the operator memo.
           "event_fee_payments",
           "event_survey_responses",
+          // 질문 (DEC-157): what a participant asked, which may hold health or family details.
+          "participant_questions",
           "participant_push_subscriptions",
           "participant_sessions",
           "participant_access",
@@ -74,6 +76,8 @@ final class PrivacyCleanupTables {
           "event_features",
           // 회비 설정 (DEC-132): amount, 입금 안내 and deadline, never a participant.
           "event_fee_settings",
+          // 자주 묻는 질문 (DEC-157): operator text without a name.
+          "event_faqs",
           "event_privacy_cleanups",
           // 팀 (#1273): a team's name, never a participant.
           "event_teams",

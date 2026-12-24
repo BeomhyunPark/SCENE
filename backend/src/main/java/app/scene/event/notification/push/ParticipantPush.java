@@ -49,7 +49,7 @@ public class ParticipantPush implements DisposableBean {
 
   /** Kinds sent as a push (DEC-098 §2). The rest stay in the inbox only. */
   public static final Set<String> KINDS =
-      Set.of("NOTICE_PUBLISHED", "SCHEDULE_PUBLISHED", "SCHEDULE_CHANGED");
+      Set.of("NOTICE_PUBLISHED", "SCHEDULE_PUBLISHED", "SCHEDULE_CHANGED", "QUESTION_ANSWERED");
 
   static final int QUERY_CHUNK = 1000;
   static final int TITLE_MAX = 60;
@@ -281,6 +281,10 @@ public class ParticipantPush implements DisposableBean {
     if ("NOTICE".equals(draft.targetType()) && draft.targetId() != null) {
       url = base + "/notices/" + draft.targetId();
       tag = "notice-" + draft.targetId();
+    } else if ("QUESTION".equals(draft.targetType()) && draft.targetId() != null) {
+      // 질문 (DEC-157): the participant's own question, under the 공지 tab.
+      url = base + "/notices/questions/" + draft.targetId();
+      tag = "question-" + draft.targetId();
     } else if ("SCHEDULE".equals(draft.targetType())) {
       url = base + "/schedule";
       tag = "schedule-" + eventId;

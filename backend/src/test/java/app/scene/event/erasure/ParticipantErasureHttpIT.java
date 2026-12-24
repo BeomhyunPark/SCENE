@@ -117,7 +117,11 @@ class ParticipantErasureHttpIT {
     assertThat(doc).doesNotContain(child.toString()).contains(sibling.toString());
     assertThat(count("SELECT count(*) FROM participants WHERE id IN (?, ?)", sibling, stranger))
         .isEqualTo(2);
-    assertThat(count("SELECT count(*) FROM audit_logs WHERE action = 'PARTICIPANT_DELETED'"))
+    assertThat(
+            count(
+                "SELECT count(*) FROM audit_logs WHERE event_id = ? AND action ="
+                    + " 'PARTICIPANT_DELETED'",
+                event))
         .isOne();
     mvc.perform(post(path).cookie(ownerSession).with(csrf())).andExpect(status().isNotFound());
   }

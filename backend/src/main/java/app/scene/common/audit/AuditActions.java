@@ -177,6 +177,18 @@ public final class AuditActions {
   public static final String FEE_AMOUNT_CHANGED = "FEE_AMOUNT_CHANGED";
 
   /**
+   * An operator answered a participant's question or changed the answer (DEC-157). Details are
+   * {@code questionId} only, never the text.
+   */
+  public static final String QUESTION_ANSWERED = "QUESTION_ANSWERED";
+
+  /** A 자주 묻는 질문 entry made or changed (DEC-157). Details are {@code faqId} only. */
+  public static final String FAQ_SAVED = "FAQ_SAVED";
+
+  /** A 자주 묻는 질문 entry taken off (DEC-157). Details are {@code faqId} only. */
+  public static final String FAQ_DELETED = "FAQ_DELETED";
+
+  /**
    * Schedule publication (#435, DEC-081). Details are {@code publicationId}, {@code boardVersion},
    * {@code added}, {@code changed}, {@code removed} (counts), {@code notify}, and {@code
    * notifiedCount}. Not written for {@code ALREADY_PUBLISHED}. Item edits are not audited.
