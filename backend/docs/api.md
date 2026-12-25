@@ -4675,7 +4675,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 | `code` | 뜻 | 함께 주는 값 |
 |---|---|---|
-| `OVER_CAPACITY` | 활성 배정 인원 > `capacity` | `count`, `capacity` |
+| `OVER_CAPACITY` | 활성 배정 인원 > `capacity`. 배정으로는 생기지 않고(DEC-166), 사람이 탄 뒤 정원을 낮췄을 때만 남는다 | `count`, `capacity` |
 
 ### `GET /api/v1/operator/events/{eventId}/ride-board`
 
@@ -4750,7 +4750,9 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 `{ "leg": "OUTBOUND", "kind": "VEHICLE", "changes": [{ "participantId": "…", "fromRideId": null, "toRideId": "…" }] }`(1–200개, 사람 중복 없음, `toRideId: null`은 미배정으로 빼기). 한 요청은 한 구간이고 `leg`·`kind`를 빼면 기본 구간이다. 다른 구간의 차량 id는 `404`다.
 
-판정: 형식(`400`, `field: changes`) → 행사 상태 → 없는 차량·참가자(`404`) → 충돌(`409 CONCURRENT_MODIFICATION`, `conflicts[{participantId, currentRideId}]`, `boardVersion`) → 활성 아님(`409 INVALID_STATE_TRANSITION`, `reason: APPLICATION_NOT_SUBMITTED`, `participantIds`). 하나라도 걸리면 아무것도 저장하지 않는다. 미배정으로 빼기는 취소한 사람도 된다.
+판정: 형식(`400`, `field: changes`) → 행사 상태 → 없는 차량·참가자(`404`) → 충돌(`409 CONCURRENT_MODIFICATION`, `conflicts[{participantId, currentRideId}]`, `boardVersion`) → 활성 아님(`409 INVALID_STATE_TRANSITION`, `reason: APPLICATION_NOT_SUBMITTED`, `participantIds`) → 정원 초과(`409 CONFLICT`, `reason: OVER_CAPACITY`, `rideId`, `capacity`, `memberCount`(지금 탄 활성 인원), DEC-166). 하나라도 걸리면 아무것도 저장하지 않는다. 미배정으로 빼기는 취소한 사람도 된다.
+
+정원은 요청을 모두 반영한 뒤의 인원으로 본다. 같은 요청에서 빠지는 사람의 자리는 비는 자리로 세고, 이미 정원을 넘은 차량에서 빼거나 한 명씩 맞바꾸는 요청은 받는다.
 
 `200 { "changed": 3, "alreadyApplied": 0, "boardVersion": 11, "rides": [{ "rideId": "…", "memberCount": 46, "warnings": [...] }] }` — `rides`는 이번에 사람이 드나든 차량만.
 
@@ -4823,7 +4825,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 1. 차량을 만들고 고치고 지우며, 지우면 탄 사람이 미배정이 되고 이력이 남는다.
 2. `wantsRide`는 `opt_group`과 질문 없는 행사에서 참이다. 미배정 수는 그 사람만 센다.
 3. 배정·이동·빼기가 한 트랜잭션이고, `fromRideId`가 다르면 아무것도 저장하지 않는다.
-4. 정원 초과는 저장되고 경고로 돌아온다.
+4. 정원을 넘는 배정은 `409`이고 아무것도 저장하지 않는다. 한 요청 안의 맞바꾸기는 되고, 탄 사람보다 정원을 낮추면 경고로 돌아온다.
 5. 미배정이 있으면 확인을 받고, 같은 내용은 `ALREADY_PUBLISHED`다.
 6. 공개가 `updates.rides`를 올리고 `features.rides`를 나타나게 하며 알림을 만든다. 공개 전에는 `features.rides` 키가 없다. 운행 메모는 참가자 응답에 없다.
 7. 참가자는 체크인 전에 내 차량을 본다.
