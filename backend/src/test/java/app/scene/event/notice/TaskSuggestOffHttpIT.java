@@ -42,5 +42,11 @@ class TaskSuggestOffHttpIT {
                 post(w.path("/tasks/" + java.util.UUID.randomUUID() + "/checklist-suggest")),
                 w.owner.session()))
         .andExpect(status().isNotFound());
+    // #1459: and for a task still being written.
+    f.mvc
+        .perform(
+            write(post(w.path("/tasks/checklist-suggest")), w.owner.session())
+                .content("{\"title\":\"간식\"}"))
+        .andExpect(status().isNotFound());
   }
 }

@@ -2653,6 +2653,18 @@ data: {}
 - `502 AI_FAILED`: 시간 초과, API 오류, 거절·출력 잘림, 항목이 하나도 없는 응답.
 - 로그에는 행사·업무 id, 모델, 결과, 항목 수, 토큰 수, 걸린 시간만 남는다. 제목·설명·항목은 남기지 않는다.
 
+### `POST /api/v1/operator/events/{eventId}/tasks/checklist-suggest`
+
+#1459. 새 할 일 만들기의 "AI로 체크리스트 추천". 아직 저장하지 않은 할 일이라 적은 내용을 본문으로 보낸다. 저장하는 것은 없다.
+
+```json
+{ "title": "차량 배차", "description": "45인승 2대", "checklist": ["버스 예약"], "teamId": null }
+```
+
+- 본문은 `POST …/tasks`와 같은 규칙으로 읽는다(`title` 필수). `teamId`는 "다른 할 일"을 어느 팀에서 볼지 정한다. 팀 STAFF는 늘 자기 팀이다.
+- 응답, 항목 검증, 밖으로 가는 것, 하루 상한(`TASK_CHECKLIST`)·크레딧, `502`는 위와 같다.
+- 판정 순서: `404`(키 없음) → 행사 `404`·`403` → `403 FORBIDDEN`(`TASK_WRITE` 없음) → `400`(필드) → `409 EVENT_ARCHIVED` → `400`(필드 `checklist`, 20개가 참) → `429` → `502`.
+
 ## 다음 할 일
 
 [DEC-122](../../docs/product/PRODUCT_DECISIONS.md), #1076 (상위 #1075, 화면 #1077). 운영자 행사 홈 맨 위 "다음 할 일"이 쓴다. 운영자 세션 쿠키. `POST`는 CSRF가 필요하고 본문은 없다. 저장하는 것이 없어 감사 기록은 없다. 컨트롤러는 `event/nextstep/NextStepController`다.

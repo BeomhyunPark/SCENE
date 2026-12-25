@@ -2,6 +2,7 @@ import { http, HttpResponse } from "msw";
 import { csrfMatches } from "../csrf";
 import { problem } from "../problem";
 import { currentOperator } from "./session";
+import { operatorRequests } from "../operatorStore";
 import { taskDetail } from "../taskStore";
 
 /**
@@ -36,6 +37,12 @@ export function suggestionStream(tasks: object[], name = "task", { mode, gapMs }
   return new HttpResponse(body, { headers: { "Content-Type": "text/event-stream" } });
 }
 
+function checklistItems(existing: string[]) {
+  const taken = new Set(existing.map((label) => label.replace(/\s+/g, "")));
+  const items = ["필요한 수량 정하기", "업체 견적 받기", "담당자와 일정 확인", "결제 방법 확인", "받은 물품 확인하기"];
+  return HttpResponse.json({ items: items.filter((label) => !taken.has(label.replace(/\s+/g, ""))) });
+}
+
 export const taskSuggestHandlers = [
   http.get("/api/v1/operator/task-suggest", () => {
     if (!currentOperator()) return problem(401, "AUTHENTICATION_REQUIRED");
@@ -65,8 +72,17 @@ export const taskSuggestHandlers = [
     if (taskSuggestState.mode === "failed") return problem(502, "AI_FAILED");
     if (taskSuggestState.mode === "limit") return problem(429, "AI_DAILY_LIMIT");
     if (taskSuggestState.mode === "empty") return HttpResponse.json({ items: [] });
-    const taken = new Set(task.checklist.items.map((item) => item.label.replace(/\s+/g, "")));
-    const items = ["필요한 수량 정하기", "업체 견적 받기", "담당자와 일정 확인", "결제 방법 확인", "받은 물품 확인하기"];
-    return HttpResponse.json({ items: items.filter((label) => !taken.has(label.replace(/\s+/g, ""))) });
+    return checklistItems(task.checklist.items.map((item) => item.label));
+  }),
+  // #1459: the same for a task still being written on the create screen.
+  http.post("/api/v1/operator/events/:eventId/tasks/checklist-suggest", async ({ request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    if (!currentOperator()) return problem(401, "AUTHENTICATION_REQUIRED");
+    const body = (await request.json()) as { title: string; checklist: string[] };
+    operatorRequests.push({ method: "POST", url: new URL(request.url).pathname, body });
+    if (taskSuggestState.mode === "failed") return problem(502, "AI_FAILED");
+    if (taskSuggestState.mode === "limit") return problem(429, "AI_DAILY_LIMIT");
+    if (taskSuggestState.mode === "empty") return HttpResponse.json({ items: [] });
+    return checklistItems(body.checklist);
   }),
 ];

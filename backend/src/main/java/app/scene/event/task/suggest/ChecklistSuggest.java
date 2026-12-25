@@ -12,6 +12,7 @@ import app.scene.event.notice.polish.ContactMask;
 import app.scene.event.overview.EventOverview;
 import app.scene.event.overview.EventOverviewService;
 import app.scene.event.task.ChecklistItemRow;
+import app.scene.event.task.OperatorTaskCommandService;
 import app.scene.event.task.TaskChecklistItemRepository;
 import app.scene.event.task.TaskProgressService;
 import app.scene.event.task.TaskRow;
@@ -27,14 +28,16 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
 
 /**
- * "AI로 체크리스트 추천" on the task detail (#1072). Plan A (user decision 2026-12-10, widened 2026-12-23):
- * the event, the task title and description, the items it already has, and the schedule and other
- * tasks' titles as far as the asker sees them (DEC-163) go to the model once, with phones and
- * emails masked; it answers with a few items. Nothing is saved: the screen lets the operator pick,
- * and the picked ones are added through {@code POST …/items}. The same people who may add an item
- * may ask. Logs carry the event, task, outcome, tokens and time, never the text.
+ * "AI로 체크리스트 추천" on the task detail (#1072) and the create screen (#1459). Plan A (user decision
+ * 2026-12-10, widened 2026-12-23): the event, the task title and description, the items it already
+ * has, and the schedule and other tasks' titles as far as the asker sees them (DEC-163) go to the
+ * model once, with phones and emails masked; it answers with a few items. Nothing is saved: the
+ * screen lets the operator pick, and the picked ones are added through {@code POST …/items}. The
+ * same people who may add an item may ask. Logs carry the event, task, outcome, tokens and time,
+ * never the text.
  */
 @Service
 public class ChecklistSuggest {
@@ -52,6 +55,7 @@ public class ChecklistSuggest {
   private final ChecklistSuggestModel model;
   private final EventAccessGate gate;
   private final TaskProgressService progress;
+  private final OperatorTaskCommandService commands;
   private final TaskChecklistItemRepository checklist;
   private final EventRepository events;
   private final AiDailyCalls daily;
@@ -65,6 +69,7 @@ public class ChecklistSuggest {
       ChecklistSuggestModel model,
       EventAccessGate gate,
       TaskProgressService progress,
+      OperatorTaskCommandService commands,
       TaskChecklistItemRepository checklist,
       EventRepository events,
       AiDailyCalls daily,
@@ -76,6 +81,7 @@ public class ChecklistSuggest {
     this.model = model;
     this.gate = gate;
     this.progress = progress;
+    this.commands = commands;
     this.checklist = checklist;
     this.events = events;
     this.daily = daily;
@@ -98,6 +104,47 @@ public class ChecklistSuggest {
     TaskRow task = progress.requireItemEdit(spaceId, eventId, taskId, gate.actor(actorId, opened));
     List<String> existing =
         checklist.findAll(spaceId, eventId, taskId).stream().map(ChecklistItemRow::label).toList();
+    return ask(
+        actorId,
+        eventId,
+        spaceId,
+        taskId,
+        teams.taskTeam(spaceId, eventId, taskId),
+        task.title(),
+        task.description(),
+        existing);
+  }
+
+  /**
+   * #1459: the same for a task still being written on the create screen, so nothing is stored yet.
+   * The body is the create body; {@link OperatorTaskCommandService#openDraft} judges it.
+   */
+  public Result suggestDraft(UUID actorId, UUID eventId, JsonNode body) {
+    if (!properties.enabled()) {
+      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
+    }
+    OperatorTaskCommandService.TaskDraft draft = commands.openDraft(actorId, eventId, body);
+    return ask(
+        actorId,
+        eventId,
+        draft.spaceId(),
+        null,
+        draft.teamId(),
+        draft.title(),
+        draft.description(),
+        draft.checklist());
+  }
+
+  /** {@code taskId} is null for a task not stored yet. */
+  private Result ask(
+      UUID actorId,
+      UUID eventId,
+      UUID spaceId,
+      UUID taskId,
+      UUID teamId,
+      String title,
+      String taskDescription,
+      List<String> existing) {
     int room = TaskProgressService.CHECKLIST_MAX - existing.size();
     if (room <= 0) {
       throw new SceneException(ErrorCode.VALIDATION_FAILED, Map.of("field", "checklist"));
@@ -110,7 +157,7 @@ public class ChecklistSuggest {
 
     EventOverview overview = overviews.stored(spaceId, eventId);
     ContactMask mask = new ContactMask();
-    String description = task.description() == null ? "" : task.description().strip();
+    String description = taskDescription == null ? "" : taskDescription.strip();
     if (description.length() > DESCRIPTION_SENT) {
       description = description.substring(0, DESCRIPTION_SENT);
     }
@@ -124,11 +171,11 @@ public class ChecklistSuggest {
             event.place() == null ? "" : mask.mask(event.place().strip()),
             overview.purpose() == null ? "" : mask.mask(overview.purpose()),
             overview.audience() == null ? "" : mask.mask(overview.audience()),
-            mask.mask(task.title().strip()),
+            mask.mask(title.strip()),
             mask.mask(description),
             existing.stream().map(label -> mask.mask(label.strip())).toList(),
             context.schedule(actorId, eventId),
-            context.taskTitles(actorId, eventId, teams.taskTeam(spaceId, eventId, taskId), taskId));
+            context.taskTitles(actorId, eventId, teamId, taskId));
     long started = System.nanoTime();
     try {
       ChecklistSuggestModel.Reply reply = model.suggest(request);

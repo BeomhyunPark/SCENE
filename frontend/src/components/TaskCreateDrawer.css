@@ -194,3 +194,10 @@
   color: var(--color-text-brand);
   font: var(--scene-label-s);
 }
+
+.task-create__check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}

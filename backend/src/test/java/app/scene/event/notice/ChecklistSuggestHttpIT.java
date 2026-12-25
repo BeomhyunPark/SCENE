@@ -81,6 +81,11 @@ class ChecklistSuggestHttpIT {
         write(post(w.path("/tasks/" + taskId + "/checklist-suggest")), by.session()));
   }
 
+  ResultActions suggestDraft(Operator by, String body) throws Exception {
+    return f.mvc.perform(
+        write(post(w.path("/tasks/checklist-suggest")), by.session()).content(body));
+  }
+
   int items() {
     return jdbc.queryForObject("SELECT count(*) FROM task_checklist_items", Integer.class);
   }
@@ -175,6 +180,82 @@ class ChecklistSuggestHttpIT {
 
     assertThat(model.requests.get(0).otherTasks()).containsExactly("마이크 점검");
     assertThat(model.requests.get(1).otherTasks()).containsExactly("마이크 점검");
+  }
+
+  @Test
+  void aTaskStillBeingWrittenGetsItemsWithoutBeingStored() throws Exception {
+    // #1459: the create screen sends what is typed so far.
+    task("{\"title\":\"숙소 예약\"}");
+    int tasks = jdbc.queryForObject("SELECT count(*) FROM tasks", Integer.class);
+    int before = items();
+    model.answer =
+        r -> new ChecklistSuggestModel.Reply(List.of("버스예약", "[연락처1]에 전화하기", "명단 만들기"), 1, 1);
+
+    suggestDraft(
+            w.owner,
+            "{\"title\":\" 차량 배차 \",\"description\":\"기사님 010-1234-5678\",\"checklist\":[\"버스 예약\"]}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items.length()").value(2))
+        .andExpect(jsonPath("$.items[0]").value("010-1234-5678에 전화하기"))
+        .andExpect(jsonPath("$.items[1]").value("명단 만들기"));
+
+    ChecklistSuggestModel.Request sent = model.requests.getFirst();
+    assertThat(sent.title()).isEqualTo("차량 배차");
+    assertThat(sent.description()).isEqualTo("기사님 [연락처1]");
+    assertThat(sent.existing()).containsExactly("버스 예약");
+    assertThat(sent.otherTasks()).containsExactly("숙소 예약");
+    assertThat(items()).isEqualTo(before);
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM tasks", Integer.class)).isEqualTo(tasks);
+  }
+
+  @Test
+  void onlyWhoMayCreateATaskMayAskForOneBeingWritten() throws Exception {
+    Operator staff = w.operator("STAFF");
+    model.answer = r -> new ChecklistSuggestModel.Reply(List.of("출력"), 1, 1);
+    String body = "{\"title\":\"안내문\"}";
+
+    suggestDraft(staff, body).andExpect(status().isForbidden());
+    suggestDraft(w.owner, "{\"title\":\" \"}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("title"));
+    List<String> twenty = new ArrayList<>();
+    for (int i = 0; i < 20; i++) {
+      twenty.add("\"항목" + i + "\"");
+    }
+    suggestDraft(w.owner, "{\"title\":\"가득\",\"checklist\":[" + String.join(",", twenty) + "]}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("checklist"));
+    suggestDraft(w.owner, "{\"title\":\"안내문\",\"teamId\":\"" + UUID.randomUUID() + "\"}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("teamId"));
+    w.setEventStatus("ARCHIVED");
+    suggestDraft(w.owner, body)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("EVENT_ARCHIVED"));
+    assertThat(model.requests).isEmpty();
+  }
+
+  @Test
+  void aTeamsDraftSeesOnlyThatTeamsTasks() throws Exception {
+    UUID team = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO event_teams (id, space_id, event_id, name, created_by, created_at)"
+            + " VALUES (?, ?, ?, '방송팀', ?, now())",
+        team,
+        w.spaceId,
+        w.eventId,
+        w.owner.id());
+    task("{\"title\":\"준비팀 일\"}");
+    UUID other = task("{\"title\":\"마이크 점검\"}");
+    jdbc.update("UPDATE tasks SET team_id = ? WHERE id = ?", team, other);
+    model.answer = r -> new ChecklistSuggestModel.Reply(List.of("출력"), 1, 1);
+
+    suggestDraft(w.owner, "{\"title\":\"영상 준비\",\"teamId\":\"" + team + "\"}")
+        .andExpect(status().isOk());
+    suggestDraft(w.owner, "{\"title\":\"영상 준비\"}").andExpect(status().isOk());
+
+    assertThat(model.requests.get(0).otherTasks()).containsExactly("마이크 점검");
+    assertThat(model.requests.get(1).otherTasks()).containsExactly("준비팀 일");
   }
 
   @Test
