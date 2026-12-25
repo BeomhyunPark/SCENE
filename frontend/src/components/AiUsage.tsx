@@ -46,7 +46,8 @@ function backPath(state: unknown): string {
  */
 export function AiUsage() {
   const { state } = useLocation();
-  const { space, isPending: spacePending, isError: spaceError, ...spaces } = useCurrentSpace();
+  const spaces = useCurrentSpace();
+  const { space, isPending: spacePending, isError: spaceError } = spaces;
   const spaceId = space?.spaceId ?? null;
   const list = useInfiniteQuery({
     queryKey: queryKeys.aiUsage(spaceId),
@@ -70,7 +71,7 @@ export function AiUsage() {
         {spaceError || (list.isError && !list.data) ? (
           <div className="ai-usage__empty" role="alert">
             <p>불러오지 못했어요.</p>
-            <RetryButton onClick={() => (spaceError ? void spaces.refetch() : reloadQuery(list))}>다시 시도</RetryButton>
+            <RetryButton onClick={() => reloadQuery(spaceError ? spaces : list)}>다시 시도</RetryButton>
           </div>
         ) : !list.data ? (
           <p role="status">불러오는 중이에요.</p>
