@@ -2746,7 +2746,7 @@ data: {}
 
 공간(교회·단체)마다 결제일부터 다음 달 결제일 전날까지를 한 달로 치는 크레딧 풀이 하나 있고, 모든 AI 기능(공지 다듬기·업무 추천·조 자동 편성·일정 붙여넣기·회고 초안·다음 할 일 물어보기, 앞으로의 시트 AI 채팅)이 같은 풀에서 쓴다.
 
-- 차감: 모델이 답한 뒤 실제 입력·출력 토큰 × 모델별 단가(`scene.ai.credits.rates.<모델>`, 100만 토큰당 크레딧, 기본 입력 1,000·출력 5,000)를 올림한 정수. 답을 쓰지 못해도(`502`) 답이 왔으면 차감한다. 기록은 `ai_usage`(기능·모델·토큰·크레딧, 글 없음)와 `ai_credit_months`(공간·기간 첫날·사용량, 한 문장 upsert). `month` 열은 그 기간의 첫날이다.
+- 차감: 모델이 답한 뒤 실제 입력·출력 토큰 × 모델별 단가(`scene.ai.credits.rates.<모델>`, 100만 토큰당 크레딧, 기본 입력 1,000·출력 5,000)를 올림한 정수. 답을 쓰지 못해도(`502`) 답이 왔으면 차감한다. 기록은 `ai_usage`(누른 사람·기능·모델·토큰·크레딧, 글 없음)와 `ai_credit_months`(공간·기간 첫날·사용량, 한 문장 upsert). `month` 열은 그 기간의 첫날이다.
 - 한도: `ai_credit_limits`에 공간 행이 있으면 그 값, 없으면 `scene.ai.credits.monthly-limit`(`SCENE_AI_CREDITS_MONTHLYLIMIT`, 기본 3,000).
 - 공간의 결제일(`spaces.billing_day`, 1–31) 0시(Asia/Seoul)에 새 기간 행에서 0부터 다시 센다. 따로 도는 작업은 없다. 그 날이 없는 달(예: 31일 결제의 2월)은 그 달 마지막 날에 채운다.
 - 결제가 아직 없어서 결제일은 조직을 만든 날(Asia/Seoul)이다(2026-12-17 결정, V71). V71 전에 만든 조직은 `SPACE_CREATED` 감사 기록의 날짜를 쓰고, 그 기록이 없는 조직(처음 공간)은 `NULL`이라 1일이다. 유료 결제를 붙이면 결제가 이 값을 정한다.
@@ -2760,6 +2760,33 @@ data: {}
 ```
 
 - 행사가 속한 공간의 지금 기간 값이다. `resetsOn`은 다음 결제일(한국 날짜)이다. 행사를 볼 수 있는 운영자(`EVENT_READ`)와 공간 소유자가 읽는다. 그 밖은 행사 읽기와 같은 `404`·`403`. 응답은 `Cache-Control: no-store`.
+
+### `GET /api/v1/operator/ai-usage`
+
+AI 사용 내역([DEC-164](../../docs/product/PRODUCT_DECISIONS.md), #1462). 컨트롤러는 `ai/credit/AiUsageController`, 스키마 `V93__ai_usage_user.sql`.
+
+| 쿼리 | 뜻 |
+| --- | --- |
+| `spaceId` | 지금 보는 공간. 공간이 없는 협력 운영자는 뺀다 |
+| `before` | 앞 쪽의 `nextBefore` |
+| `limit` | 1–50, 기본 30 |
+
+```json
+{
+  "items": [
+    { "seq": 812, "createdAt": "2026-12-24T23:40:00Z", "feature": "TASK_SUGGEST", "credits": 18,
+      "eventName": "2027년 청년부 겨울수련회", "userName": "김하늘" }
+  ],
+  "balance": { "limit": 3000, "used": 660, "remaining": 2340, "resetsOn": "2027-01-01" },
+  "nextBefore": null
+}
+```
+
+- `spaceId` 공간의 `OWNER`는 그 공간의 모든 기록을 본다. 그 밖은 어느 공간의 행사든 자기가 누른 것만 보고 `userName`은 `null`이다. 새것부터 준다.
+- V93 전 기록은 누가 눌렀는지 몰라 `userName`이 `null`이고, 본인 목록에는 나오지 않는다.
+- `eventName`은 완전히 지운 행사면 `null`이다. 본인 목록에서는 그 공간에서 나가고 행사 운영자도 아니면 `null`이다.
+- `credits` 0은 무료로 준 호출이다(#1185). `balance`는 `spaceId`가 없으면 `null`이다.
+- 멤버가 아닌 공간은 `404 RESOURCE_NOT_FOUND`, 나간 공간은 `403 NOT_A_MEMBER`, 잘못된 값은 `400 VALIDATION_FAILED`. 응답은 `Cache-Control: no-store`.
 
 ## 조직 플랜
 

@@ -478,7 +478,7 @@ public class GroupAutoAssign {
         daily.take(FEATURE, spaceId, eventId);
         AssignModel.Reply reply =
             model.assign(new AssignModel.Request(teams, people, apartPairs, away, only, ruleWords));
-        daily.used(FEATURE, spaceId, eventId, reply.inputTokens(), reply.outputTokens());
+        daily.used(FEATURE, spaceId, eventId, actorId, reply.inputTokens(), reply.outputTokens());
         inputTokens = reply.inputTokens();
         outputTokens = reply.outputTokens();
         plan = Distribution.check(reply.groups(), Distribution.ids(people), list.size());

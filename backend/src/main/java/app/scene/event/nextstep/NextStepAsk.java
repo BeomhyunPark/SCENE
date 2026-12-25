@@ -94,7 +94,8 @@ public class NextStepAsk {
     long started = System.nanoTime();
     try {
       NextStepModel.Reply reply = model.pick(request);
-      daily.used(FEATURE, state.spaceId(), eventId, reply.inputTokens(), reply.outputTokens());
+      daily.used(
+          FEATURE, state.spaceId(), eventId, actorId, reply.inputTokens(), reply.outputTokens());
       Result result = check(reply, state.candidates());
       log.info(
           "next steps ask ok event={} model={} candidates={} steps={} inputTokens={}"

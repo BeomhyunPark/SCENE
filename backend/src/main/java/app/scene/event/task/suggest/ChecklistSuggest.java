@@ -132,7 +132,7 @@ public class ChecklistSuggest {
     long started = System.nanoTime();
     try {
       ChecklistSuggestModel.Reply reply = model.suggest(request);
-      daily.used(FEATURE, spaceId, eventId, reply.inputTokens(), reply.outputTokens());
+      daily.used(FEATURE, spaceId, eventId, actorId, reply.inputTokens(), reply.outputTokens());
       Result result = check(reply, existing, room, mask);
       log.info(
           "checklist suggest ok event={} task={} model={} items={} inputTokens={} outputTokens={}"

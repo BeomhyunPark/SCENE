@@ -98,7 +98,8 @@ public class NameTagAi {
     try {
       NameTagModel.Reply reply =
           model.reference(new NameTagModel.ReferenceRequest(images, card[0], card[1]));
-      return finish(FEATURE_REFERENCE, target, reply, card, 1, started, images.size(), bytes);
+      return finish(
+          FEATURE_REFERENCE, actorId, target, reply, card, 1, started, images.size(), bytes);
     } catch (NameTagModel.Failure e) {
       return failed(FEATURE_REFERENCE, eventId, e, started);
     }
@@ -132,7 +133,7 @@ public class NameTagAi {
                   features.find(target.spaceId(), eventId).contains(EventFeature.GROUPS),
                   card[0],
                   card[1]));
-      return finish(FEATURE_SUGGEST, target, reply, card, DRAFTS_MAX, started, 0, 0);
+      return finish(FEATURE_SUGGEST, actorId, target, reply, card, DRAFTS_MAX, started, 0, 0);
     } catch (NameTagModel.Failure e) {
       return failed(FEATURE_SUGGEST, eventId, e, started);
     }
@@ -140,6 +141,7 @@ public class NameTagAi {
 
   private Result finish(
       String feature,
+      UUID actorId,
       NameTagTemplateService.Target target,
       NameTagModel.Reply reply,
       double[] card,
@@ -148,7 +150,12 @@ public class NameTagAi {
       int images,
       int bytes) {
     daily.used(
-        feature, target.spaceId(), target.eventId(), reply.inputTokens(), reply.outputTokens());
+        feature,
+        target.spaceId(),
+        target.eventId(),
+        actorId,
+        reply.inputTokens(),
+        reply.outputTokens());
     List<NameTagDrafts.Checked> checked =
         NameTagDrafts.check(reply.drafts(), card[0], card[1]).stream().limit(max).toList();
     int dropped = checked.stream().mapToInt(NameTagDrafts.Checked::dropped).sum();

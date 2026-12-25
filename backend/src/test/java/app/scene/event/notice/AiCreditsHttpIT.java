@@ -219,7 +219,13 @@ class AiCreditsHttpIT {
             () -> {
               start.await();
               return credits.charge(
-                  w.spaceId, w.eventId, "TEST", "claude-opus-5-5", 1500, 300); // 1.5 + 1.5 → 3
+                  w.spaceId,
+                  w.eventId,
+                  w.owner.id(),
+                  "TEST",
+                  "claude-opus-5-5",
+                  1500,
+                  300); // 1.5 + 1.5 → 3
             };
         charged.add(pool.submit(call));
       }
@@ -268,6 +274,77 @@ class AiCreditsHttpIT {
         .perform(get(w.path("/ai-credits")).cookie(other.owner.session()))
         .andExpect(status().isNotFound());
     f.mvc.perform(get(w.path("/ai-credits"))).andExpect(status().isUnauthorized());
+  }
+
+  /** DEC-164: the OWNER sees everyone's calls with names, anyone else their own. */
+  @Test
+  void theOwnerSeesEveryCallOthersTheirOwn() throws Exception {
+    Operator manager = w.operator("MANAGER");
+    Operator staff = w.operator("STAFF");
+    // From before V93: nobody recorded who.
+    credits.recordFree(w.spaceId, w.eventId, null, "TASK_SUGGEST", "claude-opus-5-5", 10, 10);
+    model.answer = r -> new PolishModel.Reply("제목", "본문", "공유", 2000, 0);
+    polish().andExpect(status().isOk());
+    f.mvc
+        .perform(
+            write(post(w.path("/notice-polish")), manager.session()).content("{\"body\":\"본문\"}"))
+        .andExpect(status().isOk());
+
+    var all = usage(w.owner, "?spaceId=" + w.spaceId);
+    assertThat(all.get("items").size()).isEqualTo(3);
+    var newest = all.get("items").get(0);
+    assertThat(newest.get("feature").asString()).isEqualTo("NOTICE_POLISH");
+    assertThat(newest.get("credits").asLong()).isEqualTo(2);
+    assertThat(newest.get("userName").asString()).isEqualTo("MANAGER 운영자");
+    assertThat(newest.get("eventName").asString())
+        .isEqualTo(
+            jdbc.queryForObject("SELECT name FROM events WHERE id = ?", String.class, w.eventId));
+    assertThat(all.get("items").get(2).get("userName").isNull()).isTrue();
+    assertThat(all.get("items").get(2).get("credits").asLong()).isZero();
+    assertThat(all.get("balance").get("used").asLong()).isEqualTo(4);
+
+    var mine = usage(manager, "?spaceId=" + w.spaceId);
+    assertThat(mine.get("items").size()).isEqualTo(1);
+    assertThat(mine.get("items").get(0).get("userName").isNull()).isTrue();
+    assertThat(usage(staff, "?spaceId=" + w.spaceId).get("items").size()).isZero();
+
+    // Without a space (an outside collaborator): one's own, and no balance.
+    var alone = usage(manager, "");
+    assertThat(alone.get("items").size()).isEqualTo(1);
+    assertThat(alone.get("balance").isNull()).isTrue();
+
+    // Out of the space and the event: the call stays, the event's name does not.
+    jdbc.update("DELETE FROM event_users WHERE user_id = ?", manager.id());
+    jdbc.update("UPDATE members SET status = 'LEFT' WHERE user_id = ?", manager.id());
+    assertThat(usage(manager, "").get("items").get(0).get("eventName").isNull()).isTrue();
+  }
+
+  @Test
+  void usageIsPagedAndClosedToOtherSpaces() throws Exception {
+    for (int i = 1; i <= 3; i++) {
+      credits.charge(w.spaceId, w.eventId, w.owner.id(), "TEST", "claude-opus-5-5", 1000L * i, 0);
+    }
+    String space = "?spaceId=" + w.spaceId;
+    var first = usage(w.owner, space + "&limit=2");
+    assertThat(first.get("items").size()).isEqualTo(2);
+    assertThat(first.get("items").get(0).get("credits").asLong()).isEqualTo(3);
+    var second = usage(w.owner, space + "&limit=2&before=" + first.get("nextBefore").asLong());
+    assertThat(second.get("items").size()).isEqualTo(1);
+    assertThat(second.get("items").get(0).get("credits").asLong()).isEqualTo(1);
+    assertThat(second.get("nextBefore").isNull()).isTrue();
+
+    World other = f.world();
+    f.mvc
+        .perform(get("/api/v1/operator/ai-usage" + space).cookie(other.owner.session()))
+        .andExpect(status().isNotFound());
+    f.mvc
+        .perform(get("/api/v1/operator/ai-usage?limit=51").cookie(w.owner.session()))
+        .andExpect(status().isBadRequest());
+    f.mvc.perform(get("/api/v1/operator/ai-usage")).andExpect(status().isUnauthorized());
+  }
+
+  private tools.jackson.databind.JsonNode usage(Operator by, String query) throws Exception {
+    return f.read("/api/v1/operator/ai-usage" + query, by.session());
   }
 
   private tools.jackson.databind.JsonNode balance(Operator by) throws Exception {

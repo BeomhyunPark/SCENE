@@ -107,7 +107,7 @@ public class NoticePolish {
     long started = System.nanoTime();
     try {
       PolishModel.Reply reply = model.polish(request);
-      daily.used(FEATURE, spaceId, eventId, reply.inputTokens(), reply.outputTokens());
+      daily.used(FEATURE, spaceId, eventId, actorId, reply.inputTokens(), reply.outputTokens());
       Result result = check(reply, mask);
       log.info(
           "notice polish ok event={} model={} inputTokens={} outputTokens={} ms={}",

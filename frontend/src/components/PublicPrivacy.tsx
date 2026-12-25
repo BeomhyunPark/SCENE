@@ -34,7 +34,7 @@ const POLICY: Record<Lang, Policy> = {
       {
         title: "2. 처리하는 정보",
         items: [
-          "운영자: Google 로그인으로 받는 이름, 이메일 주소, Google 계정 식별자, 앱에 보이는 이름, 마지막 접속 시각, 알림 설정, 로그인·로그인 실패·로그아웃 시각과 그때의 IP 주소·브라우저 정보",
+          "운영자: Google 로그인으로 받는 이름, 이메일 주소, Google 계정 식별자, 앱에 보이는 이름, 마지막 접속 시각, 알림 설정, 로그인·로그인 실패·로그아웃 시각과 그때의 IP 주소·브라우저 정보, AI 기능을 쓴 기록(기능, 행사, 시각, 사용량)",
           "교회·단체를 등록한 운영자: 교회·단체명, 지역, 대표 연락처, 대표자 또는 담당 목회자 성명",
           "운영진으로 초대받는 사람: 초대 메일을 받을 이메일 주소",
           "행사 참가자: 신청서에 적은 이름, 전화번호, 또래와 운영진이 신청서에 넣은 질문의 답. 보호자가 대신 신청하면 보호자의 이름과 연락처도 받아요.",
@@ -189,7 +189,7 @@ const POLICY: Record<Lang, Policy> = {
       {
         title: "2. Information we process",
         items: [
-          "Operators: name, email address, and Google account identifier received through Google sign-in, the name shown in the app, last activity time, notification settings, and the times of sign-in, failed sign-in and sign-out with the IP address and browser information at that time",
+          "Operators: name, email address, and Google account identifier received through Google sign-in, the name shown in the app, last activity time, notification settings, and the times of sign-in, failed sign-in and sign-out with the IP address and browser information at that time, and a record of AI features used (feature, event, time and amount)",
           "Operators who register a church or organization: its name, region, contact number, and the name of its leader or pastor in charge",
           "People invited as organizers: the email address the invitation is sent to",
           "Event participants: name, phone number, and age group entered on the registration form, plus answers to questions the organizers added. When a guardian registers for someone, the guardian's name and contact details as well.",
