@@ -18,6 +18,7 @@ import {
   updateRoom,
   type Room,
   type RoomBoard,
+  type RoomChange,
   type RoomFields,
   type RoomParticipant,
 } from "../api/rooms";
@@ -25,15 +26,15 @@ import type { ResetChoice } from "./AssignmentReset";
 import { commonFailure, count, type BoardWords, type Notice } from "./boardText";
 import { withJosa } from "./josa";
 import { participantLabel } from "./participantLabel";
-import { planRoomMove, roomName, warningSummary } from "./roomBoardView";
+import { applyRoomMove, applyRoomResult, planRoomMove, roomName, warningSummary } from "./roomBoardView";
 import type { Publishing } from "./RoomPublishDialog";
 
 export const WORDS: BoardWords = { subject: "숙소", board: "배정판" };
 
 /**
  * 숙소 배정판의 쓰기 흐름: 알림 줄·바쁨 상태와, 고치기·지우기·공개·초기화 창의 상태, 그리고 그 창들과 옮기기·확인·
- * 자동 배정·순서가 부르는 쓰기. 쓰기마다 배정판을 다시 읽은 뒤 결과를 알림 줄에 한 줄로 보인다. EventRooms.tsx의
- * Board에서 그대로 옮겼다(#1153).
+ * 자동 배정·순서가 부르는 쓰기. 쓰기마다 배정판을 다시 읽은 뒤 결과를 알림 줄에 한 줄로 보인다. 옮기기만은 결과를 먼저
+ * 보여 주고 저장하며, 다시 읽기를 기다리지 않는다(#1467). EventRooms.tsx의 Board에서 그대로 옮겼다(#1153).
  */
 export function useRoomWrites({
   eventId,
@@ -57,19 +58,39 @@ export function useRoomWrites({
   const people = board.participants;
   const byId = new Map(people.map((person) => [person.participantId, person]));
 
+  const boardKey = queryKeys.roomBoard(eventId);
+
   function reload() {
-    return queryClient.invalidateQueries({ queryKey: queryKeys.roomBoard(eventId) });
+    return queryClient.invalidateQueries({ queryKey: boardKey });
   }
 
-  /** Runs a write, reads the board again, then shows the outcome so the message never runs ahead of the board. */
-  async function write(action: () => Promise<string | Notice | null>, failure: (error: unknown) => string) {
+  /**
+   * Runs a write, reads the board again, then shows the outcome so the message never runs ahead of the board.
+   * With `moved` the board already shows the result (#1467): the last message stays until the new one replaces it, so
+   * the board does not jump, and the next move need not wait for the read. A refused move goes back first.
+   */
+  async function write(action: () => Promise<string | Notice | null>, failure: (error: unknown) => string, moved?: RoomChange[]) {
     setBusy(true);
-    setNotice(null);
+    if (!moved) setNotice(null);
     let outcome: Notice | null = null;
+    let before: RoomBoard | undefined;
     try {
+      if (moved) {
+        // A read already on its way would put the old board back over the move.
+        await queryClient.cancelQueries({ queryKey: boardKey });
+        before = queryClient.getQueryData<RoomBoard>(boardKey);
+        queryClient.setQueryData<RoomBoard>(boardKey, (current) => (current ? applyRoomMove(current, moved) : current));
+      }
       const done = await action();
       if (done) outcome = typeof done === "string" ? { tone: "success", text: done } : done;
+      if (moved) {
+        void reload();
+        setNotice(outcome);
+        setBusy(false);
+        return;
+      }
     } catch (error) {
+      if (before) queryClient.setQueryData(boardKey, before);
       if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) void queryClient.invalidateQueries({ queryKey: queryKeys.event(eventId) });
       if (isApiError(error, "FORBIDDEN")) void queryClient.invalidateQueries({ queryKey: ["events", eventId, "operators"] });
       outcome = { tone: "error", text: commonFailure(WORDS, error) ?? failure(error) };
@@ -106,6 +127,7 @@ export function useRoomWrites({
     void write(
       async () => {
         const result = await assignRooms(eventId, changes);
+        queryClient.setQueryData<RoomBoard>(boardKey, (current) => (current ? applyRoomResult(current, result) : current));
         setSelected(new Set());
         const who = label ?? `${result.changed}명`;
         const base = toRoomId === null ? `${withJosa(who, "을/를")} 미배정으로 뺐어요.` : `${withJosa(who, "을/를")} ${toName}에 넣었어요.`;
@@ -136,6 +158,7 @@ export function useRoomWrites({
         if (isApiError(error, "RESOURCE_NOT_FOUND")) return "그사이 지워진 방이 있어 저장하지 않았어요. 최신 배정판을 불러왔어요.";
         return "옮기지 못했어요. 배정판을 다시 불러왔어요.";
       },
+      changes,
     );
   }
 
@@ -171,7 +194,7 @@ export function useRoomWrites({
     ).then(() => {
       // "최신 상태를 불러왔으니 다시 확인해 주세요": the form shows the room as it is now.
       if (stale && room) {
-        const latest = queryClient.getQueryData<RoomBoard>(queryKeys.roomBoard(eventId))?.rooms.find((item) => item.roomId === room.roomId);
+        const latest = queryClient.getQueryData<RoomBoard>(boardKey)?.rooms.find((item) => item.roomId === room.roomId);
         setEditing(latest ?? null);
       }
       return ok;
