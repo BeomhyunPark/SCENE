@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../App";
 import { login } from "../../api/session";
 import { seedDemoRoster } from "../../mocks/fixtures/demoRoster";
@@ -9,6 +9,15 @@ import { localEvent, localUsers } from "../../mocks/fixtures/seed";
 const EVENT = localEvent.eventId;
 const OWNER = localUsers[0].userId;
 const PATH = `/events/${EVENT}/participants`;
+
+/** Stops the clock `justNow` reads: a browser repeats the key within 150 ms, which a busy runner does not manage. */
+function repeatRightAway() {
+  vi.spyOn(performance, "now").mockReturnValue(performance.now());
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 function cellAt(grid: HTMLElement, r: number, c: number): HTMLElement {
   return grid.querySelector<HTMLElement>(`[data-r="${r}"][data-c="${c}"]`)!;
@@ -70,6 +79,7 @@ describe("참가 현황: typing Hangul and arrows (IME)", () => {
     select(grid, 0, c);
     const catcher = field();
 
+    repeatRightAway();
     compose(catcher, ["ㅎ", "하", "한"]);
     // The same element became the editor, so the composition was never interrupted.
     expect(editor(grid)).toBe(catcher);
@@ -107,6 +117,7 @@ describe("참가 현황: typing Hangul and arrows (IME)", () => {
     const { grid, c } = await sheetWithColumn();
     select(grid, 1, c);
     const el = field();
+    repeatRightAway();
     compose(el, ["ㄴ", "나"]);
     fireEvent.keyDown(el, { key: "Process", code: "ArrowLeft", keyCode: 229, isComposing: true });
     fireEvent.compositionEnd(el, { data: "나" });
