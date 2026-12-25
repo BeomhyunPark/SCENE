@@ -68,16 +68,20 @@ public class AiCredits {
     return mapper.hasUsage(spaceId, eventId, feature);
   }
 
-  /** Records one answered call and adds its credits to this month. Returns the credits. */
+  /**
+   * Records one answered call of {@code actorId} and adds its credits to this month. Returns the
+   * credits.
+   */
   @Transactional
   public long charge(
       UUID spaceId,
       UUID eventId,
+      UUID actorId,
       String feature,
       String model,
       long inputTokens,
       long outputTokens) {
-    return record(spaceId, eventId, feature, model, inputTokens, outputTokens, false);
+    return record(spaceId, eventId, actorId, feature, model, inputTokens, outputTokens, false);
   }
 
   /**
@@ -88,16 +92,18 @@ public class AiCredits {
   public void recordFree(
       UUID spaceId,
       UUID eventId,
+      UUID actorId,
       String feature,
       String model,
       long inputTokens,
       long outputTokens) {
-    record(spaceId, eventId, feature, model, inputTokens, outputTokens, true);
+    record(spaceId, eventId, actorId, feature, model, inputTokens, outputTokens, true);
   }
 
   private long record(
       UUID spaceId,
       UUID eventId,
+      UUID actorId,
       String feature,
       String model,
       long inputTokens,
@@ -109,6 +115,7 @@ public class AiCredits {
     mapper.insertUsage(
         spaceId,
         eventId,
+        actorId,
         feature,
         model,
         Math.max(0, inputTokens),

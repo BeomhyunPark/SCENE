@@ -32,6 +32,7 @@ const EventMeals = lazyScreen(() => import("./components/EventMeals"), "EventMea
 const EventNameTags = lazyScreen(() => import("./components/EventNameTags"), "EventNameTags");
 const EventHistory = lazyScreen(() => import("./components/EventHistory"), "EventHistory");
 const EventNotifications = lazyScreen(() => import("./components/EventNotifications"), "EventNotifications");
+const AiUsage = lazyScreen(() => import("./components/AiUsage"), "AiUsage");
 const OrgNotifications = lazyScreen(() => import("./components/OrgNotifications"), "OrgNotifications");
 const EventGroups = lazyScreen(() => import("./components/EventGroups"), "EventGroups");
 const EventRides = lazyScreen(() => import("./components/EventRides"), "EventRides");
@@ -292,6 +293,7 @@ function appRoutes(prototypes: boolean): RouteObject[] {
           <Route path="/members" element={<Navigate to="/organization/members" replace />} />
           <Route path="/settings" element={<Navigate to="/organization" replace />} />
           <Route path="/notifications" element={<OrgNotifications />} />
+          <Route path="/ai-usage" element={<AiUsage />} />
           <Route path="/history" element={<MenuPending title="기록" />} />
           <Route path="/guides" element={<MenuPending title="안내" />} />
           <Route path="/schedule" element={<MenuPending title="일정" />} />

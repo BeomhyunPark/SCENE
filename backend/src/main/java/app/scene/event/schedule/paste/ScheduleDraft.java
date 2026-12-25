@@ -113,7 +113,8 @@ public class ScheduleDraft {
                     SchedulePaste.inZone(
                         PasteRows.check(withoutContacts(row, mask), period), event.zone()));
               });
-      daily.used(FEATURE, target.spaceId(), eventId, reply.inputTokens(), reply.outputTokens());
+      daily.used(
+          FEATURE, target.spaceId(), eventId, actorId, reply.inputTokens(), reply.outputTokens());
       if (kept.get() == 0) {
         throw new PasteModel.Failure("empty");
       }

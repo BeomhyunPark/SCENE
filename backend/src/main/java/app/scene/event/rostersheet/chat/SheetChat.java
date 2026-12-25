@@ -125,7 +125,7 @@ public class SheetChat {
     try {
       SheetChatModel.Reply reply = model.propose(request);
       // Charged as soon as it answers, also when the answer is then refused (#857).
-      daily.used(FEATURE, spaceId, eventId, reply.inputTokens(), reply.outputTokens());
+      daily.used(FEATURE, spaceId, eventId, actorId, reply.inputTokens(), reply.outputTokens());
       Result result = checked(reply.proposal(), context.columns().size(), context.tabs());
       log.info(
           "sheet chat ok event={} model={} kind={} retry={} turns={} inputTokens={} outputTokens={}"

@@ -183,7 +183,8 @@ public class TaskSuggest {
                             firstMs.compareAndSet(-1, millis(started));
                             onSuggestion.accept(suggestion);
                           }));
-      daily.used(FEATURE, spaceId, eventId, reply.inputTokens(), reply.outputTokens(), free);
+      daily.used(
+          FEATURE, spaceId, eventId, actorId, reply.inputTokens(), reply.outputTokens(), free);
       if (reply.tasks().isEmpty()) {
         throw new TaskSuggestModel.Failure("empty");
       }

@@ -160,12 +160,12 @@ public class ExpenseService {
     if (photo == null || row.version() != 1 || !row.needsCheck() || row.amount() != null) {
       return ExpenseViews.Item.of(row);
     }
-    read(spaceId, eventId, row, photo);
+    read(spaceId, eventId, actorId, row, photo);
     return ExpenseViews.Item.of(expenses.find(spaceId, eventId, row.id()));
   }
 
   /** The model reads the photo once; any refusal leaves the row as it is, to fill by hand. */
-  private void read(UUID spaceId, UUID eventId, ExpenseRow row, Photo photo) {
+  private void read(UUID spaceId, UUID eventId, UUID actorId, ExpenseRow row, Photo photo) {
     if (!ai.enabled()) {
       return;
     }
@@ -194,7 +194,7 @@ public class ExpenseService {
                   Base64.getEncoder().encodeToString(photo.data()),
                   days,
                   CATEGORIES));
-      daily.used(FEATURE, spaceId, eventId, reply.inputTokens(), reply.outputTokens());
+      daily.used(FEATURE, spaceId, eventId, actorId, reply.inputTokens(), reply.outputTokens());
       LocalDate date = readDate(reply.date());
       String shop = readStore(reply.store());
       Integer total = readTotal(reply.total());
