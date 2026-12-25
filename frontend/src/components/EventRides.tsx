@@ -27,6 +27,7 @@ import {
   updateRide,
   type Ride,
   type RideBoard,
+  type RideChange,
   type RideFields,
   type RideKind,
   type RideLane,
@@ -50,6 +51,8 @@ import { participantLabel } from "./participantLabel";
 import { RetryButton } from "./RetryButton";
 import {
   ANY,
+  applyRideMove,
+  applyRideResult,
   arrivalDays,
   EMPTY_RIDE_FILTERS,
   departureLabel,
@@ -225,6 +228,8 @@ function Board({
   const kinds = new Set(board.lanes.filter((used) => used.rideCount > 0).map((used) => used.kind));
   const subject = kinds.has("FLIGHT") ? (kinds.has("VEHICLE") ? "차량·항공편" : "항공편") : "차량";
 
+  const hereKey = queryKeys.rideBoard(eventId, here);
+
   function reload() {
     return queryClient.invalidateQueries({ queryKey: queryKeys.rideBoard(eventId) });
   }
@@ -249,15 +254,33 @@ function Board({
     });
   }
 
-  /** Runs a write, reads the board again, then shows the outcome so the message never runs ahead of the board. */
-  async function write(action: () => Promise<string | Notice | null>, failure: (error: unknown) => string) {
+  /**
+   * Runs a write, reads the board again, then shows the outcome so the message never runs ahead of the board.
+   * With `moved` the board already shows the result (#1467, as in useRoomWrites): the last message stays until the new
+   * one, the next move need not wait for the read, and a refused move goes back first.
+   */
+  async function write(action: () => Promise<string | Notice | null>, failure: (error: unknown) => string, moved?: RideChange[]) {
     setBusy(true);
-    setNotice(null);
+    if (!moved) setNotice(null);
     let outcome: Notice | null = null;
+    let before: RideBoard | undefined;
     try {
+      if (moved) {
+        // A read already on its way would put the old board back over the move.
+        await queryClient.cancelQueries({ queryKey: hereKey });
+        before = queryClient.getQueryData<RideBoard>(hereKey);
+        queryClient.setQueryData<RideBoard>(hereKey, (current) => (current ? applyRideMove(current, moved) : current));
+      }
       const done = await action();
       if (done) outcome = typeof done === "string" ? { tone: "success", text: done } : done;
+      if (moved) {
+        void reload();
+        setNotice(outcome);
+        setBusy(false);
+        return;
+      }
     } catch (error) {
+      if (before) queryClient.setQueryData(hereKey, before);
       if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) void queryClient.invalidateQueries({ queryKey: queryKeys.event(eventId) });
       outcome = { tone: "error", text: commonFailure(WORDS, error) ?? failure(error) };
     }
@@ -289,6 +312,7 @@ function Board({
     void write(
       async () => {
         const result = await assignRides(eventId, changes, here);
+        queryClient.setQueryData<RideBoard>(hereKey, (current) => (current ? applyRideResult(current, result) : current));
         setSelected(new Set());
         const who = label ?? `${result.changed}명`;
         return toRideId === null ? `${withJosa(who, "을/를")} 미배정으로 뺐어요.` : `${withJosa(who, "을/를")} ${toName}에 태웠어요.`;
@@ -304,6 +328,7 @@ function Board({
         if (isApiError(error, "RESOURCE_NOT_FOUND")) return `그사이 지워진 ${noun}이 있어 저장하지 않았어요. 최신 배정판을 불러왔어요.`;
         return "옮기지 못했어요. 배정판을 다시 불러왔어요.";
       },
+      changes,
     );
   }
 

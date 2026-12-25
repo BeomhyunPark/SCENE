@@ -403,4 +403,44 @@ describe("차량 (DEC-118)", () => {
     expect(await screen.findByRole("heading", { name: "갈 때 · 항공편 1편" }, WAIT)).toBeInTheDocument();
     expect(boardQueries).toContain("?leg=RETURN&kind=FLIGHT");
   });
+
+  it("shows a move before the server answers, and puts the person back when the seats ran out meanwhile (#1467)", async () => {
+    rides = [vehicle("v1", "1호차"), vehicle("v2", "2호차", { capacity: 1 })];
+    people[0].rideId = "v1";
+    await open();
+    const isIn = (ride: string, label: string) => within(screen.getByRole("article", { name: ride })).queryByRole("checkbox", { name: `${label} 고르기` }) !== null;
+    const send = (label: string) => {
+      fireEvent.click(screen.getByRole("checkbox", { name: `${label} 고르기` }));
+      fireEvent.click(within(screen.getByRole("article", { name: "2호차" })).getByRole("button", { name: /1명.*보내기/ }));
+    };
+    let release = () => {};
+    let held = new Promise<void>((resolve) => (release = resolve));
+    let refuse = true;
+    server.use(
+      http.post(`${base}/ride-assignments`, async () => {
+        await held;
+        return refuse
+          ? HttpResponse.json({ code: "CONFLICT", status: 409, reason: "OVER_CAPACITY" }, { status: 409, headers: { "Content-Type": "application/problem+json" } })
+          : undefined;
+      }),
+    );
+
+    send("94 가람");
+    await waitFor(() => expect(isIn("2호차", "94 가람")).toBe(true));
+    expect(isIn("1호차", "94 가람")).toBe(false);
+    release();
+    expect(await screen.findByText("그사이 2호차에 자리가 부족해져 저장하지 않았어요.", { exact: false }, WAIT)).toBeInTheDocument();
+    expect(isIn("1호차", "94 가람")).toBe(true);
+    expect(isIn("2호차", "94 가람")).toBe(false);
+    await settled();
+
+    refuse = false;
+    held = new Promise<void>((resolve) => (release = resolve));
+    fireEvent.click(within(screen.getByRole("article", { name: "2호차" })).getByRole("button", { name: /1명.*보내기/ }));
+    await waitFor(() => expect(isIn("2호차", "94 가람")).toBe(true));
+    expect(people[0].rideId).toBe("v1");
+    release();
+    expect(await screen.findByText(/1명을 2호차에 태웠어요/, {}, WAIT)).toBeInTheDocument();
+    expect(people[0].rideId).toBe("v2");
+  });
 });
