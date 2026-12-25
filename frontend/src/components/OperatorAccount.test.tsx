@@ -22,6 +22,7 @@ function Page() {
   return (
     <OperatorShell title="행사" spaceName={space?.name}>
       <p data-testid="path">{location.pathname}</p>
+      <p data-testid="from">{(location.state as { from?: string } | null)?.from}</p>
     </OperatorShell>
   );
 }
@@ -49,6 +50,13 @@ function renderShell(me: OperatorSession, spaces: SpaceListItem[] = [dream, yout
 /** The sidebar's block; jsdom also renders the closed drawer's copy only while it is open. */
 function trigger() {
   return screen.getAllByRole("button", { name: /^계정과 조직/ })[0];
+}
+
+/** 설정 (#1461), opened from the sidebar's account menu. */
+function openSettings() {
+  fireEvent.click(trigger());
+  fireEvent.click(screen.getByRole("menuitem", { name: "설정" }));
+  return screen.getByRole("dialog", { name: "설정" });
 }
 
 afterEach(() => {
@@ -88,10 +96,9 @@ describe("operator account menu (#606)", () => {
       }),
     );
     renderShell(owner);
-    fireEvent.click(trigger());
-    const menu = screen.getByRole("menu", { name: "계정과 조직" });
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "다른 기기 모두 로그아웃" }));
-    expect(await within(menu).findByText("끝났어요")).toBeInTheDocument();
+    const settings = openSettings();
+    fireEvent.click(within(settings).getByRole("button", { name: "다른 기기 모두 로그아웃" }));
+    expect(await within(settings).findByText("끝났어요")).toBeInTheDocument();
     expect(body).toEqual({ keepEndpoint: null });
     expect(screen.queryByText("/login")).not.toBeInTheDocument();
   });
@@ -108,8 +115,7 @@ describe("operator account menu (#606)", () => {
       }),
     );
     renderShell(owner);
-    fireEvent.click(trigger());
-    fireEvent.click(within(screen.getByRole("menu", { name: "계정과 조직" })).getByRole("menuitem", { name: "계정 삭제" }));
+    fireEvent.click(within(openSettings()).getByRole("button", { name: "계정 삭제" }));
     const dialog = screen.getByRole("dialog");
     expect(await within(dialog).findByText("드림공동체도 같이 지워져요. 되돌릴 수 없어요.")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "삭제" })).toBeDisabled();
@@ -126,27 +132,64 @@ describe("operator account menu (#606)", () => {
       ),
     );
     renderShell(owner);
-    fireEvent.click(trigger());
-    fireEvent.click(within(screen.getByRole("menu", { name: "계정과 조직" })).getByRole("menuitem", { name: "계정 삭제" }));
+    fireEvent.click(within(openSettings()).getByRole("button", { name: "계정 삭제" }));
     expect(await screen.findByText("드림공동체 대표를 먼저 넘겨야 해요")).toBeInTheDocument();
     expect(within(screen.getByRole("dialog")).getByRole("button", { name: "삭제" })).toBeDisabled();
+    // 취소 goes back to 설정.
+    fireEvent.click(screen.getByRole("button", { name: "취소" }));
+    expect(screen.getByRole("dialog", { name: "설정" })).toBeInTheDocument();
   });
 
-  it("turns 다크 모드 on and off for this browser and keeps the menu open (#1192)", () => {
+  it("turns 다크 모드 on and off for this browser and keeps 설정 open (#1192, #1461)", () => {
     renderShell(owner);
-    fireEvent.click(trigger());
-    const menu = screen.getByRole("menu", { name: "계정과 조직" });
-    const dark = within(menu).getByRole("menuitemcheckbox", { name: "다크 모드" });
+    const settings = openSettings();
+    const dark = within(settings).getByRole("switch", { name: "다크 모드" });
     expect(dark).toHaveAttribute("aria-checked", "false");
 
     fireEvent.click(dark);
     expect(dark).toHaveAttribute("aria-checked", "true");
     expect(localStorage.getItem("scene.operatorTheme")).toBe("dark");
-    expect(screen.getByRole("menu", { name: "계정과 조직" })).toBeInTheDocument();
+    expect(settings).toBeInTheDocument();
 
     fireEvent.click(dark);
     expect(dark).toHaveAttribute("aria-checked", "false");
     expect(localStorage.getItem("scene.operatorTheme")).toBeNull();
+  });
+
+  it("keeps the personal settings in 설정 only, and Escape gives focus back to the block (#1461)", () => {
+    renderShell(owner);
+    fireEvent.click(trigger());
+    const menu = screen.getByRole("menu", { name: "계정과 조직" });
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["설정", "다른 계정으로 로그인", "로그아웃"]);
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "설정" }));
+    const settings = screen.getByRole("dialog", { name: "설정" });
+    expect(within(settings).getByRole("button", { name: "이름: 이서연" })).toBeInTheDocument();
+    expect(within(settings).getByText("seoyeon@example.org")).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger()).toHaveFocus();
+  });
+
+  it("goes to AI 사용 내역 and takes the way back along (#1461)", () => {
+    renderShell(owner);
+    fireEvent.click(within(openSettings()).getByRole("button", { name: "AI 사용 내역" }));
+    expect(screen.getByTestId("path")).toHaveTextContent("/ai-usage");
+    expect(screen.getByTestId("from")).toHaveTextContent("/organization/members");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("opens 설정 in place of the phone drawer, then gives focus back to 메뉴 열기 (#1461)", () => {
+    renderShell(owner);
+    const opener = screen.getByRole("button", { name: "메뉴 열기" });
+    fireEvent.click(opener);
+    const drawer = screen.getByRole("dialog", { name: "운영 메뉴" });
+    fireEvent.click(within(drawer).getByRole("button", { name: /^계정과 조직/ }));
+    fireEvent.click(within(drawer).getByRole("menuitem", { name: "설정" }));
+    expect(screen.queryByRole("dialog", { name: "운영 메뉴" })).not.toBeInTheDocument();
+    const settings = screen.getByRole("dialog", { name: "설정" });
+    expect(settings).toHaveFocus();
+    fireEvent.click(within(settings).getByRole("button", { name: "닫기" }));
+    expect(opener).toHaveFocus();
   });
 
   it("switches the organization, keeps it after a reload, drops the old organization's data, and opens 행사", () => {

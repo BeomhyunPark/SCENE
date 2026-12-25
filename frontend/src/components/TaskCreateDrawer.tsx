@@ -5,6 +5,10 @@ import { listOperators } from "../api/operators";
 import type { Team } from "../api/teams";
 import { queryKeys } from "../api/queryKeys";
 import { CHECKLIST_LABEL_MAX, CHECKLIST_MAX, TASK_DESCRIPTION_MAX, createTask } from "../api/tasks";
+import { getTaskSuggestAvailable, requestDraftChecklistSuggestions } from "../api/taskSuggest";
+import { AiButton } from "./AiButton";
+import { AiCreditLine } from "./AiCreditLine";
+import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
 import { Button } from "./Button";
 import { AssigneePicker } from "./AssigneePicker";
 import { PlusIcon } from "./Icon";
@@ -22,6 +26,7 @@ import { useSay } from "./eventWordsContext";
 /**
  * 새 업무 만들기 (#493, Figma P07-D02 264:26418): 오른쪽에서 열리는 520px 서랍, 휴대폰에선 화면 전체.
  * 서버가 받는 칸(업무 제목·담당자·기간·내용)만 둔다. 담당자는 주 담당자 한 명과, 주 담당자를 고르면 열리는 부담당자 여러 명이다(#834). 기간은 `[날짜][시각] 부터 / [날짜][시각] 까지`이고, 시각은 10분 단위로 날짜가 있을 때만 고른다(#833). 내용은 Figma의 "설명" 칸이다. 라벨은 Figma의 "업무명" 대신 "업무 제목"(#656). 체크리스트는 Figma의 줄 입력과 "+ 체크리스트 추가"(#1000)이고 빈 줄은 보내지 않는다. Figma의 분류·첨부파일은 서버에 없어 넣지 않았다.
+ * "AI로 체크리스트 추천"(#1459)은 지금 적은 제목·내용으로 받은 항목을 체크리스트 줄로 넣는다. 저장은 "할 일 만들기"뿐이다.
  * 월 달력에서 날짜를 골라 열면(#475) 기간이 채워진 채로 열린다.
  */
 export function TaskCreateDrawer({
@@ -65,10 +70,20 @@ export function TaskCreateDrawer({
   // 중요 표시 (#1138): 상세·목록과 같은 별 버튼으로 켜고 끈다.
   const [starred, setStarred] = useState(false);
   // 체크리스트 줄 (#1000): key는 줄을 지워도 입력 칸이 섞이지 않게 둔다.
-  const [checklist, setChecklist] = useState<{ key: number; label: string }[]>([{ key: 0, label: "" }]);
+  // 적은 줄과 추천받은 줄은 체크된 채로 시작하고, 체크를 풀면(off) 할 일에 넣지 않는다 (#1459).
+  const [checklist, setChecklist] = useState<{ key: number; label: string; off?: boolean }[]>([{ key: 0, label: "" }]);
   const nextKey = useRef(1);
   const focusKey = useRef<number | null>(null);
   const checklistRef = useRef<HTMLDivElement>(null);
+  const aiAvailable = useQuery({
+    queryKey: queryKeys.taskSuggest,
+    queryFn: ({ signal }) => getTaskSuggestAvailable(signal),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const refreshCredits = useRefreshAiCredits(eventId);
+  const [asking, setAsking] = useState(false);
+  const [aiMessage, setAiMessage] = useState("");
   const [fieldError, setFieldError] = useState("");
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
@@ -132,6 +147,42 @@ export function TaskCreateDrawer({
     });
   }
 
+  async function askChecklist() {
+    const trimmed = title.trim();
+    setFieldError("");
+    setAiMessage("");
+    if (!trimmed) {
+      setFieldError("할 일 제목을 입력해 주세요.");
+      nameInput.current?.focus();
+      return;
+    }
+    setAsking(true);
+    try {
+      const labels = await requestDraftChecklistSuggestions(eventId, {
+        title: trimmed,
+        description,
+        checklist: checklist.map((row) => row.label.trim()).filter((label) => label.length > 0),
+        teamId: teamId || null,
+      });
+      if (labels.length === 0) {
+        setAiMessage("더 추천할 항목이 없어요.");
+        return;
+      }
+      const added = labels.map((label) => ({ key: nextKey.current++, label }));
+      // 빈 줄은 추천으로 채운다. 기다리는 동안 더 적은 줄은 그대로 둔다.
+      setChecklist((rows) => [...rows.filter((row) => row.label.trim()), ...added].slice(0, CHECKLIST_MAX));
+    } catch (caught) {
+      if (isApiError(caught, "VALIDATION_FAILED")) {
+        setFieldError(taskFieldCopy[caught.errors?.[0]?.field ?? ""] ?? "제목을 확인해 주세요.");
+      } else if (isApiError(caught, "AI_CREDITS_EXHAUSTED")) setAiMessage(`${AI_CREDITS_EXHAUSTED_TEXT} 직접 추가해 주세요.`);
+      else if (isApiError(caught, "AI_DAILY_LIMIT")) setAiMessage("오늘은 더 추천받을 수 없어요.");
+      else setAiMessage("추천을 받지 못했어요. 직접 추가해 주세요.");
+    } finally {
+      setAsking(false);
+      refreshCredits();
+    }
+  }
+
   async function submit(form: FormEvent<HTMLFormElement>) {
     form.preventDefault();
     const trimmed = title.trim();
@@ -158,7 +209,7 @@ export function TaskCreateDrawer({
         startTime: allDay ? null : startTime || null,
         dueTime: allDay ? null : dueTime || null,
         description,
-        checklist: checklist.map((row) => row.label.trim()).filter((label) => label.length > 0),
+        checklist: checklist.filter((row) => !row.off).map((row) => row.label.trim()).filter((label) => label.length > 0),
         starred,
         teamId: teamId || null,
       });
@@ -294,8 +345,24 @@ export function TaskCreateDrawer({
               </span>
               <div ref={checklistRef} className="task-create__checklist" role="group" aria-labelledby={checklistId}>
                 {checklist.map((row, index) => (
-                  <div key={row.key} className="task-create__check-row">
-                    <span className="task-create__check-box" aria-hidden="true" />
+                  <div key={row.key} className={row.off ? "task-create__check-row task-create__check-row--off" : "task-create__check-row"}>
+                    {row.label.trim() ? (
+                      <label className="task-create__check-pick">
+                        <input
+                          type="checkbox"
+                          aria-label={`${row.label.trim()} 넣기`}
+                          checked={!row.off}
+                          onChange={(change) => {
+                            const off = !change.target.checked;
+                            setChecklist((rows) => rows.map((item) => (item.key === row.key ? { ...item, off } : item)));
+                          }}
+                        />
+                      </label>
+                    ) : (
+                      <span className="task-create__check-pick">
+                        <span className="task-create__check-box" aria-hidden="true" />
+                      </span>
+                    )}
                     <input
                       data-key={row.key}
                       value={row.label}
@@ -304,7 +371,7 @@ export function TaskCreateDrawer({
                       aria-label={`체크리스트 항목 ${index + 1}`}
                       onChange={(change) => {
                         const label = change.target.value;
-                        setChecklist((rows) => rows.map((item) => (item.key === row.key ? { ...item, label } : item)));
+                        setChecklist((rows) => rows.map((item) => (item.key === row.key ? { ...item, label, off: item.off && label.trim() !== "" } : item)));
                       }}
                       onKeyDown={(key) => {
                         // Enter는 업무를 만들지 않고 아래에 새 줄을 연다.
@@ -328,10 +395,23 @@ export function TaskCreateDrawer({
                 ))}
               </div>
               {checklist.length < CHECKLIST_MAX ? (
-                <button type="button" className="task-create__check-add scene-press scene-press--quiet" onClick={() => addChecklistRow()}>
-                  <PlusIcon size={16} />
-                  체크리스트 추가
-                </button>
+                <div className="task-create__check-actions">
+                  <button type="button" className="task-create__check-add scene-press scene-press--quiet" onClick={() => addChecklistRow()}>
+                    <PlusIcon size={16} />
+                    체크리스트 추가
+                  </button>
+                  {aiAvailable.data === true ? (
+                    <AiButton type="button" variant="secondary" size={32} loading={asking} disabled={asking || pending} onClick={() => void askChecklist()}>
+                      AI로 체크리스트 추천
+                    </AiButton>
+                  ) : null}
+                </div>
+              ) : null}
+              {aiAvailable.data === true && checklist.length < CHECKLIST_MAX ? <AiCreditLine eventId={eventId} /> : null}
+              {aiMessage ? (
+                <p className="task-create__error" role="alert">
+                  {sentenceLines(aiMessage)}
+                </p>
               ) : null}
             </div>
             {fieldError ? (

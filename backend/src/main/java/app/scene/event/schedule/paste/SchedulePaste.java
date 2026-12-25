@@ -105,7 +105,8 @@ public class SchedulePaste {
     long started = System.nanoTime();
     try {
       PasteModel.Reply reply = model.read(request);
-      daily.used(FEATURE, target.spaceId(), eventId, reply.inputTokens(), reply.outputTokens());
+      daily.used(
+          FEATURE, target.spaceId(), eventId, actorId, reply.inputTokens(), reply.outputTokens());
       List<PasteRows.Draft> rows =
           (reply.rows() == null ? List.<PasteModel.Row>of() : reply.rows())
               .stream()

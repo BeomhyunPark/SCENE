@@ -47,7 +47,7 @@ describe("event home shortcut to 현장 운영", () => {
 
   it.each(["DRAFT", "ENDED"] as const)("has no shortcut on a %s event", async (status) => {
     await openHome(status);
-    await screen.findByRole("link", { name: "행사 설정" }, WAIT);
+    await waitFor(() => within(screen.getByRole("main")).getByRole("link", { name: "행사 설정" }), WAIT);
     const stats = screen.getByRole("region", { name: "운영 요약" });
     expect(within(stats).queryByRole("link", { name: /^현장 운영/ })).not.toBeInTheDocument();
   });

@@ -15,6 +15,8 @@ export const queryKeys = {
   spaceMembers: (spaceId: string) => ["spaces", spaceId, "members"] as const,
   spaceProfile: (spaceId: string) => ["spaces", spaceId, "profile"] as const,
   spacePlan: (spaceId: string) => ["spaces", spaceId, "plan"] as const,
+  /** AI 사용 내역 (DEC-164); null for someone in no organization. */
+  aiUsage: (spaceId: string | null) => ["ai-usage", spaceId] as const,
   spaceInvitations: (spaceId: string) => ["spaces", spaceId, "invitations"] as const,
   event: (eventId: string) => ["events", eventId] as const,
   /** The event's short participant address code (#555). */
