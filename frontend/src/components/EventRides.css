@@ -67,3 +67,10 @@
 .event-rides__airport {
   flex: 0 1 160px;
 }
+
+/* 자리가 모자란 차량 위로 끌고 왔을 때 (DEC-166). */
+.event-rides__card--no-room {
+  border-style: solid;
+  border-color: var(--color-drop-over-capacity-border);
+  background: var(--color-drop-over-capacity-bg);
+}

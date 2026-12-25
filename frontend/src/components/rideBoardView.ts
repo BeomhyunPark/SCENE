@@ -67,6 +67,16 @@ export function rideOptionLabel(ride: Pick<Ride, "name" | "memberCount" | "capac
   return `${ride.name} (${ride.memberCount}${ride.capacity !== null ? `/${ride.capacity}` : ""}명)`;
 }
 
+/** Seats left on a ride (DEC-166); `Infinity` without a capacity, 0 when full or already over. */
+export function seatsLeft(ride: Pick<Ride, "memberCount" | "capacity">): number {
+  return ride.capacity === null ? Infinity : Math.max(0, ride.capacity - ride.memberCount);
+}
+
+/** Why more people than `left` do not fit: "정원이 찼어요" or "2자리만 남았어요". */
+export function seatsShort(left: number): string {
+  return left === 0 ? "정원이 찼어요" : `${left}자리만 남았어요`;
+}
+
 /** "1일차 07:30" (기간이 있으면 "1/22 07:30"), 정하지 않았으면 null. */
 export function departureLabel(ride: Pick<Ride, "departureDay" | "departureTime">, days: RideBoard["days"]): string | null {
   const date = ride.departureDay === null ? null : days.find((day) => day.day === ride.departureDay)?.date;
