@@ -43,6 +43,7 @@
 ## 운영
 
 - [홈서버 운영](devops/home-server.md) — 배포·백업·감시.
+- [클라우드 서버로 옮기기](devops/cloud-server.md) — AWS Lightsail 준비·연습·이전 순서.
 - [CI/CD](devops/ci-cd.md) · [카카오 로그인 설정](devops/kakao-login.md) · [부하 확인](devops/load-check.md)
 - [호스팅 비교](devops/hosting-decision.md)
 
