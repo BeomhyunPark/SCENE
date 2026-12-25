@@ -148,28 +148,53 @@
 .task-create__check-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding-left: 12px;
   border: 1px solid var(--color-border-field);
   border-radius: 8px;
   background: var(--color-bg-surface);
 }
 
-.task-create__check-row:has(input:focus-visible) {
+.task-create__check-row:has(input:not([type="checkbox"]):focus-visible) {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 1px;
+}
+
+/* 체크된 줄만 할 일에 들어간다 (#1459). 네모 둘레까지 눌린다. */
+.task-create__check-pick {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  width: 40px;
+}
+
+/* 서랍의 `.task-create__field input`(칸 폭·높이)보다 세게 적어 작게 둔다. */
+.task-create__field .task-create__check-pick input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 4px;
+}
+
+.task-create__field .task-create__check-pick input[type="checkbox"]:checked {
+  border-color: var(--color-selected-indicator);
+  background: var(--color-selected-indicator);
+}
+
+.task-create__field .task-create__check-row--off input:not([type="checkbox"]) {
+  color: var(--color-text-secondary);
 }
 
 .task-create__check-box {
   flex: none;
   box-sizing: border-box;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border: 1.5px solid var(--color-border-field);
   border-radius: 4px;
 }
 
-.task-create__field .task-create__check-row input {
+.task-create__field .task-create__check-row input:not([type="checkbox"]) {
   flex: 1;
   min-width: 0;
   padding: 0;
@@ -177,7 +202,7 @@
   background: none;
 }
 
-.task-create__field .task-create__check-row input:focus-visible {
+.task-create__field .task-create__check-row input:not([type="checkbox"]):focus-visible {
   outline: none;
 }
 
@@ -193,4 +218,11 @@
   background: none;
   color: var(--color-text-brand);
   font: var(--scene-label-s);
+}
+
+.task-create__check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
 }

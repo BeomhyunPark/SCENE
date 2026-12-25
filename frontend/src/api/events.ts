@@ -90,6 +90,9 @@ export function listEvents(
   });
 }
 
+/** One page size for every reader of {@link listOperatedEvents}: they share its cached first page. */
+export const OPERATED_PAGE_SIZE = 100;
+
 /** Events I operate, whether or not I am a member of their organization (#387). */
 export function listOperatedEvents(
   query: { page: number; size: number },

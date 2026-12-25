@@ -143,12 +143,7 @@ public class OperatorTaskCommandService {
     UUID spaceId = opened.location().spaceId();
     requireAssignees(
         spaceId, eventId, parsed.primaryAssigneeUserId(), parsed.secondaryAssigneeUserIds());
-    // 팀 (#1273): a team STAFF's task is their team's; the 준비팀 picks a team or none.
-    UUID reader = teams.memberTeam(spaceId, eventId, actorId);
-    UUID teamId =
-        reader != null
-            ? reader
-            : teams.requireTeam(spaceId, eventId, TeamService.optionalTeam(body));
+    UUID teamId = createTeam(spaceId, eventId, actorId, body);
     OperatorActor actor = gate.actor(actorId, opened);
     UUID taskId;
     try {
@@ -237,6 +232,36 @@ public class OperatorTaskCommandService {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
     return opened.location().spaceId();
+  }
+
+  /**
+   * #1459: the task still being written on the create screen, judged as {@link #create} would: 404
+   * event, 403 without {@code TASK_WRITE}, 400 on a field, 409 archived. A team STAFF's is their
+   * team's. Nothing is locked or written.
+   */
+  public TaskDraft openDraft(UUID actorId, UUID eventId, JsonNode body) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    requireTaskWrite(opened, actorId);
+    ParsedCreate parsed = parseCreate(body);
+    UUID spaceId = opened.location().spaceId();
+    UUID teamId = createTeam(spaceId, eventId, actorId, body);
+    String status = opened.location().lifecycleStatus();
+    if ("ARCHIVED".equals(status)) {
+      throw new SceneException(ErrorCode.EVENT_ARCHIVED, Map.of("eventStatus", status));
+    }
+    return new TaskDraft(spaceId, teamId, parsed.title(), parsed.description(), parsed.checklist());
+  }
+
+  /** {@code teamId} null is the 준비팀, {@code description} null is none. */
+  public record TaskDraft(
+      UUID spaceId, UUID teamId, String title, String description, List<String> checklist) {}
+
+  /** 팀 (#1273): a team STAFF's task is their team's; the 준비팀 picks a team or none. */
+  private UUID createTeam(UUID spaceId, UUID eventId, UUID actorId, JsonNode body) {
+    UUID reader = teams.memberTeam(spaceId, eventId, actorId);
+    return reader != null
+        ? reader
+        : teams.requireTeam(spaceId, eventId, TeamService.optionalTeam(body));
   }
 
   /**

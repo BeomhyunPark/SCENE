@@ -52,13 +52,21 @@ function toDraft(value: unknown): TaskSuggestionDraft {
  * Nothing is stored; the picked ones go through `addChecklistItem`.
  */
 export function requestChecklistSuggestions(eventId: string, taskId: string): Promise<string[]> {
-  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/tasks/${taskId}/checklist-suggest`, { method: "POST" }).then(
-    (value) => {
-      const items = (value as { items?: unknown } | null)?.items;
-      if (!Array.isArray(items) || !items.every((label) => typeof label === "string")) {
-        throw new ApiError({ status: 200, code: "UNEXPECTED" });
-      }
-      return items as string[];
-    },
-  );
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/tasks/${taskId}/checklist-suggest`, { method: "POST" }).then(toLabels);
+}
+
+/** #1459: the same for a task still being written on the create screen, from what is typed so far. */
+export function requestDraftChecklistSuggestions(
+  eventId: string,
+  draft: { title: string; description: string; checklist: string[]; teamId: string | null },
+): Promise<string[]> {
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/tasks/checklist-suggest`, { method: "POST", body: draft }).then(toLabels);
+}
+
+function toLabels(value: unknown): string[] {
+  const items = (value as { items?: unknown } | null)?.items;
+  if (!Array.isArray(items) || !items.every((label) => typeof label === "string")) {
+    throw new ApiError({ status: 200, code: "UNEXPECTED" });
+  }
+  return items as string[];
 }

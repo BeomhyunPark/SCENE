@@ -106,6 +106,7 @@ describe("nginx.conf AI paths", () => {
     "/api/v1/operator/events/e1/notice-polish",
     "/api/v1/operator/events/e1/task-suggest",
     "/api/v1/operator/events/e1/tasks/t1/checklist-suggest",
+    "/api/v1/operator/events/e1/tasks/checklist-suggest",
     "/api/v1/operator/events/e1/retrospective-draft",
     "/api/v1/operator/events/e1/next-steps/ask",
     "/api/v1/operator/events/e1/roster-sheet/chat",

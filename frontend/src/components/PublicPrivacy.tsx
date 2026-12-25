@@ -34,7 +34,7 @@ const POLICY: Record<Lang, Policy> = {
       {
         title: "2. 처리하는 정보",
         items: [
-          "운영자: Google 로그인으로 받는 이름, 이메일 주소, Google 계정 식별자, 앱에 보이는 이름, 마지막 접속 시각, 알림 설정, 로그인·로그인 실패·로그아웃 시각과 그때의 IP 주소·브라우저 정보",
+          "운영자: Google 로그인으로 받는 이름, 이메일 주소, Google 계정 식별자, 앱에 보이는 이름, 마지막 접속 시각, 알림 설정, 로그인·로그인 실패·로그아웃 시각과 그때의 IP 주소·브라우저 정보, AI 기능을 쓴 기록(기능, 행사, 시각, 사용량)",
           "교회·단체를 등록한 운영자: 교회·단체명, 지역, 대표 연락처, 대표자 또는 담당 목회자 성명",
           "운영진으로 초대받는 사람: 초대 메일을 받을 이메일 주소",
           "행사 참가자: 신청서에 적은 이름, 전화번호, 또래와 운영진이 신청서에 넣은 질문의 답. 보호자가 대신 신청하면 보호자의 이름과 연락처도 받아요.",
@@ -69,7 +69,7 @@ const POLICY: Record<Lang, Policy> = {
           '참가자 한 명의 정보는 행사 운영진이 신청자 화면의 "참가자 삭제"로, 행사 전체는 행사 설정의 "개인정보 삭제"로 바로 지워요. 인원·식수 같은 숫자만 누구인지 알 수 없게 남겨요.',
           "운영진이 지우지 않아도 행사 마지막 날부터 1년이 지나면 자동으로 지워요. 행사 담당자는 이 기간을 6개월·3개월·1개월로 줄일 수 있고, 지우기 7일 전에 알림을 받아요. 영수증 사진도 이때 함께 지우고, 금액·가게 표는 행사와 함께 남아요.",
           "휴지통으로 옮긴 행사는 30일 뒤 모든 정보와 함께 지워요.",
-          '운영자가 계정 메뉴의 "계정 삭제"로 탈퇴하면 이름, Google 연결(이메일), 로그인 상태, 알림 설정, 받은 초대를 바로 지워요. 혼자 남은 조직은 그 조직의 행사와 참가자 정보까지 함께 지워요. 남은 기록에는 "삭제된 계정"으로만 보여요.',
+          '운영자가 설정의 "계정 삭제"로 탈퇴하면 이름, Google 연결(이메일), 로그인 상태, 알림 설정, 받은 초대를 바로 지워요. 혼자 남은 조직은 그 조직의 행사와 참가자 정보까지 함께 지워요. 남은 기록에는 "삭제된 계정"으로만 보여요.',
           "운영자 로그인 기록과 개인정보를 보고 고치고 내려받은 기록은 사고 조사를 위해 2년, 운영자 작업 기록은 3년 동안 보관하고 지워요. 탈퇴해도 이 기간 안에는 지우지 않아요.",
           "교회·단체 정보는 조직을 운영하는 동안 보관하고, 조직 대표 관리자가 고치거나 삭제를 요청할 수 있어요.",
           "서버 오류 기록은 90일 뒤 지워요.",
@@ -152,7 +152,7 @@ const POLICY: Record<Lang, Policy> = {
         title: "12. 이용자의 권리",
         items: [
           "자기 정보를 보거나 고치거나 지워 달라고, 처리를 멈춰 달라고 요청할 수 있고 동의를 철회할 수 있어요. 만 14세 미만 아이의 보호자도 같은 요청을 할 수 있어요.",
-          '운영자는 계정 메뉴의 "계정 삭제"로 직접 탈퇴할 수 있어요.',
+          '운영자는 설정의 "계정 삭제"로 직접 탈퇴할 수 있어요.',
           "참가 신청 정보는 신청한 행사를 연 교회·단체가 처리해요. 그 행사의 운영진에게 요청해 주세요. SCENE으로 요청이 오면 그 교회·단체에 전달해요.",
           "요청을 받으면 지체 없이, 늦어도 10일 안에 답해요.",
           "개인정보 침해로 도움이 필요하면 개인정보침해신고센터(국번 없이 118), 개인정보분쟁조정위원회(1833-6972)에 문의할 수 있어요.",
@@ -189,7 +189,7 @@ const POLICY: Record<Lang, Policy> = {
       {
         title: "2. Information we process",
         items: [
-          "Operators: name, email address, and Google account identifier received through Google sign-in, the name shown in the app, last activity time, notification settings, and the times of sign-in, failed sign-in and sign-out with the IP address and browser information at that time",
+          "Operators: name, email address, and Google account identifier received through Google sign-in, the name shown in the app, last activity time, notification settings, and the times of sign-in, failed sign-in and sign-out with the IP address and browser information at that time, and a record of AI features used (feature, event, time and amount)",
           "Operators who register a church or organization: its name, region, contact number, and the name of its leader or pastor in charge",
           "People invited as organizers: the email address the invitation is sent to",
           "Event participants: name, phone number, and age group entered on the registration form, plus answers to questions the organizers added. When a guardian registers for someone, the guardian's name and contact details as well.",
@@ -224,7 +224,7 @@ const POLICY: Record<Lang, Policy> = {
           'One participant\'s data is deleted at once when an organizer presses "Delete participant" on the applicant screen, and a whole event\'s data when they press "Delete personal information" in the event settings. Only numbers such as headcounts and meal counts remain, with no way to tell who they were.',
           "If organizers do not delete it, it is deleted automatically one year after the last day of the event. The event owner can shorten this to 6, 3 or 1 month, and is notified 7 days before deletion. Receipt photos are deleted at the same time; the table of amounts and stores stays with the event.",
           "An event moved to the trash is deleted with all its data after 30 days.",
-          'When an operator leaves through "Delete account" in the account menu, their name, Google connection (email), sign-in sessions, notification settings and received invitations are deleted at once. An organization they were the only member of is deleted with its events and participant data. Remaining records show only "deleted account".',
+          'When an operator leaves through "Delete account" in Settings, their name, Google connection (email), sign-in sessions, notification settings and received invitations are deleted at once. An organization they were the only member of is deleted with its events and participant data. Remaining records show only "deleted account".',
           "Operator sign-in records and records of viewing, changing or downloading personal information are kept for 2 years, and operator action records for 3 years, for incident investigation, then deleted. They are not deleted within that period even if the account is deleted.",
           "Church and organization details are kept while the organization uses SCENE. Its lead administrator can correct them or ask for deletion.",
           "Server error records are deleted after 90 days.",
@@ -307,7 +307,7 @@ const POLICY: Record<Lang, Policy> = {
         title: "12. Your rights",
         items: [
           "You can ask to view, correct, or delete your information, ask us to stop processing it, and withdraw consent. The guardian of a child under 14 can make the same requests.",
-          'Operators can leave on their own through "Delete account" in the account menu.',
+          'Operators can leave on their own through "Delete account" in Settings.',
           "Registration data is handled by the church or organization that ran the event. Please contact that event's organizers. If a request reaches SCENE, we pass it on to that church or organization.",
           "We reply without delay, and within 10 days at the latest.",
           "For help with a privacy violation, you can contact the Personal Information Infringement Report Center (118 in Korea) or the Personal Information Dispute Mediation Committee (1833-6972).",

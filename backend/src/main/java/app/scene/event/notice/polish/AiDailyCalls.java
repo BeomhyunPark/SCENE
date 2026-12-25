@@ -75,8 +75,13 @@ public class AiDailyCalls {
    * failure to write the charge is logged and does not take the answer from the operator.
    */
   public void used(
-      String feature, UUID spaceId, UUID eventId, long inputTokens, long outputTokens) {
-    used(feature, spaceId, eventId, inputTokens, outputTokens, false);
+      String feature,
+      UUID spaceId,
+      UUID eventId,
+      UUID actorId,
+      long inputTokens,
+      long outputTokens) {
+    used(feature, spaceId, eventId, actorId, inputTokens, outputTokens, false);
   }
 
   /** As {@link #used}; {@code free} keeps the call's tokens with 0 credits (#1185). */
@@ -84,17 +89,24 @@ public class AiDailyCalls {
       String feature,
       UUID spaceId,
       UUID eventId,
+      UUID actorId,
       long inputTokens,
       long outputTokens,
       boolean free) {
     try {
       if (free) {
         credits.recordFree(
-            spaceId, eventId, feature, properties.model(feature), inputTokens, outputTokens);
+            spaceId,
+            eventId,
+            actorId,
+            feature,
+            properties.model(feature),
+            inputTokens,
+            outputTokens);
         return;
       }
       credits.charge(
-          spaceId, eventId, feature, properties.model(feature), inputTokens, outputTokens);
+          spaceId, eventId, actorId, feature, properties.model(feature), inputTokens, outputTokens);
     } catch (RuntimeException e) {
       log.error(
           "ai credit charge failed feature={} space={} event={} inputTokens={} outputTokens={}",

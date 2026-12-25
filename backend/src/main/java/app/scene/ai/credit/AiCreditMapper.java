@@ -2,6 +2,7 @@ package app.scene.ai.credit;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -33,6 +34,7 @@ public interface AiCreditMapper {
   void insertUsage(
       @Param("spaceId") UUID spaceId,
       @Param("eventId") UUID eventId,
+      @Param("userId") UUID userId,
       @Param("feature") String feature,
       @Param("model") String model,
       @Param("inputTokens") long inputTokens,
@@ -40,4 +42,12 @@ public interface AiCreditMapper {
       @Param("credits") long credits,
       @Param("month") LocalDate month,
       @Param("createdAt") Instant createdAt);
+
+  /** The space's answered calls by everyone, newest first, {@code seq < before}. */
+  List<AiUsageRow> findSpaceUsage(
+      @Param("spaceId") UUID spaceId, @Param("before") Long before, @Param("limit") int limit);
+
+  /** The person's own answered calls in any space, newest first, {@code seq < before}. */
+  List<AiUsageRow> findUserUsage(
+      @Param("userId") UUID userId, @Param("before") Long before, @Param("limit") int limit);
 }

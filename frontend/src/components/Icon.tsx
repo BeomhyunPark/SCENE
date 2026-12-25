@@ -58,7 +58,7 @@ export function SparkleIcon({ size = 20 }: IconProps) {
   return <span className="scene-icon scene-sparkle" style={{ width: size, height: size }} aria-hidden="true" />;
 }
 
-/** 톱니바퀴: 행사 설정으로 가는 버튼. 왼쪽 메뉴 "설정"의 gear.svg와 같은 모양을 버튼 글자색으로 그린다. */
+/** 톱니바퀴: 행사 설정으로 가는 버튼. 왼쪽 메뉴 "행사 설정"의 gear.svg와 같은 모양을 버튼 글자색으로 그린다. */
 export function SettingsIcon(props: IconProps) {
   return (
     <Svg

@@ -5,6 +5,7 @@ import calendarPlus from "../assets/event-nav/calendar-plus.svg";
 import {
   listEvents,
   listOperatedEvents,
+  OPERATED_PAGE_SIZE,
   listTrashedEvents,
   restoreEvent,
   trashEvent,
@@ -32,7 +33,6 @@ import { sentenceLines } from "./sentenceLines";
 import { RowMenu } from "./RowMenu";
 
 const PAGE_SIZE = 50;
-const OPERATED_PAGE_SIZE = 100;
 
 /**
  * The event list. A member sees their organization's events; anyone also sees "협력 중인 행사", the

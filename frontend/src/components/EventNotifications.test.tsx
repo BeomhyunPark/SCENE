@@ -134,7 +134,10 @@ describe("운영자 알림 (#436)", () => {
     await login({ userId: MANAGER });
     openApp(`/events/${EVENT}/notifications`);
     fireEvent.click(await screen.findByRole("button", { name: "알림 설정" }, WAIT));
-    const task = await screen.findByRole("switch", { name: "할 일 배정" }, WAIT);
+    // 설정 opens on this event (#1461).
+    const settings = screen.getByRole("dialog", { name: "설정" });
+    expect(await within(settings).findByRole("combobox", { name: "행사" }, WAIT)).toHaveTextContent("Local event");
+    const task = await within(settings).findByRole("switch", { name: "할 일 배정" }, WAIT);
     expect(task).toHaveAttribute("aria-checked", "true");
     fireEvent.click(task);
     await waitFor(() => expect(screen.getByRole("switch", { name: "할 일 배정" })).toHaveAttribute("aria-checked", "false"), WAIT);
