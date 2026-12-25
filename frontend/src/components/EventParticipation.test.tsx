@@ -177,7 +177,7 @@ describe("event participation applicants", () => {
     openApp(`/events/${EVENT}/participants`);
 
     expect(await screen.findByRole("heading", { name: "아직 참가자가 없어요." })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "행사 설정" }));
+    fireEvent.click(within(screen.getByRole("main")).getByRole("link", { name: "행사 설정" }));
     expect(await screen.findByRole("heading", { level: 1, name: "행사 설정" })).toBeInTheDocument();
   });
 
