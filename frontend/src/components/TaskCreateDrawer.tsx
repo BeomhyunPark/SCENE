@@ -70,7 +70,8 @@ export function TaskCreateDrawer({
   // 중요 표시 (#1138): 상세·목록과 같은 별 버튼으로 켜고 끈다.
   const [starred, setStarred] = useState(false);
   // 체크리스트 줄 (#1000): key는 줄을 지워도 입력 칸이 섞이지 않게 둔다.
-  const [checklist, setChecklist] = useState<{ key: number; label: string }[]>([{ key: 0, label: "" }]);
+  // 적은 줄과 추천받은 줄은 체크된 채로 시작하고, 체크를 풀면(off) 할 일에 넣지 않는다 (#1459).
+  const [checklist, setChecklist] = useState<{ key: number; label: string; off?: boolean }[]>([{ key: 0, label: "" }]);
   const nextKey = useRef(1);
   const focusKey = useRef<number | null>(null);
   const checklistRef = useRef<HTMLDivElement>(null);
@@ -208,7 +209,7 @@ export function TaskCreateDrawer({
         startTime: allDay ? null : startTime || null,
         dueTime: allDay ? null : dueTime || null,
         description,
-        checklist: checklist.map((row) => row.label.trim()).filter((label) => label.length > 0),
+        checklist: checklist.filter((row) => !row.off).map((row) => row.label.trim()).filter((label) => label.length > 0),
         starred,
         teamId: teamId || null,
       });
@@ -344,8 +345,24 @@ export function TaskCreateDrawer({
               </span>
               <div ref={checklistRef} className="task-create__checklist" role="group" aria-labelledby={checklistId}>
                 {checklist.map((row, index) => (
-                  <div key={row.key} className="task-create__check-row">
-                    <span className="task-create__check-box" aria-hidden="true" />
+                  <div key={row.key} className={row.off ? "task-create__check-row task-create__check-row--off" : "task-create__check-row"}>
+                    {row.label.trim() ? (
+                      <label className="task-create__check-pick">
+                        <input
+                          type="checkbox"
+                          aria-label={`${row.label.trim()} 넣기`}
+                          checked={!row.off}
+                          onChange={(change) => {
+                            const off = !change.target.checked;
+                            setChecklist((rows) => rows.map((item) => (item.key === row.key ? { ...item, off } : item)));
+                          }}
+                        />
+                      </label>
+                    ) : (
+                      <span className="task-create__check-pick">
+                        <span className="task-create__check-box" aria-hidden="true" />
+                      </span>
+                    )}
                     <input
                       data-key={row.key}
                       value={row.label}
@@ -354,7 +371,7 @@ export function TaskCreateDrawer({
                       aria-label={`체크리스트 항목 ${index + 1}`}
                       onChange={(change) => {
                         const label = change.target.value;
-                        setChecklist((rows) => rows.map((item) => (item.key === row.key ? { ...item, label } : item)));
+                        setChecklist((rows) => rows.map((item) => (item.key === row.key ? { ...item, label, off: item.off && label.trim() !== "" } : item)));
                       }}
                       onKeyDown={(key) => {
                         // Enter는 업무를 만들지 않고 아래에 새 줄을 연다.

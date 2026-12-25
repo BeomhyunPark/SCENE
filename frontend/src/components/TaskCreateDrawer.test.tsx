@@ -88,13 +88,17 @@ describe("task create drawer AI checklist (#1459)", () => {
     expect(sent.map((request) => request.body)).toEqual([
       { title: "현수막", description: "2장", checklist: ["업체 견적 받기"], teamId: null },
     ]);
+    // Everything comes in checked; an unchecked line stays out of the task.
+    const picks = within(within(drawer).getByRole("group", { name: "체크리스트 (선택)" })).getAllByRole("checkbox");
+    expect(picks).toHaveLength(5);
+    for (const pick of picks) expect(pick).toBeChecked();
+    fireEvent.click(within(drawer).getByRole("checkbox", { name: "결제 방법 확인 넣기" }));
     fireEvent.click(within(drawer).getByRole("button", { name: "할 일 만들기" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect((created()?.body as { checklist: string[] }).checklist).toEqual([
       "업체 견적 받기",
       "필요한 수량 정하기",
       "담당자와 일정 확인",
-      "결제 방법 확인",
       "받은 물품 확인하기",
     ]);
   });
