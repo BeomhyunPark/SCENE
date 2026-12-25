@@ -4,25 +4,19 @@ import { useNavigate } from "react-router";
 import { sentenceLines } from "./sentenceLines";
 import { chooseSpace } from "../api/currentSpace";
 import { isApiError } from "../api/errors";
-import { startGoogleSignIn } from "../api/googleSignIn";
-import { getSpaceName, setSpaceName } from "../api/ownName";
+import { getSpaceName } from "../api/ownName";
 import { queryKeys } from "../api/queryKeys";
 import { getMe, logout } from "../api/session";
 import { useCurrentSpace } from "../api/useCurrentSpace";
-import { AccountDeleteDialog } from "./AccountDeleteDialog";
-import { EditableName } from "./EditableName";
-import { OperatorPushMenuItem } from "./OperatorPushMenuItem";
-import { SignOutOthersMenuItem } from "./SignOutOthersMenuItem";
-import { clearInvitationToken } from "../invitationToken";
+import { useOpenSettings } from "./settingsContext";
+import { useLeaveAccount } from "./useLeaveAccount";
 import caretVertical from "../assets/event-nav/caret-vertical.svg";
-import { setOperatorTheme, useOperatorTheme } from "../operatorTheme";
-import "./Switch.css";
 import "./OperatorAccountMenu.css";
 
 /**
  * The block under the operator menu (#606): the organization and the signed-in account. Pressing it
  * opens a small menu (SCENE DS Menu 37:47, like RowMenu) with the account, the operator's
- * organizations to switch between, 다른 계정으로 로그인, 로그아웃 and 다른 기기 모두 로그아웃. `spaceName` is the
+ * organizations to switch between, 설정 (#1461), 다른 계정으로 로그인 and 로그아웃. `spaceName` is the
  * organization the page shows (inside an event, the event's own organization). `onNavigate` closes
  * the phone drawer after a switch.
  */
@@ -42,8 +36,8 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
     enabled: open && Boolean(spaceId),
   });
   const [failed, setFailed] = useState(false);
-  const [deletingAccount, setDeletingAccount] = useState(false);
-  const theme = useOperatorTheme();
+  const openSettings = useOpenSettings();
+  const leave = useLeaveAccount();
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -65,14 +59,6 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
     triggerRef.current?.focus();
   }
 
-  /** Drops every cached answer of this account and leaves; 다른 계정으로 로그인 goes on to Google's chooser. */
-  function leave(switching: boolean) {
-    queryClient.clear();
-    // DEC-060: a sign-out other than 계정 바꾸기 drops a stored invitation token (#387).
-    if (!switching) clearInvitationToken();
-    if (switching && !import.meta.env.DEV) startGoogleSignIn(null);
-    else navigate("/login", { replace: true });
-  }
   const signingOut = useMutation({
     mutationFn: logoutFor,
     retry: false,
@@ -84,13 +70,6 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
       else setFailed(true);
     },
   });
-
-  /** The name shows everywhere names show, so every loaded screen reads again. */
-  async function saveName(name: string) {
-    if (!spaceId) return;
-    await setSpaceName(spaceId, name);
-    void queryClient.invalidateQueries();
-  }
 
   function switchTo(spaceId: string) {
     close();
@@ -145,16 +124,7 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
         >
           {account ? (
             <div className="operator-account__who">
-              {spaceId ? (
-                <EditableName
-                  className="operator-account__who-name"
-                  name={ownName.data?.displayName ?? account.displayName}
-                  label="이름"
-                  onSave={saveName}
-                />
-              ) : (
-                <span className="operator-account__who-name">{account.displayName}</span>
-              )}
+              <span className="operator-account__who-name">{ownName.data?.displayName ?? account.displayName}</span>
               {account.email ? <span className="operator-account__who-email">{account.email}</span> : null}
             </div>
           ) : null}
@@ -189,23 +159,19 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
             </div>
           ) : null}
           <div className="operator-account__divider" role="separator" />
-          {/* #1192: this browser's light/dark choice for the operator screens. */}
+          {/* 설정 (#1461): what this operator sets for themselves, in one window. */}
           <button
             type="button"
-            role="menuitemcheckbox"
-            aria-checked={theme === "dark"}
+            role="menuitem"
             tabIndex={-1}
             className="operator-account__item scene-press scene-press--row scene-press--inset"
-            onClick={() => setOperatorTheme(theme === "dark" ? "light" : "dark")}
+            onClick={() => {
+              close();
+              openSettings();
+            }}
           >
-            <span className="operator-account__item-name">다크 모드</span>
-            <span className={`scene-switch scene-switch--s operator-account__switch${theme === "dark" ? " scene-switch--on" : ""}`} aria-hidden="true">
-              <span className="scene-switch__track">
-                <span className="scene-switch__thumb" />
-              </span>
-            </span>
+            설정
           </button>
-          <OperatorPushMenuItem />
           <div className="operator-account__divider" role="separator" />
           <button
             type="button"
@@ -233,29 +199,7 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
           >
             로그아웃
           </button>
-          <SignOutOthersMenuItem />
-          <button
-            type="button"
-            role="menuitem"
-            tabIndex={-1}
-            className="operator-account__item operator-account__item--danger scene-press scene-press--row scene-press--inset"
-            onClick={() => {
-              setOpen(false);
-              setDeletingAccount(true);
-            }}
-          >
-            계정 삭제
-          </button>
         </div>
-      ) : null}
-      {deletingAccount ? (
-        <AccountDeleteDialog
-          onClose={() => setDeletingAccount(false)}
-          onDeleted={() => {
-            setDeletingAccount(false);
-            leave(false);
-          }}
-        />
       ) : null}
       <button
         ref={triggerRef}

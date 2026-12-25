@@ -193,13 +193,13 @@ describe("operator shell", () => {
     }
   });
 
-  it("links the event sidebar's 설정 and 기능 더하기 to this event (#1006)", () => {
+  it("links the event sidebar's 행사 설정 and 기능 더하기 to this event (#1006)", () => {
     renderAt("/events/e1");
     expect(sidebar().getByRole("link", { name: "기능 추가" })).toHaveAttribute("href", "/events/e1/features");
-    expect(sidebar().getByRole("link", { name: "설정" })).toHaveAttribute("href", "/events/e1/settings");
+    expect(sidebar().getByRole("link", { name: "행사 설정" })).toHaveAttribute("href", "/events/e1/settings");
     cleanup();
     renderAt("/events/e1/settings");
-    expect(sidebar().getByRole("link", { name: "설정" })).toHaveAttribute("aria-current", "page");
+    expect(sidebar().getByRole("link", { name: "행사 설정" })).toHaveAttribute("aria-current", "page");
     expect(sidebar().getByRole("link", { name: "Local event 홈" })).not.toHaveAttribute("aria-current");
     cleanup();
     renderAt("/events/e1/features");
@@ -367,7 +367,7 @@ describe("phone menu drawer (#368)", () => {
     renderDrawerAt("/events/e1", true);
     const dialog = openDrawer();
     expect(within(dialog).getByRole("link", { name: "Local event 홈" })).toHaveAttribute("aria-current", "page");
-    for (const label of ["할 일", "참가 현황", "현장 운영", "조 편성", "운영 멤버", "설정"]) {
+    for (const label of ["할 일", "참가 현황", "현장 운영", "조 편성", "운영 멤버", "행사 설정"]) {
       expect(within(dialog).getByRole("link", { name: label })).toBeInTheDocument();
     }
     expect(within(dialog).queryByRole("link", { name: "다른 기능 시작" })).not.toBeInTheDocument();
@@ -555,7 +555,7 @@ describe("event features (#1005)", () => {
 
   it("shows only the skeleton menus when no feature is on", () => {
     renderEventWith("/events/e1", []);
-    for (const label of ["Local event 홈", "알림", "참가 현황", "일정표", "공지", "운영 멤버", "기록", "설정"]) {
+    for (const label of ["Local event 홈", "알림", "참가 현황", "일정표", "공지", "운영 멤버", "기록", "행사 설정"]) {
       expect(sidebar().getByRole("link", { name: label })).toBeInTheDocument();
     }
     for (const label of ["할 일", "현장 운영", "식수 현황", "조 편성", "숙소", "차량"]) {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -35,7 +35,7 @@ async function openApp(path: string, state?: unknown) {
 describe("event end", () => {
   it("opens settings from the event home and offers end on a draft too (DEC-111 §4)", async () => {
     await openApp(`/events/${EVENT}`);
-    fireEvent.click(await screen.findByRole("link", { name: "행사 설정" }, { timeout: 4000 }));
+    fireEvent.click(await waitFor(() => within(screen.getByRole("main")).getByRole("link", { name: "행사 설정" }), { timeout: 4000 }));
     expect(await screen.findByRole("heading", { name: "행사 설정" })).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "행사 종료" })).toBeInTheDocument();
   });

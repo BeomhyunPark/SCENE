@@ -158,7 +158,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string, t: Sa
   }
   // 알림 inside an event is that event's list with its unread badge (#436, DEC-080 §7.5).
   // Figma P07-01 (264:26193): the event itself (its home), 알림, 기록, 준비 업무, 공지, 일정표 on top; the
-  // rest under 행사 운영; 기능 추가 and 설정 at the bottom. The sidebar shows the event's name on 홈 (OperatorNav).
+  // rest under 행사 운영; 기능 추가 and 행사 설정 (#1461: 설정 is the operator's own) at the bottom. The sidebar shows the event's name on 홈 (OperatorNav).
   const on = (feature: EventFeature) => (menu.features ? menu.features.has(feature) : onByDefault(feature));
   const optional = (feature: EventFeature, entry: MenuItem) => (on(feature) ? [entry] : []);
   const top: MenuItem[] = [item("event", "홈", house, eventHref, Boolean(eventHref) && pathname === eventHref)];
@@ -204,7 +204,7 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string, t: Sa
     items: [
       // 기능 추가 (#1006): turns this event's features on and off (#1003).
       item("areas", "기능 추가", puzzle, eventHref ? `${eventHref}/features` : undefined),
-      item("settings", "설정", gear, eventHref ? `${eventHref}/settings` : undefined),
+      item("settings", "행사 설정", gear, eventHref ? `${eventHref}/settings` : undefined),
     ],
   });
   return withoutPending(sections);

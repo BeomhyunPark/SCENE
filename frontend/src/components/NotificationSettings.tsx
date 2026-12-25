@@ -10,11 +10,12 @@ import { RetryButton } from "./RetryButton";
 import { reloadQuery } from "../api/queryClient";
 import { Switch } from "./Switch";
 import type { EventFeature } from "../api/eventFeatures";
+import "./EventNotifications.css";
 
 /**
  * 알림 설정 (#1212): this operator's own switches for kinds of notification in this event. 전체 is
  * saved on its own: off, nothing arrives and the others stay as they were, greyed out. Getting them on
- * this device is the account menu's 이 기기에서 알림 받기, not a setting of the event.
+ * this device is 이 기기에서 알림 받기 above them in 설정 (#1461), not a setting of the event.
  */
 export function NotificationSettings({ eventId, features }: { eventId: string; features?: ReadonlySet<EventFeature> }) {
   const queryClient = useQueryClient();

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router";
-import { getEvent, listEvents, listOperatedEvents, type EventListItem } from "../api/events";
+import { getEvent, listEvents, listOperatedEvents, OPERATED_PAGE_SIZE, type EventListItem } from "../api/events";
 import { queryKeys } from "../api/queryKeys";
 import { useCurrentSpace } from "../api/useCurrentSpace";
 import caretVertical from "../assets/event-nav/caret-vertical.svg";
@@ -10,7 +10,6 @@ import "./EventSwitcher.css";
 
 // Same page sizes as the event list, so both read one cached answer.
 const PAGE_SIZE = 50;
-const OPERATED_PAGE_SIZE = 100;
 
 /**
  * The event as the first menu item inside an event (Figma P07-01 sidebar 264:26193): its name links to the

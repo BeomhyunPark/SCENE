@@ -407,7 +407,7 @@ describe("field QR scan", () => {
     await openScanner();
     expect(camera.stopped).toBeLessThan(camera.started);
     fireEvent.click(screen.getAllByRole("link", { name: "홈" })[0]);
-    await screen.findByRole("link", { name: "행사 설정" }, WAIT);
+    await waitFor(() => within(screen.getByRole("main")).getByRole("link", { name: "행사 설정" }), WAIT);
     expect(camera.stopped).toBe(camera.started);
   });
 

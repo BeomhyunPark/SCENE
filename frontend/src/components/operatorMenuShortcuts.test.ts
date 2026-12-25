@@ -22,7 +22,7 @@ describe("event home shortcut choices (#1118)", () => {
       "차량",
       "운영 멤버",
       "기능 추가",
-      "설정",
+      "행사 설정",
     ]);
     const participants = choices.find((choice) => choice.key === "participants")!;
     const nameTags = choices.find((choice) => choice.key === "nameTags")!;

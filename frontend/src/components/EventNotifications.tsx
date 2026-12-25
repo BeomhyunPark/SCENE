@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router";
 import type { EventDetail } from "../api/events";
@@ -19,8 +18,7 @@ import { FROM_NOTIFICATION, notificationHref } from "./notificationHref";
 import "./EventNotifications.css";
 import { RetryButton } from "./RetryButton";
 import { LoadMoreButton } from "./LoadMoreButton";
-import { NotificationSettings } from "./NotificationSettings";
-import { enabledFeatures } from "../api/eventFeatures";
+import { useOpenSettings } from "./settingsContext";
 import { sentenceLines } from "./sentenceLines";
 
 /** 운영자 알림 (#436): this event's list for the signed-in operator, newest first. */
@@ -42,7 +40,6 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
   });
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
   const unread = list.data?.pages[0]?.unreadCount ?? 0;
-  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const read = useMutation({
     mutationFn: (body: NotificationReadBody) => markOperatorNotificationsRead(eventId, body),
@@ -71,15 +68,7 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
       framed
       action={
         <div className="event-notifications__actions">
-          <Button
-            type="button"
-            variant="secondary"
-            size={40}
-            aria-expanded={settingsOpen}
-            onClick={() => setSettingsOpen((open) => !open)}
-          >
-            알림 설정
-          </Button>
+          <NotificationSettingsButton />
           <Button
             type="button"
             variant="secondary"
@@ -93,7 +82,6 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
       }
     >
       <div className="event-notifications">
-        {settingsOpen ? <NotificationSettings eventId={eventId} features={enabledFeatures(event)} /> : null}
         {/* The title and the sidebar already name this event's 알림: only the unread count is new (#495). */}
         {unread > 0 ? (
           <p className="event-notifications__lead">읽지 않은 알림 {unread > 99 ? "99+" : unread}개</p>
@@ -130,6 +118,16 @@ function Body({ event, spaceName }: { event: EventDetail; spaceName?: string }) 
         ) : null}
       </div>
     </OperatorShell>
+  );
+}
+
+/** Which kinds arrive is part of 설정 (#1461), which opens on this event. */
+function NotificationSettingsButton() {
+  const openSettings = useOpenSettings();
+  return (
+    <Button type="button" variant="secondary" size={40} aria-haspopup="dialog" onClick={openSettings}>
+      알림 설정
+    </Button>
   );
 }
 
