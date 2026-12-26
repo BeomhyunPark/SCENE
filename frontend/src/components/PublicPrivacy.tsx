@@ -90,7 +90,7 @@ const POLICY: Record<Lang, Policy> = {
         title: "7. 처리를 맡기는 곳",
         items: [
           "Cloudflare: 접속 연결과 보안(HTTPS), 암호화된 백업 파일 보관",
-          "Amazon Web Services(AWS): 서버와 데이터베이스 보관(서울). 2027년 1월부터 맡겨요.",
+          "Amazon Web Services(AWS): 서버와 데이터베이스 보관(서울).",
           "Anthropic: 운영자가 누른 AI 기능의 요청 처리",
           "Google: 운영자 로그인(Google 계정 인증), 운영진 초대 메일 발송(Gmail)",
           "카카오: 참가자 로그인(카카오 계정 인증)",
@@ -246,7 +246,7 @@ const POLICY: Record<Lang, Policy> = {
         title: "7. Service providers",
         items: [
           "Cloudflare: network connection and security (HTTPS), storage of encrypted backup files",
-          "Amazon Web Services (AWS): hosting the server and database (Seoul), from January 2027",
+          "Amazon Web Services (AWS): hosting the server and database (Seoul)",
           "Anthropic: processing requests from AI features an operator presses",
           "Google: operator sign-in (Google account authentication), sending organizer invitation emails (Gmail)",
           "Kakao: participant sign-in (Kakao account authentication)",
