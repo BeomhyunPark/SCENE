@@ -11,6 +11,7 @@ import { participantLabel } from "./participantLabel";
 import { PersonName } from "./PersonName";
 import { genderTone, nightsText, warningText, type GenderOption } from "./roomBoardView";
 import { RoomForm } from "./RoomForm";
+import { seatsLeft, seatsShort } from "./rideBoardView";
 import { sentenceLines } from "./sentenceLines";
 import { useSay } from "./eventWordsContext";
 
@@ -33,6 +34,8 @@ export const RoomCard = memo(function RoomCard({
   dim,
   dragging,
   over,
+  sendShort,
+  dragShort,
   onToggle,
   onSend,
   onEdit,
@@ -57,6 +60,9 @@ export const RoomCard = memo(function RoomCard({
   dim: (person: RoomParticipant) => boolean;
   dragging: boolean;
   over: boolean;
+  /** The picked people, or the people being dragged, are more than the places left (DEC-167). */
+  sendShort: boolean;
+  dragShort: boolean;
   onToggle: (participantId: string) => void;
   onSend: (room: Room) => void;
   onEdit: (room: Room) => void;
@@ -69,6 +75,7 @@ export const RoomCard = memo(function RoomCard({
   const [menuOpen, setMenuOpen] = useState(false);
   const headingId = `room-${room.roomId}`;
   const full = room.capacity !== null && room.memberCount > room.capacity;
+  const left = seatsLeft(room);
   const warned = room.warnings.length > 0;
   const flagged = new Set(room.warnings.flatMap((warning) => warning.participantIds ?? []));
   const cardClass = [
@@ -76,7 +83,7 @@ export const RoomCard = memo(function RoomCard({
     "event-rooms__card",
     warned ? "event-rooms__card--warned" : "",
     dragging ? "event-groups__card--target" : "",
-    over ? "event-groups__card--over" : "",
+    over ? (dragShort ? "event-rooms__card--no-room" : "event-groups__card--over") : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -190,13 +197,13 @@ export const RoomCard = memo(function RoomCard({
         </>
       )}
       {editable ? (
-        <div className={`event-groups__drop-end${dragging ? " event-groups__drop-end--active" : ""}${over ? " event-groups__drop-end--over" : ""}`} aria-hidden="true">
-          {members.length === 0 ? sentenceLines("아직 아무도 없어요. + 여기로 끌어서 넣기") : "+ 여기로 끌어서 넣기"}
+        <div className={`event-groups__drop-end${dragging && !dragShort ? " event-groups__drop-end--active" : ""}${over && !dragShort ? " event-groups__drop-end--over" : ""}`} aria-hidden="true">
+          {dragShort || left === 0 ? seatsShort(left) : members.length === 0 ? sentenceLines("아직 아무도 없어요. + 여기로 끌어서 넣기") : "+ 여기로 끌어서 넣기"}
         </div>
       ) : null}
       {editable && chosenCount > 0 ? (
-        <Button type="button" variant="secondary" size={40} className="event-groups__send" disabled={busy} onClick={() => onSend(room)}>
-          고른 {chosenCount}명 이 방으로 보내기
+        <Button type="button" variant="secondary" size={40} className="event-groups__send" disabled={busy || sendShort} onClick={() => onSend(room)}>
+          {sendShort ? seatsShort(left) : `고른 ${chosenCount}명 이 방으로 보내기`}
         </Button>
       ) : null}
     </article>

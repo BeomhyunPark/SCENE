@@ -790,7 +790,7 @@ function RideCard({
     "event-rooms__card",
     full ? "event-rooms__card--warned" : "",
     dragging ? "event-groups__card--target" : "",
-    over ? (noRoom ? "event-rides__card--no-room" : "event-groups__card--over") : "",
+    over ? (noRoom ? "event-rooms__card--no-room" : "event-groups__card--over") : "",
   ]
     .filter(Boolean)
     .join(" ");
