@@ -14,7 +14,7 @@
 
 ## 2. 서버 준비 (한 번)
 
-Lightsail에서 만든 인스턴스의 "SSH를 사용하여 연결"로 들어가 실행한다. Docker, 스왑 4 GB, 한국 시간, 자동 보안 업데이트, `~/scene`을 준비한다. 앱은 켜지 않는다.
+Lightsail에서 만든 인스턴스의 "SSH를 사용하여 연결"로 들어가 실행한다. 먼저 `sudo apt-get update && sudo apt-get -y full-upgrade && sudo reboot`로 최신 상태로 만든다. 스크립트는 Docker, 스왑 4 GB, 한국 시간, 자동 보안 업데이트, `~/scene`을 준비한다. 앱은 켜지 않는다.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/BeomhyunPark/SCENE/main/deploy/home/setup-server.sh -o setup-server.sh && bash setup-server.sh
@@ -40,8 +40,12 @@ cd ~/scene/deploy/home && docker compose up -d --build --wait postgres backend w
 ```
 
 3. 응답 확인: `docker compose exec web wget -qO- http://backend:8080/actuator/health`
-4. [부하 확인](load-check.md) 5절의 당일 시나리오와 신청 300명 동시를 가짜 행사로 돌린다. 오류가 있거나 백엔드가 메모리 부족으로 죽으면 8 GB로 바꾼다. Lightsail 지표에서 CPU 버스트 용량이 얼마나 줄었는지도 적는다.
-5. 끝나면 DB까지 지운다: `docker compose down -v`
+4. `~/scene/scripts/loadtest/retreat-day.sh`로 300명 몰림과 당일 5분을 돌린다(약 8분, 따로 뜨는 시험용 DB만 쓰고 끝나면 지운다). 오류가 있거나 백엔드가 메모리 부족으로 죽으면 8 GB로 바꾼다. Lightsail 지표에서 CPU 버스트 용량이 얼마나 줄었는지도 적는다.
+5. 끝나면 연습 DB까지 지운다. 남겨 두면 옮기는 날 DB 비밀번호가 맞지 않고 표가 겹쳐 복구가 멈춘다. **Surface에서 실행하면 운영 DB가 지워지므로** 가짜 터널 토큰이 있을 때만 돌게 해 두었다.
+
+```bash
+cd ~/scene/deploy/home && grep -qx 'CLOUDFLARE_TUNNEL_TOKEN=rehearsal' .env && docker compose down -v
+```
 
 ## 4. 옮기는 날
 
