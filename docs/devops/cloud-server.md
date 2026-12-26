@@ -23,7 +23,7 @@ curl -fsSL https://raw.githubusercontent.com/BeomhyunPark/SCENE/main/deploy/home
 
 끝나면 나갔다가 다시 들어온다(그래야 `docker`를 `sudo` 없이 쓴다).
 
-- **Tailscale:** 새 서버와 Surface의 WSL 양쪽에 설치하고([공식 안내](https://tailscale.com/kb/1031/install-linux)) 새 서버에서 `sudo tailscale up --ssh --hostname scene-cloud`를 실행한다. 설정 파일과 DB를 이 길로 옮긴다.
+- **Tailscale:** 새 서버와 Surface의 WSL 양쪽에 설치하고([공식 안내](https://tailscale.com/kb/1031/install-linux)) 새 서버에서 `sudo tailscale up --ssh --hostname scene-cloud`를 실행한다.
 - **방화벽:** Lightsail 네트워킹 탭에서 HTTP(80) 규칙을 지운다. 앱은 터널만 쓴다. Tailscale로 들어가는 것을 확인한 뒤 SSH(22)도 지운다. 막히면 콘솔에서 22번을 다시 연다.
 - **gh:** 자동 배포가 CI 결과를 읽는 데 쓴다. 권한이 "Public repositories (read-only)"뿐인 토큰을 만들어 `gh auth login --with-token`에 넣는다.
 - **rclone:** Surface의 `~/.config/rclone/rclone.conf`를 `scp`로 옮긴다.
@@ -50,75 +50,25 @@ cd ~/scene/deploy/home && grep -qx 'CLOUDFLARE_TUNNEL_TOKEN=rehearsal' .env && d
 
 ## 4. 옮기는 날
 
-30분 안팎 멈출 것으로 본다(추정). 신청이 적은 밤에 하고, 운영진에게 미리 알린다.
+30분 안에 끝날 것으로 본다(추정). 신청이 적은 때에 하고, 운영진에게 미리 알린다.
 
-**Surface에서**
-
-1. 자동 실행을 끈다: `crontab -e`에서 `# scene-`으로 끝나는 세 줄을 지운다.
-2. 바깥 접속을 끊는다. 이때부터 새 신청이 들어오지 않는다.
-
-```bash
-cd ~/scene/deploy/home && docker compose stop cloudflared web backend
-```
-
-3. 마지막 백업을 받는다: `./backup.sh`
-4. 설정 파일을 보낸다.
+1. **두 서버 잇기:** Surface의 `~/.ssh/id_ed25519.pub`을 새 서버의 `~/.ssh/authorized_keys`에 넣고 `ssh ubuntu@<새 서버> hostname`이 되는지 본다.
+2. 새 서버의 연습 DB를 지운다(3절 5번).
+3. **Surface에서** 옮긴다.
 
 ```bash
-scp .env ubuntu@scene-cloud:scene/deploy/home/.env
+~/scene/deploy/home/move-to.sh ubuntu@<새 서버>
 ```
 
-**새 서버에서**
+이 스크립트는 새 서버에 같은 커밋을 먼저 빌드하고(그동안 앱은 그대로 돈다), 여기 cron·터널·앱을 멈춘 뒤 백업 한 번을 받는다. 이어 `.env`·rclone 설정·DB를 ssh로 옮기고 모든 표의 건수를 비교한다. 같으면 Surface의 컨테이너를 없애고(DB 볼륨은 남긴다) 새 서버를 켠 뒤 공개 주소를 확인하고 cron을 등록한다. 데이터를 다 옮기기 전에 실패하면 Surface의 앱과 cron을 스스로 되살린다.
 
-5. DB만 켠다. 백엔드가 먼저 뜨면 빈 표를 만들어 복구와 충돌한다.
-
-```bash
-cd ~/scene/deploy/home && chmod 600 .env && docker compose up -d --wait postgres
-```
-
-**Surface에서**
-
-6. DB를 바로 옮긴다. 파일로 남기지 않으므로 개인키가 필요 없다. 오류가 하나라도 나면 아무것도 들어가지 않는다.
-
-```bash
-set -o pipefail
-docker compose exec -T postgres pg_dump -U scene -d scene --no-owner --no-privileges \
-  | ssh ubuntu@scene-cloud 'cd scene/deploy/home && docker compose exec -T postgres psql -U scene -d scene -q -v ON_ERROR_STOP=1 --single-transaction' \
-  && echo "옮기기 끝"
-```
-
-7. 양쪽에서 아래를 실행해 결과가 같은지 본다.
-
-```bash
-docker compose exec -T postgres psql -U scene -d scene -Atc "SELECT table_name, (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM public.%I', table_name), false, true, '')))[1] FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1" | md5sum
-```
-
-8. 건수가 같으면 Surface의 컨테이너를 없앤다. 이제 재부팅해도 앱이 켜지지 않는다. **`-v`는 붙이지 않는다**(DB가 지워진다).
-
-```bash
-docker compose down
-```
-
-**새 서버에서**
-
-9. 전부 켠다.
-
-```bash
-docker compose up -d --build --wait
-```
-
-10. 휴대폰 LTE로 확인한다: 운영자 Google 로그인, 참가자 카카오 로그인, 명단, 체크인 QR, 휴대폰 알림.
-11. 자동 배포·백업·재부팅 확인을 등록하고 백업을 한 번 돌린다.
-
-```bash
-./setup-server.sh --cron && ./backup.sh
-```
-
-12. 재부팅(`sudo reboot`) 뒤 사이트가 저절로 열리는지 본다.
+4. 휴대폰 LTE로 확인한다: 운영자 Google 로그인, 참가자 카카오 로그인, 명단, 체크인 QR, 휴대폰 알림.
+5. 새 서버에서 `gh auth login`(2절)과 `./backup.sh`를 한 번 한다. gh가 없으면 자동 배포가 CI 결과를 기다리기만 한다.
+6. 새 서버를 재부팅(`sudo reboot`)해 사이트가 저절로 열리는지 본다.
 
 ### 되돌리기
 
-새 서버에 신청이 들어오기 전이면 새 서버에서 `docker compose down`, Surface에서 `docker compose up -d`를 하고 cron 세 줄을 다시 넣는다. 신청이 들어온 뒤에는 6번을 반대 방향으로 해야 하므로 먼저 새 서버를 고친다.
+새 서버에 신청이 들어오기 전이면 새 서버에서 `docker compose down`, Surface에서 `docker compose up -d`를 하고 cron을 되돌린다. cron은 Surface의 `~/.local/state/scene-deploy/crontab-before-move`에 남아 있다. 신청이 들어온 뒤에는 DB를 반대 방향으로 옮겨야 하므로 먼저 새 서버를 고친다.
 
 ### Surface가 켜지지 않을 때
 
