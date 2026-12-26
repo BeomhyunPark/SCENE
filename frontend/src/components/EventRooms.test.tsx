@@ -136,13 +136,33 @@ describe("room board (G3 #458)", () => {
     pick("98 최예린");
     pick("95 김하람");
     expect(screen.getByText("3명 골랐어요")).toBeInTheDocument();
-    fireEvent.click(within(card("301호")).getByRole("button", { name: "고른 3명 이 방으로 보내기" }));
-    // Capacity and gender warn, never block.
-    expect(await screen.findByText(/3명을 301호에 넣었어요\. 확인할 방: 301호 정원 초과 3\/2, 성별 다름 1명/, {}, WAIT)).toBeInTheDocument();
+    // Two places for three people (DEC-167).
+    expect(within(card("301호")).getByRole("button", { name: "2자리만 남았어요" })).toBeDisabled();
+    pick("98 최예린");
+    fireEvent.click(within(card("301호")).getByRole("button", { name: "고른 2명 이 방으로 보내기" }));
+    // Gender warns, never blocks.
+    expect(await screen.findByText(/2명을 301호에 넣었어요\. 확인할 방: 301호 성별 다름 1명/, {}, WAIT)).toBeInTheDocument();
     await idle();
-    expect(within(card("301호")).getByRole("list", { name: "301호 경고" })).toHaveTextContent("정원 초과 3/2");
-    expect(chip()).toBe("배정 3 · 미배정 6 · 숙박 안 함 1");
+    expect(chip()).toBe("배정 2 · 미배정 7 · 숙박 안 함 1");
     expect(roomOf(EVENT, person("95 김하람").participantId)).not.toBeNull();
+    // Full now: no button, no choice in the list, and nobody goes in (DEC-167).
+    pick("98 최예린");
+    expect(within(card("301호")).getByRole("button", { name: "정원이 찼어요" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("combobox", { name: "보낼 방" }));
+    expect(await screen.findByRole("option", { name: "301호 (2/2명)" })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("puts the person back when another operator took the last place first (DEC-167)", async () => {
+    const [r1] = seedRooms(EVENT, 1, null);
+    await open();
+    pick("94 김하늘");
+    updateRoomAsOther(EVENT, r1, OWNER, { capacity: 1, expectedVersion: 0 });
+    placeAsOtherOperator(EVENT, person("96 오세훈").participantId, r1);
+    fireEvent.click(within(card("301호")).getByRole("button", { name: "고른 1명 이 방으로 보내기" }));
+    expect(await screen.findByText(/그사이 301호에 자리가 부족해져 저장하지 않았어요/, {}, WAIT)).toBeInTheDocument();
+    await idle();
+    expect(within(pool()).getByText("94 김하늘")).toBeInTheDocument();
+    expect(roomOf(EVENT, person("94 김하늘").participantId)).toBeNull();
   });
 
   it("never offers someone who does not sleep over, and explains a NOT_LODGING refusal", async () => {
@@ -405,6 +425,8 @@ describe("room board (G3 #458)", () => {
     fireEvent.click(screen.getByRole("radio", { name: "번호로 여러 개" }));
     const form = screen.getByRole("form", { name: "번호로 여러 방 만들기" });
     fireEvent.change(within(form).getByLabelText("끝 번호"), { target: { value: "340" } });
+    // No capacity: a room of six takes no more than six (DEC-167).
+    fireEvent.change(within(form).getByLabelText("정원"), { target: { value: "" } });
     fireEvent.click(within(form).getByRole("button", { name: "301호~340호 40개 만들기" }));
     expect(await findNotice("방 40개를 만들었어요.")).toBeInTheDocument();
     await idle();

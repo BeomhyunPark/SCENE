@@ -1,6 +1,7 @@
 import type { Lodging, ReviewReason, Room, RoomAssignResult, RoomBoard, RoomChange, RoomParticipant, RoomWarning } from "../api/rooms";
 import { compareCohort } from "./cohort";
 import { participantLabel } from "./participantLabel";
+import { seatsLeft } from "./rideBoardView";
 import { plain, type Say } from "../api/eventWords";
 
 /** Screen-side filters for 숙소 (DEC-085). The server sends every active participant; the screen narrows. */
@@ -289,6 +290,11 @@ export type GenderOption = { value: string; label: string };
 /** "301호 (2/4명)": 방 고르기 목록의 한 줄. */
 export function roomOptionLabel(room: { name: string; memberCount: number; capacity: number | null }): string {
   return `${room.name} (${room.memberCount}${room.capacity !== null ? `/${room.capacity}` : ""}명)`;
+}
+
+/** One room in a list to pick from; a full room cannot be picked (DEC-167). */
+export function roomOption(room: Room): { value: string; label: string; disabled: boolean } {
+  return { value: room.roomId, label: roomOptionLabel(room), disabled: seatsLeft(room) === 0 };
 }
 
 /** Gender options for a room's split: every option someone chose plus the ones rooms already use. */

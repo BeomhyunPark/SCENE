@@ -44,6 +44,7 @@ import app.scene.event.room.RoomViews.Reviewed;
 import app.scene.event.room.RoomViews.RoomDeleted;
 import app.scene.event.room.RoomViews.RoomState;
 import app.scene.event.room.RoomViews.RoomWritten;
+import app.scene.event.room.RoomViews.Warning;
 import app.scene.event.room.RoomViews.Withdrawn;
 import java.time.Clock;
 import java.time.Instant;
@@ -347,7 +348,8 @@ public class RoomService {
    * Puts in, moves and takes out several people in one transaction (api.md "숙소"). Either every
    * change of the request is stored or none. The order is form (400) → unknown room or participant
    * (404) → conflict (409 {@code CONCURRENT_MODIFICATION}) → not active → not lodging (409 {@code
-   * INVALID_STATE_TRANSITION}).
+   * INVALID_STATE_TRANSITION}) → more people than the capacity (409 {@code CONFLICT}, reason {@code
+   * OVER_CAPACITY}, DEC-167).
    */
   @Transactional
   public Assigned assign(UUID actorId, UUID eventId, JsonNode body) {
@@ -422,6 +424,7 @@ public class RoomService {
     if (moves.isEmpty()) {
       return new Assigned(0, alreadyApplied, rooms.boardVersion(spaceId, eventId), List.of());
     }
+    requirePlaces(list, rooms.people(spaceId, eventId), moves, current);
     Instant at = now();
     Set<UUID> touched = new HashSet<>();
     for (Change change : moves) {
@@ -463,6 +466,44 @@ public class RoomService {
       }
     }
     return new Assigned(moves.size(), alreadyApplied, boardVersion, states);
+  }
+
+  /**
+   * No room may end with more active people than its capacity because of these moves (DEC-167, the
+   * same rule as rides). People leaving in the same request free their places, and a room already
+   * over (its capacity was lowered) can still lose people or swap one for one. The event row is
+   * locked, so two requests cannot take the same last place.
+   */
+  private static void requirePlaces(
+      List<RoomRow> list, List<PersonRow> people, List<Change> moves, Map<UUID, Facts> current) {
+    Map<UUID, Long> before = new HashMap<>();
+    for (PersonRow person : people) {
+      if (person.submitted() && person.roomId() != null) {
+        before.merge(person.roomId(), 1L, Long::sum);
+      }
+    }
+    Map<UUID, Long> after = new HashMap<>(before);
+    for (Change change : moves) {
+      PersonRow person = current.get(change.participantId()).row();
+      if (person.roomId() != null && person.submitted()) {
+        after.merge(person.roomId(), -1L, Long::sum);
+      }
+      if (change.toRoomId() != null) {
+        after.merge(change.toRoomId(), 1L, Long::sum);
+      }
+    }
+    for (RoomRow room : list) {
+      long was = before.getOrDefault(room.roomId(), 0L);
+      long count = after.getOrDefault(room.roomId(), 0L);
+      if (room.capacity() != null && count > room.capacity() && count > was) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("reason", Warning.OVER_CAPACITY);
+        details.put("roomId", room.roomId().toString());
+        details.put("capacity", room.capacity());
+        details.put("memberCount", was);
+        throw new SceneException(ErrorCode.CONFLICT, details);
+      }
+    }
   }
 
   // ---- auto assign (DEC-105) ----

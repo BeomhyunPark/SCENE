@@ -407,11 +407,12 @@ class RoomHttpIT {
   }
 
   /**
-   * §15.4: capacity and gender are warnings, not blocks; anyone who does not sleep over makes the
-   * whole request 409 with nothing stored; taking them out is fine; UNKNOWN is never blocked.
+   * §15.4: gender is a warning, not a block; no one goes in past the capacity (DEC-167); anyone who
+   * does not sleep over makes the whole request 409 with nothing stored; taking them out is fine;
+   * UNKNOWN is never blocked.
    */
   @Test
-  void capacityAndGenderWarnButNotLodgingIsRefused() throws Exception {
+  void genderWarnsButOverCapacityAndNotLodgingAreRefused() throws Exception {
     World w = world();
     w.lodgingQuestions();
     UUID gender = w.preset("GENDER", "SINGLE_CHOICE", GENDER_OPTIONS);
@@ -427,6 +428,25 @@ class RoomHttpIT {
     w.answer(hidden.id, gender, "{\"optionId\":\"opt_gone\"}");
     String r1 = createRoom(w, "301호", null, 2, "opt_male");
 
+    // Two places, three people: nobody is stored.
+    problem(
+            assignRequest(
+                w, change(m1.id, null, r1), change(m2.id, null, r1), change(f1.id, null, r1)),
+            409,
+            "CONFLICT")
+        .andExpect(jsonPath("$.reason").value("OVER_CAPACITY"))
+        .andExpect(jsonPath("$.roomId").value(r1))
+        .andExpect(jsonPath("$.capacity").value(2))
+        .andExpect(jsonPath("$.memberCount").value(0));
+    assertThat(roomOf(w, m1.id)).isNull();
+    // Full, then one more; a swap in one request keeps the count and is stored.
+    ok(assignRequest(w, change(m1.id, null, r1), change(m2.id, null, r1)));
+    problem(assignRequest(w, change(f1.id, null, r1)), 409, "CONFLICT");
+    ok(assignRequest(w, change(m1.id, r1, null), change(f1.id, null, r1)));
+    assertThat(roomOf(w, f1.id)).isEqualTo(r1);
+    ok(assignRequest(w, change(m2.id, r1, null), change(f1.id, r1, null)));
+    ok(write(patch(roomsPath(w) + "/" + r1), w.owner, "{\"capacity\":5,\"expectedVersion\":0}"));
+
     JsonNode result =
         json.readTree(
             ok(
@@ -441,7 +461,17 @@ class RoomHttpIT {
     JsonNode state = result.get("rooms").get(0);
     assertThat(state.get("roomId").asString()).isEqualTo(r1);
     assertThat(state.get("memberCount").asLong()).isEqualTo(5);
-    Map<String, JsonNode> warnings = warnings(state.get("warnings"));
+    assertThat(warnings(state.get("warnings")))
+        .containsOnlyKeys("GENDER_MISMATCH", "GENDER_UNKNOWN");
+    // Lowering the capacity under the people already in stays a warning.
+    JsonNode lowered =
+        json.readTree(
+            ok(
+                write(
+                    patch(roomsPath(w) + "/" + r1),
+                    w.owner,
+                    "{\"capacity\":2,\"expectedVersion\":1}")));
+    Map<String, JsonNode> warnings = warnings(lowered.get("room").get("warnings"));
     assertThat(warnings).containsOnlyKeys("OVER_CAPACITY", "GENDER_MISMATCH", "GENDER_UNKNOWN");
     assertThat(warnings.get("OVER_CAPACITY").toString())
         .isEqualTo("{\"code\":\"OVER_CAPACITY\",\"count\":5,\"capacity\":2}");
@@ -893,8 +923,9 @@ class RoomHttpIT {
     w.lodgingQuestions();
     Person stay = w.participant("가남음", "010-8500-0001", "90", FULL);
     Person quit = w.participant("나취소", "010-8500-0002", "91", FULL);
-    String r1 = createRoom(w, "301호", null, 1);
+    String r1 = createRoom(w, "301호", null, 2);
     assign(w, change(stay.id, null, r1), change(quit.id, null, r1));
+    ok(write(patch(roomsPath(w) + "/" + r1), w.owner, "{\"capacity\":1,\"expectedVersion\":0}"));
     publish(w, false, false);
     assertThat(names(myRooms(stay).get("myRoom").get("members"))).containsExactly("가남음", "나취소");
     long version = board(w).get("boardVersion").asLong();

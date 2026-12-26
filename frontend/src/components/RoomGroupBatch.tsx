@@ -4,7 +4,7 @@ import { getGroupBoard } from "../api/groups";
 import { queryKeys } from "../api/queryKeys";
 import type { RoomBoard } from "../api/rooms";
 import { Button } from "./Button";
-import { groupMembers, roomOptionLabel } from "./roomBoardView";
+import { groupMembers, roomOption } from "./roomBoardView";
 import { Select } from "./Select";
 import { sentenceLines } from "./sentenceLines";
 import { useSay } from "./eventWordsContext";
@@ -84,7 +84,7 @@ export function GroupBatch({
           <Select
             className="event-groups__select"
             value={room ? roomId : ""}
-            options={[{ value: "", label: "방 고르기" }, ...board.rooms.map((item) => ({ value: item.roomId, label: roomOptionLabel(item) }))]}
+            options={[{ value: "", label: "방 고르기" }, ...board.rooms.map(roomOption)]}
             onChange={setRoomId}
           />
         </label>

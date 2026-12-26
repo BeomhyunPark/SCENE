@@ -18,6 +18,13 @@
   border-color: var(--color-group-over-capacity-border);
 }
 
+/* 자리가 모자란 방·차량 위로 끌고 왔을 때 (DEC-166, DEC-167). */
+.event-rooms__card--no-room {
+  border-style: solid;
+  border-color: var(--color-drop-over-capacity-border);
+  background: var(--color-drop-over-capacity-bg);
+}
+
 .event-rooms__size--full {
   color: var(--color-group-over-capacity-count);
   font-weight: 600;
