@@ -443,7 +443,8 @@ public class RideService {
   /**
    * Puts in, moves and takes out several people in one transaction. Either every change is stored
    * or none. Form (400) → unknown vehicle or participant (404) → conflict (409 {@code
-   * CONCURRENT_MODIFICATION}) → not active (409 {@code INVALID_STATE_TRANSITION}).
+   * CONCURRENT_MODIFICATION}) → not active (409 {@code INVALID_STATE_TRANSITION}) → more people
+   * than seats (409 {@code CONFLICT}, reason {@code OVER_CAPACITY}, DEC-166).
    */
   @Transactional
   public Assigned assign(UUID actorId, UUID eventId, JsonNode body) {
@@ -512,6 +513,7 @@ public class RideService {
     if (moves.isEmpty()) {
       return new Assigned(0, alreadyApplied, rides.boardVersion(spaceId, eventId), List.of());
     }
+    requireSeats(list, laneCounts(submitted(spaceId, eventId, lane)), moves, current);
     Instant at = now();
     Set<UUID> touched = new HashSet<>();
     for (Change change : moves) {
@@ -535,8 +537,7 @@ public class RideService {
       }
     }
     long boardVersion = rides.bumpBoardVersion(spaceId, eventId, at);
-    List<RidePerson> active =
-        rides.people(spaceId, eventId, lane).stream().filter(RidePerson::submitted).toList();
+    List<RidePerson> active = submitted(spaceId, eventId, lane);
     List<RideState> states = new ArrayList<>();
     for (BoardRide ride : boardRides(list, laneCounts(active))) {
       if (touched.contains(ride.rideId())) {
@@ -544,6 +545,45 @@ public class RideService {
       }
     }
     return new Assigned(moves.size(), alreadyApplied, boardVersion, states);
+  }
+
+  private List<RidePerson> submitted(UUID spaceId, UUID eventId, RideLane lane) {
+    return rides.people(spaceId, eventId, lane).stream().filter(RidePerson::submitted).toList();
+  }
+
+  /**
+   * No ride may end with more active people than its capacity because of these moves. People
+   * leaving in the same request free their seats, and a ride already over (its capacity was
+   * lowered) can still lose people or swap one for one. The event row is locked, so two requests
+   * cannot take the same last seat.
+   */
+  private static void requireSeats(
+      List<RideRow> list,
+      Map<UUID, Long> before,
+      List<Change> moves,
+      Map<UUID, RidePerson> current) {
+    Map<UUID, Long> after = new HashMap<>(before);
+    for (Change change : moves) {
+      RidePerson person = current.get(change.participantId());
+      if (person.rideId() != null && person.submitted()) {
+        after.merge(person.rideId(), -1L, Long::sum);
+      }
+      if (change.toRideId() != null) {
+        after.merge(change.toRideId(), 1L, Long::sum);
+      }
+    }
+    for (RideRow ride : list) {
+      long was = before.getOrDefault(ride.rideId(), 0L);
+      long count = after.getOrDefault(ride.rideId(), 0L);
+      if (ride.capacity() != null && count > ride.capacity() && count > was) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("reason", Warning.OVER_CAPACITY);
+        details.put("rideId", ride.rideId().toString());
+        details.put("capacity", ride.capacity());
+        details.put("memberCount", was);
+        throw new SceneException(ErrorCode.CONFLICT, details);
+      }
+    }
   }
 
   // ---- publication ----

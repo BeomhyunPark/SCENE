@@ -1,4 +1,4 @@
-import type { Lodging, ReviewReason, Room, RoomBoard, RoomChange, RoomParticipant, RoomWarning } from "../api/rooms";
+import type { Lodging, ReviewReason, Room, RoomAssignResult, RoomBoard, RoomChange, RoomParticipant, RoomWarning } from "../api/rooms";
 import { compareCohort } from "./cohort";
 import { participantLabel } from "./participantLabel";
 import { plain, type Say } from "../api/eventWords";
@@ -187,6 +187,62 @@ export function planRoomMove(
     changes.push({ participantId: id, fromRoomId: person.roomId, toRoomId });
   }
   return { changes, notLodging };
+}
+
+/**
+ * The board as it will be once `changes` are saved, to show before the server answers (#1467): each person's room, the
+ * rooms' 인원 and 정원 초과, and the 배정·미배정·공개 안 한 변경 counts. A gender warning of the room they go to is the server's to say
+ * (`applyRoomResult`); nobody who left a room stays in its warnings.
+ */
+export function applyRoomMove(board: RoomBoard, changes: RoomChange[]): RoomBoard {
+  const to = new Map(changes.map((change) => [change.participantId, change.toRoomId]));
+  const delta = new Map<string, number>();
+  const add = (roomId: string | null, by: number) => {
+    if (roomId !== null) delta.set(roomId, (delta.get(roomId) ?? 0) + by);
+  };
+  const publication = { ...board.publication };
+  const participants = board.participants.map((person) => {
+    const roomId = to.get(person.participantId);
+    if (roomId === undefined || roomId === person.roomId) return person;
+    add(person.roomId, -1);
+    add(roomId, 1);
+    const by = Number(roomId !== null) - Number(person.roomId !== null);
+    publication.assignedCount += by;
+    if (person.lodging === "NOT_LODGING") publication.notLodgingAssignedCount += by;
+    else publication.unassignedCount -= by;
+    return { ...person, roomId, review: null };
+  });
+  publication.changedParticipantCount = participants.filter((person) => person.roomId !== person.publishedRoomId).length;
+  publication.hasUnpublishedChanges = publication.changedParticipantCount > 0 || publication.roomChanges > 0;
+  const rooms = board.rooms.map((room) => {
+    const by = delta.get(room.roomId);
+    if (by === undefined) return room;
+    const memberCount = room.memberCount + by;
+    const people = room.warnings.flatMap((warning) => {
+      if (warning.code === "OVER_CAPACITY") return [];
+      const participantIds = warning.participantIds?.filter((id) => !to.has(id) || to.get(id) === room.roomId);
+      return participantIds?.length === 0 ? [] : [{ ...warning, participantIds }];
+    });
+    const over: RoomWarning[] = room.capacity !== null && memberCount > room.capacity ? [{ code: "OVER_CAPACITY", count: memberCount, capacity: room.capacity }] : [];
+    return { ...room, memberCount, warnings: [...over, ...people] };
+  });
+  return { ...board, participants, rooms, publication };
+}
+
+/**
+ * Puts the server's answer on the board shown first. The version moves only when nobody else wrote in between: otherwise
+ * this board still lacks their change, and the old version keeps 공개 from going out before the board is read again.
+ */
+export function applyRoomResult(board: RoomBoard, result: RoomAssignResult): RoomBoard {
+  const states = new Map(result.rooms.map((room) => [room.roomId, room]));
+  return {
+    ...board,
+    boardVersion: result.boardVersion === board.boardVersion + 1 ? result.boardVersion : board.boardVersion,
+    rooms: board.rooms.map((room) => {
+      const state = states.get(room.roomId);
+      return state ? { ...room, memberCount: state.memberCount, warnings: state.warnings } : room;
+    }),
+  };
 }
 
 /**

@@ -16,7 +16,7 @@ import {
 } from "../mocks/roomBoardStore";
 import { server } from "../mocks/server";
 import { revokePermissions } from "../mocks/taskStore";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { chooseOption, chooseOptionByLabel } from "../test/select";
 
 const EVENT = localEvent.eventId;
@@ -456,6 +456,62 @@ describe("room board (G3 #458)", () => {
     expect(screen.getByText("숙소 권한이 없어 배정판만 볼 수 있어요. 행사 Owner에게 권한을 요청해 주세요.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "참가자에게 공개" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "방 추가" })).toBeNull();
+  });
+});
+
+describe("옮긴 결과를 먼저 보여 준다 (#1467)", () => {
+  const send = () => fireEvent.click(within(card("302호")).getByRole("button", { name: "고른 1명 이 방으로 보내기" }));
+  const inRoom = (room: string, label: string) => within(card(room)).queryByRole("checkbox", { name: `${label} 고르기` }) !== null;
+
+  async function openWithOne() {
+    const [r301, r302] = seedRooms(EVENT, 2, 4);
+    placeAsOtherOperator(EVENT, person("94 김하늘").participantId, r301);
+    await open();
+    await idle();
+    pick("94 김하늘");
+    return { r301, r302 };
+  }
+
+  it("shows the person in the new room while the save is still on its way, and does not wait for the read after it", async () => {
+    const { r302 } = await openWithOne();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let releaseRead = () => {};
+    const heldRead = new Promise<void>((resolve) => (releaseRead = resolve));
+    server.use(
+      http.post("/api/v1/operator/events/:eventId/room-assignments", async () => void (await held)),
+      http.get("/api/v1/operator/events/:eventId/room-board", async () => void (await heldRead)),
+    );
+    send();
+    await waitFor(() => expect(inRoom("302호", "94 김하늘")).toBe(true));
+    expect(inRoom("301호", "94 김하늘")).toBe(false);
+    expect(within(card("302호")).getByText("1/4명")).toBeInTheDocument();
+    expect(roomOf(EVENT, person("94 김하늘").participantId)).not.toBe(r302);
+
+    release();
+    expect(await findNotice(/^1명을 302호에 넣었어요\./)).toBeInTheDocument();
+    expect(roomOf(EVENT, person("94 김하늘").participantId)).toBe(r302);
+    // The board is still being read, and the next move is already possible.
+    expect(screen.getByRole("button", { name: "참가자에게 공개" })).toBeEnabled();
+    releaseRead();
+    await idle();
+    expect(inRoom("302호", "94 김하늘")).toBe(true);
+  });
+
+  it("puts the person back when the save fails, even when the board cannot be read again", async () => {
+    await openWithOne();
+    server.use(
+      http.post("/api/v1/operator/events/:eventId/room-assignments", async () => {
+        await delay(50);
+        return HttpResponse.json({ code: "INTERNAL_ERROR", status: 500 }, { status: 500 });
+      }),
+      http.get("/api/v1/operator/events/:eventId/room-board", () => HttpResponse.json({ code: "INTERNAL_ERROR", status: 500 }, { status: 500 })),
+    );
+    send();
+    await waitFor(() => expect(inRoom("302호", "94 김하늘")).toBe(true));
+    expect(await findNotice(/결과를 확인하지 못했어요/)).toBeInTheDocument();
+    expect(inRoom("301호", "94 김하늘")).toBe(true);
+    expect(inRoom("302호", "94 김하늘")).toBe(false);
   });
 });
 

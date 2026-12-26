@@ -639,6 +639,21 @@ export function assignRides(eventId: string, actorId: string, body: unknown) {
   const moves = changes.filter(
     (change) => placed(eventId, lane, change.participantId) !== change.toRideId,
   );
+  const over = sorted(board, lane).find((ride) => {
+    if (ride.capacity === null) return false;
+    const arriving = moves.filter(
+      (change) => change.toRideId === ride.rideId,
+    ).length;
+    const leaving = moves.filter(
+      (change) =>
+        placed(eventId, lane, change.participantId) === ride.rideId,
+    ).length;
+    return (
+      arriving > leaving &&
+      boardRide(eventId, ride).memberCount + arriving - leaving > ride.capacity
+    );
+  });
+  if (over) return { status: 409, code: "CONFLICT", reason: "OVER_CAPACITY" };
   const touched = new Set<string>();
   for (const change of moves) {
     const before = placed(eventId, lane, change.participantId);
