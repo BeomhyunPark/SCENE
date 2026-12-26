@@ -1,4 +1,4 @@
-import type { Ride, RideBoard, RideKind, RideLane, RideParticipant } from "../api/rides";
+import { sameLane, type Ride, type RideAssignResult, type RideBoard, type RideChange, type RideKind, type RideLane, type RideParticipant } from "../api/rides";
 
 /** 차량 배정판의 거르기·이름·출발 문구 (DEC-118). 화면과 시험이 같은 규칙을 쓴다. */
 export const ANY = "any";
@@ -67,6 +67,16 @@ export function rideOptionLabel(ride: Pick<Ride, "name" | "memberCount" | "capac
   return `${ride.name} (${ride.memberCount}${ride.capacity !== null ? `/${ride.capacity}` : ""}명)`;
 }
 
+/** Seats left on a ride (DEC-166); `Infinity` without a capacity, 0 when full or already over. */
+export function seatsLeft(ride: Pick<Ride, "memberCount" | "capacity">): number {
+  return ride.capacity === null ? Infinity : Math.max(0, ride.capacity - ride.memberCount);
+}
+
+/** Why more people than `left` do not fit: "정원이 찼어요" or "2자리만 남았어요". */
+export function seatsShort(left: number): string {
+  return left === 0 ? "정원이 찼어요" : `${left}자리만 남았어요`;
+}
+
 /** "1일차 07:30" (기간이 있으면 "1/22 07:30"), 정하지 않았으면 null. */
 export function departureLabel(ride: Pick<Ride, "departureDay" | "departureTime">, days: RideBoard["days"]): string | null {
   const date = ride.departureDay === null ? null : days.find((day) => day.day === ride.departureDay)?.date;
@@ -133,4 +143,59 @@ export function arrivalDays(days: RideBoard["days"]): RideBoard["days"] {
   if (!last || !match) return days;
   const next = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + 1));
   return [...days, { day: last.day + 1, date: next.toISOString().slice(0, 10) }];
+}
+
+/**
+ * The board as it will be once `changes` are saved, to show before the server answers (#1467), as `applyRoomMove` does
+ * for 숙소: each person's ride in this lane, the rides' 인원 and 정원 초과, and the lane's 배정·미배정 counts.
+ */
+export function applyRideMove(board: RideBoard, changes: RideChange[]): RideBoard {
+  const to = new Map(changes.map((change) => [change.participantId, change.toRideId]));
+  const delta = new Map<string, number>();
+  const add = (rideId: string | null, by: number) => {
+    if (rideId !== null) delta.set(rideId, (delta.get(rideId) ?? 0) + by);
+  };
+  let assigned = 0;
+  let unassigned = 0;
+  let unpublished = false;
+  const participants = board.participants.map((person) => {
+    const rideId = to.get(person.participantId);
+    if (rideId === undefined || rideId === person.rideId) return person;
+    add(person.rideId, -1);
+    add(rideId, 1);
+    const by = Number(rideId !== null) - Number(person.rideId !== null);
+    assigned += by;
+    // Everyone needs a flight; a vehicle only who chose one (DEC-134).
+    if (board.lane.kind === "FLIGHT" || person.wantsRide) unassigned -= by;
+    if (rideId !== person.publishedRideId) unpublished = true;
+    return { ...person, rideId };
+  });
+  return {
+    ...board,
+    participants,
+    rides: board.rides.map((ride) => {
+      const by = delta.get(ride.rideId);
+      if (by === undefined) return ride;
+      const memberCount = ride.memberCount + by;
+      return { ...ride, memberCount, warnings: ride.capacity !== null && memberCount > ride.capacity ? [{ code: "OVER_CAPACITY", count: memberCount, capacity: ride.capacity }] : [] };
+    }),
+    lanes: board.lanes.map((lane) =>
+      sameLane(lane, board.lane) ? { ...lane, assignedCount: lane.assignedCount + assigned, unassignedCount: lane.unassignedCount + unassigned } : lane,
+    ),
+    // The publication covers every lane, so only the next read can say that nothing is left to publish.
+    publication: { ...board.publication, hasUnpublishedChanges: board.publication.hasUnpublishedChanges || unpublished },
+  };
+}
+
+/** Puts the server's answer on the board shown first; the version rule is `applyRoomResult`'s. */
+export function applyRideResult(board: RideBoard, result: RideAssignResult): RideBoard {
+  const states = new Map(result.rides.map((ride) => [ride.rideId, ride]));
+  return {
+    ...board,
+    boardVersion: result.boardVersion === board.boardVersion + 1 ? result.boardVersion : board.boardVersion,
+    rides: board.rides.map((ride) => {
+      const state = states.get(ride.rideId);
+      return state ? { ...ride, memberCount: state.memberCount, warnings: state.warnings } : ride;
+    }),
+  };
 }

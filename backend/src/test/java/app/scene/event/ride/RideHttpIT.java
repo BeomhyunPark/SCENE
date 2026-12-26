@@ -178,8 +178,8 @@ class RideHttpIT {
 
   /**
    * 시험 조건 2, 3, 4: "차량 필요" is opt_group (a hidden option reads as no answer), unassigned counts
-   * only those people, anyone active can ride, a stale fromRideId stores nothing, and capacity is a
-   * warning.
+   * only those people, anyone active can ride, a stale fromRideId stores nothing, and a ride takes
+   * no one past its capacity (DEC-166).
    */
   @Test
   void wantsRideCountsAndAssignmentRules() throws Exception {
@@ -201,9 +201,46 @@ class RideHttpIT {
     assertThat(board.get("days")).hasSize(3);
 
     String r1 = createRide(w, "1호차", 1);
+    // One seat, two people: neither is stored.
+    problem(
+            write(
+                post(assignPath(w)),
+                w.owner,
+                "{\"changes\":["
+                    + change(bus.id, null, r1)
+                    + ","
+                    + change(car.id, null, r1)
+                    + "]}"),
+            409,
+            "CONFLICT")
+        .andExpect(jsonPath("$.reason").value("OVER_CAPACITY"))
+        .andExpect(jsonPath("$.rideId").value(r1))
+        .andExpect(jsonPath("$.capacity").value(1))
+        .andExpect(jsonPath("$.memberCount").value(0));
+    assertThat(person(board(w), bus).get("rideId").isNull()).isTrue();
+    // The last seat, then one more; a swap in one request keeps the count and is stored.
+    assign(w, change(bus.id, null, r1));
+    problem(
+        write(post(assignPath(w)), w.owner, "{\"changes\":[" + change(car.id, null, r1) + "]}"),
+        409,
+        "CONFLICT");
+    assign(w, change(bus.id, r1, null), change(car.id, null, r1));
+    assertThat(person(board(w), car).get("rideId").asString()).isEqualTo(r1);
+    assign(w, change(car.id, r1, null));
+
+    // Lowering the capacity under the people already in stays a warning.
+    ok(write(patch(ridesPath(w) + "/" + r1), w.owner, "{\"capacity\":2,\"expectedVersion\":0}"));
     JsonNode assigned = assign(w, change(bus.id, null, r1), change(car.id, null, r1));
     assertThat(assigned.get("changed").asInt()).isEqualTo(2);
-    JsonNode state = assigned.get("rides").get(0);
+    assertThat(assigned.get("rides").get(0).get("memberCount").asLong()).isEqualTo(2);
+    JsonNode state =
+        json.readTree(
+                ok(
+                    write(
+                        patch(ridesPath(w) + "/" + r1),
+                        w.owner,
+                        "{\"capacity\":1,\"expectedVersion\":1}")))
+            .get("ride");
     assertThat(state.get("memberCount").asLong()).isEqualTo(2);
     assertThat(state.get("warnings").toString())
         .isEqualTo("[{\"code\":\"OVER_CAPACITY\",\"count\":2,\"capacity\":1}]");

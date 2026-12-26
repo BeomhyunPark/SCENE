@@ -242,9 +242,57 @@ describe("차량 (DEC-118)", () => {
     fireEvent.click(within(batch).getByRole("combobox", { name: "차량" }));
     fireEvent.click(await screen.findByRole("option", { name: "1호차 (0/1명)" }));
     fireEvent.click(within(batch).getByRole("button", { name: "1조 2명 태우기" }));
-    expect(await screen.findByText("1조 2명을 1호차에 태웠어요. 정원 1명을 넘었어요.", {}, WAIT)).toBeInTheDocument();
-    expect(screen.getByText("정원 1명을 넘었어요")).toBeInTheDocument();
+    // One seat for two people: nobody goes in (DEC-166).
+    expect(await screen.findByText("1호차는 1자리만 남았어요.", {}, WAIT)).toBeInTheDocument();
+    expect(screen.getByText("배정 0 · 미배정 2")).toBeInTheDocument();
+    expect(people.every((p) => p.rideId === null)).toBe(true);
+
+    rides[0].capacity = 2;
+    fireEvent.click(within(screen.getByRole("list", { name: "미배정 참가자" })).getByRole("checkbox", { name: "94 가람 고르기" }));
+    fireEvent.click(screen.getByRole("button", { name: "고른 1명 이 차량으로 보내기" }));
+    expect(await screen.findByText("1명을 1호차에 태웠어요.", {}, WAIT)).toBeInTheDocument();
+    await settled();
+    fireEvent.click(within(batch).getByRole("button", { name: "1조 1명 태우기" }));
+    expect(await screen.findByText("1조 1명을 1호차에 태웠어요.", {}, WAIT)).toBeInTheDocument();
     expect(screen.getByText("배정 2 · 미배정 0")).toBeInTheDocument();
+  });
+
+  it("takes nobody into a full vehicle, and picks everyone on a vehicle at once (DEC-166)", async () => {
+    rides = [vehicle("v1", "1호차", { capacity: 2 }), vehicle("v2", "2호차", { capacity: 1, sortOrder: 1 })];
+    people[0].rideId = "v1";
+    people[2].rideId = "v1";
+    await open();
+    fireEvent.click(screen.getByRole("checkbox", { name: "94 나래 고르기" }));
+    const cards = screen.getAllByRole("article");
+    expect(within(cards[0]).getByRole("button", { name: "정원이 찼어요" })).toBeDisabled();
+    expect(within(cards[1]).getByRole("button", { name: "고른 1명 이 차량으로 보내기" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("combobox", { name: "보낼 차량" }));
+    expect(await screen.findByRole("option", { name: "1호차 (2/2명)" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("button", { name: "선택 해제" }));
+
+    const all = within(cards[0]).getByRole("checkbox", { name: "1호차 전체 선택" });
+    fireEvent.click(all);
+    expect(screen.getByText("2명 골랐어요")).toBeInTheDocument();
+    expect(within(cards[1]).getByRole("button", { name: "1자리만 남았어요" })).toBeDisabled();
+    fireEvent.click(all);
+    expect(screen.queryByText("2명 골랐어요")).not.toBeInTheDocument();
+    fireEvent.click(all);
+    fireEvent.click(within(screen.getByRole("region", { name: "고른 사람 옮기기" })).getByRole("button", { name: "미배정으로 빼기" }));
+    expect(await screen.findByText("2명을 미배정으로 뺐어요.", {}, WAIT)).toBeInTheDocument();
+    expect(people.every((p) => p.rideId === null)).toBe(true);
+  });
+
+  it("says so when another operator took the last seat first (DEC-166)", async () => {
+    rides = [vehicle("v1", "1호차", { capacity: 1 })];
+    await open();
+    server.use(
+      http.post(`${base}/ride-assignments`, () =>
+        HttpResponse.json({ code: "CONFLICT", status: 409, reason: "OVER_CAPACITY" }, { status: 409, headers: { "Content-Type": "application/problem+json" } }),
+      ),
+    );
+    fireEvent.click(screen.getByRole("checkbox", { name: "94 가람 고르기" }));
+    fireEvent.click(screen.getByRole("button", { name: "고른 1명 이 차량으로 보내기" }));
+    expect(await screen.findByText(/그사이 1호차에 자리가 부족해져 저장하지 않았어요/, {}, WAIT)).toBeInTheDocument();
   });
 
   it("asks once and shows the no-permission note when the board is closed to this person", async () => {
@@ -354,5 +402,45 @@ describe("차량 (DEC-118)", () => {
     fireEvent.click(within(lanes).getByRole("button", { name: "갈 때 항공편" }));
     expect(await screen.findByRole("heading", { name: "갈 때 · 항공편 1편" }, WAIT)).toBeInTheDocument();
     expect(boardQueries).toContain("?leg=RETURN&kind=FLIGHT");
+  });
+
+  it("shows a move before the server answers, and puts the person back when the seats ran out meanwhile (#1467)", async () => {
+    rides = [vehicle("v1", "1호차"), vehicle("v2", "2호차", { capacity: 1 })];
+    people[0].rideId = "v1";
+    await open();
+    const isIn = (ride: string, label: string) => within(screen.getByRole("article", { name: ride })).queryByRole("checkbox", { name: `${label} 고르기` }) !== null;
+    const send = (label: string) => {
+      fireEvent.click(screen.getByRole("checkbox", { name: `${label} 고르기` }));
+      fireEvent.click(within(screen.getByRole("article", { name: "2호차" })).getByRole("button", { name: /1명.*보내기/ }));
+    };
+    let release = () => {};
+    let held = new Promise<void>((resolve) => (release = resolve));
+    let refuse = true;
+    server.use(
+      http.post(`${base}/ride-assignments`, async () => {
+        await held;
+        return refuse
+          ? HttpResponse.json({ code: "CONFLICT", status: 409, reason: "OVER_CAPACITY" }, { status: 409, headers: { "Content-Type": "application/problem+json" } })
+          : undefined;
+      }),
+    );
+
+    send("94 가람");
+    await waitFor(() => expect(isIn("2호차", "94 가람")).toBe(true));
+    expect(isIn("1호차", "94 가람")).toBe(false);
+    release();
+    expect(await screen.findByText("그사이 2호차에 자리가 부족해져 저장하지 않았어요.", { exact: false }, WAIT)).toBeInTheDocument();
+    expect(isIn("1호차", "94 가람")).toBe(true);
+    expect(isIn("2호차", "94 가람")).toBe(false);
+    await settled();
+
+    refuse = false;
+    held = new Promise<void>((resolve) => (release = resolve));
+    fireEvent.click(within(screen.getByRole("article", { name: "2호차" })).getByRole("button", { name: /1명.*보내기/ }));
+    await waitFor(() => expect(isIn("2호차", "94 가람")).toBe(true));
+    expect(people[0].rideId).toBe("v1");
+    release();
+    expect(await screen.findByText(/1명을 2호차에 태웠어요/, {}, WAIT)).toBeInTheDocument();
+    expect(people[0].rideId).toBe("v2");
   });
 });

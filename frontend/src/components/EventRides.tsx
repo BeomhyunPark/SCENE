@@ -27,6 +27,7 @@ import {
   updateRide,
   type Ride,
   type RideBoard,
+  type RideChange,
   type RideFields,
   type RideKind,
   type RideLane,
@@ -50,6 +51,8 @@ import { participantLabel } from "./participantLabel";
 import { RetryButton } from "./RetryButton";
 import {
   ANY,
+  applyRideMove,
+  applyRideResult,
   arrivalDays,
   EMPTY_RIDE_FILTERS,
   departureLabel,
@@ -60,6 +63,8 @@ import {
   rideName,
   rideNoun,
   rideOptionLabel,
+  seatsLeft,
+  seatsShort,
   transportOptions,
   unassignedLines,
   type RideFilters,
@@ -83,8 +88,8 @@ const WORDS: BoardWords = { subject: "차량", board: "배정판" };
 /**
  * 차량 (DEC-118, api.md "차량"). The 숙소 screen's parts (filters, pick-then-send bar, pointer drag `useBoardDrag`,
  * 조 단위로 넣기, confirm dialogs) on vehicles: each card has 출발·탑승 장소·정원 and the operator-only 운행 메모, the
- * 미배정 list below shows each person's 이동 수단, and 공개 is the primary button. Only the way there for now. Capacity
- * never blocks; publishing asks again only for people who chose 단체 이동 차량 and have no vehicle. No Figma frame: the
+ * 미배정 list below shows each person's 이동 수단, and 공개 is the primary button. Only the way there for now. No one is put
+ * in past the capacity (DEC-166); publishing asks again only for people who chose 단체 이동 차량 and have no vehicle. No Figma frame: the
  * 숙소 screen's layout and tokens.
  *
  * 항공편 (DEC-134): the same board in lanes (갈 때·올 때 × 차량·항공편), one ride per person and lane. A 구간 switch shows
@@ -223,6 +228,8 @@ function Board({
   const kinds = new Set(board.lanes.filter((used) => used.rideCount > 0).map((used) => used.kind));
   const subject = kinds.has("FLIGHT") ? (kinds.has("VEHICLE") ? "차량·항공편" : "항공편") : "차량";
 
+  const hereKey = queryKeys.rideBoard(eventId, here);
+
   function reload() {
     return queryClient.invalidateQueries({ queryKey: queryKeys.rideBoard(eventId) });
   }
@@ -247,15 +254,33 @@ function Board({
     });
   }
 
-  /** Runs a write, reads the board again, then shows the outcome so the message never runs ahead of the board. */
-  async function write(action: () => Promise<string | Notice | null>, failure: (error: unknown) => string) {
+  /**
+   * Runs a write, reads the board again, then shows the outcome so the message never runs ahead of the board.
+   * With `moved` the board already shows the result (#1467, as in useRoomWrites): the last message stays until the new
+   * one, the next move need not wait for the read, and a refused move goes back first.
+   */
+  async function write(action: () => Promise<string | Notice | null>, failure: (error: unknown) => string, moved?: RideChange[]) {
     setBusy(true);
-    setNotice(null);
+    if (!moved) setNotice(null);
     let outcome: Notice | null = null;
+    let before: RideBoard | undefined;
     try {
+      if (moved) {
+        // A read already on its way would put the old board back over the move.
+        await queryClient.cancelQueries({ queryKey: hereKey });
+        before = queryClient.getQueryData<RideBoard>(hereKey);
+        queryClient.setQueryData<RideBoard>(hereKey, (current) => (current ? applyRideMove(current, moved) : current));
+      }
       const done = await action();
       if (done) outcome = typeof done === "string" ? { tone: "success", text: done } : done;
+      if (moved) {
+        void reload();
+        setNotice(outcome);
+        setBusy(false);
+        return;
+      }
     } catch (error) {
+      if (before) queryClient.setQueryData(hereKey, before);
       if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) void queryClient.invalidateQueries({ queryKey: queryKeys.event(eventId) });
       outcome = { tone: "error", text: commonFailure(WORDS, error) ?? failure(error) };
     }
@@ -279,14 +304,18 @@ function Board({
       return;
     }
     const toName = rideName(board.rides, toRideId);
+    const to = board.rides.find((ride) => ride.rideId === toRideId);
+    if (to && changes.length > seatsLeft(to)) {
+      setNotice({ tone: "error", text: `${withJosa(to.name, "은/는")} ${seatsShort(seatsLeft(to))}.` });
+      return;
+    }
     void write(
       async () => {
         const result = await assignRides(eventId, changes, here);
+        queryClient.setQueryData<RideBoard>(hereKey, (current) => (current ? applyRideResult(current, result) : current));
         setSelected(new Set());
         const who = label ?? `${result.changed}명`;
-        const base = toRideId === null ? `${withJosa(who, "을/를")} 미배정으로 뺐어요.` : `${withJosa(who, "을/를")} ${toName}에 태웠어요.`;
-        const over = result.rides.find((ride) => ride.rideId === toRideId)?.warnings.find((warning) => warning.code === "OVER_CAPACITY");
-        return over ? { tone: "info", text: `${base} 정원 ${over.capacity}명을 넘었어요.` } : base;
+        return toRideId === null ? `${withJosa(who, "을/를")} 미배정으로 뺐어요.` : `${withJosa(who, "을/를")} ${toName}에 태웠어요.`;
       },
       (error) => {
         if (isApiError(error, "INVALID_STATE_TRANSITION")) return "신청을 취소한 사람이 있어 아무것도 저장하지 않았어요. 그 사람을 빼고 다시 보내 주세요.";
@@ -295,9 +324,11 @@ function Board({
           const names = conflicts.map((item) => byId.get(item.participantId)).filter(Boolean).map((person) => participantLabel(person!));
           return `다른 운영자가 먼저 옮긴 사람이 있어 아무것도 저장하지 않았어요: ${names.join(", ")}. 최신 배정판을 불러왔으니 다시 보내 주세요.`;
         }
+        if (isApiError(error, "CONFLICT") && error.extensions.reason === "OVER_CAPACITY") return `그사이 ${toName}에 자리가 부족해져 저장하지 않았어요. 최신 배정판을 불러왔어요.`;
         if (isApiError(error, "RESOURCE_NOT_FOUND")) return `그사이 지워진 ${noun}이 있어 저장하지 않았어요. 최신 배정판을 불러왔어요.`;
         return "옮기지 못했어요. 배정판을 다시 불러왔어요.";
       },
+      changes,
     );
   }
 
@@ -527,9 +558,10 @@ function Board({
                   editing={editing?.rideId === ride.rideId ? editing : null}
                   selected={selected}
                   chosenCount={chosen.filter((id) => byId.get(id)?.rideId !== ride.rideId).length}
-                  dragging={drag?.item.kind === "people"}
+                  dragCount={drag?.item.kind === "people" ? drag.item.ids.filter((id) => byId.get(id)?.rideId !== ride.rideId).length : null}
                   over={over?.kind === "group" && over.groupId === ride.rideId}
                   onToggle={toggle}
+                  onToggleAll={selectAll}
                   onSend={() => move(ride.rideId, chosen)}
                   onEdit={() => setEditing(ride)}
                   onEditCancel={() => setEditing(null)}
@@ -641,7 +673,7 @@ function Board({
             id="rides-target"
             className="event-groups__select"
             value={targetId}
-            options={[{ value: "", label: `보낼 ${noun} 고르기` }, ...board.rides.map((ride) => ({ value: ride.rideId, label: rideOptionLabel(ride) }))]}
+            options={[{ value: "", label: `보낼 ${noun} 고르기` }, ...board.rides.map(rideOption)]}
             onChange={setTarget}
           />
           <Button type="button" variant="primary" size={40} disabled={busy || !targetId} onClick={() => move(targetId, chosen)}>
@@ -709,9 +741,10 @@ function RideCard({
   editing,
   selected,
   chosenCount,
-  dragging,
+  dragCount,
   over,
   onToggle,
+  onToggleAll,
   onSend,
   onEdit,
   onEditCancel,
@@ -730,9 +763,11 @@ function RideCard({
   editing: Ride | null;
   selected: ReadonlySet<string>;
   chosenCount: number;
-  dragging: boolean;
+  /** People being dragged who are not on this ride yet; null while nobody is dragged. */
+  dragCount: number | null;
   over: boolean;
   onToggle: (participantId: string) => void;
+  onToggleAll: (ids: string[], on: boolean) => void;
   onSend: () => void;
   onEdit: () => void;
   onEditCancel: () => void;
@@ -744,6 +779,9 @@ function RideCard({
   const [menuOpen, setMenuOpen] = useState(false);
   const headingId = `ride-${ride.rideId}`;
   const full = ride.warnings.some((warning) => warning.code === "OVER_CAPACITY");
+  const left = seatsLeft(ride);
+  const dragging = dragCount !== null;
+  const noRoom = dragCount !== null && dragCount > left;
   const flight = ride.kind === "FLIGHT";
   const noun = rideNoun(ride.kind);
   const line = flight ? flightLine(ride, board.days) : [departureLabel(ride, board.days), ride.meetingPoint].filter(Boolean).join(" · ") || null;
@@ -752,7 +790,7 @@ function RideCard({
     "event-rooms__card",
     full ? "event-rooms__card--warned" : "",
     dragging ? "event-groups__card--target" : "",
-    over ? "event-groups__card--over" : "",
+    over ? (noRoom ? "event-rides__card--no-room" : "event-groups__card--over") : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -834,6 +872,17 @@ function RideCard({
           </div>
         ) : null}
       </header>
+      {editable && members.length > 0 ? (
+        <label className="event-groups__check-all">
+          <input
+            type="checkbox"
+            checked={members.every((person) => selected.has(person.participantId))}
+            aria-label={`${ride.name} 전체 선택`}
+            onChange={(change) => onToggleAll(members.map((person) => person.participantId), change.target.checked)}
+          />
+          전체 선택
+        </label>
+      ) : null}
       {members.length === 0 ? (
         editable ? null : <p className="event-groups__card-empty">아직 아무도 없어요.</p>
       ) : (
@@ -860,13 +909,13 @@ function RideCard({
         </ul>
       )}
       {editable ? (
-        <div className={`event-groups__drop-end${dragging ? " event-groups__drop-end--active" : ""}${over ? " event-groups__drop-end--over" : ""}`} aria-hidden="true">
-          {sentenceLines(`${members.length === 0 ? "아직 아무도 없어요. " : ""}+ 여기로 끌어서 태우기`)}
+        <div className={`event-groups__drop-end${dragging && !noRoom ? " event-groups__drop-end--active" : ""}${over && !noRoom ? " event-groups__drop-end--over" : ""}`} aria-hidden="true">
+          {noRoom || left === 0 ? seatsShort(left) : sentenceLines(`${members.length === 0 ? "아직 아무도 없어요. " : ""}+ 여기로 끌어서 태우기`)}
         </div>
       ) : null}
       {editable && chosenCount > 0 ? (
-        <Button type="button" variant="secondary" size={40} className="event-groups__send" disabled={busy} onClick={onSend}>
-          고른 {chosenCount}명 이 {noun}으로 보내기
+        <Button type="button" variant="secondary" size={40} className="event-groups__send" disabled={busy || chosenCount > left} onClick={onSend}>
+          {chosenCount > left ? seatsShort(left) : `고른 ${chosenCount}명 이 ${noun}으로 보내기`}
         </Button>
       ) : null}
     </article>
@@ -1113,7 +1162,7 @@ function GroupBatch({ board, noun, busy, onSend }: { board: RideBoard; noun: str
           <Select
             className="event-groups__select"
             value={ride ? rideId : ""}
-            options={[{ value: "", label: `${noun} 고르기` }, ...board.rides.map((item) => ({ value: item.rideId, label: rideOptionLabel(item) }))]}
+            options={[{ value: "", label: `${noun} 고르기` }, ...board.rides.map(rideOption)]}
             onChange={setRideId}
           />
         </label>
@@ -1291,6 +1340,11 @@ function PoolCard({
       {body}
     </label>
   );
+}
+
+/** A full ride cannot be picked (DEC-166). */
+function rideOption(ride: Ride): SelectOption {
+  return { value: ride.rideId, label: rideOptionLabel(ride), disabled: seatsLeft(ride) === 0 };
 }
 
 function shortDate(iso: string): string {

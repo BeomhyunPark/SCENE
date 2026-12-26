@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RideBoard, RideParticipant } from "../api/rides";
-import { ANY, EMPTY_RIDE_FILTERS, NO_TRANSPORT, arrivalDays, departureLabel, flightLine, matchesRideFilters, rideName, transportOptions, unassignedLines } from "./rideBoardView";
+import { ANY, EMPTY_RIDE_FILTERS, NO_TRANSPORT, applyRideMove, applyRideResult, arrivalDays, departureLabel, flightLine, matchesRideFilters, rideName, transportOptions, unassignedLines } from "./rideBoardView";
 
 const person = (name: string, patch: Partial<RideParticipant> = {}): RideParticipant => ({
   participantId: name,
@@ -37,6 +37,47 @@ describe("ride board filters (DEC-118 §4)", () => {
   it("counts transport options for the select", () => {
     const board = { participants: [BUS, CAR, NONE, RIDING] } as RideBoard;
     expect(transportOptions(board).map((o) => o.label)).toEqual(["차량 필요 (2)", "전체", "단체 이동 차량 (2)", "자차 (1)", "답 없음 (1)"]);
+  });
+});
+
+describe("a move shown before the server answers (#1467)", () => {
+  const ride = (rideId: string, memberCount: number, capacity: number | null = null) => ({ rideId, name: rideId, memberCount, capacity, warnings: [] });
+  const board = (kind: "VEHICLE" | "FLIGHT") =>
+    ({
+      boardVersion: 5,
+      lane: { leg: "OUTBOUND", kind },
+      lanes: [
+        { leg: "OUTBOUND", kind, rideCount: 3, eligibleCount: 2, assignedCount: 1, unassignedCount: 1 },
+        { leg: "RETURN", kind, rideCount: 1, eligibleCount: 2, assignedCount: 0, unassignedCount: 2 },
+      ],
+      rides: [ride("v1", 1), ride("v2", 0, 2), ride("v3", 0)],
+      participants: [BUS, CAR, RIDING],
+      publication: { hasUnpublishedChanges: false },
+    }) as unknown as RideBoard;
+  const changes = [
+    { participantId: "가", fromRideId: null, toRideId: "v2" },
+    { participantId: "나", fromRideId: null, toRideId: "v2" },
+    { participantId: "라", fromRideId: "v1", toRideId: null },
+  ];
+
+  it("moves people, 인원 and the lane's counts, and leaves the rest as it is", () => {
+    const before = board("VEHICLE");
+    const next = applyRideMove(before, changes);
+    expect(next.participants.map((p) => p.rideId)).toEqual(["v2", "v2", null]);
+    expect(next.rides.map((r) => r.memberCount)).toEqual([0, 2, 0]);
+    expect(next.rides[2]).toBe(before.rides[2]);
+    // 나 drives, so a vehicle for 나 takes nobody off 미배정.
+    expect(next.lanes[0]).toMatchObject({ assignedCount: 2, unassignedCount: 1 });
+    expect(next.lanes[1]).toBe(before.lanes[1]);
+    expect(next.publication.hasUnpublishedChanges).toBe(true);
+    // Everyone needs a flight.
+    expect(applyRideMove(board("FLIGHT"), changes).lanes[0]).toMatchObject({ assignedCount: 2, unassignedCount: 0 });
+  });
+
+  it("takes the new version only when nobody else wrote in between", () => {
+    const answer = { changed: 1, alreadyApplied: 0, rides: [{ rideId: "v2", memberCount: 2, warnings: [] }] };
+    expect(applyRideResult(board("VEHICLE"), { ...answer, boardVersion: 6 })).toMatchObject({ boardVersion: 6, rides: [{}, { memberCount: 2 }, {}] });
+    expect(applyRideResult(board("VEHICLE"), { ...answer, boardVersion: 7 }).boardVersion).toBe(5);
   });
 });
 
