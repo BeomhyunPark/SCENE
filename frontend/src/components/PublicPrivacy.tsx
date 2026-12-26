@@ -22,7 +22,7 @@ const POLICY: Record<Lang, Policy> = {
   ko: {
     title: "개인정보처리방침",
     lead: "SCENE은 행사 운영에 꼭 필요한 정보만 받고, 그 목적에만 사용해요.",
-    updated: "시행일: 2026년 12월 25일 (이전 판: 2026년 12월 24일)",
+    updated: "시행일: 2026년 12월 26일 (이전 판: 2026년 12월 25일)",
     sections: [
       {
         title: "1. 정보를 책임지는 곳",
@@ -90,6 +90,7 @@ const POLICY: Record<Lang, Policy> = {
         title: "7. 처리를 맡기는 곳",
         items: [
           "Cloudflare: 접속 연결과 보안(HTTPS), 암호화된 백업 파일 보관",
+          "Amazon Web Services(AWS): 서버와 데이터베이스 보관(서울).",
           "Anthropic: 운영자가 누른 AI 기능의 요청 처리",
           "Google: 운영자 로그인(Google 계정 인증), 운영진 초대 메일 발송(Gmail)",
           "카카오: 참가자 로그인(카카오 계정 인증)",
@@ -177,7 +178,7 @@ const POLICY: Record<Lang, Policy> = {
     title: "Privacy Policy",
     lead: "SCENE collects only the information needed to run events, and uses it only for that purpose.",
     updated:
-      "Effective date: December 25, 2026 (previous version: December 24, 2026)",
+      "Effective date: December 26, 2026 (previous version: December 25, 2026)",
     sections: [
       {
         title: "1. Who is responsible",
@@ -245,6 +246,7 @@ const POLICY: Record<Lang, Policy> = {
         title: "7. Service providers",
         items: [
           "Cloudflare: network connection and security (HTTPS), storage of encrypted backup files",
+          "Amazon Web Services (AWS): hosting the server and database (Seoul)",
           "Anthropic: processing requests from AI features an operator presses",
           "Google: operator sign-in (Google account authentication), sending organizer invitation emails (Gmail)",
           "Kakao: participant sign-in (Kakao account authentication)",
