@@ -72,7 +72,7 @@ docker compose up -d --build
 main에 병합하면 서버가 5분 안에 스스로 반영한다. 서버가 밖으로 확인하러 나가는 방식이라, 집으로 들어오는 경로는 열지 않는다.
 
 - cron이 5분마다 [`auto-deploy.sh`](../../deploy/home/auto-deploy.sh)를 실행한다 (`crontab -l`의 `# scene-auto-deploy` 줄).
-- `origin/main`이 바뀌었고 그 커밋의 `ci-ok`·`docs-check`가 성공했을 때만 움직인다. CI가 도는 중이면 다음 차례에 다시 본다.
+- `origin/main`이 바뀌었고 그 커밋의 `ci`·`docs-ci` 실행이 성공했을 때만 움직인다. CI가 도는 중이면 다음 차례에 다시 본다.
 - `backend/`, `frontend/`, `deploy/home/compose.yaml`이 바뀌지 않았으면 코드만 맞추고 아무것도 재시작하지 않는다 (문서 PR 등).
 - 바뀌었으면: DB 덤프(`~/scene-backups/pre-deploy-*.sql.gz`, 최근 10개 보관하고 30일이 지난 것은 지운다) → `docker compose up -d --build --wait` → 공개 주소 스모크 테스트(`/` 200, `/api/v1/operator/me` 401).
 - 실패하면 이전 커밋으로 되돌려 다시 띄우고, 같은 커밋은 다시 시도하지 않는다. **DB 변경(Flyway)은 되돌려지지 않는다.** 그때는 배포 전 덤프로 직접 복구한다.

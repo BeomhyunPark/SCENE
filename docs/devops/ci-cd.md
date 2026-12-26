@@ -38,7 +38,7 @@ actions/setup-node@v7 (7.0.0), pnpm/action-setup@v6 (6.1.0). Temurin 25 LTS GA a
 ## CD (home server, pull-based)
 The home server polls instead of being pushed to, so no inbound route or self-hosted runner is needed. A cron job runs
 [`deploy/home/auto-deploy.sh`](../../deploy/home/auto-deploy.sh) every 5 minutes: it deploys `origin/main` only after
-`ci-ok` and `docs-check` succeeded on that commit, rebuilds only when `backend/`, `frontend/` or
+the `ci` and `docs-ci` runs succeeded on that commit, rebuilds only when `backend/`, `frontend/` or
 `deploy/home/compose.yaml` changed, takes a database dump first, smoke-tests the public URL, and goes back to the
 previous commit on failure (Flyway changes are not undone). It alerts one webhook (`SCENE_ALERT_URL`) on deploys and
 failures, pings a heartbeat on every run, and holds deploys while `deploy/home/FREEZE` is on main or

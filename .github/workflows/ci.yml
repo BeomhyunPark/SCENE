@@ -9,6 +9,9 @@
 #
 # Jobs are skipped (not failed) when the project files don't exist yet or nothing relevant changed,
 # so `ci-ok` stays green on docs-only PRs and can be made a required check.
+#
+# Machine: GitHub's own by default. With the repository variable SCENE_CI_RUNNER=scene-ci the jobs run on
+# our runner (docs/devops/ci-runner.md); delete the variable to go back. Never set it on a public repository.
 name: ci
 
 on:
@@ -29,7 +32,7 @@ concurrency:
 jobs:
   changes:
     name: changes
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.SCENE_CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -64,8 +67,8 @@ jobs:
     name: backend
     needs: changes
     if: needs.changes.outputs.backend == 'true'
-    runs-on: ubuntu-latest   # has Docker -> Testcontainers postgres:17
-    timeout-minutes: 25
+    runs-on: ${{ vars.SCENE_CI_RUNNER || 'ubuntu-latest' }}   # has Docker -> Testcontainers postgres:17
+    timeout-minutes: 40
     permissions:
       contents: read
     defaults:
@@ -97,7 +100,7 @@ jobs:
         run: ./gradlew assemble
 
       - name: Upload test reports
-        if: ${{ !cancelled() }}
+        if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
           name: backend-test-reports
@@ -105,14 +108,14 @@ jobs:
             backend/**/build/reports/tests/
             backend/**/build/test-results/
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 3   # a private repository has little free storage
 
   frontend:
     name: frontend
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ${{ vars.SCENE_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
     permissions:
       contents: read
     defaults:
@@ -142,8 +145,8 @@ jobs:
     name: frontend-test (${{ matrix.shard }}/4)
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ${{ vars.SCENE_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
     permissions:
       contents: read
     strategy:
@@ -174,15 +177,18 @@ jobs:
     name: e2e
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ${{ vars.SCENE_CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v7
 
       - name: Start PostgreSQL
-        run: docker compose -f backend/compose.yaml up -d --wait
+        # Our own runner keeps its Docker between runs: always start from an empty database.
+        run: |
+          docker compose -f backend/compose.yaml down -v
+          docker compose -f backend/compose.yaml up -d --wait
 
       - uses: actions/setup-java@v6
         with:
@@ -250,14 +256,14 @@ jobs:
             backend.log
             preview.log
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 3   # a private repository has little free storage
 
   # Stable aggregate check for branch protection. Passes when every job succeeded or was skipped.
   ci-ok:
     name: ci-ok
     if: always()
     needs: [changes, backend, frontend, frontend-test, e2e]
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.SCENE_CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
     steps:
       - name: Verify job results
