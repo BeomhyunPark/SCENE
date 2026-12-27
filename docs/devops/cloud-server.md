@@ -1,6 +1,6 @@
 # 클라우드 서버로 옮기기 (AWS Lightsail 서울)
 
-- 상태: **옮길 곳 결정 (2026-12-25, 사용자)**. 실제 이전은 아직이다. 옮기기 전까지 운영은 [홈서버](home-server.md)다.
+- 상태: **옮김 (2026-12-26 18:12 KST)**. 운영은 이 서버다. 표 96개의 건수가 같고 앱은 1분 남짓 멈췄다. Surface에서는 SCENE을 다시 켜지 않는다. 남은 일은 5절.
 - 이유: 집의 전기·인터넷·기기 중 하나만 멈춰도 앱이 멈추고, 밖에서는 고칠 수 없다(2026-12-25 장애).
 - 서버: Lightsail 서울(`ap-northeast-2`), Ubuntu 24.04, 2 vCPU·4 GB·SSD 80 GB, 월 $24(부가세 별도), 자동 스냅샷(7일 보관). 부하 연습에서 모자라면 스냅샷으로 8 GB(월 $44)를 새로 만든다.
 - **연습 결과 (2026-12-26, 이 서버 4 GB):** 300명 동시 신청 26.6초(가장 늦은 제출 22.5초), 300명 동시 다시 들어오기 19.1초, 당일 5분(화면 300개·접수대 3대) 6,452건, 모두 오류 0. 백엔드 메모리 최대 525 MiB, 재시작 없음. 부하를 보내는 프로그램도 같은 서버에서 돌았다. 동시 신청이 nginx 한도 30초에 가깝지만 8 GB도 vCPU가 2개라 나아지지 않으므로 4 GB로 간다.
@@ -21,11 +21,13 @@ Lightsail에서 만든 인스턴스의 "SSH를 사용하여 연결"로 들어가
 curl -fsSL https://raw.githubusercontent.com/BeomhyunPark/SCENE/main/deploy/home/setup-server.sh -o setup-server.sh && bash setup-server.sh
 ```
 
+저장소가 Private이면 이 주소로 받을 수 없다. `sudo apt-get install -y gh` 뒤 아래 gh 항목의 토큰을 먼저 넣고 `gh repo clone BeomhyunPark/SCENE ~/scene && ~/scene/deploy/home/setup-server.sh`를 실행한다.
+
 끝나면 나갔다가 다시 들어온다(그래야 `docker`를 `sudo` 없이 쓴다).
 
 - **Tailscale:** 새 서버와 Surface의 WSL 양쪽에 설치하고([공식 안내](https://tailscale.com/kb/1031/install-linux)) 새 서버에서 `sudo tailscale up --ssh --hostname scene-cloud`를 실행한다.
 - **방화벽:** Lightsail 네트워킹 탭에서 HTTP(80) 규칙을 지운다. 앱은 터널만 쓴다. Tailscale로 들어가는 것을 확인한 뒤 SSH(22)도 지운다. 막히면 콘솔에서 22번을 다시 연다.
-- **gh:** 자동 배포가 CI 결과를 읽는 데 쓴다. 권한이 "Public repositories (read-only)"뿐인 토큰을 만들어 `gh auth login --with-token`에 넣는다.
+- **gh:** 자동 배포가 CI 결과를 읽는 데 쓴다. Private이면 코드를 받을 때도 쓴다. 읽기 전용 토큰을 만들어 넣는 법은 [ci-runner.md](ci-runner.md) 2절 2번.
 - **rclone:** Surface의 `~/.config/rclone/rclone.conf`를 `scp`로 옮긴다.
 
 ## 3. 연습 (옮기기 전)
@@ -79,4 +81,5 @@ R2의 가장 최근 백업을 개인키가 있는 기기에서 풀어 새 서버
 - [ ] 2주 동안 이상이 없으면 Surface의 DB 볼륨(`docker volume rm scene_pg-data`)과 `~/scene-backups`, `.env`를 지운다. 참가자 정보가 두 곳에 남지 않게 한다.
 - [ ] 가동 감시와 휴대폰 알림(home-server.md 8절)을 새 서버 기준으로 켠다.
 - [ ] 수련회 주에는 Docker 업데이트로 앱이 다시 뜨지 않게 묶는다: `sudo apt-mark hold docker.io containerd`. 끝나면 `sudo apt-mark unhold docker.io containerd`.
+- [ ] 새 서버의 `~/.ssh/authorized_keys`에서 옮길 때 넣은 Surface 열쇠를 지운다.
 - [ ] home-server.md와 hosting-decision.md의 상태를 "클라우드로 옮김"으로 바꾼다.

@@ -36,7 +36,7 @@ KEEP_BACKUPS="${SCENE_DEPLOY_KEEP_BACKUPS:-10}"
 KEEP_DUMP_DAYS="${SCENE_DEPLOY_KEEP_DUMP_DAYS:-30}"
 GH_REPO="${SCENE_DEPLOY_GH_REPO:-BeomhyunPark/SCENE}"
 BRANCH=main
-REQUIRED_CHECKS=(ci-ok docs-check)
+REQUIRED_WORKFLOWS=(ci.yml docs-ci.yml)
 # A change outside these paths cannot change what is running, so it needs no rebuild.
 RUNTIME_PATHS=(backend frontend deploy/home/compose.yaml)
 PAUSE_FILE="$STATE_DIR/paused"
@@ -52,12 +52,14 @@ source "$COMPOSE_DIR/freeze.sh"
 log() { printf '%s [auto-deploy] %s\n' "$(date --iso-8601=seconds)" "$*"; }
 
 # Prints: success | pending | failure
+# Reads workflow runs, not checks: a fine-grained read-only token cannot read the checks of a private repository.
 ci_state() {
   local sha="$1" runs name line state=success
-  runs="$(gh api "repos/$GH_REPO/commits/$sha/check-runs?per_page=100" \
-    -q '.check_runs[] | [.name, .status, (.conclusion // "")] | @tsv')" || { echo pending; return; }
-  for name in "${REQUIRED_CHECKS[@]}"; do
-    # The newest run of a check is listed first.
+  runs="$(gh api "repos/$GH_REPO/actions/runs?head_sha=$sha&branch=$BRANCH&per_page=100" \
+    -q '.workflow_runs[] | [(.path | split("/") | last | split("@") | first), .status, (.conclusion // "")] | @tsv')" \
+    || { echo pending; return; }
+  for name in "${REQUIRED_WORKFLOWS[@]}"; do
+    # The newest run of a workflow is listed first.
     line="$(awk -F'\t' -v n="$name" '$1 == n { print; exit }' <<<"$runs")"
     if [[ -z "$line" ]]; then
       state=pending
