@@ -22,6 +22,8 @@ public interface RideMapper {
 
   int insertRide(RideParam param);
 
+  int ensureCarpool(RideParam param);
+
   int updateRide(RideParam param);
 
   int updateSortOrder(RideParam param);

@@ -14,7 +14,9 @@ public final class RideViews {
   /**
    * One ride of the working copy (a vehicle or a flight, DEC-134) with its active rider count and
    * warnings. The board, create and edit all answer with this shape. {@code departureTime} and
-   * {@code arrivalTime} are {@code HH:mm}; {@code arrival*} are null for a vehicle.
+   * {@code arrivalTime} are {@code HH:mm}; {@code arrival*} are null for a vehicle. A {@code
+   * carpool} is a driving participant's car (DEC-170): {@code rideId} is the driver's participant
+   * id and it cannot be edited, deleted or ordered.
    */
   public record BoardRide(
       UUID rideId,
@@ -31,6 +33,7 @@ public final class RideViews {
       String driverNote,
       int sortOrder,
       int version,
+      boolean carpool,
       long memberCount,
       List<Warning> warnings) {}
 
@@ -93,6 +96,8 @@ public final class RideViews {
       Transport transport,
       Gender gender,
       boolean wantsRide,
+      boolean wantsCarpool,
+      String carpoolArea,
       GroupRef group,
       UUID draftGroupId,
       UUID rideId,

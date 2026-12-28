@@ -77,6 +77,11 @@ import tools.jackson.databind.json.JsonMapper;
  * effective {@code RIDE_WRITE}. Writes run 404 → 403 → 400 → 409 state → 404 target → 409 version
  * or conflict → 409 rule → result, and lock the event row.
  *
+ * <p>카풀 (DEC-170): the cars of participants who drive and offer seats are rides of the default
+ * lane, read from their answers. People are put in and taken out like in any vehicle; the car
+ * itself is not edited here, and when the driver stops offering seats its riders have no ride
+ * again.
+ *
  * <p>Capacity is never blocked; it comes back as a warning. Anyone active can ride; "차량 필요" only
  * decides who counts as unassigned. A publication writes audit {@code RIDES_PUBLISHED}, raises
  * {@code participant_feed_versions.rides} and makes {@code RIDE_PUBLISHED} notifications in the
@@ -199,6 +204,8 @@ public class RideService {
                   ? null
                   : new Gender(person.genderOptionId(), person.genderLabel()),
               person.wantsRide(),
+              person.wantsCarpool(),
+              person.carpoolArea(),
               group == null ? null : new GroupRef(group.group().groupId(), group.group().name()),
               draftGroups.get(person.participantId()),
               person.rideId(),
@@ -295,7 +302,8 @@ public class RideService {
             capacity,
             note);
 
-    if (rides.rides(spaceId, eventId).size() >= RIDES_MAX) {
+    if (rides.rides(spaceId, eventId).stream().filter(ride -> !ride.carpool()).count()
+        >= RIDES_MAX) {
       throw new SceneException(ErrorCode.CONFLICT, Map.of("reason", "RIDE_LIMIT"));
     }
     if (rides.nameTaken(spaceId, eventId, lane.leg(), values.name(), null)) {
@@ -420,7 +428,8 @@ public class RideService {
     RideLane lane = lane(body);
     lockWritable(spaceId, eventId);
 
-    List<RideRow> current = rides.rides(spaceId, eventId, lane);
+    List<RideRow> current =
+        rides.rides(spaceId, eventId, lane).stream().filter(ride -> !ride.carpool()).toList();
     Set<UUID> known = new HashSet<>();
     for (RideRow ride : current) {
       known.add(ride.rideId());
@@ -476,12 +485,20 @@ public class RideService {
     // A ride of another lane is not on this board: the same 404 as a deleted one.
     List<RideRow> list = rides.rides(spaceId, eventId, lane);
     Set<UUID> known = new HashSet<>();
+    Set<UUID> carpools = new HashSet<>();
     for (RideRow ride : list) {
       known.add(ride.rideId());
+      if (ride.carpool()) {
+        carpools.add(ride.rideId());
+      }
     }
     for (Change change : changes) {
       if (change.toRideId() != null && !known.contains(change.toRideId())) {
         throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
+      }
+      // A carpool's id is its driver's (DEC-170): the driver is not a passenger.
+      if (change.participantId().equals(change.toRideId())) {
+        throw invalid("changes");
       }
     }
 
@@ -527,6 +544,9 @@ public class RideService {
     Set<UUID> touched = new HashSet<>();
     for (Change change : moves) {
       UUID before = current.get(change.participantId()).rideId();
+      if (change.toRideId() != null && carpools.contains(change.toRideId())) {
+        rides.ensureCarpool(spaceId, eventId, change.toRideId(), actorId, at);
+      }
       rides.assign(spaceId, eventId, lane, change.participantId(), change.toRideId(), actorId, at);
       rides.log(
           spaceId,
@@ -646,12 +666,12 @@ public class RideService {
 
     Map<UUID, List<UUID>> members = whole.members();
     List<SnapshotRide> snapshotRides = new ArrayList<>();
-    for (RideRow ride : list) {
+    for (RideRow ride : whole.shownRides()) {
       snapshotRides.add(
           new SnapshotRide(
               ride.rideId(),
               ride.leg(),
-              ride.name(),
+              ride.carpool() ? RideSnapshot.CARPOOL_NAME : ride.name(),
               ride.meetingPoint(),
               ride.departureDay(),
               hhmm(ride.departureTime()),
@@ -661,7 +681,8 @@ public class RideService {
               ride.kind(),
               ride.arrivalPoint(),
               ride.arrivalDay(),
-              hhmm(ride.arrivalTime())));
+              hhmm(ride.arrivalTime()),
+              ride.carpool() ? true : null));
     }
     RideSnapshot next = new RideSnapshot(snapshotRides);
     Instant now = now();
@@ -807,7 +828,8 @@ public class RideService {
    */
   static String summary(SnapshotRide ride, EventRow event) {
     List<String> parts = new ArrayList<>();
-    parts.add(ride.name());
+    // A notification stays when the driver is deleted, so it does not name them (DEC-170).
+    parts.add(ride.byDriver() ? RideSnapshot.CARPOOL_NAME : ride.name());
     String place = ride.meetingPoint();
     if (ride.lane().flight() && ride.arrivalPoint() != null) {
       place = (place == null ? "" : place + " ") + "→ " + ride.arrivalPoint();
@@ -901,8 +923,9 @@ public class RideService {
       rides.assign(spaceId, eventId, row.lane(), participantId, null, actorId, at);
     }
     rides.bumpBoardVersion(spaceId, eventId, at);
-    RideRow ride = rides.find(spaceId, eventId, rows.get(0).rideId()).orElseThrow();
-    return Optional.of(new RemovedRide(ride.rideId(), ride.name()));
+    // Empty when it was the car of a driver who no longer offers seats (DEC-170).
+    UUID rideId = rows.get(0).rideId();
+    return rides.find(spaceId, eventId, rideId).map(ride -> new RemovedRide(rideId, ride.name()));
   }
 
   /**
@@ -965,6 +988,7 @@ public class RideService {
               ride.driverNote(),
               ride.sortOrder(),
               ride.version(),
+              ride.carpool(),
               count,
               warnings));
     }
@@ -1042,7 +1066,15 @@ public class RideService {
       }
       return Whole.of(all, active, rows);
     }
-    return Whole.of(all, active, rides.assignments(spaceId, eventId, null));
+    // A car whose driver no longer offers seats is not in {@code all}: its riders have no ride.
+    Set<UUID> known = new HashSet<>();
+    all.forEach(ride -> known.add(ride.rideId()));
+    return Whole.of(
+        all,
+        active,
+        rides.assignments(spaceId, eventId, null).stream()
+            .filter(row -> known.contains(row.rideId()))
+            .toList());
   }
 
   /** Counts over active participants: needing a ride, with one, and needing one without one. */
@@ -1128,6 +1160,14 @@ public class RideService {
       return total;
     }
 
+    /** What participants get to see: a driver's car only once someone rides in it (DEC-170). */
+    List<RideRow> shownRides() {
+      Map<UUID, Long> counts = memberCounts();
+      return rides.stream()
+          .filter(ride -> !ride.carpool() || counts.containsKey(ride.rideId()))
+          .toList();
+    }
+
     Map<UUID, Long> memberCounts() {
       Map<UUID, Long> counts = new HashMap<>();
       for (Map<UUID, UUID> lane : placements.values()) {
@@ -1185,7 +1225,7 @@ public class RideService {
       }
       long rideChanges = 0;
       Set<UUID> seen = new HashSet<>();
-      for (RideRow ride : whole.rides()) {
+      for (RideRow ride : whole.shownRides()) {
         seen.add(ride.rideId());
         SnapshotRide before = byId.get(ride.rideId());
         if (before == null
@@ -1250,6 +1290,7 @@ public class RideService {
   private RideRow target(UUID spaceId, UUID eventId, UUID rideId) {
     return rides
         .find(spaceId, eventId, rideId)
+        .filter(ride -> !ride.carpool())
         .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
   }
 

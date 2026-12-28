@@ -31,6 +31,7 @@ export const PRESET_ORDER = [
   "CARPOOL_SEATS",
   "CARPOOL_AREA",
   "CARPOOL_NOTE",
+  "CARPOOL_PICKUP",
   "MOBILITY_IN",
   "TRANSPORT_OUT",
   "SHUTTLE_OUT",
@@ -403,9 +404,10 @@ export function generatePreset(
       add("CARPOOL_SEATS", "몇 명까지 태울 수 있나요?", null, "NUMBER", true, { min: 1, max: 10, unit: "명" }, offers);
       add("CARPOOL_AREA", "어느 동네에서 태울 수 있나요?", null, "SHORT_TEXT", true, shortText(100), offers);
       add("CARPOOL_NOTE", "경유할 수 있는 지역이나 전할 말이 있나요?", null, "LONG_TEXT", false, longText(), offers);
+      if (second) add("CARPOOL_PICKUP", "어느 동네에서 타는 게 편하세요?", null, "SHORT_TEXT", true, shortText(100), when("TRANSPORT_IN", "opt_ride"));
     }
     if (transport.support) {
-      add("MOBILITY_IN", "갈 때 어느 동네에서 타면 편하세요?", SUPPORT_NOTICE, "SHORT_TEXT", true, shortText(100), when("TRANSPORT_IN", "opt_support"));
+      add("MOBILITY_IN", "갈 때 어느 동네에서 타는 게 편하세요?", SUPPORT_NOTICE, "SHORT_TEXT", true, shortText(100), when("TRANSPORT_IN", "opt_support"));
     }
     if (transport.groupBus || shuttle || transport.publicTransit || transport.support) {
       const asked = busOnly
@@ -446,7 +448,7 @@ export function generatePreset(
         );
       }
       if (transport.support) {
-        add("MOBILITY_OUT", "올 때 어느 동네에서 내리면 편하세요?", SUPPORT_NOTICE, "SHORT_TEXT", true, shortText(100), when("TRANSPORT_OUT", "opt_support"));
+        add("MOBILITY_OUT", "올 때 어느 동네에서 내리는 게 편하세요?", SUPPORT_NOTICE, "SHORT_TEXT", true, shortText(100), when("TRANSPORT_OUT", "opt_support"));
       }
     }
   }

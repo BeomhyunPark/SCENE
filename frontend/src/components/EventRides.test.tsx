@@ -55,6 +55,7 @@ function vehicle(rideId: string, name: string, more: Partial<Ride> = {}): Ride {
     driverNote: null,
     sortOrder: 0,
     version: 0,
+    carpool: false,
     memberCount: 0,
     warnings: [],
     ...more,
@@ -70,6 +71,8 @@ function person(name: string, transport: [string, string] | null, wantsRide: boo
     transport: transport ? { optionId: transport[0], label: transport[1] } : null,
     gender: name === "가람" ? { optionId: "opt_male", label: "남성" } : { optionId: "opt_female", label: "여성" },
     wantsRide,
+    wantsCarpool: false,
+    carpoolArea: null,
     group: name === "가람" || name === "나래" ? { groupId: "g1", name: "1조" } : null,
     draftGroupId: null,
     rideId: null,
@@ -149,6 +152,7 @@ function handlers() {
         driverNote: (body.driverNote as string | null) ?? null,
         sortOrder: rides.length,
         version: 0,
+        carpool: false,
         memberCount: 0,
         warnings: [],
       };
@@ -270,6 +274,31 @@ describe("차량 (DEC-118)", () => {
     fireEvent.click(target("1호차 0/2"));
     expect(await screen.findByText("2명을 1호차에 태웠어요.", {}, WAIT)).toBeInTheDocument();
     expect(screen.getByText("배정 2 · 미배정 0")).toBeInTheDocument();
+  });
+
+  it("seats someone waiting for a 카풀 in the car of a driver who offers seats (DEC-170)", async () => {
+    const rider = (name: string, area: string | null): RideParticipant => ({ ...person(name, ["opt_ride", "카풀 (다른 사람 차를 타요)"], true), wantsCarpool: true, carpoolArea: area });
+    people.push(rider("라온", "망원동"), rider("마루", null));
+    rides = [vehicle("v1", "1호차"), vehicle("p-다솜", "94 다솜 차", { carpool: true, meetingPoint: "합정동", driverNote: "망원동 들러요", capacity: 1 })];
+    await open();
+    const pool = screen.getByRole("group", { name: "미배정 참가자" });
+    const waiting = within(pool).getByRole("region", { name: "카풀 희망" });
+    expect(waiting).toHaveTextContent("94 라온 (여성)망원동");
+    expect(waiting).toHaveTextContent("94 마루 (여성)동네 없음");
+    expect(screen.getByRole("heading", { name: "갈 때 · 차량 1대" })).toBeInTheDocument();
+    const car = within(screen.getByRole("region", { name: "카풀 가능 차량" })).getByRole("article", { name: "94 다솜 차" });
+    expect(car).toHaveTextContent("0/1명합정동망원동 들러요");
+    expect(within(car).queryByRole("button")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "이름·동네 검색" }), { target: { value: "망원" } });
+    expect(within(pool).queryByText("94 가람")).not.toBeInTheDocument();
+    fireEvent.click(within(pool).getByRole("checkbox", { name: "94 라온 고르기" }));
+    // Drivers' cars come first in the bar for people waiting for a 카풀.
+    expect(within(screen.getByRole("group", { name: /^보낼/ })).getAllByRole("button").map((button) => button.textContent)).toEqual(["94 다솜 차 합정동 0/1", "1호차 0"]);
+    fireEvent.click(target("94 다솜 차 합정동 0/1"));
+    expect(await screen.findByText("1명을 94 다솜 차에 태웠어요.", {}, WAIT)).toBeInTheDocument();
+    expect(within(car).getByText("94 라온")).toBeInTheDocument();
+    expect(car).toHaveTextContent("1/1명");
   });
 
   it("takes nobody into a full vehicle, and picks everyone on a vehicle at once (DEC-166)", async () => {

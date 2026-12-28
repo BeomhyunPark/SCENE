@@ -6,7 +6,7 @@ import type { LifecycleStatus } from "./events";
  * Operator ride board (DEC-118, backend/docs/api.md "차량"). Same shape as the room board: a working copy (vehicles +
  * one vehicle per person on the way there) and a publication participants see. The board is read with RIDE_WRITE or an
  * active space OWNER·ADMIN; every write needs RIDE_WRITE and a DRAFT or ACTIVE event. Capacity only warns; anyone
- * active can ride. `wantsRide` (단체 이동 차량, or no 이동 수단 question) decides who counts as 미배정.
+ * active can ride. `wantsRide` (단체 이동 차량, 카풀, or no 이동 수단 question) decides who counts as 미배정.
  *
  * Flights (DEC-134) are rides of kind FLIGHT. The board has lanes (갈 때·올 때 × 차량·항공편), one ride per person and lane:
  * the board read, assignments and order are of one lane; the publication covers all. Leaving the lane out is 갈 때 · 차량,
@@ -49,6 +49,8 @@ export type Ride = {
   driverNote: string | null;
   sortOrder: number;
   version: number;
+  /** The car of a driving participant who offers seats (DEC-170): `rideId` is the driver's id; no edit, delete or order. */
+  carpool: boolean;
   memberCount: number;
   warnings: RideWarning[];
 };
@@ -63,6 +65,9 @@ export type RideParticipant = {
   /** The 성별 answer while its option is shown (DEC-168). */
   gender: { optionId: string; label: string } | null;
   wantsRide: boolean;
+  /** Chose 카풀 (DEC-170), and where they want to be picked up. */
+  wantsCarpool: boolean;
+  carpoolArea: string | null;
   group: { groupId: string; name: string } | null;
   draftGroupId: string | null;
   rideId: string | null;
@@ -243,6 +248,8 @@ export function parseRideBoard(value: unknown): RideBoard {
           transport: transport ? { optionId: transport.optionId as string, label: str(transport.label) ?? "" } : null,
           gender: gender ? { optionId: gender.optionId as string, label: str(gender.label) ?? "" } : null,
           wantsRide: item.wantsRide === true,
+          wantsCarpool: item.wantsCarpool === true,
+          carpoolArea: str(item.carpoolArea),
           group: group ? { groupId: group.groupId as string, name: str(group.name) ?? "" } : null,
           draftGroupId: str(item.draftGroupId),
           rideId: str(item.rideId),
@@ -322,6 +329,7 @@ function parseRide(value: unknown): Ride {
     driverNote: str(value.driverNote),
     sortOrder: isCount(value.sortOrder) ? value.sortOrder : 0,
     version: isCount(value.version) ? value.version : 0,
+    carpool: value.carpool === true,
     memberCount: isCount(value.memberCount) ? value.memberCount : 0,
     warnings: parseWarnings(value.warnings),
   };

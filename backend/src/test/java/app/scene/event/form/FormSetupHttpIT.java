@@ -254,6 +254,7 @@ class FormSetupHttpIT {
             "CARPOOL_SEATS",
             "CARPOOL_AREA",
             "CARPOOL_NOTE",
+            "CARPOOL_PICKUP",
             "MOBILITY_IN",
             "TRANSPORT_OUT",
             "SHUTTLE_OUT",

@@ -4709,7 +4709,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 ### 이동 수단과 "차량 필요"
 
-배정판의 사람마다 `transport`는 신청서 `TRANSPORT_IN`(수련회 기준 "수련회장에 어떻게 가세요?", DEC-128) 답이다(`{optionId, label}`, 질문이 꺼졌거나 고른 보기가 숨겨졌으면 `null`). `wantsRide`는 답이 `opt_group`(단체 이동 차량)이거나, 행사에 보이는 `TRANSPORT_IN` 질문이 없을 때 `true`다. 차량 구간의 미배정 수·공개 확인은 `wantsRide`인 사람만 센다(항공편 구간은 모두). `wantsRide`가 `false`인 사람도 차량에 넣을 수 있다(거절·경고 없음).
+배정판의 사람마다 `transport`는 신청서 `TRANSPORT_IN`(수련회 기준 "수련회장에 어떻게 가세요?", DEC-128) 답이다(`{optionId, label}`, 질문이 꺼졌거나 고른 보기가 숨겨졌으면 `null`). `wantsRide`는 답이 `opt_group`(단체 이동 차량)이나 `opt_ride`(카풀, DEC-170)이거나, 행사에 보이는 `TRANSPORT_IN` 질문이 없을 때 `true`다. 차량 구간의 미배정 수·공개 확인은 `wantsRide`인 사람만 센다(항공편 구간은 모두). `wantsRide`가 `false`인 사람도 차량에 넣을 수 있다(거절·경고 없음).
 
 ### 경고
 
@@ -4738,14 +4738,14 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
       "departureDay": 1, "departureTime": "07:30",
       "arrivalPoint": null, "arrivalDay": null, "arrivalTime": null,
       "capacity": 45, "driverNote": "기사 김○○",
-      "sortOrder": 0, "version": 1, "memberCount": 46,
+      "sortOrder": 0, "version": 1, "carpool": false, "memberCount": 46,
       "warnings": [{ "code": "OVER_CAPACITY", "count": 46, "capacity": 45 }]
     }
   ],
   "participants": [
     {
       "participantId": "…", "applicationId": "…", "name": "김", "cohort": "94",
-      "transport": { "optionId": "opt_group", "label": "단체 이동 차량" }, "gender": { "optionId": "opt_male", "label": "남" }, "wantsRide": true,
+      "transport": { "optionId": "opt_group", "label": "단체 이동 차량" }, "gender": { "optionId": "opt_male", "label": "남" }, "wantsRide": true, "wantsCarpool": false, "carpoolArea": null,
       "group": { "groupId": "…", "name": "1조" }, "draftGroupId": null,
       "rideId": "…", "publishedRideId": null
     }
@@ -4764,6 +4764,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 - `participants`는 활성 참가자를 이름, 그다음 id 순으로. `group`은 조 편성 공개본의 조, `draftGroupId`는 요청자에게 `GROUP_WRITE`가 있을 때만 작업본 조 id다(숙소와 같다). `draftGroups`도 `GROUP_WRITE`가 있을 때만 작업본의 조 목록이고 없으면 빈 목록이다. 화면은 `draftGroups`가 있으면 작업본, 없으면 공개본으로 사람을 조별로 묶는다(DEC-168).
 - `gender`는 신청서 성별 질문에서 고른 보기다. 답이 없거나 그 보기가 꺼져 있으면 `null`이다(DEC-168).
+- `wantsCarpool`은 `TRANSPORT_IN` 답이 카풀인가, `carpoolArea`는 그 사람이 `CARPOOL_PICKUP`에 적은 동네다(DEC-170).
 - `lanes`는 쓰는 구간을 구간 순서로. 수는 그 구간의 대상·배정·미배정이다.
 - `publication`의 `eligibleCount`·`assignedCount`·`unassignedCount`는 쓰는 구간의 합이다. 구간 하나에서 `eligibleCount`는 대상 수, `unassignedCount`는 그중 차량이 없는 사람 수, `assignedCount`는 차량이 있는 활성 참가자 수(대상과 상관없음)다.
 - `days`는 행사 기간의 일차와 날짜다(기간이 없으면 빈 목록). 출발·도착 일차를 고르는 데 쓴다.
@@ -4862,6 +4863,15 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 배정 변경은 `ride_assignment_logs`(`leg`·`kind`, `MOVE`·`RIDE_DELETED`·`WITHDRAWN`·`ANSWER_CHANGED`(V94), 참가자 본인 취소·수정은 `actor_user_id` 없음). 공개는 audit `RIDES_PUBLISHED`(`publicationId`, `boardVersion`, 개수, `notify`). 이름·전화·답은 없다.
 
+### 카풀 (DEC-170)
+
+기본 구간(갈 때 · 차량)의 `rides` 끝에 동승자를 태울 수 있다고 한 운전자(`TRANSPORT_IN`이 `opt_car`, `CARPOOL_OFFER`가 참)의 차가 `carpool: true`로 이름순으로 붙는다. `rideId`는 운전자의 참가자 id, `name`은 "93 박건우 차", `meetingPoint`는 `CARPOOL_AREA`, `capacity`는 `CARPOOL_SEATS`, `driverNote`는 `CARPOOL_NOTE`이고 늘 지금 답이다.
+
+- 태우고 빼기는 `ride-assignments`로 다른 차량과 똑같이 한다. 운전자를 자기 차에 태우면 `400`(`field: changes`)이다.
+- 고치기·지우기는 `404`, 순서에는 넣지 않는다. 100대 제한에도 세지 않는다.
+- 운전자가 답을 바꾸거나 취소하면 차가 목록에서 빠지고 탄 사람의 `rideId`는 `null`이 된다. 배정 행은 남아 있어 운전자가 되돌리면 그사이 다른 차에 타지 않은 사람은 다시 그 차에 있다.
+- 공개본에는 탄 사람이 있는 차만 있고, 이름은 저장하지 않고 읽을 때 붙인다. 알림에는 "카풀"로 쓴다. 참가자를 삭제하면 그 차와 배정 행도 지운다(V95).
+
 ### 신청을 자차로 고칠 때 (DEC-169)
 
 신청 수정(참가자 본인, 운영자, 다시 신청해 고치기)에서 `TRANSPORT_IN` 답이 자차(`opt_car`)로 바뀌면 같은 트랜잭션에서 작업본의 갈 때·올 때 차량 배정을 지우고 `boardVersion`을 올린다. 전부터 자차였던 사람과 다른 이동 수단으로 바꾼 사람의 배정은 그대로다. 항공편은 남는다. 공개본은 다음 공개까지 그대로다. 답을 되돌려도 차량은 돌아오지 않는다.
@@ -4869,7 +4879,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 ### 시험 조건 (`RideHttpIT`)
 
 1. 차량을 만들고 고치고 지우며, 지우면 탄 사람이 미배정이 되고 이력이 남는다.
-2. `wantsRide`는 `opt_group`과 질문 없는 행사에서 참이다. 미배정 수는 그 사람만 센다.
+2. `wantsRide`는 `opt_group`·`opt_ride`와 질문 없는 행사에서 참이다. 미배정 수는 그 사람만 센다.
 3. 배정·이동·빼기가 한 트랜잭션이고, `fromRideId`가 다르면 아무것도 저장하지 않는다.
 4. 정원을 넘는 배정은 `409`이고 아무것도 저장하지 않는다. 한 요청 안의 맞바꾸기는 되고, 탄 사람보다 정원을 낮추면 경고로 돌아온다.
 5. 미배정이 있으면 확인을 받고, 같은 내용은 `ALREADY_PUBLISHED`다.
@@ -4879,6 +4889,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 9. 신청을 취소하면 배정 행이 빠지고, 표·CSV는 공개본 기준이며 공개 전 CSV에는 `차량` 열이 없다.
 10. 항공편 구간(DEC-134): 갈 때·올 때 항공편을 만들고(정원 500, 차량은 도착 값 `400`), 구간마다 한 사람을 배정하며, 기본 구간 판은 그대로고, 공개 수는 구간 합이며, 참가자 `myRides`에 차량·항공편이 구간 순서로 나온다.
 11. 이동 수단을 자차로 고치면 차량에서 빠지고 이력이 남는다. 항공편, 전부터 자차인데 태운 사람, 카풀로 바꾼 사람은 그대로다(DEC-169).
+12. 카풀 희망자를 운전자 차에 자리만큼 태우고, 운전자가 그만두면 차가 사라지고 탄 사람이 미배정이 된다. 저장한 공개본·차량 행·알림에 운전자 이름이 없다(DEC-170).
 
 ## 질문
 
