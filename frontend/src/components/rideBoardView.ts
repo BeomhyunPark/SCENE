@@ -1,4 +1,5 @@
 import { sameLane, type Ride, type RideAssignResult, type RideBoard, type RideChange, type RideKind, type RideLane, type RideParticipant } from "../api/rides";
+import { genderTone } from "./roomBoardView";
 
 /** 차량 배정판의 거르기·이름·출발 문구 (DEC-118). 화면과 시험이 같은 규칙을 쓴다. */
 export const ANY = "any";
@@ -9,30 +10,86 @@ export const NO_TRANSPORT = "none";
 
 export type RideFilters = {
   q: string;
-  assignment: "unassigned" | "assigned" | "all";
   /** `WANTS`, `ANY`, `NO_TRANSPORT`, or an option id. */
   transport: string;
-  /** `ANY` or a group id of the published groups. */
-  group: string;
 };
 
-export const EMPTY_RIDE_FILTERS: RideFilters = { q: "", assignment: "unassigned", transport: WANTS, group: ANY };
+export const EMPTY_RIDE_FILTERS: RideFilters = { q: "", transport: WANTS };
 
+/** 미배정 목록에 보일 사람. 탄 사람은 차량 카드에 있다(DEC-168). */
 export function matchesRideFilters(person: RideParticipant, filters: RideFilters): boolean {
-  if (filters.assignment === "unassigned" && person.rideId !== null) return false;
-  if (filters.assignment === "assigned" && person.rideId === null) return false;
+  if (person.rideId !== null) return false;
   if (filters.transport === WANTS && !person.wantsRide) return false;
   if (filters.transport === NO_TRANSPORT && person.transport !== null) return false;
   if (filters.transport !== WANTS && filters.transport !== ANY && filters.transport !== NO_TRANSPORT && person.transport?.optionId !== filters.transport) {
     return false;
   }
-  if (filters.group !== ANY && person.group?.groupId !== filters.group) return false;
-  const q = filters.q.trim().toLowerCase();
-  if (q) {
-    const text = `${person.cohort ?? ""} ${person.name}`.toLowerCase();
-    if (!q.split(/[\s,]+/).filter(Boolean).every((word) => text.includes(word))) return false;
+  return matchesName(person, filters.q);
+}
+
+/** 이름 검색. 미배정과 차량 카드가 함께 쓴다. */
+export function matchesName(person: Pick<RideParticipant, "name" | "cohort">, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const text = `${person.cohort ?? ""} ${person.name}`.toLowerCase();
+  return q.split(/[\s,]+/).filter(Boolean).every((word) => text.includes(word));
+}
+
+/** 한 조의 사람들. `groupId`가 null이면 조가 없는 사람이다. `total`은 그 조에서 차량이 필요하거나 이미 탄 사람 수. */
+export type RideGroupPeople = { groupId: string | null; name: string | null; people: RideParticipant[]; total: number };
+
+export type RideGroups = {
+  /** 조가 하나라도 있는가. 없으면 묶지 않고 이름만 늘어놓는다. */
+  any: boolean;
+  split: (people: RideParticipant[]) => RideGroupPeople[];
+};
+
+/**
+ * 사람을 조별로 묶는다(DEC-168). 조 편성 작업본을 볼 수 있으면 작업본, 아니면 공개한 조다. 그래서 조를 공개하기 전에도
+ * 묶인다. 조는 조 편성의 순서, 조 없는 사람은 맨 뒤, 한 조 안에서는 남·여 순이다.
+ */
+export function rideGroups(board: Pick<RideBoard, "groups" | "draftGroups" | "participants" | "lane">): RideGroups {
+  const draft = board.draftGroups.length > 0;
+  const groups = [...(draft ? board.draftGroups : board.groups)].sort((a, b) => a.sortOrder - b.sortOrder);
+  const known = new Set(groups.map((group) => group.groupId));
+  const groupOf = (person: RideParticipant) => {
+    const id = draft ? person.draftGroupId : (person.group?.groupId ?? null);
+    return id !== null && known.has(id) ? id : null;
+  };
+  const totals = new Map<string | null, number>();
+  for (const person of board.participants) {
+    if (board.lane.kind !== "FLIGHT" && !person.wantsRide && person.rideId === null) continue;
+    totals.set(groupOf(person), (totals.get(groupOf(person)) ?? 0) + 1);
   }
-  return true;
+  const order = { male: 0, female: 1, none: 2 };
+  return {
+    any: groups.length > 0,
+    split: (people) => {
+      const buckets = new Map<string | null, RideParticipant[]>();
+      for (const person of people) {
+        const id = groupOf(person);
+        const bucket = buckets.get(id);
+        if (bucket) bucket.push(person);
+        else buckets.set(id, [person]);
+      }
+      return [...groups.map((group) => ({ groupId: group.groupId as string | null, name: group.name as string | null })), { groupId: null, name: null }].flatMap((group) => {
+        const bucket = buckets.get(group.groupId);
+        if (!bucket) return [];
+        return [{ ...group, people: bucket.sort((a, b) => order[rideTone(a)] - order[rideTone(b)]), total: totals.get(group.groupId) ?? 0 }];
+      });
+    },
+  };
+}
+
+export function rideTone(person: Pick<RideParticipant, "gender">): "male" | "female" | "none" {
+  return person.gender ? genderTone(person.gender.optionId, [{ value: person.gender.optionId, label: person.gender.label }]) : "none";
+}
+
+/** 남·여 인원. 성별을 아는 사람이 없으면 null이라 숫자를 보이지 않는다. */
+export function genderCounts(people: RideParticipant[]): { male: number; female: number } | null {
+  const male = people.filter((person) => rideTone(person) === "male").length;
+  const female = people.filter((person) => rideTone(person) === "female").length;
+  return male + female > 0 ? { male, female } : null;
 }
 
 /** 이동 수단 거르기의 보기: 차량 필요, 전체, 답한 보기마다(인원), 답 없음. */
@@ -62,9 +119,9 @@ export function rideName(rides: Ride[], rideId: string | null): string {
   return rides.find((ride) => ride.rideId === rideId)?.name ?? "지워진 차량";
 }
 
-/** "1호차 (40/45명)": 차량 고르기 목록의 한 줄. */
-export function rideOptionLabel(ride: Pick<Ride, "name" | "memberCount" | "capacity">): string {
-  return `${ride.name} (${ride.memberCount}${ride.capacity !== null ? `/${ride.capacity}` : ""}명)`;
+/** "40/45": 정원이 없으면 "40". */
+export function seatsText(ride: Pick<Ride, "memberCount" | "capacity">): string {
+  return `${ride.memberCount}${ride.capacity !== null ? `/${ride.capacity}` : ""}`;
 }
 
 /** Seats left on a ride (DEC-166); `Infinity` without a capacity, 0 when full or already over. */

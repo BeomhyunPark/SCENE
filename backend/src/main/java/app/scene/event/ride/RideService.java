@@ -36,6 +36,7 @@ import app.scene.event.ride.RideViews.BoardGroup;
 import app.scene.event.ride.RideViews.BoardPerson;
 import app.scene.event.ride.RideViews.BoardRide;
 import app.scene.event.ride.RideViews.BoardVersion;
+import app.scene.event.ride.RideViews.Gender;
 import app.scene.event.ride.RideViews.GroupRef;
 import app.scene.event.ride.RideViews.PublicationSummary;
 import app.scene.event.ride.RideViews.PublishResult;
@@ -168,7 +169,11 @@ public class RideService {
     Map<UUID, Snapshot.Placement> groupPlacements =
         groupPublication.map(p -> p.snapshot().placements()).orElse(Map.of());
     Map<UUID, UUID> draftGroups = new HashMap<>();
+    List<BoardGroup> draftBoardGroups = new ArrayList<>();
     if (allows(opened, actorId, Permission.GROUP_WRITE)) {
+      groups
+          .groups(spaceId, eventId)
+          .forEach(g -> draftBoardGroups.add(new BoardGroup(g.groupId(), g.name(), g.sortOrder())));
       for (ActiveParticipant participant : groups.active(spaceId, eventId)) {
         if (participant.groupId() != null) {
           draftGroups.put(participant.participantId(), participant.groupId());
@@ -190,6 +195,9 @@ public class RideService {
               person.transportOptionId() == null
                   ? null
                   : new Transport(person.transportOptionId(), person.transportLabel()),
+              person.genderOptionId() == null
+                  ? null
+                  : new Gender(person.genderOptionId(), person.genderLabel()),
               person.wantsRide(),
               group == null ? null : new GroupRef(group.group().groupId(), group.group().name()),
               draftGroups.get(person.participantId()),
@@ -247,6 +255,7 @@ public class RideService {
         withdrawn,
         publication,
         boardGroups,
+        draftBoardGroups,
         days(event),
         lane.leg(),
         lane.kind(),

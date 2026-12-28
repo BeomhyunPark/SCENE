@@ -4745,7 +4745,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
   "participants": [
     {
       "participantId": "…", "applicationId": "…", "name": "김", "cohort": "94",
-      "transport": { "optionId": "opt_group", "label": "단체 이동 차량" }, "wantsRide": true,
+      "transport": { "optionId": "opt_group", "label": "단체 이동 차량" }, "gender": { "optionId": "opt_male", "label": "남" }, "wantsRide": true,
       "group": { "groupId": "…", "name": "1조" }, "draftGroupId": null,
       "rideId": "…", "publishedRideId": null
     }
@@ -4757,11 +4757,13 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
     "changedParticipantCount": 96, "rideChanges": 3, "hasUnpublishedChanges": true
   },
   "groups": [{ "groupId": "…", "name": "1조", "sortOrder": 0 }],
+  "draftGroups": [{ "groupId": "…", "name": "1조", "sortOrder": 0 }],
   "days": [{ "day": 1, "date": "2027-01-22" }]
 }
 ```
 
-- `participants`는 활성 참가자를 이름, 그다음 id 순으로. `group`은 조 편성 공개본의 조, `draftGroupId`는 요청자에게 `GROUP_WRITE`가 있을 때만 작업본 조 id다(숙소와 같다).
+- `participants`는 활성 참가자를 이름, 그다음 id 순으로. `group`은 조 편성 공개본의 조, `draftGroupId`는 요청자에게 `GROUP_WRITE`가 있을 때만 작업본 조 id다(숙소와 같다). `draftGroups`도 `GROUP_WRITE`가 있을 때만 작업본의 조 목록이고 없으면 빈 목록이다. 화면은 `draftGroups`가 있으면 작업본, 없으면 공개본으로 사람을 조별로 묶는다(DEC-168).
+- `gender`는 신청서 성별 질문에서 고른 보기다. 답이 없거나 그 보기가 꺼져 있으면 `null`이다(DEC-168).
 - `lanes`는 쓰는 구간을 구간 순서로. 수는 그 구간의 대상·배정·미배정이다.
 - `publication`의 `eligibleCount`·`assignedCount`·`unassignedCount`는 쓰는 구간의 합이다. 구간 하나에서 `eligibleCount`는 대상 수, `unassignedCount`는 그중 차량이 없는 사람 수, `assignedCount`는 차량이 있는 활성 참가자 수(대상과 상관없음)다.
 - `days`는 행사 기간의 일차와 날짜다(기간이 없으면 빈 목록). 출발·도착 일차를 고르는 데 쓴다.

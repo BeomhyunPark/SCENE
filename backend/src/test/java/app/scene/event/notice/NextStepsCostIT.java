@@ -169,9 +169,10 @@ class NextStepsCostIT {
 
   /**
    * Fewer than three steps: 59 before and after; every area is read. 60 with #1187's count, 61 with
-   * the reader's team of #1273, 62 with the guard's read of the reader's place.
+   * the reader's team of #1273, 62 with the guard's read of the reader's place, 63 with the group
+   * names of the working copy on the rides board (DEC-168).
    */
-  static final int FULL_LIMIT = 62;
+  static final int FULL_LIMIT = 63;
 
   @TestConfiguration(proxyBeanMethods = false)
   static class Fake {
