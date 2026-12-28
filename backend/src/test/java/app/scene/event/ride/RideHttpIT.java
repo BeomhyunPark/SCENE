@@ -177,6 +177,94 @@ class RideHttpIT {
   }
 
   /**
+   * DEC-168: the board gives the shown GENDER answer, and the group working copy's groups only to a
+   * reader with GROUP_WRITE.
+   */
+  @Test
+  void boardGivesGenderAndDraftGroups() throws Exception {
+    World w = world();
+    w.transport();
+    Person man = w.participant("가남", "010-7150-0001", GROUP);
+    Person hidden = w.participant("나숨김", "010-7150-0002", GROUP);
+    Person none = w.participant("다없음", "010-7150-0003", GROUP);
+    UUID gender = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO fields (
+          id, space_id, event_id, form_id, kind, label, position, answer_type, required,
+          config, preset_key, preset_state)
+        VALUES (?, ?, ?, ?, 'CUSTOM', '성별',
+          (SELECT coalesce(max(position), -1) + 1 FROM fields WHERE form_id = ?),
+          'SINGLE_CHOICE', false, ?::jsonb, 'GENDER', '{"active": true}'::jsonb)
+        """,
+        gender,
+        w.spaceId,
+        w.eventId,
+        w.formId,
+        w.formId,
+        "{\"options\":[{\"optionId\":\"opt_male\",\"label\":\"남성\"},"
+            + "{\"optionId\":\"opt_female\",\"label\":\"여성\",\"hidden\":true}]}");
+    for (var answer : Map.of(man, "opt_male", hidden, "opt_female").entrySet()) {
+      jdbc.update(
+          """
+          INSERT INTO answers (id, space_id, event_id, application_id, field_id, value)
+          VALUES (?, ?, ?, ?, ?, ?::jsonb)
+          """,
+          UUID.randomUUID(),
+          w.spaceId,
+          w.eventId,
+          w.applications.get(answer.getKey().id),
+          gender,
+          "{\"optionId\":\"" + answer.getValue() + "\"}");
+    }
+    UUID groupId = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO groups (
+          id, space_id, event_id, name, sort_order, version, created_by, created_at, updated_at)
+        VALUES (?, ?, ?, '1조', 0, 0, ?, now(), now())
+        """,
+        groupId,
+        w.spaceId,
+        w.eventId,
+        w.ownerId);
+    jdbc.update(
+        """
+        INSERT INTO group_assignments (
+          space_id, event_id, participant_id, group_id, leader, position, updated_by, updated_at)
+        VALUES (?, ?, ?, ?, false, 0, ?, now())
+        """,
+        w.spaceId,
+        w.eventId,
+        man.id,
+        groupId,
+        w.ownerId);
+
+    JsonNode board = board(w);
+    assertThat(person(board, man).get("gender").toString())
+        .isEqualTo("{\"optionId\":\"opt_male\",\"label\":\"남성\"}");
+    assertThat(person(board, hidden).get("gender").isNull()).isTrue();
+    assertThat(person(board, none).get("gender").isNull()).isTrue();
+    assertThat(names(board.get("draftGroups"))).containsExactly("1조");
+    assertThat(person(board, man).get("draftGroupId").asString()).isEqualTo(groupId.toString());
+    assertThat(board.get("groups")).isEmpty();
+
+    UUID driver = w.operator("차량 담당", "STAFF");
+    jdbc.update(
+        "INSERT INTO event_user_permissions"
+            + " (space_id, event_id, user_id, permission, effect, granted_by, granted_at)"
+            + " VALUES (?, ?, ?, 'RIDE_WRITE', 'GRANT', ?, now())",
+        w.spaceId,
+        w.eventId,
+        driver,
+        w.ownerId);
+    JsonNode seen = json.readTree(ok(get(eventPath(w) + "/ride-board").cookie(login(driver))));
+    assertThat(seen.get("draftGroups")).isEmpty();
+    assertThat(person(seen, man).get("draftGroupId").isNull()).isTrue();
+    assertThat(person(seen, man).get("gender").isNull()).isFalse();
+  }
+
+  /**
    * 시험 조건 2, 3, 4: "차량 필요" is opt_group (a hidden option reads as no answer), unassigned counts
    * only those people, anyone active can ride, a stale fromRideId stores nothing, and a ride takes
    * no one past its capacity (DEC-166).

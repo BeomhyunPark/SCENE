@@ -6,7 +6,8 @@ import java.util.UUID;
  * A participant of the event with the working-copy vehicle of the outbound leg and the {@code
  * TRANSPORT_IN} answer of the latest SUBMITTED application. {@code transportAsked} is whether the
  * form has that question shown; {@code transportOptionId} and {@code transportLabel} are set only
- * while the chosen option is shown. No phone.
+ * while the chosen option is shown, and so are {@code genderOptionId} and {@code genderLabel}
+ * (DEC-168). No phone.
  */
 public record RidePerson(
     UUID participantId,
@@ -17,6 +18,8 @@ public record RidePerson(
     boolean transportAsked,
     String transportOptionId,
     String transportLabel,
+    String genderOptionId,
+    String genderLabel,
     UUID rideId) {
 
   /** The 단체 이동 차량 option of {@code FormPreset}. */

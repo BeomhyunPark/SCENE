@@ -44,7 +44,9 @@ public final class RideViews {
   /**
    * {@code GET …/ride-board[?leg=&kind=]}. {@code rides}, {@code participants[].rideId}, {@code
    * withdrawn} are of the lane read ({@code leg}, {@code kind}); {@code publication} covers the
-   * whole board and {@code lanes} lists the lanes in use (DEC-134).
+   * whole board and {@code lanes} lists the lanes in use (DEC-134). {@code groups} are of the
+   * latest group publication; {@code draftGroups} are the group working copy's, only for a reader
+   * with {@code GROUP_WRITE} (DEC-168).
    */
   public record Board(
       String eventStatus,
@@ -55,6 +57,7 @@ public final class RideViews {
       List<Withdrawn> withdrawn,
       PublicationSummary publication,
       List<BoardGroup> groups,
+      List<BoardGroup> draftGroups,
       List<BoardDay> days,
       String leg,
       String kind,
@@ -75,6 +78,9 @@ public final class RideViews {
   /** The answer of TRANSPORT_IN while its option is shown. */
   public record Transport(String optionId, String label) {}
 
+  /** The answer of GENDER while its option is shown (DEC-168). */
+  public record Gender(String optionId, String label) {}
+
   /**
    * An active participant on the board. {@code group} is from the latest group publication; {@code
    * draftGroupId} is the group working copy's group, only for a reader with {@code GROUP_WRITE}.
@@ -85,6 +91,7 @@ public final class RideViews {
       String name,
       String cohort,
       Transport transport,
+      Gender gender,
       boolean wantsRide,
       GroupRef group,
       UUID draftGroupId,

@@ -91,8 +91,8 @@
 
   <!--
     Participants of the event (participantIds narrows them when set; it is never empty) with their
-    ride in the lane (leg, kind) and the TRANSPORT_IN answer of the latest SUBMITTED application. The answer's
-    option and label are given only while that option is shown. No phone.
+    ride in the lane (leg, kind) and the TRANSPORT_IN and GENDER answers of the latest SUBMITTED application. An
+    answer's option and label are given only while that option is shown. No phone.
   -->
   <select id="findPeople" resultType="app.scene.event.ride.RidePerson">
     SELECT p.id AS participant_id, p.name,
@@ -107,6 +107,8 @@
                AND f.preset_key = 'TRANSPORT_IN' AND NOT f.hidden)) AS transport_asked,
            shown.option_id AS transport_option_id,
            shown.label AS transport_label,
+           gen.option_id AS gender_option_id,
+           gen.label AS gender_label,
            ra.ride_id
     FROM participants p
     LEFT JOIN LATERAL (
@@ -137,6 +139,18 @@
         AND o ->> 'optionId' = ans.value ->> 'optionId'
         AND NOT coalesce((o ->> 'hidden')::boolean, false)
       LIMIT 1) shown ON true
+    LEFT JOIN LATERAL (
+      SELECT o ->> 'optionId' AS option_id, o ->> 'label' AS label
+      FROM fields f
+      JOIN answers ans
+        ON ans.space_id = f.space_id AND ans.event_id = f.event_id AND ans.field_id = f.id
+       AND ans.application_id = app.id
+      CROSS JOIN LATERAL jsonb_array_elements(f.config -> 'options') o
+      WHERE f.space_id = p.space_id AND f.event_id = p.event_id AND f.form_id = app.form_id
+        AND f.preset_key = 'GENDER' AND NOT f.hidden
+        AND o ->> 'optionId' = ans.value ->> 'optionId'
+        AND NOT coalesce((o ->> 'hidden')::boolean, false)
+      LIMIT 1) gen ON true
     LEFT JOIN ride_assignments ra
       ON ra.space_id = p.space_id AND ra.event_id = p.event_id AND ra.participant_id = p.id
      AND ra.leg = #{leg} AND ra.kind = #{kind}
