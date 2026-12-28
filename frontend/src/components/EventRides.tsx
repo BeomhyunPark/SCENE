@@ -42,7 +42,7 @@ import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { EventScreen } from "./EventScreen";
 import { eventContext } from "./eventFormat";
 import type { DropTarget } from "./groupDrop";
-import { AirplaneIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "./Icon";
+import { AirplaneIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, PlusIcon } from "./Icon";
 import { IconButton, IconButtonGroup, LeadingIconButton } from "./IconButton";
 import { withJosa } from "./josa";
 import { OperatorShell } from "./OperatorShell";
@@ -57,17 +57,23 @@ import {
   EMPTY_RIDE_FILTERS,
   departureLabel,
   flightLine,
+  genderCounts,
   laneKey,
   laneLabel,
+  matchesName,
   matchesRideFilters,
   rideName,
   rideNoun,
-  rideOptionLabel,
+  rideGroups,
+  rideTone,
   seatsLeft,
   seatsShort,
+  seatsText,
   transportOptions,
   unassignedLines,
   type RideFilters,
+  type RideGroups,
+  WANTS,
 } from "./rideBoardView";
 import { SegmentedControl } from "./SegmentedControl";
 import { Select, type SelectOption } from "./Select";
@@ -77,7 +83,7 @@ import "./EventGroups.css";
 import "./EventRooms.css";
 import "./EventRides.css";
 import { sentenceLines } from "./sentenceLines";
-import { FilterSelect, Grip, NoticeToast, PageHead } from "./BoardParts";
+import { FilterSelect, NoticeToast, PageHead } from "./BoardParts";
 import { blockedReason, commonFailure, count, poolTitle, publicationHint, type BoardWords, type Notice } from "./boardText";
 import { useSay, useWords } from "./eventWordsContext";
 import { nameSearchExample } from "../api/eventWords";
@@ -87,11 +93,11 @@ type Publishing = { unassigned: number | null; stale: boolean; notify: boolean }
 const WORDS: BoardWords = { subject: "차량", board: "배정판" };
 
 /**
- * 차량 (DEC-118, api.md "차량"). The 숙소 screen's parts (filters, pick-then-send bar, pointer drag `useBoardDrag`,
- * 조 단위로 넣기, confirm dialogs) on vehicles: each card has 출발·탑승 장소·정원 and the operator-only 운행 메모, the
- * 미배정 list below shows each person's 이동 수단, and 공개 is the primary button. Only the way there for now. No one is put
- * in past the capacity (DEC-166); publishing asks again only for people who chose 단체 이동 차량 and have no vehicle. No Figma frame: the
- * 숙소 screen's layout and tokens.
+ * 차량 (DEC-118, api.md "차량"). On a wide screen the 미배정 people are on the left and the vehicles stay beside them
+ * (DEC-168); on a phone the vehicles come first. People are small name chips with the 성별 dot, grouped by 조 in both
+ * places, so a whole 조 is picked or dragged at once. Picked people go with one press on a vehicle in the floating bar.
+ * No one is put in past the capacity (DEC-166); publishing asks again only for people who chose 단체 이동 차량 and have
+ * no vehicle. The drag (`useBoardDrag`), notices and confirm dialogs are the 숙소 screen's.
  *
  * 항공편 (DEC-134): the same board in lanes (갈 때·올 때 × 차량·항공편), one ride per person and lane. A 구간 switch shows
  * once more than one lane is in use. Only 비전트립·단기선교 get the 항공편/차량 and 갈 때/올 때 choice when adding; every
@@ -205,7 +211,6 @@ function Board({
   const queryClient = useQueryClient();
   const [filters, setFilters] = useState<RideFilters>(EMPTY_RIDE_FILTERS);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [target, setTarget] = useState("");
   const [notice, setNotice] = useBoardNotice();
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Ride | null>(null);
@@ -220,6 +225,7 @@ function Board({
   const noun = rideNoun(here.kind);
   const people = board.participants;
   const byId = new Map(people.map((person) => [person.participantId, person]));
+  const groups = rideGroups(board);
   const chosen = [...selected].filter((id) => byId.has(id));
   // Everyone flies: a flight lane has no 이동 수단 filter (DEC-134).
   const shownFilters = flight ? { ...filters, transport: ANY } : filters;
@@ -428,18 +434,23 @@ function Board({
     move(drop.kind === "pool" ? null : drop.groupId, ids, ids.length === 1 && byId.has(ids[0]) ? participantLabel(byId.get(ids[0])!) : undefined);
   }
 
-  const { drag, start } = useBoardDrag({ onDropPeople: dropPeople, onDropGroup: () => {}, onPage: () => {} });
+  const { drag, start, ghostRef } = useBoardDrag({ onDropPeople: dropPeople, onDropGroup: () => {}, onPage: () => {} });
   const over = drag?.over ?? null;
+  const dragged = drag?.item.kind === "people" ? drag.item.ids : null;
+  /** Someone dragged is on a vehicle, so 미배정 is a place to drop them. */
+  const leaving = dragged?.some((id) => byId.get(id)?.rideId) ?? false;
+  const incoming = (ids: string[], ride: Ride) => ids.filter((id) => byId.get(id)?.rideId !== ride.rideId).length;
+  const overRide = over?.kind === "group" ? board.rides.find((ride) => ride.rideId === over.groupId) : undefined;
+  const refused = dragged && overRide && incoming(dragged, overRide) > seatsLeft(overRide) ? seatsShort(seatsLeft(overRide)) : null;
 
-  function startPerson(event: ReactPointerEvent<HTMLElement>, person: RideParticipant, fromGrip: boolean) {
+  /** Drags one person or a 조; when all of them are picked, everyone picked comes along. */
+  function startPeople(event: ReactPointerEvent<HTMLElement>, ids: string[], label: string) {
     if (!editable || busy) return;
-    const ids = selected.has(person.participantId) ? chosen : [person.participantId];
-    const label = ids.length === 1 ? participantLabel(person) : `${participantLabel(person)} 외 ${ids.length - 1}명`;
-    start(event, { kind: "people", ids, label }, fromGrip);
+    const all = ids.every((id) => selected.has(id)) ? chosen : ids;
+    start(event, { kind: "people", ids: all, label: all.length === ids.length ? label : `${all.length}명` }, false);
   }
 
   const hint = publicationHint(board);
-  const targetId = target && board.rides.some((ride) => ride.rideId === target) ? target : "";
   const assignedNow = people.filter((person) => person.rideId !== null).length;
   const unassignedHere = inUse(here)?.unassignedCount ?? people.filter((person) => person.wantsRide && person.rideId === null).length;
   /** The add form's lane: the lane on screen once it has a ride; a flying trip with nothing here starts on a flight. */
@@ -486,199 +497,193 @@ function Board({
       ) : null}
       <NoticeToast notice={notice} raised={editable && chosen.length > 0} onClose={() => setNotice(null)} />
 
-      <section className="event-groups__board" aria-labelledby="rides-board-title">
-        {lanes.length > 1 ? (
-          <SegmentedControl
-            className="event-rides__lanes"
-            label="구간"
-            options={lanes.map((item) => ({ value: laneKey(item), label: laneLabel(item) }))}
-            value={laneKey(lane)}
-            onChange={(value) => {
-              const next = lanes.find((item) => laneKey(item) === value);
-              if (!next) return;
-              setSelected(new Set());
-              setTarget("");
-              setEditing(null);
-              onLane(next);
-            }}
-          />
-        ) : null}
-        <div className="event-groups__board-head">
-          <h2 id="rides-board-title" className="event-groups__range">
-            {board.rides.length === 0
-              ? `아직 ${withJosa(noun, "이/가")} 없어요`
-              : `${here.leg === "RETURN" ? "올 때" : "갈 때"} · ${noun} ${board.rides.length}${flight ? "편" : "대"}`}
-          </h2>
-          <div className="event-groups__board-tools">
-            {editable ? (
-              <LeadingIconButton
-                icon={<PlusIcon />}
-                aria-label={flightTrip ? "차량·항공편 추가" : "차량 추가"}
-                disabled={busy}
-                aria-expanded={adding}
-                onClick={() => setAdding((open) => !open)}
-              >
-                {flightTrip ? "차량·항공편 추가" : "차량 추가"}
-              </LeadingIconButton>
-            ) : null}
+      <div className="event-rides__columns">
+        <section className="event-groups__board event-rides__board" aria-labelledby="rides-board-title" data-drag-scroll="">
+          {lanes.length > 1 ? (
+            <SegmentedControl
+              className="event-rides__lanes"
+              label="구간"
+              options={lanes.map((item) => ({ value: laneKey(item), label: laneLabel(item) }))}
+              value={laneKey(lane)}
+              onChange={(value) => {
+                const next = lanes.find((item) => laneKey(item) === value);
+                if (!next) return;
+                setSelected(new Set());
+                setEditing(null);
+                onLane(next);
+              }}
+            />
+          ) : null}
+          <div className="event-groups__board-head">
+            <h2 id="rides-board-title" className="event-groups__range">
+              {board.rides.length === 0
+                ? `아직 ${withJosa(noun, "이/가")} 없어요`
+                : `${here.leg === "RETURN" ? "올 때" : "갈 때"} · ${noun} ${board.rides.length}${flight ? "편" : "대"}`}
+            </h2>
+            <div className="event-groups__board-tools">
+              {editable ? (
+                <LeadingIconButton
+                  icon={<PlusIcon />}
+                  aria-label={flightTrip ? "차량·항공편 추가" : "차량 추가"}
+                  disabled={busy}
+                  aria-expanded={adding}
+                  onClick={() => setAdding((open) => !open)}
+                >
+                  {flightTrip ? "차량·항공편 추가" : "차량 추가"}
+                </LeadingIconButton>
+              ) : null}
+            </div>
           </div>
-        </div>
-        {editable && adding ? (
-          <RideForm
-            idPrefix="ride-new"
-            label={flightTrip ? "차량·항공편 추가" : "차량 추가"}
-            initial={null}
-            lane={addLane}
-            choose={flightTrip}
-            days={board.days}
-            busy={busy}
-            submitLabel="추가"
-            suggestedName={suggested}
-            onSubmit={(fields) => saveRide(null, fields)}
-            onCancel={() => setAdding(false)}
-          />
-        ) : null}
-        {board.rides.length === 0 ? (
-          editable && !adding ? <p className="event-groups__muted">{flightTrip ? "+ 차량·항공편 추가로 만들어 주세요." : "+ 차량 추가로 차량을 만들어 주세요."}</p> : null
-        ) : (
-          <ol className="event-rooms__grid">
-            {board.rides.map((ride, index) => (
-              <li key={ride.rideId}>
-                <RideCard
-                  ride={ride}
-                  board={board}
-                  members={people.filter((person) => person.rideId === ride.rideId)}
-                  first={index === 0}
-                  last={index === board.rides.length - 1}
-                  editable={editable}
-                  busy={busy}
-                  editing={editing?.rideId === ride.rideId ? editing : null}
-                  selected={selected}
-                  chosenCount={chosen.filter((id) => byId.get(id)?.rideId !== ride.rideId).length}
-                  dragCount={drag?.item.kind === "people" ? drag.item.ids.filter((id) => byId.get(id)?.rideId !== ride.rideId).length : null}
-                  over={over?.kind === "group" && over.groupId === ride.rideId}
-                  onToggle={toggle}
-                  onToggleAll={selectAll}
-                  onSend={() => move(ride.rideId, chosen)}
-                  onEdit={() => setEditing(ride)}
-                  onEditCancel={() => setEditing(null)}
-                  onSave={(fields) => saveRide(editing?.rideId === ride.rideId ? editing : ride, fields)}
-                  onShift={(by) => shift(ride, by)}
-                  onDelete={() => setDeleting(ride)}
-                  onStartPerson={startPerson}
-                />
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-
-      {editable && board.groups.length > 0 && board.rides.length > 0 ? <GroupBatch board={board} noun={noun} busy={busy} onSend={move} /> : null}
-
-      <section
-        className={`event-groups__pool${drag?.item.kind === "people" ? " event-groups__pool--target" : ""}${over?.kind === "pool" ? " event-groups__pool--over" : ""}`}
-        aria-labelledby="rides-pool-title"
-        data-drop="pool"
-      >
-        <div className="event-groups__pool-head">
-          <h2 id="rides-pool-title" className="event-groups__pool-title">
-            {poolTitle(filters.assignment)} <span className="event-groups__pool-count">{count(pool.length)}명</span>
-          </h2>
-          {editable ? (
-            <span className="event-groups__pool-hint">
-              {drag?.item.kind === "people" ? "여기에 놓으면 미배정으로 빠져요" : `${noun}으로 끌어 놓거나, 이름을 골라 ${noun}으로 보내요`}
-            </span>
+          {editable && adding ? (
+            <RideForm
+              idPrefix="ride-new"
+              label={flightTrip ? "차량·항공편 추가" : "차량 추가"}
+              initial={null}
+              lane={addLane}
+              choose={flightTrip}
+              days={board.days}
+              busy={busy}
+              submitLabel="추가"
+              suggestedName={suggested}
+              onSubmit={(fields) => saveRide(null, fields)}
+              onCancel={() => setAdding(false)}
+            />
           ) : null}
-          {editable && pool.length > 0 ? (
-            <label className="event-groups__check-all">
-              <input
-                type="checkbox"
-                checked={pool.every((person) => selected.has(person.participantId))}
-                onChange={(change) => selectAll(pool.map((person) => person.participantId), change.target.checked)}
-              />
-              전체 선택
-            </label>
-          ) : null}
-        </div>
-        <Filters filters={filters} board={board} flight={flight} onChange={setFilters} />
-        {pool.length === 0 ? (
-          <p className="event-groups__muted">{poolEmpty(shownFilters, people.length, flight)}</p>
-        ) : (
-          <ul className="event-groups__people" aria-label={poolTitle(filters.assignment)}>
-            {pool.map((person) => (
-              <li key={person.participantId}>
-                <PoolCard
-                  person={person}
-                  board={board}
-                  showRide={filters.assignment !== "unassigned"}
-                  flight={flight}
-                  selectable={editable}
-                  checked={selected.has(person.participantId)}
-                  dragging={drag?.item.kind === "people" && drag.item.ids.includes(person.participantId)}
-                  onToggle={() => toggle(person.participantId)}
-                  onStart={(event, fromGrip) => startPerson(event, person, fromGrip)}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-        {board.withdrawn.length > 0 ? (
-          <div className="event-groups__withdrawn">
-            <h3 className="event-groups__subtitle">
-              신청 취소 · {noun}에 남은 {board.withdrawn.length}명
-            </h3>
-            <ul className="event-groups__withdrawn-list" aria-label="신청 취소">
-              {board.withdrawn.map((person) => (
-                <li key={person.participantId} className="event-groups__withdrawn-row">
-                  <span>
-                    {person.name}
-                    <span className="event-groups__meta"> · {rideName(board.rides, person.rideId)}</span>
-                  </span>
-                  {editable && person.rideId !== null ? (
-                    <Button
-                      type="button"
-                      variant="tertiary"
-                      size={32}
-                      disabled={busy}
-                      onClick={() =>
-                        void write(
-                          async () => {
-                            await assignRides(eventId, [{ participantId: person.participantId, fromRideId: person.rideId, toRideId: null }], here);
-                            return `${withJosa(person.name, "을/를")} ${noun}에서 뺐어요.`;
-                          },
-                          () => "빼지 못했어요.",
-                        )
-                      }
-                    >
-                      미배정으로 빼기
-                    </Button>
-                  ) : null}
+          {board.rides.length === 0 ? (
+            editable && !adding ? <p className="event-groups__muted">{flightTrip ? "+ 차량·항공편 추가로 만들어 주세요." : "+ 차량 추가로 차량을 만들어 주세요."}</p> : null
+          ) : (
+            <ol className="event-rides__grid">
+              {board.rides.map((ride, index) => (
+                <li key={ride.rideId}>
+                  <RideCard
+                    ride={ride}
+                    board={board}
+                    members={people.filter((person) => person.rideId === ride.rideId && matchesName(person, filters.q))}
+                    groups={groups}
+                    searching={filters.q.trim() !== ""}
+                    first={index === 0}
+                    last={index === board.rides.length - 1}
+                    editable={editable}
+                    busy={busy}
+                    editing={editing?.rideId === ride.rideId ? editing : null}
+                    selected={selected}
+                    dragging={dragged !== null}
+                    over={overRide?.rideId === ride.rideId ? (refused ? "no-room" : "ok") : null}
+                    onToggle={toggle}
+                    onToggleAll={selectAll}
+                    onEdit={() => setEditing(ride)}
+                    onEditCancel={() => setEditing(null)}
+                    onSave={(fields) => saveRide(editing?.rideId === ride.rideId ? editing : ride, fields)}
+                    onShift={(by) => shift(ride, by)}
+                    onDelete={() => setDeleting(ride)}
+                    onStart={startPeople}
+                  />
                 </li>
               ))}
-            </ul>
+            </ol>
+          )}
+        </section>
+
+        <section
+          className={`event-groups__pool event-rides__pool${leaving ? ` event-groups__pool--target${over?.kind === "pool" ? " event-groups__pool--over" : ""}` : ""}`}
+          aria-labelledby="rides-pool-title"
+          data-drop="pool"
+        >
+          <div className="event-groups__pool-head">
+            <h2 id="rides-pool-title" className="event-groups__pool-title">
+              {poolTitle("unassigned")} <span className="event-groups__pool-count">{count(pool.length)}명</span>
+            </h2>
+            {editable && pool.length > 0 ? (
+              <label className="event-groups__check-all">
+                <input
+                  type="checkbox"
+                  checked={pool.every((person) => selected.has(person.participantId))}
+                  onChange={(change) => selectAll(pool.map((person) => person.participantId), change.target.checked)}
+                />
+                전체 선택
+              </label>
+            ) : null}
           </div>
-        ) : null}
-      </section>
+          <Filters filters={filters} board={board} flight={flight} onChange={setFilters} />
+          {pool.length === 0 ? (
+            <p className="event-groups__muted">{poolEmpty(shownFilters, people.length, flight)}</p>
+          ) : (
+            <PeopleGroups
+              label={poolTitle("unassigned")}
+              className="event-rides__pool-groups"
+              people={pool}
+              groups={groups}
+              showTotal={shownFilters.transport === WANTS || flight}
+              showTransport={board.transportAsked && !flight && filters.transport !== WANTS}
+              searching={filters.q.trim() !== ""}
+              open
+              editable={editable}
+              selected={selected}
+              onToggle={toggle}
+              onToggleAll={selectAll}
+              onStart={startPeople}
+            />
+          )}
+          {board.withdrawn.length > 0 ? (
+            <div className="event-groups__withdrawn">
+              <h3 className="event-groups__subtitle">
+                신청 취소 · {noun}에 남은 {board.withdrawn.length}명
+              </h3>
+              <ul className="event-groups__withdrawn-list" aria-label="신청 취소">
+                {board.withdrawn.map((person) => (
+                  <li key={person.participantId} className="event-groups__withdrawn-row">
+                    <span>
+                      {person.name}
+                      <span className="event-groups__meta"> · {rideName(board.rides, person.rideId)}</span>
+                    </span>
+                    {editable && person.rideId !== null ? (
+                      <Button
+                        type="button"
+                        variant="tertiary"
+                        size={32}
+                        disabled={busy}
+                        onClick={() =>
+                          void write(
+                            async () => {
+                              await assignRides(eventId, [{ participantId: person.participantId, fromRideId: person.rideId, toRideId: null }], here);
+                              return `${withJosa(person.name, "을/를")} ${noun}에서 뺐어요.`;
+                            },
+                            () => "빼지 못했어요.",
+                          )
+                        }
+                      >
+                        미배정으로 빼기
+                      </Button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </section>
+      </div>
 
       {editable && chosen.length > 0 ? (
         <div className="event-groups__bar event-groups__bar--float" role="region" aria-label="고른 사람 옮기기">
           <p className="event-groups__bar-count">{chosen.length}명 골랐어요</p>
-          <label className="event-groups__visually-hidden" htmlFor="rides-target">
-            보낼 {noun}
-          </label>
-          <Select
-            id="rides-target"
-            className="event-groups__select"
-            value={targetId}
-            options={[{ value: "", label: `보낼 ${noun} 고르기` }, ...board.rides.map(rideOption)]}
-            onChange={setTarget}
-          />
-          <Button type="button" variant="primary" size={40} disabled={busy || !targetId} onClick={() => move(targetId, chosen)}>
-            보내기
-          </Button>
-          <Button type="button" variant="secondary" size={40} disabled={busy || chosen.every((id) => byId.get(id)?.rideId === null)} onClick={() => move(null, chosen)}>
-            미배정으로 빼기
-          </Button>
+          {chosen.length === 1 ? <ApplicantDetailLink applicationId={byId.get(chosen[0])!.applicationId} label={participantLabel(byId.get(chosen[0])!)} /> : null}
+          {board.rides.length > 0 ? (
+            <div className="event-rides__targets" role="group" aria-label={`보낼 ${noun}`}>
+              {board.rides.map((ride) => {
+                const moving = incoming(chosen, ride);
+                return (
+                  <Button key={ride.rideId} type="button" variant="secondary" size={40} disabled={busy || moving === 0 || moving > seatsLeft(ride)} onClick={() => move(ride.rideId, chosen)}>
+                    {ride.name} <span className="event-rides__seats">{seatsText(ride)}</span>
+                  </Button>
+                );
+              })}
+            </div>
+          ) : null}
+          {chosen.some((id) => byId.get(id)?.rideId) ? (
+            <Button type="button" variant="secondary" size={40} disabled={busy} onClick={() => move(null, chosen)}>
+              미배정으로 빼기
+            </Button>
+          ) : null}
           <Button type="button" variant="tertiary" size={40} onClick={() => setSelected(new Set())}>
             선택 해제
           </Button>
@@ -689,8 +694,8 @@ function Board({
         {drag ? dragText(drag.item.label, over, board, noun) : ""}
       </p>
       {drag ? (
-        <div className="event-groups__ghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
-          {drag.item.label}
+        <div className="event-groups__ghost" ref={ghostRef} aria-hidden="true">
+          {refused ? `${drag.item.label} · ${refused}` : drag.item.label}
         </div>
       ) : null}
 
@@ -731,63 +736,65 @@ function RideCard({
   ride,
   board,
   members,
+  groups,
+  searching,
   first,
   last,
   editable,
   busy,
   editing,
   selected,
-  chosenCount,
-  dragCount,
+  dragging,
   over,
   onToggle,
   onToggleAll,
-  onSend,
   onEdit,
   onEditCancel,
   onSave,
   onShift,
   onDelete,
-  onStartPerson,
+  onStart,
 }: {
   ride: Ride;
   board: RideBoard;
+  /** The people on it that match the name search. */
   members: RideParticipant[];
+  groups: RideGroups;
+  searching: boolean;
   first: boolean;
   last: boolean;
   editable: boolean;
   busy: boolean;
   editing: Ride | null;
   selected: ReadonlySet<string>;
-  chosenCount: number;
-  /** People being dragged who are not on this ride yet; null while nobody is dragged. */
-  dragCount: number | null;
-  over: boolean;
+  dragging: boolean;
+  /** The dragged people are over this card: they fit or they do not (DEC-166). */
+  over: "ok" | "no-room" | null;
   onToggle: (participantId: string) => void;
   onToggleAll: (ids: string[], on: boolean) => void;
-  onSend: () => void;
   onEdit: () => void;
   onEditCancel: () => void;
   onSave: (fields: RideFields) => Promise<boolean>;
   onShift: (by: -1 | 1) => void;
   onDelete: () => void;
-  onStartPerson: (event: ReactPointerEvent<HTMLElement>, person: RideParticipant, fromGrip: boolean) => void;
+  onStart: StartPeople;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  // 조가 있으면 조 줄만 보이고, 펼치면 이름이 보인다. 조가 없는 행사는 이름뿐이라 처음부터 펼친다.
+  const [unfolded, setUnfolded] = useState<boolean | null>(null);
+  const open = unfolded ?? !groups.any;
   const headingId = `ride-${ride.rideId}`;
   const full = ride.warnings.some((warning) => warning.code === "OVER_CAPACITY");
-  const left = seatsLeft(ride);
-  const dragging = dragCount !== null;
-  const noRoom = dragCount !== null && dragCount > left;
   const flight = ride.kind === "FLIGHT";
   const noun = rideNoun(ride.kind);
   const line = flight ? flightLine(ride, board.days) : [departureLabel(ride, board.days), ride.meetingPoint].filter(Boolean).join(" · ") || null;
   const cardClass = [
     "event-groups__card",
     "event-rooms__card",
+    "event-rides__card",
     full ? "event-rooms__card--warned" : "",
     dragging ? "event-groups__card--target" : "",
-    over ? (noRoom ? "event-rooms__card--no-room" : "event-groups__card--over") : "",
+    over === "no-room" ? "event-rooms__card--no-room" : over ? "event-groups__card--over" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -795,6 +802,14 @@ function RideCard({
     <article className={cardClass} aria-labelledby={headingId} data-drop="group" data-group-id={ride.rideId}>
       <header className="event-groups__card-head">
         <div className="event-groups__card-title-row">
+          {editable && members.length > 0 ? (
+            <input
+              type="checkbox"
+              checked={members.every((person) => selected.has(person.participantId))}
+              aria-label={`${ride.name} 전체 선택`}
+              onChange={(change) => onToggleAll(members.map((person) => person.participantId), change.target.checked)}
+            />
+          ) : null}
           <h3 id={headingId} className="event-groups__card-title">
             {flight ? (
               <span className="event-rides__kind" role="img" aria-label="항공편">
@@ -804,9 +819,9 @@ function RideCard({
             {ride.name}
           </h3>
           <span className={`event-groups__card-size${full ? " event-rooms__size--full" : ""}`}>
-            {ride.memberCount}
-            {ride.capacity !== null ? `/${ride.capacity}` : ""}명
+            {seatsText(ride)}명
           </span>
+          <GenderCounts people={members} />
           {editable && !editing ? (
             <button type="button" className="event-groups__menu-button" aria-label={`${ride.name} ${noun} 메뉴`} aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
               •••
@@ -869,59 +884,161 @@ function RideCard({
           </div>
         ) : null}
       </header>
-      {editable && members.length > 0 ? (
-        <label className="event-groups__check-all">
-          <input
-            type="checkbox"
-            checked={members.every((person) => selected.has(person.participantId))}
-            aria-label={`${ride.name} 전체 선택`}
-            onChange={(change) => onToggleAll(members.map((person) => person.participantId), change.target.checked)}
+      {members.length > 0 ? (
+        <>
+          <PeopleGroups
+            label={`${ride.name} 사람`}
+            people={members}
+            groups={groups}
+            showTotal
+            showTransport={false}
+            searching={searching}
+            open={open || searching}
+            editable={editable}
+            selected={selected}
+            onToggle={onToggle}
+            onToggleAll={onToggleAll}
+            onStart={onStart}
           />
-          전체 선택
-        </label>
-      ) : null}
-      {members.length === 0 ? (
-        editable ? null : <p className="event-groups__card-empty">아직 아무도 없어요.</p>
-      ) : (
-        <ul className="event-rooms__members event-rides__members" aria-label={`${ride.name} 사람`}>
-          {members.map((person) => {
-            const label = participantLabel(person);
-            const checked = selected.has(person.participantId);
-            return (
-              <li
-                key={person.participantId}
-                className={`event-rooms__member${checked ? " event-groups__member--checked" : ""}`}
-                onPointerDown={(event) => onStartPerson(event, person, false)}
-              >
-                {editable ? <input type="checkbox" checked={checked} onChange={() => onToggle(person.participantId)} aria-label={`${label} 고르기`} /> : null}
-                {editable ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStartPerson(event, person, true)} /> : null}
-                <PersonName label={label} applicationId={person.applicationId} tone="none" mark={false} fit />
-                <span className="event-rooms__member-meta">
-                  {!flight && !person.wantsRide ? <span className="event-rooms__tag event-rides__tag">{person.transport?.label ?? "이동 수단 없음"}</span> : null}
-                  {person.group ? <span className="event-groups__meta">{person.group.name}</span> : null}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {/* 끌어 놓는 칸과 "고른 사람 보내기"는 같은 자리·같은 높이다(조 편성과 같다). 카드 높이가 바뀌면 아래 명단이 밀린다. */}
-      {editable ? (
-        <div
-          className={`event-groups__drop-end${dragging && !noRoom ? " event-groups__drop-end--active" : ""}${over && !noRoom ? " event-groups__drop-end--over" : ""}${chosenCount > 0 && !dragging ? " event-groups__drop-end--send" : ""}`}
-        >
-          {chosenCount > 0 && !dragging ? (
-            <Button type="button" variant="secondary" size={40} className="event-groups__send" disabled={busy || chosenCount > left} onClick={onSend}>
-              {chosenCount > left ? seatsShort(left) : `고른 ${chosenCount}명 이 ${noun}으로 보내기`}
-            </Button>
-          ) : (
-            <span aria-hidden="true">
-              {noRoom || left === 0 ? seatsShort(left) : sentenceLines(`${members.length === 0 ? "아직 아무도 없어요. " : ""}+ 여기로 끌어서 태우기`)}
-            </span>
+          {searching ? null : (
+            <button type="button" className="event-rides__fold" aria-expanded={open} aria-label={`${ride.name} 이름 보기`} onClick={() => setUnfolded(!open)}>
+              {open ? <ChevronUpIcon /> : <ChevronDownIcon />}
+            </button>
           )}
-        </div>
+        </>
       ) : null}
     </article>
+  );
+}
+
+type StartPeople = (event: ReactPointerEvent<HTMLElement>, ids: string[], label: string) => void;
+
+function GenderCounts({ people }: { people: RideParticipant[] }) {
+  const counts = genderCounts(people);
+  if (!counts) return null;
+  return (
+    <span className="event-rides__genders">
+      <span className="event-rides__gender event-rides__gender--male">남 {counts.male}</span> <span className="event-rides__gender event-rides__gender--female">여 {counts.female}</span>
+    </span>
+  );
+}
+
+/** People by 조 (DEC-168): the 조 row picks and drags all of them, a name chip one. The same in 미배정 and on a card. */
+function PeopleGroups({
+  label,
+  className,
+  people,
+  groups,
+  showTotal,
+  showTransport,
+  searching,
+  open,
+  editable,
+  selected,
+  onToggle,
+  onToggleAll,
+  onStart,
+}: {
+  label: string;
+  className?: string;
+  people: RideParticipant[];
+  groups: RideGroups;
+  /** "3/8명" while a 조 is split. Off while a filter hides part of it. */
+  showTotal: boolean;
+  /** 이동 수단 on every chip; otherwise only on people who did not ask for a ride. */
+  showTransport: boolean;
+  searching: boolean;
+  open: boolean;
+  editable: boolean;
+  selected: ReadonlySet<string>;
+  onToggle: (participantId: string) => void;
+  onToggleAll: (ids: string[], on: boolean) => void;
+  onStart: StartPeople;
+}) {
+  const t = useSay();
+  const chips = (list: RideParticipant[]) => (
+    <ul className="event-rides__chips">
+      {list.map((person) => (
+        <li key={person.participantId}>
+          <PersonChip
+            person={person}
+            showTransport={showTransport}
+            editable={editable}
+            checked={selected.has(person.participantId)}
+            onToggle={() => onToggle(person.participantId)}
+            onStart={onStart}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <div className={`event-rides__groups${className ? ` ${className}` : ""}`} role="group" aria-label={label}>
+      {groups.any
+        ? groups.split(people).map((group) => {
+            const ids = group.people.map((person) => person.participantId);
+            const name = group.name ?? t`조 없음`;
+            const partial = showTotal && !searching && group.groupId !== null && ids.length < group.total;
+            const head = (
+              <>
+                <span className="event-rides__group-name">{name}</span>
+                <span className="event-groups__meta">
+                  {ids.length}
+                  {partial ? `/${group.total}` : ""}명
+                </span>
+                <GenderCounts people={group.people} />
+              </>
+            );
+            return (
+              <section key={group.groupId ?? "none"} className="event-rides__group" aria-label={name}>
+                {editable ? (
+                  <label className="event-rides__group-head event-rides__group-head--pick" onPointerDown={(event) => onStart(event, ids, `${name} ${ids.length}명`)}>
+                    <input type="checkbox" checked={ids.every((id) => selected.has(id))} onChange={(change) => onToggleAll(ids, change.target.checked)} aria-label={`${name} ${ids.length}명 고르기`} />
+                    {head}
+                  </label>
+                ) : (
+                  <div className="event-rides__group-head">{head}</div>
+                )}
+                {open ? chips(group.people) : null}
+              </section>
+            );
+          })
+        : open
+          ? chips(people)
+          : null}
+    </div>
+  );
+}
+
+function PersonChip({
+  person,
+  showTransport,
+  editable,
+  checked,
+  onToggle,
+  onStart,
+}: {
+  person: RideParticipant;
+  showTransport: boolean;
+  editable: boolean;
+  checked: boolean;
+  onToggle: () => void;
+  onStart: StartPeople;
+}) {
+  const label = participantLabel(person);
+  const transport = !person.wantsRide ? (person.transport?.label ?? "이동 수단 없음") : showTransport ? person.transport?.label : null;
+  const body = (
+    <>
+      <PersonName label={label} applicationId={editable ? null : person.applicationId} tone={rideTone(person)} genderLabel={person.gender?.label} mark={person.gender !== null} />
+      {transport ? <span className={`event-rooms__tag${person.wantsRide ? "" : " event-rides__tag"}`}>{transport}</span> : null}
+    </>
+  );
+  if (!editable) return <span className="event-rides__chip">{body}</span>;
+  return (
+    <label className={`event-rides__chip event-rides__chip--pick${checked ? " event-rides__chip--checked" : ""}`} onPointerDown={(event) => onStart(event, [person.participantId], label)}>
+      <input type="checkbox" className="event-rides__chip-box" checked={checked} onChange={onToggle} aria-label={`${label} 고르기`} />
+      {body}
+    </label>
   );
 }
 
@@ -1137,52 +1254,6 @@ function RideForm({
   );
 }
 
-function GroupBatch({ board, noun, busy, onSend }: { board: RideBoard; noun: string; busy: boolean; onSend: (rideId: string, ids: string[], label: string) => void }) {
-  const t = useSay();
-  const [groupId, setGroupId] = useState("");
-  const [rideId, setRideId] = useState("");
-  const members = (id: string) => board.participants.filter((person) => person.group?.groupId === id);
-  const group = board.groups.find((item) => item.groupId === groupId) ?? null;
-  const ride = board.rides.find((item) => item.rideId === rideId) ?? null;
-  const moving = group && ride ? members(group.groupId).filter((person) => person.rideId !== ride.rideId).length : 0;
-  return (
-    <section className="event-rooms__batch" aria-labelledby="rides-batch-title">
-      <h2 id="rides-batch-title" className="event-groups__subtitle">
-        {t`조 단위로 태우기`}
-      </h2>
-      <div className="event-groups__filters">
-        <label className="event-groups__field">
-          <span className="event-groups__field-label">{t`조`}</span>
-          <Select
-            className="event-groups__select"
-            value={group ? groupId : ""}
-            options={[{ value: "", label: t`조 고르기` }, ...board.groups.map((item) => ({ value: item.groupId, label: `${item.name} (${members(item.groupId).length}명)` }))]}
-            onChange={setGroupId}
-          />
-        </label>
-        <label className="event-groups__field">
-          <span className="event-groups__field-label">{noun}</span>
-          <Select
-            className="event-groups__select"
-            value={ride ? rideId : ""}
-            options={[{ value: "", label: `${noun} 고르기` }, ...board.rides.map(rideOption)]}
-            onChange={setRideId}
-          />
-        </label>
-        <Button
-          type="button"
-          variant="primary"
-          size={40}
-          disabled={busy || !group || !ride || moving === 0}
-          onClick={() => group && ride && onSend(ride.rideId, members(group.groupId).map((person) => person.participantId), `${group.name} ${moving}명`)}
-        >
-          {group && ride ? `${group.name} ${moving}명 태우기` : "태우기"}
-        </Button>
-      </div>
-    </section>
-  );
-}
-
 function PublishDialog({
   board,
   subject,
@@ -1256,35 +1327,16 @@ function PublishDialog({
 }
 
 function Filters({ filters, board, flight, onChange }: { filters: RideFilters; board: RideBoard; flight: boolean; onChange: (filters: RideFilters) => void }) {
-  const t = useSay();
   const words = useWords();
-  const set = (patch: Partial<RideFilters>) => onChange({ ...filters, ...patch });
-  const active =
-    filters.q !== "" || (!flight && filters.transport !== EMPTY_RIDE_FILTERS.transport) || filters.group !== ANY || filters.assignment !== "unassigned";
+  const active = filters.q !== "" || (!flight && filters.transport !== EMPTY_RIDE_FILTERS.transport);
   return (
     <div className="event-groups__filters" role="group" aria-label="참가자 거르기">
       <label className="event-groups__field event-groups__field--search">
         <span className="event-groups__field-label">이름 검색</span>
-        <input className="event-groups__input" type="search" value={filters.q} placeholder={nameSearchExample(words)} autoComplete="off" onChange={(change) => set({ q: change.target.value })} />
+        <input className="event-groups__input" type="search" value={filters.q} placeholder={nameSearchExample(words)} autoComplete="off" onChange={(change) => onChange({ ...filters, q: change.target.value })} />
       </label>
-      <FilterSelect
-        label="배정 상태"
-        value={filters.assignment}
-        options={[
-          { value: "unassigned", label: "미배정" },
-          { value: "assigned", label: "배정됨" },
-          { value: "all", label: "전체" },
-        ]}
-        onChange={(value) => set({ assignment: value as RideFilters["assignment"] })}
-      />
-      {board.transportAsked && !flight ? <FilterSelect label="이동 수단" value={filters.transport} options={transportOptions(board)} onChange={(transport) => set({ transport })} /> : null}
-      {board.groups.length > 0 ? (
-        <FilterSelect
-          label={t`조`}
-          value={filters.group}
-          options={[{ value: ANY, label: "전체" }, ...board.groups.map((group) => ({ value: group.groupId, label: group.name }))]}
-          onChange={(group) => set({ group })}
-        />
+      {board.transportAsked && !flight ? (
+        <FilterSelect label="이동 수단" value={filters.transport} options={transportOptions(board)} onChange={(transport) => onChange({ ...filters, transport })} />
       ) : null}
       {active ? (
         <Button type="button" variant="tertiary" size={40} onClick={() => onChange(EMPTY_RIDE_FILTERS)}>
@@ -1293,61 +1345,6 @@ function Filters({ filters, board, flight, onChange }: { filters: RideFilters; b
       ) : null}
     </div>
   );
-}
-
-function PoolCard({
-  person,
-  board,
-  showRide,
-  flight,
-  selectable,
-  checked,
-  dragging,
-  onToggle,
-  onStart,
-}: {
-  person: RideParticipant;
-  board: RideBoard;
-  showRide: boolean;
-  flight: boolean;
-  selectable: boolean;
-  checked: boolean;
-  dragging: boolean;
-  onToggle: () => void;
-  onStart: (event: ReactPointerEvent<HTMLElement>, fromGrip: boolean) => void;
-}) {
-  const label = participantLabel(person);
-  const meta = [person.group?.name, showRide ? rideName(board.rides, person.rideId) : null].filter(Boolean);
-  const body = (
-    <>
-      <span className="event-groups__card-name">
-        {selectable ? <input type="checkbox" checked={checked} onChange={onToggle} aria-label={`${label} 고르기`} /> : null}
-        <PersonName label={label} applicationId={selectable ? null : person.applicationId} tone="none" mark={false} fit />
-        {selectable ? <ApplicantDetailLink applicationId={person.applicationId} label={label} /> : null}
-        {selectable ? <Grip label={`${label} 끌어서 옮기기`} onStart={(event) => onStart(event, true)} /> : null}
-      </span>
-      <span className="event-groups__pool-meta">
-        {board.transportAsked && !flight ? (
-          <span className={`event-rooms__tag${person.wantsRide ? " event-rides__tag--wants" : " event-rides__tag"}`}>{person.transport?.label ?? "이동 수단 없음"}</span>
-        ) : null}
-        {meta.length > 0 ? <span className="event-groups__meta">{meta.join(" · ")}</span> : null}
-      </span>
-    </>
-  );
-  if (!selectable) return <div className="event-groups__pool-card">{body}</div>;
-  return (
-    <label
-      className={`event-groups__pool-card event-groups__pool-card--selectable scene-press scene-press--row${checked ? " event-groups__pool-card--checked" : ""}${dragging ? " event-groups__pool-card--dragging" : ""}`}
-      onPointerDown={(event) => onStart(event, false)}
-    >
-      {body}
-    </label>
-  );
-}
-
-/** A full ride cannot be picked (DEC-166). */
-function rideOption(ride: Ride): SelectOption {
-  return { value: ride.rideId, label: rideOptionLabel(ride), disabled: seatsLeft(ride) === 0 };
 }
 
 function shortDate(iso: string): string {
@@ -1365,6 +1362,6 @@ function dragText(label: string, over: DragOver, board: RideBoard, noun: string)
 
 function poolEmpty(filters: RideFilters, total: number, flight: boolean): string {
   if (total === 0) return "아직 신청한 참가자가 없어요.";
-  if (filters.assignment === "unassigned" && filters.q === "" && filters.group === ANY) return flight ? "모두 항공편에 태웠어요." : "차량이 필요한 사람을 모두 태웠어요.";
+  if (filters.q === "" && (flight || filters.transport === WANTS)) return flight ? "모두 항공편에 태웠어요." : "차량이 필요한 사람을 모두 태웠어요.";
   return "조건에 맞는 참가자가 없어요.";
 }

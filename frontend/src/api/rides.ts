@@ -60,6 +60,8 @@ export type RideParticipant = {
   cohort: string | null;
   /** The 이동 수단 answer while its option is shown. */
   transport: { optionId: string; label: string } | null;
+  /** The 성별 answer while its option is shown (DEC-168). */
+  gender: { optionId: string; label: string } | null;
   wantsRide: boolean;
   group: { groupId: string; name: string } | null;
   draftGroupId: string | null;
@@ -79,6 +81,8 @@ export type RidePublication = {
   hasUnpublishedChanges: boolean;
 };
 
+export type RideGroup = { groupId: string; name: string; sortOrder: number };
+
 export type RideBoard = {
   eventStatus: LifecycleStatus;
   boardVersion: number;
@@ -87,7 +91,9 @@ export type RideBoard = {
   participants: RideParticipant[];
   withdrawn: { participantId: string; name: string; rideId: string | null }[];
   publication: RidePublication;
-  groups: { groupId: string; name: string; sortOrder: number }[];
+  groups: RideGroup[];
+  /** The group working copy's groups; empty without `GROUP_WRITE` (DEC-168). */
+  draftGroups: RideGroup[];
   days: { day: number; date: string }[];
   /** The lane read. */
   lane: RideLane;
@@ -226,6 +232,7 @@ export function parseRideBoard(value: unknown): RideBoard {
     participants: value.participants.flatMap((item) => {
       if (!isRecord(item) || typeof item.participantId !== "string" || typeof item.name !== "string") return [];
       const transport = isRecord(item.transport) && typeof item.transport.optionId === "string" ? item.transport : null;
+      const gender = isRecord(item.gender) && typeof item.gender.optionId === "string" ? item.gender : null;
       const group = isRecord(item.group) && typeof item.group.groupId === "string" ? item.group : null;
       return [
         {
@@ -234,6 +241,7 @@ export function parseRideBoard(value: unknown): RideBoard {
           name: item.name,
           cohort: str(item.cohort),
           transport: transport ? { optionId: transport.optionId as string, label: str(transport.label) ?? "" } : null,
+          gender: gender ? { optionId: gender.optionId as string, label: str(gender.label) ?? "" } : null,
           wantsRide: item.wantsRide === true,
           group: group ? { groupId: group.groupId as string, name: str(group.name) ?? "" } : null,
           draftGroupId: str(item.draftGroupId),
@@ -258,11 +266,8 @@ export function parseRideBoard(value: unknown): RideBoard {
       rideChanges: count("rideChanges"),
       hasUnpublishedChanges: publication.hasUnpublishedChanges === true,
     },
-    groups: (Array.isArray(value.groups) ? value.groups : []).flatMap((item) =>
-      isRecord(item) && typeof item.groupId === "string" && typeof item.name === "string"
-        ? [{ groupId: item.groupId, name: item.name, sortOrder: isCount(item.sortOrder) ? item.sortOrder : 0 }]
-        : [],
-    ),
+    groups: parseGroups(value.groups),
+    draftGroups: parseGroups(value.draftGroups),
     days: (Array.isArray(value.days) ? value.days : []).flatMap((item) =>
       isRecord(item) && isCount(item.day) && typeof item.date === "string" ? [{ day: item.day, date: item.date }] : [],
     ),
@@ -281,6 +286,14 @@ export function parseRideBoard(value: unknown): RideBoard {
         : [],
     ),
   };
+}
+
+function parseGroups(value: unknown): RideGroup[] {
+  return (Array.isArray(value) ? value : []).flatMap((item) =>
+    isRecord(item) && typeof item.groupId === "string" && typeof item.name === "string"
+      ? [{ groupId: item.groupId, name: item.name, sortOrder: isCount(item.sortOrder) ? item.sortOrder : 0 }]
+      : [],
+  );
 }
 
 /** A missing or unknown leg/kind reads as the default lane (a server from before DEC-134). */

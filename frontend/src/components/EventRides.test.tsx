@@ -3,7 +3,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import { App } from "../App";
-import type { Ride, RideLane, RideParticipant } from "../api/rides";
+import type { Ride, RideBoard, RideLane, RideParticipant } from "../api/rides";
 import type { EventType } from "../api/events";
 import { login } from "../api/session";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
@@ -23,6 +23,9 @@ let version: number;
 let published: Record<string, string | null> | null;
 let publishBodies: Record<string, unknown>[];
 let boardQueries: string[];
+/** Whether the 조 are published, and the working copy's 조 (GROUP_WRITE only). */
+let published1: boolean;
+let draftGroups: RideBoard["draftGroups"];
 
 const key = (lane: RideLane) => `${lane.leg}:${lane.kind}`;
 const DEFAULT = "OUTBOUND:VEHICLE";
@@ -65,6 +68,7 @@ function person(name: string, transport: [string, string] | null, wantsRide: boo
     name,
     cohort: "94",
     transport: transport ? { optionId: transport[0], label: transport[1] } : null,
+    gender: name === "가람" ? { optionId: "opt_male", label: "남성" } : { optionId: "opt_female", label: "여성" },
     wantsRide,
     group: name === "가람" || name === "나래" ? { groupId: "g1", name: "1조" } : null,
     draftGroupId: null,
@@ -102,7 +106,8 @@ function board(lane: RideLane = { leg: "OUTBOUND", kind: "VEHICLE" }) {
       rideChanges: published ? 0 : rides.length,
       hasUnpublishedChanges: changed > 0 || (!published && rides.length > 0),
     },
-    groups: [{ groupId: "g1", name: "1조", sortOrder: 0 }],
+    groups: published1 ? [{ groupId: "g1", name: "1조", sortOrder: 0 }] : [],
+    draftGroups,
     days: [
       { day: 1, date: "2027-01-22" },
       { day: 2, date: "2027-01-23" },
@@ -202,11 +207,18 @@ async function settled() {
   await waitFor(() => expect(screen.getByRole("button", { name: "참가자에게 공개" })).toBeEnabled(), { timeout: 8000 });
 }
 
+/** A vehicle in the bar of picked people: pressing it puts them in. */
+function target(name: string) {
+  return within(screen.getByRole("group", { name: /^보낼/ })).getByRole("button", { name });
+}
+
 describe("차량 (DEC-118)", () => {
   beforeEach(() => {
     rides = [];
     others = new Map();
     boardQueries = [];
+    published1 = true;
+    draftGroups = [];
     version = 0;
     published = null;
     publishBodies = [];
@@ -221,7 +233,7 @@ describe("차량 (DEC-118)", () => {
   it("lists the people who need a ride, makes a vehicle and puts a group in it", async () => {
     await open();
     expect(screen.getByText("배정 0 · 미배정 2")).toBeInTheDocument();
-    const pool = screen.getByRole("list", { name: "미배정 참가자" });
+    const pool = screen.getByRole("group", { name: "미배정 참가자" });
     expect(within(pool).getByText("94 가람")).toBeInTheDocument();
     expect(within(pool).queryByText("94 다솜")).not.toBeInTheDocument();
 
@@ -236,24 +248,27 @@ describe("차량 (DEC-118)", () => {
     expect(screen.getByText("1/22 07:30 출발 · 교회 앞")).toBeInTheDocument();
     await settled();
 
-    const batch = screen.getByRole("region", { name: "조 단위로 태우기" });
-    fireEvent.click(within(batch).getByRole("combobox", { name: "조" }));
-    fireEvent.click(await screen.findByRole("option", { name: "1조 (2명)" }));
-    fireEvent.click(within(batch).getByRole("combobox", { name: "차량" }));
-    fireEvent.click(await screen.findByRole("option", { name: "1호차 (0/1명)" }));
-    fireEvent.click(within(batch).getByRole("button", { name: "1조 2명 태우기" }));
-    // One seat for two people: nobody goes in (DEC-166).
-    expect(await screen.findByText("1호차는 1자리만 남았어요.", {}, WAIT)).toBeInTheDocument();
-    expect(screen.getByText("배정 0 · 미배정 2")).toBeInTheDocument();
-    expect(people.every((p) => p.rideId === null)).toBe(true);
-
-    rides[0].capacity = 2;
-    fireEvent.click(within(screen.getByRole("list", { name: "미배정 참가자" })).getByRole("checkbox", { name: "94 가람 고르기" }));
-    fireEvent.click(screen.getByRole("button", { name: "고른 1명 이 차량으로 보내기" }));
+    fireEvent.click(within(pool).getByRole("checkbox", { name: "1조 2명 고르기" }));
+    // One seat for two people: the vehicle cannot be pressed (DEC-166).
+    expect(target("1호차 0/1")).toBeDisabled();
+    fireEvent.click(within(pool).getByRole("checkbox", { name: "94 나래 고르기" }));
+    fireEvent.click(target("1호차 0/1"));
     expect(await screen.findByText("1명을 1호차에 태웠어요.", {}, WAIT)).toBeInTheDocument();
     await settled();
-    fireEvent.click(within(batch).getByRole("button", { name: "1조 1명 태우기" }));
-    expect(await screen.findByText("1조 1명을 1호차에 태웠어요.", {}, WAIT)).toBeInTheDocument();
+    // The 조 is split now: 1 of its 2 people on each side.
+    const card = screen.getByRole("article", { name: "1호차" });
+    expect(within(card).getByRole("region", { name: "1조" })).toHaveTextContent("1/2명");
+    expect(within(pool).getByRole("region", { name: "1조" })).toHaveTextContent("1/2명남 0 여 1");
+
+    rides[0].capacity = 2;
+    fireEvent.click(within(pool).getByRole("checkbox", { name: "1조 1명 고르기" }));
+    fireEvent.click(within(card).getByRole("checkbox", { name: "1호차 전체 선택" }));
+    fireEvent.click(screen.getByRole("button", { name: "미배정으로 빼기" }));
+    expect(await screen.findByText("1명을 미배정으로 뺐어요.", {}, WAIT)).toBeInTheDocument();
+    await waitFor(() => expect(within(card).getByText("0/2명")).toBeInTheDocument(), WAIT);
+    fireEvent.click(within(pool).getByRole("checkbox", { name: "1조 2명 고르기" }));
+    fireEvent.click(target("1호차 0/2"));
+    expect(await screen.findByText("2명을 1호차에 태웠어요.", {}, WAIT)).toBeInTheDocument();
     expect(screen.getByText("배정 2 · 미배정 0")).toBeInTheDocument();
   });
 
@@ -264,16 +279,14 @@ describe("차량 (DEC-118)", () => {
     await open();
     fireEvent.click(screen.getByRole("checkbox", { name: "94 나래 고르기" }));
     const cards = screen.getAllByRole("article");
-    expect(within(cards[0]).getByRole("button", { name: "정원이 찼어요" })).toBeDisabled();
-    expect(within(cards[1]).getByRole("button", { name: "고른 1명 이 차량으로 보내기" })).toBeEnabled();
-    fireEvent.click(screen.getByRole("combobox", { name: "보낼 차량" }));
-    expect(await screen.findByRole("option", { name: "1호차 (2/2명)" })).toHaveAttribute("aria-disabled", "true");
+    expect(target("1호차 2/2")).toBeDisabled();
+    expect(target("2호차 0/1")).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "선택 해제" }));
 
     const all = within(cards[0]).getByRole("checkbox", { name: "1호차 전체 선택" });
     fireEvent.click(all);
     expect(screen.getByText("2명 골랐어요")).toBeInTheDocument();
-    expect(within(cards[1]).getByRole("button", { name: "1자리만 남았어요" })).toBeDisabled();
+    expect(target("2호차 0/1")).toBeDisabled();
     fireEvent.click(all);
     expect(screen.queryByText("2명 골랐어요")).not.toBeInTheDocument();
     fireEvent.click(all);
@@ -291,7 +304,7 @@ describe("차량 (DEC-118)", () => {
       ),
     );
     fireEvent.click(screen.getByRole("checkbox", { name: "94 가람 고르기" }));
-    fireEvent.click(screen.getByRole("button", { name: "고른 1명 이 차량으로 보내기" }));
+    fireEvent.click(target("1호차 0/1"));
     expect(await screen.findByText(/그사이 1호차에 자리가 부족해져 저장하지 않았어요/, {}, WAIT)).toBeInTheDocument();
   });
 
@@ -379,12 +392,12 @@ describe("차량 (DEC-118)", () => {
     await settled();
 
     // Everyone needs a flight: the 이동 수단 filter is gone and 다솜 (자차) is in the pool too.
-    const pool = screen.getByRole("list", { name: "미배정 참가자" });
+    const pool = screen.getByRole("group", { name: "미배정 참가자" });
     expect(within(pool).getByText("94 다솜")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "이동 수단" })).not.toBeInTheDocument();
     fireEvent.click(within(pool).getByRole("checkbox", { name: "94 가람 고르기" }));
     fireEvent.click(within(pool).getByRole("checkbox", { name: "94 다솜 고르기" }));
-    fireEvent.click(screen.getByRole("button", { name: "고른 2명 이 항공편으로 보내기" }));
+    fireEvent.click(target("KE689 0/200"));
     expect(await screen.findByText("2명을 KE689에 태웠어요.", {}, WAIT)).toBeInTheDocument();
     expect(others.get("p-가람|OUTBOUND:FLIGHT")).toBe("v1");
     await settled();
@@ -404,28 +417,51 @@ describe("차량 (DEC-118)", () => {
     expect(boardQueries).toContain("?leg=RETURN&kind=FLIGHT");
   });
 
-  it("puts the send button in the drop slot and floats the bar and the notice, so picking and sending never push the list", async () => {
+  it("changes nothing on the cards when someone is picked, and floats the bar and the notice, so the list never moves (#1476)", async () => {
     rides = [vehicle("v1", "1호차")];
     await open();
     const card = screen.getByRole("article", { name: "1호차" });
-    const parts = card.children.length;
+    const before = card.innerHTML;
     fireEvent.click(screen.getByRole("checkbox", { name: "94 가람 고르기" }));
-    const button = within(card).getByRole("button", { name: /1명.*보내기/ });
-    expect(button.closest(".event-groups__drop-end")).not.toBeNull();
-    expect(card.children).toHaveLength(parts);
+    expect(card.innerHTML).toBe(before);
     expect(screen.getByRole("region", { name: "고른 사람 옮기기" })).toHaveClass("event-groups__bar--float");
-    fireEvent.click(button);
+    fireEvent.click(target("1호차 0"));
     expect((await screen.findByText(/1호차에 태웠어요/, {}, WAIT)).closest(".event-groups__toast-dock")).not.toBeNull();
   });
 
+  it("groups by the working copy's 조 before they are published, and unfolds a card's names on demand (DEC-168)", async () => {
+    published1 = false;
+    draftGroups = [{ groupId: "g9", name: "새 조", sortOrder: 0 }];
+    for (const p of people) p.group = null;
+    people[0].draftGroupId = "g9";
+    people[1].draftGroupId = "g9";
+    people[1].rideId = "v1";
+    rides = [vehicle("v1", "1호차")];
+    await open();
+    const pool = screen.getByRole("group", { name: "미배정 참가자" });
+    expect(within(pool).getByRole("region", { name: "새 조" })).toHaveTextContent("새 조1/2명남 1 여 0");
+    const card = screen.getByRole("article", { name: "1호차" });
+    expect(within(card).getByRole("region", { name: "새 조" })).toBeInTheDocument();
+    expect(within(card).queryByText("94 나래")).not.toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "1호차 이름 보기" }));
+    expect(within(card).getByText("94 나래")).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "1호차 이름 보기" }));
+    // A name search looks on the vehicles too.
+    fireEvent.change(screen.getByRole("searchbox", { name: "이름 검색" }), { target: { value: "나래" } });
+    expect(within(card).getByText("94 나래")).toBeInTheDocument();
+    expect(screen.queryByText("94 가람")).not.toBeInTheDocument();
+  });
+
   it("shows a move before the server answers, and puts the person back when the seats ran out meanwhile (#1467)", async () => {
+    // No 조 at all: the names show on the cards without unfolding.
+    published1 = false;
     rides = [vehicle("v1", "1호차"), vehicle("v2", "2호차", { capacity: 1 })];
     people[0].rideId = "v1";
     await open();
     const isIn = (ride: string, label: string) => within(screen.getByRole("article", { name: ride })).queryByRole("checkbox", { name: `${label} 고르기` }) !== null;
     const send = (label: string) => {
       fireEvent.click(screen.getByRole("checkbox", { name: `${label} 고르기` }));
-      fireEvent.click(within(screen.getByRole("article", { name: "2호차" })).getByRole("button", { name: /1명.*보내기/ }));
+      fireEvent.click(target("2호차 0/1"));
     };
     let release = () => {};
     let held = new Promise<void>((resolve) => (release = resolve));
@@ -450,7 +486,7 @@ describe("차량 (DEC-118)", () => {
 
     refuse = false;
     held = new Promise<void>((resolve) => (release = resolve));
-    fireEvent.click(within(screen.getByRole("article", { name: "2호차" })).getByRole("button", { name: /1명.*보내기/ }));
+    fireEvent.click(target("2호차 0/1"));
     await waitFor(() => expect(isIn("2호차", "94 가람")).toBe(true));
     expect(people[0].rideId).toBe("v1");
     release();

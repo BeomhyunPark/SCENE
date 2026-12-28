@@ -1,5 +1,5 @@
 import { localUsers } from "./fixtures/seed";
-import { publishedGroupList, roomBoardPeople } from "./groupStore";
+import { draftGroupList, publishedGroupList, roomBoardPeople } from "./groupStore";
 import { eventById, spacesFor } from "./operatorStore";
 import { bumpFeed } from "./participantFeedStore";
 import { submittedApplicationIdOf } from "./participantStore";
@@ -312,6 +312,7 @@ export function readRideBoard(eventId: string, actorId: string, url: URL) {
       name: person.name,
       cohort: person.cohort,
       transport: null,
+      gender: person.gender,
       wantsRide: true,
       group: person.group,
       draftGroupId: drafts ? person.draftGroupId : null,
@@ -335,6 +336,7 @@ export function readRideBoard(eventId: string, actorId: string, url: URL) {
       hasUnpublishedChanges: diff.people > 0 || diff.rides > 0,
     },
     groups: publishedGroupList(eventId),
+    draftGroups: drafts ? draftGroupList(eventId) : [],
     days: days(eventId),
     leg: lane.leg,
     kind: lane.kind,

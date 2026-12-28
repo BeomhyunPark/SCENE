@@ -275,6 +275,11 @@ export function publishedGroupList(eventId: string): { groupId: string; name: st
   return (latest?.groups ?? []).map((group) => ({ groupId: group.groupId, name: group.name, sortOrder: group.sortOrder }));
 }
 
+/** The groups of the group working copy, for the ride board mock's `draftGroups` (DEC-168). */
+export function draftGroupList(eventId: string): { groupId: string; name: string; sortOrder: number }[] {
+  return boardOf(eventId).groups.map((group) => ({ groupId: group.groupId, name: group.name, sortOrder: group.sortOrder }));
+}
+
 /** Test seam: the room mock's 200-person run seeds the group board too, so both read the same people. */
 export function seedRoomRoster(eventId: string, count: number): void {
   boards.set(eventId, newBoard(largePeople(count), retreatSlots()));

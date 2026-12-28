@@ -1,4 +1,4 @@
-/* 차량 (DEC-118). 숙소 화면(EventRooms.css)의 카드·목록을 그대로 쓰고, 출발·탑승 장소 한 줄과 운영자 메모만 더한다. */
+/* 차량 (DEC-118). 카드 틀은 숙소 화면(EventRooms.css)과 같고, 사람은 조별로 묶은 작은 이름 칸이다(DEC-168). */
 .event-rides__line {
   margin: 2px 0 0;
   color: var(--color-text-primary);
@@ -19,18 +19,255 @@
   color: var(--color-warning-fg);
 }
 
-/* 이동 수단 꼬리표가 길어도 이름은 잘리지 않는다. 한 줄에 다 들어가지 않으면 꼬리표가 다음 줄로 내려간다. */
-.event-rides__members > .event-rooms__member {
+/* 넓은 화면은 왼쪽 미배정, 오른쪽 차량. 좁으면 차량이 위, 미배정이 아래다. */
+.event-rides__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.event-rides__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  align-items: start;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 1200px) {
+  .event-rides__columns {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+  }
+
+  /* 미배정을 아래로 내려도 차량이 옆에 남는다. 차량이 많으면 이 칸만 따로 넘긴다. */
+  .event-rides__board {
+    position: sticky;
+    top: 16px;
+    grid-row: 1;
+    grid-column: 2;
+    box-sizing: border-box;
+    max-height: calc(100vh - 32px);
+    /* 고른 사람 막대가 떠 있어도 마지막 차량까지 올려 볼 수 있게 한다. */
+    padding-bottom: 72px;
+    overflow-y: auto;
+  }
+
+  .event-rides__pool {
+    grid-row: 1;
+    grid-column: 1;
+  }
+}
+
+.event-rides__card {
+  height: auto;
+}
+
+.event-rides__card.event-groups__card--target {
+  cursor: grabbing;
+}
+
+.event-rides__genders {
+  display: inline-flex;
+  flex: none;
+  gap: 8px;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+  white-space: nowrap;
+}
+
+.event-rides__gender {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.event-rides__gender::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-gender-male-mark);
+  content: "";
+}
+
+.event-rides__gender--female::before {
+  background: var(--color-gender-female-mark);
+}
+
+.event-rides__groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 좁지 않은데 한 단인 화면(태블릿)에서는 조를 두 단으로 놓는다. */
+@media (min-width: 700px) and (max-width: 1199px) {
+  .event-rides__pool-groups:has(> .event-rides__group) {
+    display: block;
+    column-width: 300px;
+    column-gap: 12px;
+  }
+
+  .event-rides__pool-groups > .event-rides__group {
+    margin-bottom: 8px;
+    break-inside: avoid;
+  }
+}
+
+.event-rides__group {
+  padding: 4px 8px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+}
+
+.event-rides__group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.event-rides__group-head--pick,
+.event-rides__chip--pick {
+  cursor: grab;
+  user-select: none;
+}
+
+.event-rides__group-name {
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-rides__group-head > .event-groups__meta {
+  flex: none;
+}
+
+.event-rides__group-head > .event-rides__genders {
+  margin-left: auto;
+}
+
+.event-rides__chips {
   display: flex;
   flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.event-rides__members > .event-rooms__member > .event-groups__pill-name {
-  flex: 0 0 auto;
+.event-rides__group > .event-rides__chips {
+  padding: 2px 0 6px;
 }
 
-.event-rides__members > .event-rooms__member > .event-rooms__member-meta {
-  margin-left: auto;
+.event-rides__chips > li {
+  max-width: 100%;
+}
+
+.event-rides__chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+}
+
+.event-rides__chip .event-groups__name {
+  font: var(--scene-body-s-strong);
+}
+
+.event-rides__chip--pick:hover {
+  border-color: var(--color-border-hover-row);
+}
+
+.event-rides__chip--checked,
+.event-rides__chip--checked:hover {
+  border-color: var(--color-border-selected);
+  background: var(--color-bg-selected);
+}
+
+/* 이름 칸 전체가 체크 상자다. 네모는 보이지 않고 칸의 색으로 고른 것을 보인다. */
+.event-rides__chip .event-rides__chip-box {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  /* 누르기와 끌기는 바깥 label이 받는다. */
+  pointer-events: none;
+}
+
+.event-rides__chip:has(:focus-visible) {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  .event-rides__chip {
+    min-height: 36px;
+  }
+
+  .event-rides__group-head {
+    min-height: 44px;
+  }
+}
+
+.event-rides__fold {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.event-rides__fold:hover {
+  background: var(--color-bg-hover-row);
+}
+
+.event-rides__fold:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+}
+
+/* 고른 사람 막대: 차량을 누르면 바로 태운다. 차량이 많으면 옆으로 넘긴다. */
+.event-rides__targets {
+  display: flex;
+  flex: 1 1 200px;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.event-rides__targets > * {
+  flex: none;
+}
+
+.event-rides__seats {
+  font-weight: 400;
+}
+
+@media (max-width: 1023px) {
+  .event-rides__targets {
+    order: 1;
+    flex-basis: 100%;
+  }
 }
 
 /* 항공편 (DEC-134): 구간 전환은 배정판 머리 위 한 줄, 추가 창의 종류·방향 고르기는 입력칸 위 한 줄. */

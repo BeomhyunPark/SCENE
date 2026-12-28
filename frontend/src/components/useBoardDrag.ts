@@ -16,7 +16,7 @@ import type { DropTarget } from "./groupDrop";
  *
  * `ghostRef` (#1169): a board that attaches it to its ghost gets the ghost moved straight in the DOM, and `drag`
  * changes only when a drag starts or ends or when what lies under the pointer (`over`) changes. Without it every
- * pointer move sets `drag` (the 차량 screen still draws the ghost from `drag.x`/`drag.y`). On 300 people a full
+ * pointer move sets `drag`. On 300 people a full
  * board render per pointer move was about 80 ms.
  */
 export type DragItem =
@@ -142,8 +142,15 @@ export function useBoardDrag({
 
     const scrollLoop = () => {
       const { y } = last;
+      // A list that scrolls by itself (`data-drag-scroll`, the 차량 cards) goes first, then the page.
+      const hit = document.elementFromPoint(last.x, y);
+      const box = hit instanceof Element ? hit.closest<HTMLElement>("[data-drag-scroll]") : null;
+      const rect = box?.getBoundingClientRect();
+      const inner = !rect ? 0 : y < rect.top + EDGE ? -14 : y > Math.min(rect.bottom, window.innerHeight) - EDGE ? 14 : 0;
+      const before = box?.scrollTop;
+      if (box && inner !== 0) box.scrollBy(0, inner);
       const by = y < EDGE ? -14 : y > window.innerHeight - EDGE ? 14 : 0;
-      if (by !== 0) window.scrollBy(0, by);
+      if (by !== 0 && box?.scrollTop === before) window.scrollBy(0, by);
       scrollTimer = window.setTimeout(scrollLoop, 30);
     };
 

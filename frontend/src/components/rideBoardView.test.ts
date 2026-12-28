@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RideBoard, RideParticipant } from "../api/rides";
-import { ANY, EMPTY_RIDE_FILTERS, NO_TRANSPORT, applyRideMove, applyRideResult, arrivalDays, departureLabel, flightLine, matchesRideFilters, rideName, transportOptions, unassignedLines } from "./rideBoardView";
+import { ANY, EMPTY_RIDE_FILTERS, NO_TRANSPORT, applyRideMove, applyRideResult, arrivalDays, departureLabel, flightLine, genderCounts, matchesName, matchesRideFilters, rideGroups, rideName, transportOptions, unassignedLines } from "./rideBoardView";
 
 const person = (name: string, patch: Partial<RideParticipant> = {}): RideParticipant => ({
   participantId: name,
@@ -8,6 +8,7 @@ const person = (name: string, patch: Partial<RideParticipant> = {}): RidePartici
   name,
   cohort: "94",
   transport: { optionId: "opt_group", label: "단체 이동 차량" },
+  gender: null,
   wantsRide: true,
   group: null,
   draftGroupId: null,
@@ -26,17 +27,51 @@ describe("ride board filters (DEC-118 §4)", () => {
     expect([BUS, CAR, NONE, RIDING].filter((p) => matchesRideFilters(p, EMPTY_RIDE_FILTERS)).map((p) => p.name)).toEqual(["가"]);
   });
 
-  it("filters by transport option, no answer, group and name", () => {
-    const all = { ...EMPTY_RIDE_FILTERS, assignment: "all" as const, transport: ANY };
-    expect([BUS, CAR, NONE, RIDING].filter((p) => matchesRideFilters(p, { ...all, transport: "opt_car" })).map((p) => p.name)).toEqual(["나"]);
-    expect([BUS, CAR, NONE, RIDING].filter((p) => matchesRideFilters(p, { ...all, transport: NO_TRANSPORT })).map((p) => p.name)).toEqual(["다"]);
-    expect([BUS, CAR, NONE, RIDING].filter((p) => matchesRideFilters(p, { ...all, group: "g1" })).map((p) => p.name)).toEqual(["라"]);
-    expect([BUS, CAR, NONE, RIDING].filter((p) => matchesRideFilters(p, { ...all, q: "94 나" })).map((p) => p.name)).toEqual(["나"]);
+  it("filters by transport option, no answer and name, and never lists someone on a ride", () => {
+    const all = { ...EMPTY_RIDE_FILTERS, transport: ANY };
+    const names = (filters: typeof all) => [BUS, CAR, NONE, RIDING].filter((p) => matchesRideFilters(p, filters)).map((p) => p.name);
+    expect(names(all)).toEqual(["가", "나", "다"]);
+    expect(names({ ...all, transport: "opt_car" })).toEqual(["나"]);
+    expect(names({ ...all, transport: NO_TRANSPORT })).toEqual(["다"]);
+    expect(names({ ...all, q: "94 나" })).toEqual(["나"]);
+    expect(matchesName(RIDING, "라")).toBe(true);
   });
 
   it("counts transport options for the select", () => {
     const board = { participants: [BUS, CAR, NONE, RIDING] } as RideBoard;
     expect(transportOptions(board).map((o) => o.label)).toEqual(["차량 필요 (2)", "전체", "단체 이동 차량 (2)", "자차 (1)", "답 없음 (1)"]);
+  });
+});
+
+describe("people by 조 (DEC-168)", () => {
+  const MAN = { optionId: "opt_male", label: "남성" };
+  const WOMAN = { optionId: "opt_female", label: "여성" };
+  const people = [
+    person("가", { gender: WOMAN, draftGroupId: "g1" }),
+    person("나", { gender: MAN, draftGroupId: "g1", rideId: "v1" }),
+    person("다", { gender: MAN, draftGroupId: "g1" }),
+    person("라", { draftGroupId: "g1", wantsRide: false }),
+    person("마", { draftGroupId: "g0", group: { groupId: "g1", name: "1조" } }),
+    person("바"),
+  ];
+  const g0 = { groupId: "g0", name: "0조", sortOrder: 0 };
+  const g1 = { groupId: "g1", name: "1조", sortOrder: 1 };
+  const board = (draftGroups: (typeof g0)[], groups: (typeof g0)[]) => ({ draftGroups, groups, participants: people, lane: { leg: "OUTBOUND" as const, kind: "VEHICLE" as const } });
+  const shape = (view: ReturnType<typeof rideGroups>, list = people) => view.split(list).map((group) => [group.name, group.people.map((p) => p.name).join(""), group.total]);
+
+  it("uses the working copy when the operator can see it, men first, no 조 last", () => {
+    // 라 drives: not one of the 조's people who need a ride.
+    expect(shape(rideGroups(board([g1, g0], [])))).toEqual([["0조", "마", 1], ["1조", "나다가라", 3], [null, "바", 1]]);
+  });
+
+  it("falls back to the published 조, and says when there is none", () => {
+    expect(shape(rideGroups(board([], [g1]))).map(([name, names]) => [name, names])).toEqual([["1조", "마"], [null, "나다가라바"]]);
+    expect(rideGroups(board([], [])).any).toBe(false);
+  });
+
+  it("counts men and women, and nothing when nobody answered", () => {
+    expect(genderCounts(people)).toEqual({ male: 2, female: 1 });
+    expect(genderCounts([people[5]])).toBeNull();
   });
 });
 
