@@ -134,6 +134,7 @@ class TransportByTimeHttpIT {
         values(
             "ATTENDANCE", opt("opt_full"),
             "TRANSPORT_IN", opt("opt_ride"),
+            "CARPOOL_PICKUP", "{\"text\":\"망원동\"}",
             "TRANSPORT_OUT", opt("opt_group")));
     // Worship only still sees the shuttle and never the bus.
     Map<String, String> worshipOnly =

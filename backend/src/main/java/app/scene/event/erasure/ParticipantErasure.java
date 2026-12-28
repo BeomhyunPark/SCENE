@@ -56,6 +56,9 @@ public class ParticipantErasure {
           Step.of("room_assignments", "participant_id"),
           Step.of("ride_assignment_logs", "participant_id"),
           Step.of("ride_assignments", "participant_id"),
+          // Their own car and the people in it (DEC-170): a carpool's id is its driver's.
+          Step.of("ride_assignments", "ride_id"),
+          Step.of("rides", "driver_participant_id"),
           Step.of("event_fee_payments", "participant_id"),
           Step.of("event_survey_responses", "participant_id"),
           // 질문 (DEC-157). 자주 묻는 질문 made from them is operator text without a name and stays.

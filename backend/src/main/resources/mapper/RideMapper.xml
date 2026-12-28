@@ -22,17 +22,60 @@
     RETURNING version
   </select>
 
+  <!--
+    Participants who drive and offer seats (DEC-170): 자차 and 동승자 가능 in the latest SUBMITTED
+    application, each question while it is shown. The car exists only while this holds.
+  -->
+  <sql id="carpoolDrivers">
+    SELECT d.id AS participant_id, d.name,
+           max(nullif(btrim(ans.value ->> 'text'), '')) FILTER (WHERE f.system_key = 'COHORT')
+             AS cohort,
+           max(nullif(btrim(ans.value ->> 'text'), '')) FILTER (WHERE f.preset_key = 'CARPOOL_AREA')
+             AS area,
+           max(nullif(btrim(ans.value ->> 'text'), '')) FILTER (WHERE f.preset_key = 'CARPOOL_NOTE')
+             AS note,
+           max((ans.value ->> 'number')::integer) FILTER (WHERE f.preset_key = 'CARPOOL_SEATS')
+             AS seats
+    FROM participants d
+    JOIN LATERAL (
+      SELECT a.id, a.form_id
+      FROM applications a
+      WHERE a.space_id = d.space_id AND a.event_id = d.event_id AND a.participant_id = d.id
+        AND a.status = 'SUBMITTED'
+      ORDER BY a.submitted_at DESC, a.id
+      LIMIT 1) app ON true
+    JOIN answers ans
+      ON ans.space_id = d.space_id AND ans.event_id = d.event_id AND ans.application_id = app.id
+    JOIN fields f
+      ON f.space_id = ans.space_id AND f.event_id = ans.event_id AND f.id = ans.field_id
+     AND f.form_id = app.form_id AND NOT f.hidden
+     AND (f.system_key = 'COHORT' OR f.preset_key IN (
+       'TRANSPORT_IN', 'CARPOOL_OFFER', 'CARPOOL_AREA', 'CARPOOL_NOTE', 'CARPOOL_SEATS'))
+    WHERE d.space_id = #{spaceId} AND d.event_id = #{eventId}
+    GROUP BY d.id, d.name
+    HAVING bool_or(f.preset_key = 'TRANSPORT_IN' AND ans.value ->> 'optionId' = 'opt_car')
+       AND bool_or(f.preset_key = 'CARPOOL_OFFER' AND ans.value ->> 'value' = 'true')
+  </sql>
+
+  <!-- The operators' own rides in board order, then the drivers' cars (DEC-170) by name. -->
   <select id="findRides" resultType="app.scene.event.ride.RideRow">
+    SELECT * FROM (
     SELECT id AS ride_id, leg, kind, name, meeting_point,
            departure_day::integer AS departure_day, departure_time,
            arrival_point, arrival_day::integer AS arrival_day, arrival_time,
-           capacity::integer AS capacity, driver_note, sort_order, version
+           capacity::integer AS capacity, driver_note, sort_order, version, false AS carpool
     FROM rides
-    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND driver_participant_id IS NULL
+    UNION ALL
+    SELECT c.participant_id, 'OUTBOUND', 'VEHICLE',
+           coalesce(c.cohort || ' ', '') || c.name || ' 차', c.area,
+           NULL, NULL, NULL, NULL, NULL, c.seats, c.note, 0, 0, true
+    FROM (<include refid="carpoolDrivers"/>) c) r
+    WHERE true
     <if test="leg != null">AND leg = #{leg}</if>
     <if test="kind != null">AND kind = #{kind}</if>
-    <if test="rideId != null">AND id = #{rideId}</if>
-    ORDER BY sort_order, id
+    <if test="rideId != null">AND ride_id = #{rideId}</if>
+    ORDER BY carpool, sort_order, CASE WHEN carpool THEN name END COLLATE "C", ride_id
   </select>
 
   <select id="existsName" resultType="boolean">
@@ -53,8 +96,19 @@
       #{capacity}, #{driverNote},
       (SELECT coalesce(max(sort_order) + 1, 0) FROM rides
        WHERE space_id = #{spaceId} AND event_id = #{eventId} AND leg = #{leg}
-         AND kind = #{kind}),
+         AND kind = #{kind} AND driver_participant_id IS NULL),
       0, #{actorUserId}, #{at}, #{at})
+  </insert>
+
+  <!-- The stored name is the id, never shown: names are unique per direction. -->
+  <insert id="ensureCarpool">
+    INSERT INTO rides (
+      id, space_id, event_id, leg, kind, name, sort_order, version, driver_participant_id,
+      created_by, created_at, updated_at)
+    VALUES (
+      #{rideId}, #{spaceId}, #{eventId}, #{leg}, #{kind}, #{name}, 0, 0, #{rideId},
+      #{actorUserId}, #{at}, #{at})
+    ON CONFLICT (id) DO NOTHING
   </insert>
 
   <update id="updateRide">
@@ -92,7 +146,8 @@
   <!--
     Participants of the event (participantIds narrows them when set; it is never empty) with their
     ride in the lane (leg, kind) and the TRANSPORT_IN and GENDER answers of the latest SUBMITTED application. An
-    answer's option and label are given only while that option is shown. No phone.
+    answer's option and label are given only while that option is shown. Someone in the car of a driver who no longer
+    offers seats has no ride again (DEC-170). No phone.
   -->
   <select id="findPeople" resultType="app.scene.event.ride.RidePerson">
     SELECT p.id AS participant_id, p.name,
@@ -109,6 +164,7 @@
            shown.label AS transport_label,
            gen.option_id AS gender_option_id,
            gen.label AS gender_label,
+           nullif(btrim(pick.value ->> 'text'), '') AS carpool_area,
            ra.ride_id
     FROM participants p
     LEFT JOIN LATERAL (
@@ -151,9 +207,24 @@
         AND o ->> 'optionId' = ans.value ->> 'optionId'
         AND NOT coalesce((o ->> 'hidden')::boolean, false)
       LIMIT 1) gen ON true
+    LEFT JOIN LATERAL (
+      SELECT ans.value
+      FROM fields f
+      JOIN answers ans
+        ON ans.space_id = f.space_id AND ans.event_id = f.event_id AND ans.field_id = f.id
+       AND ans.application_id = app.id
+      WHERE f.space_id = p.space_id AND f.event_id = p.event_id AND f.form_id = app.form_id
+        AND f.preset_key = 'CARPOOL_PICKUP' AND NOT f.hidden
+        AND shown.option_id = 'opt_ride'
+      LIMIT 1) pick ON true
     LEFT JOIN ride_assignments ra
       ON ra.space_id = p.space_id AND ra.event_id = p.event_id AND ra.participant_id = p.id
      AND ra.leg = #{leg} AND ra.kind = #{kind}
+     AND (ra.ride_id NOT IN (
+            SELECT c.id FROM rides c
+            WHERE c.space_id = #{spaceId} AND c.event_id = #{eventId}
+              AND c.driver_participant_id IS NOT NULL)
+          OR ra.ride_id IN (SELECT o.participant_id FROM (<include refid="carpoolDrivers"/>) o))
     WHERE p.space_id = #{spaceId} AND p.event_id = #{eventId}
     <if test="participantIds != null">
       AND p.id IN

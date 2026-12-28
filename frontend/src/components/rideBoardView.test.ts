@@ -10,6 +10,8 @@ const person = (name: string, patch: Partial<RideParticipant> = {}): RidePartici
   transport: { optionId: "opt_group", label: "단체 이동 차량" },
   gender: null,
   wantsRide: true,
+  wantsCarpool: false,
+  carpoolArea: null,
   group: null,
   draftGroupId: null,
   rideId: null,
@@ -56,12 +58,23 @@ describe("people by 조 (DEC-168)", () => {
   ];
   const g0 = { groupId: "g0", name: "0조", sortOrder: 0 };
   const g1 = { groupId: "g1", name: "1조", sortOrder: 1 };
-  const board = (draftGroups: (typeof g0)[], groups: (typeof g0)[]) => ({ draftGroups, groups, participants: people, lane: { leg: "OUTBOUND" as const, kind: "VEHICLE" as const } });
+  const board = (draftGroups: (typeof g0)[], groups: (typeof g0)[]) => ({ draftGroups, groups, participants: people, lane: { leg: "OUTBOUND" as const, kind: "VEHICLE" as const }, rides: [] });
   const shape = (view: ReturnType<typeof rideGroups>, list = people) => view.split(list).map((group) => [group.name, group.people.map((p) => p.name).join(""), group.total]);
 
   it("uses the working copy when the operator can see it, men first, no 조 last", () => {
     // 라 drives: not one of the 조's people who need a ride.
     expect(shape(rideGroups(board([g1, g0], [])))).toEqual([["0조", "마", 1], ["1조", "나다가라", 3], [null, "바", 1]]);
+  });
+
+  it("leaves people who go by 카풀 out of the 조's size (DEC-170)", () => {
+    const rides = [{ rideId: "v1", carpool: false }, { rideId: "driver", carpool: true }] as RideBoard["rides"];
+    const list = [
+      person("가", { draftGroupId: "g1" }),
+      person("나", { draftGroupId: "g1", wantsCarpool: true }),
+      person("다", { draftGroupId: "g1", wantsCarpool: true, rideId: "driver" }),
+      person("라", { draftGroupId: "g1", wantsCarpool: true, rideId: "v1" }),
+    ];
+    expect(rideGroups({ ...board([g1], []), rides, participants: list }).split([list[0]])[0].total).toBe(2);
   });
 
   it("falls back to the published 조, and says when there is none", () => {

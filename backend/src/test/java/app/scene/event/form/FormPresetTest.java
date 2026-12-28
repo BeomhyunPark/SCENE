@@ -128,6 +128,8 @@ class FormPresetTest {
                         !key.equals("ARRIVAL_SLOT")
                             && !key.equals("DEPARTURE_SLOT")
                             && !key.equals("NEWCOMER")
+                            // Asked from version 2 (DEC-170).
+                            && !key.equals("CARPOOL_PICKUP")
                             // SLOTS partial attendees choose nights in LODGING instead.
                             && !key.equals("NO_LODGING"))
                 .toList());
@@ -472,6 +474,9 @@ class FormPresetTest {
     assertThat(question(now, "TRANSPORT_OUT").showWhen().toString())
         .contains("opt_ride")
         .doesNotContain("opt_car");
+    // Where to pick a rider up is asked from version 2 too (DEC-170).
+    assertThat(keys(before)).doesNotContain("CARPOOL_PICKUP");
+    assertThat(question(now, "CARPOOL_PICKUP").showWhen().toString()).contains("opt_ride");
     assertThat(optionIds(question(now, "TRANSPORT_IN"))).doesNotContain("opt_own");
     passesTheRules(now);
   }

@@ -7,7 +7,9 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -25,6 +27,7 @@ public class RideRepository {
   static final String MOVE = "MOVE";
   static final String RIDE_DELETED = "RIDE_DELETED";
   static final String WITHDRAWN = "WITHDRAWN";
+  static final String ANSWER_CHANGED = "ANSWER_CHANGED";
 
   private final RideMapper rides;
   private final JsonMapper json;
@@ -47,7 +50,10 @@ public class RideRepository {
     return rides.bumpBoardVersion(RideParam.of(spaceId, eventId).at(at));
   }
 
-  /** Every ride of the event, lane by lane ({@link RideLane#ORDER}), each lane in board order. */
+  /**
+   * Every ride of the event, lane by lane ({@link RideLane#ORDER}), each lane in board order. The
+   * default lane ends with the cars of drivers who offer seats (DEC-170).
+   */
   public List<RideRow> rides(UUID spaceId, UUID eventId) {
     List<RideRow> all = new ArrayList<>(rides.findRides(RideParam.of(spaceId, eventId)));
     all.sort(Comparator.comparingInt((RideRow ride) -> ride.lane().rank()));
@@ -99,6 +105,16 @@ public class RideRepository {
                 v.departureTime(),
                 v.capacity(),
                 v.driverNote())
+            .actor(actorId, at));
+  }
+
+  /** Makes the row of a driver's car (DEC-170) the first time someone is put in it. */
+  public void ensureCarpool(UUID spaceId, UUID eventId, UUID driverId, UUID actorId, Instant at) {
+    rides.ensureCarpool(
+        RideParam.of(spaceId, eventId)
+            .lane(RideLane.OUTBOUND, RideLane.VEHICLE)
+            .ride(driverId)
+            .name(driverId.toString())
             .actor(actorId, at));
   }
 
@@ -218,7 +234,8 @@ public class RideRepository {
 
   /**
    * The latest publication, or empty before the first one. Members withdrawn after that publication
-   * are left out of the snapshot read back (DEC-084 §3, like rooms).
+   * are left out of the snapshot read back (DEC-084 §3, like rooms). A driver's car gets its name
+   * here: the stored snapshot has only the driver's id (DEC-170).
    */
   public Optional<RidePublication> latestPublication(UUID spaceId, UUID eventId) {
     RidePublicationRow row = rides.findLatestPublication(RideParam.of(spaceId, eventId));
@@ -236,6 +253,7 @@ public class RideRepository {
       }
       snapshot = new RideSnapshot(kept);
     }
+    snapshot = withDriverNames(spaceId, eventId, snapshot);
     return Optional.of(
         new RidePublication(
             row.publicationId(),
@@ -243,6 +261,29 @@ public class RideRepository {
             row.publishedAt(),
             row.publishedByDisplayName(),
             snapshot));
+  }
+
+  private RideSnapshot withDriverNames(UUID spaceId, UUID eventId, RideSnapshot snapshot) {
+    List<UUID> drivers =
+        snapshot.rides().stream()
+            .filter(RideSnapshot.SnapshotRide::byDriver)
+            .map(RideSnapshot.SnapshotRide::rideId)
+            .toList();
+    if (drivers.isEmpty()) {
+      return snapshot;
+    }
+    Map<UUID, String> names = new HashMap<>();
+    for (RidePerson driver : people(spaceId, eventId, RideLane.DEFAULT, drivers)) {
+      names.put(driver.participantId(), driver.carName());
+    }
+    return new RideSnapshot(
+        snapshot.rides().stream()
+            .map(
+                ride ->
+                    names.containsKey(ride.rideId()) && ride.byDriver()
+                        ? ride.withName(names.get(ride.rideId()))
+                        : ride)
+            .toList());
   }
 
   public void insertPublication(

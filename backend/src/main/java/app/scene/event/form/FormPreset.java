@@ -53,6 +53,7 @@ public final class FormPreset {
           "CARPOOL_SEATS",
           "CARPOOL_AREA",
           "CARPOOL_NOTE",
+          "CARPOOL_PICKUP",
           "MOBILITY_IN",
           "TRANSPORT_OUT",
           "SHUTTLE_OUT",
@@ -699,12 +700,25 @@ public final class FormPreset {
               false,
               longText(),
               offers));
+      // DEC-170: the vehicle board shows it next to the person, beside the drivers' CARPOOL_AREA.
+      // A form made under version 1 keeps the questions it had.
+      if (second) {
+        out.add(
+            new Question(
+                "CARPOOL_PICKUP",
+                "어느 동네에서 타는 게 편하세요?",
+                null,
+                AnswerType.SHORT_TEXT,
+                true,
+                shortText(100),
+                when(ids, "TRANSPORT_IN", RIDE)));
+      }
     }
     if (setup.support()) {
       out.add(
           new Question(
               "MOBILITY_IN",
-              "갈 때 어느 동네에서 타면 편하세요?",
+              "갈 때 어느 동네에서 타는 게 편하세요?",
               SUPPORT_NOTICE,
               AnswerType.SHORT_TEXT,
               true,
@@ -761,7 +775,7 @@ public final class FormPreset {
         out.add(
             new Question(
                 "MOBILITY_OUT",
-                "올 때 어느 동네에서 내리면 편하세요?",
+                "올 때 어느 동네에서 내리는 게 편하세요?",
                 SUPPORT_NOTICE,
                 AnswerType.SHORT_TEXT,
                 true,

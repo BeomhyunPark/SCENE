@@ -27,15 +27,15 @@ export function matchesRideFilters(person: RideParticipant, filters: RideFilters
   return matchesName(person, filters.q);
 }
 
-/** 이름 검색. 미배정과 차량 카드가 함께 쓴다. */
-export function matchesName(person: Pick<RideParticipant, "name" | "cohort">, query: string): boolean {
+/** 이름 검색. 미배정과 차량 카드가 함께 쓴다. 카풀 희망자는 동네로도 찾는다(DEC-170). */
+export function matchesName(person: Pick<RideParticipant, "name" | "cohort" | "carpoolArea">, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  const text = `${person.cohort ?? ""} ${person.name}`.toLowerCase();
+  const text = `${person.cohort ?? ""} ${person.name} ${person.carpoolArea ?? ""}`.toLowerCase();
   return q.split(/[\s,]+/).filter(Boolean).every((word) => text.includes(word));
 }
 
-/** 한 조의 사람들. `groupId`가 null이면 조가 없는 사람이다. `total`은 그 조에서 차량이 필요하거나 이미 탄 사람 수. */
+/** 한 조의 사람들. `groupId`가 null이면 조가 없는 사람이다. `total`은 그 조에서 차량이 필요하거나 이미 탄 사람 수(카풀은 뺀다). */
 export type RideGroupPeople = { groupId: string | null; name: string | null; people: RideParticipant[]; total: number };
 
 export type RideGroups = {
@@ -48,7 +48,7 @@ export type RideGroups = {
  * 사람을 조별로 묶는다(DEC-168). 조 편성 작업본을 볼 수 있으면 작업본, 아니면 공개한 조다. 그래서 조를 공개하기 전에도
  * 묶인다. 조는 조 편성의 순서, 조 없는 사람은 맨 뒤, 한 조 안에서는 남·여 순이다.
  */
-export function rideGroups(board: Pick<RideBoard, "groups" | "draftGroups" | "participants" | "lane">): RideGroups {
+export function rideGroups(board: Pick<RideBoard, "groups" | "draftGroups" | "participants" | "lane" | "rides">): RideGroups {
   const draft = board.draftGroups.length > 0;
   const groups = [...(draft ? board.draftGroups : board.groups)].sort((a, b) => a.sortOrder - b.sortOrder);
   const known = new Set(groups.map((group) => group.groupId));
@@ -56,9 +56,12 @@ export function rideGroups(board: Pick<RideBoard, "groups" | "draftGroups" | "pa
     const id = draft ? person.draftGroupId : (person.group?.groupId ?? null);
     return id !== null && known.has(id) ? id : null;
   };
+  const carpools = new Set(board.rides.filter((ride) => ride.carpool).map((ride) => ride.rideId));
   const totals = new Map<string | null, number>();
   for (const person of board.participants) {
     if (board.lane.kind !== "FLIGHT" && !person.wantsRide && person.rideId === null) continue;
+    // 카풀을 기다리거나 카풀로 가는 사람은 조와 따로 움직인다. 없는 셈 쳐야 나머지가 다 모인 조가 나뉜 것처럼 보이지 않는다.
+    if (person.wantsCarpool && (person.rideId === null || carpools.has(person.rideId))) continue;
     totals.set(groupOf(person), (totals.get(groupOf(person)) ?? 0) + 1);
   }
   const order = { male: 0, female: 1, none: 2 };

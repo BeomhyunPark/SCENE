@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { isApiError } from "../api/errors";
@@ -103,6 +103,9 @@ const WORDS: BoardWords = { subject: "차량", board: "배정판" };
  * once more than one lane is in use. Only 비전트립·단기선교 get the 항공편/차량 and 갈 때/올 때 choice when adding; every
  * other event type adds a vehicle on the way there exactly as before. A flight card has the airplane icon, 편명 and
  * "ICN 10:30 → PNH 13:20"; times are as written on the ticket.
+ *
+ * 카풀 (DEC-170): people who chose 카풀 wait in their own group at the top of 미배정 with the 동네 they want to be picked
+ * up in; drivers who offer seats are cars under 카풀 가능 차량, with their 동네 and seats. Seating is the same as on a bus.
  */
 export function EventRides() {
   const { eventId = "" } = useParams();
@@ -226,6 +229,10 @@ function Board({
   const people = board.participants;
   const byId = new Map(people.map((person) => [person.participantId, person]));
   const groups = rideGroups(board);
+  const vehicles = board.rides.filter((ride) => !ride.carpool);
+  const cars = board.rides.filter((ride) => ride.carpool);
+  // A form from before the question has no 동네 at all; then nothing is said about it.
+  const showArea = people.some((person) => person.carpoolArea !== null);
   const chosen = [...selected].filter((id) => byId.has(id));
   // Everyone flies: a flight lane has no 이동 수단 filter (DEC-134).
   const shownFilters = flight ? { ...filters, transport: ANY } : filters;
@@ -300,7 +307,7 @@ function Board({
   function move(toRideId: string | null, ids: string[], label?: string) {
     const changes = ids
       .map((id) => byId.get(id))
-      .filter((person): person is RideParticipant => Boolean(person) && person!.rideId !== toRideId)
+      .filter((person): person is RideParticipant => Boolean(person) && person!.rideId !== toRideId && person!.participantId !== toRideId)
       .map((person) => ({ participantId: person.participantId, fromRideId: person.rideId, toRideId }));
     if (changes.length === 0) {
       setNotice({ tone: "info", text: toRideId === null ? "이미 미배정이에요." : `이미 그 ${noun}에 있어요.` });
@@ -382,7 +389,7 @@ function Board({
   }
 
   function shift(ride: Ride, by: -1 | 1) {
-    const ids = board.rides.map((item) => item.rideId);
+    const ids = vehicles.map((item) => item.rideId);
     const from = ids.indexOf(ride.rideId);
     const to = from + by;
     if (to < 0 || to >= ids.length) return;
@@ -439,7 +446,7 @@ function Board({
   const dragged = drag?.item.kind === "people" ? drag.item.ids : null;
   /** Someone dragged is on a vehicle, so 미배정 is a place to drop them. */
   const leaving = dragged?.some((id) => byId.get(id)?.rideId) ?? false;
-  const incoming = (ids: string[], ride: Ride) => ids.filter((id) => byId.get(id)?.rideId !== ride.rideId).length;
+  const incoming = (ids: string[], ride: Ride) => ids.filter((id) => id !== ride.rideId && byId.get(id)?.rideId !== ride.rideId).length;
   const overRide = over?.kind === "group" ? board.rides.find((ride) => ride.rideId === over.groupId) : undefined;
   const refused = dragged && overRide && incoming(dragged, overRide) > seatsLeft(overRide) ? seatsShort(seatsLeft(overRide)) : null;
 
@@ -454,8 +461,8 @@ function Board({
   const assignedNow = people.filter((person) => person.rideId !== null).length;
   const unassignedHere = inUse(here)?.unassignedCount ?? people.filter((person) => person.wantsRide && person.rideId === null).length;
   /** The add form's lane: the lane on screen once it has a ride; a flying trip with nothing here starts on a flight. */
-  const addLane: RideLane = board.rides.length === 0 && flightTrip ? { leg: here.leg, kind: "FLIGHT" } : here;
-  const suggested = (item: RideLane) => (item.kind === "FLIGHT" ? "" : `${(inUse(item)?.rideCount ?? (sameLane(item, here) ? board.rides.length : 0)) + 1}호차`);
+  const addLane: RideLane = vehicles.length === 0 && flightTrip ? { leg: here.leg, kind: "FLIGHT" } : here;
+  const suggested = (item: RideLane) => (item.kind === "FLIGHT" ? "" : `${(sameLane(item, here) ? vehicles.length : (inUse(item)?.rideCount ?? 0)) + 1}호차`);
 
   return (
     <>
@@ -516,9 +523,9 @@ function Board({
           ) : null}
           <div className="event-groups__board-head">
             <h2 id="rides-board-title" className="event-groups__range">
-              {board.rides.length === 0
+              {vehicles.length === 0
                 ? `아직 ${withJosa(noun, "이/가")} 없어요`
-                : `${here.leg === "RETURN" ? "올 때" : "갈 때"} · ${noun} ${board.rides.length}${flight ? "편" : "대"}`}
+                : `${here.leg === "RETURN" ? "올 때" : "갈 때"} · ${noun} ${vehicles.length}${flight ? "편" : "대"}`}
             </h2>
             <div className="event-groups__board-tools">
               {editable ? (
@@ -549,11 +556,11 @@ function Board({
               onCancel={() => setAdding(false)}
             />
           ) : null}
-          {board.rides.length === 0 ? (
+          {vehicles.length === 0 ? (
             editable && !adding ? <p className="event-groups__muted">{flightTrip ? "+ 차량·항공편 추가로 만들어 주세요." : "+ 차량 추가로 차량을 만들어 주세요."}</p> : null
           ) : (
             <ol className="event-rides__grid">
-              {board.rides.map((ride, index) => (
+              {vehicles.map((ride, index) => (
                 <li key={ride.rideId}>
                   <RideCard
                     ride={ride}
@@ -562,7 +569,7 @@ function Board({
                     groups={groups}
                     searching={filters.q.trim() !== ""}
                     first={index === 0}
-                    last={index === board.rides.length - 1}
+                    last={index === vehicles.length - 1}
                     editable={editable}
                     busy={busy}
                     editing={editing?.rideId === ride.rideId ? editing : null}
@@ -582,6 +589,30 @@ function Board({
               ))}
             </ol>
           )}
+          {cars.length > 0 ? (
+            <section className="event-rides__cars" aria-labelledby="rides-cars-title">
+              <h3 id="rides-cars-title" className="event-groups__subtitle">
+                카풀 가능 차량
+              </h3>
+              <ul className="event-rides__grid">
+                {cars.map((ride) => (
+                  <li key={ride.rideId}>
+                    <CarpoolCard
+                      ride={ride}
+                      members={people.filter((person) => person.rideId === ride.rideId && matchesName(person, filters.q))}
+                      showArea={showArea}
+                      editable={editable}
+                      selected={selected}
+                      dragging={dragged !== null}
+                      over={overRide?.rideId === ride.rideId ? (refused ? "no-room" : "ok") : null}
+                      onToggle={toggle}
+                      onStart={startPeople}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </section>
 
         <section
@@ -611,6 +642,7 @@ function Board({
             <PeopleGroups
               label={poolTitle("unassigned")}
               className="event-rides__pool-groups"
+              carpool={{ showArea }}
               people={pool}
               groups={groups}
               showTotal={shownFilters.transport === WANTS || flight}
@@ -669,11 +701,11 @@ function Board({
           {chosen.length === 1 ? <ApplicantDetailLink applicationId={byId.get(chosen[0])!.applicationId} label={participantLabel(byId.get(chosen[0])!)} /> : null}
           {board.rides.length > 0 ? (
             <div className="event-rides__targets" role="group" aria-label={`보낼 ${noun}`}>
-              {board.rides.map((ride) => {
+              {(chosen.every((id) => byId.get(id)!.wantsCarpool) ? [...cars, ...vehicles] : [...vehicles, ...cars]).map((ride) => {
                 const moving = incoming(chosen, ride);
                 return (
                   <Button key={ride.rideId} type="button" variant="secondary" size={40} disabled={busy || moving === 0 || moving > seatsLeft(ride)} onClick={() => move(ride.rideId, chosen)}>
-                    {ride.name} <span className="event-rides__seats">{seatsText(ride)}</span>
+                    {ride.name} <span className="event-rides__seats">{ride.carpool && ride.meetingPoint ? `${ride.meetingPoint} ` : ""}{seatsText(ride)}</span>
                   </Button>
                 );
               })}
@@ -788,18 +820,8 @@ function RideCard({
   const flight = ride.kind === "FLIGHT";
   const noun = rideNoun(ride.kind);
   const line = flight ? flightLine(ride, board.days) : [departureLabel(ride, board.days), ride.meetingPoint].filter(Boolean).join(" · ") || null;
-  const cardClass = [
-    "event-groups__card",
-    "event-rooms__card",
-    "event-rides__card",
-    full ? "event-rooms__card--warned" : "",
-    dragging ? "event-groups__card--target" : "",
-    over === "no-room" ? "event-rooms__card--no-room" : over ? "event-groups__card--over" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
   return (
-    <article className={cardClass} aria-labelledby={headingId} data-drop="group" data-group-id={ride.rideId}>
+    <article className={cardClass(full, dragging, over)} aria-labelledby={headingId} data-drop="group" data-group-id={ride.rideId}>
       <header className="event-groups__card-head">
         <div className="event-groups__card-title-row">
           {editable && members.length > 0 ? (
@@ -830,11 +852,7 @@ function RideCard({
         </div>
         {line ? <p className="event-rides__line">{line}</p> : null}
         {ride.driverNote ? <p className="event-rides__note">{ride.driverNote}</p> : null}
-        {full ? (
-          <ul className="event-rooms__warnings" aria-label={`${ride.name} 경고`}>
-            <li className="event-rooms__warning event-rooms__warning--over_capacity">정원 {ride.capacity}명을 넘었어요</li>
-          </ul>
-        ) : null}
+        {full ? <OverCapacity ride={ride} /> : null}
         {editing ? (
           <RideForm
             key={editing.version}
@@ -911,6 +929,71 @@ function RideCard({
   );
 }
 
+/** A driver's car (DEC-170). The driver's answers decide its 동네 and seats, so there is nothing to edit here. */
+function CarpoolCard({
+  ride,
+  members,
+  showArea,
+  editable,
+  selected,
+  dragging,
+  over,
+  onToggle,
+  onStart,
+}: {
+  ride: Ride;
+  members: RideParticipant[];
+  showArea: boolean;
+  editable: boolean;
+  selected: ReadonlySet<string>;
+  dragging: boolean;
+  over: "ok" | "no-room" | null;
+  onToggle: (participantId: string) => void;
+  onStart: StartPeople;
+}) {
+  const headingId = `ride-${ride.rideId}`;
+  const full = ride.warnings.some((warning) => warning.code === "OVER_CAPACITY");
+  return (
+    <article className={cardClass(full, dragging, over)} aria-labelledby={headingId} data-drop="group" data-group-id={ride.rideId}>
+      <header className="event-groups__card-head">
+        <div className="event-groups__card-title-row">
+          <h4 id={headingId} className="event-groups__card-title">
+            {ride.name}
+          </h4>
+          <span className={`event-groups__card-size${full ? " event-rooms__size--full" : ""}`}>{seatsText(ride)}명</span>
+        </div>
+        {ride.meetingPoint ? <p className="event-rides__line">{ride.meetingPoint}</p> : null}
+        {ride.driverNote ? <p className="event-rides__note">{ride.driverNote}</p> : null}
+        {full ? <OverCapacity ride={ride} /> : null}
+      </header>
+      {members.length > 0 ? (
+        <PersonChips label={`${ride.name} 사람`} people={members} showTransport={false} showArea={showArea} editable={editable} selected={selected} onToggle={onToggle} onStart={onStart} />
+      ) : null}
+    </article>
+  );
+}
+
+function cardClass(full: boolean, dragging: boolean, over: "ok" | "no-room" | null): string {
+  return [
+    "event-groups__card",
+    "event-rooms__card",
+    "event-rides__card",
+    full ? "event-rooms__card--warned" : "",
+    dragging ? "event-groups__card--target" : "",
+    over === "no-room" ? "event-rooms__card--no-room" : over ? "event-groups__card--over" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function OverCapacity({ ride }: { ride: Ride }) {
+  return (
+    <ul className="event-rooms__warnings" aria-label={`${ride.name} 경고`}>
+      <li className="event-rooms__warning event-rooms__warning--over_capacity">정원 {ride.capacity}명을 넘었어요</li>
+    </ul>
+  );
+}
+
 type StartPeople = (event: ReactPointerEvent<HTMLElement>, ids: string[], label: string) => void;
 
 function GenderCounts({ people }: { people: RideParticipant[] }) {
@@ -927,6 +1010,7 @@ function GenderCounts({ people }: { people: RideParticipant[] }) {
 function PeopleGroups({
   label,
   className,
+  carpool,
   people,
   groups,
   showTotal,
@@ -941,6 +1025,8 @@ function PeopleGroups({
 }: {
   label: string;
   className?: string;
+  /** In 미배정: people waiting for a 카풀 come first, in their own group (DEC-170). */
+  carpool?: { showArea: boolean };
   people: RideParticipant[];
   groups: RideGroups;
   /** "3/8명" while a 조 is split. Off while a filter hides part of it. */
@@ -956,13 +1042,78 @@ function PeopleGroups({
   onStart: StartPeople;
 }) {
   const t = useSay();
-  const chips = (list: RideParticipant[]) => (
-    <ul className="event-rides__chips">
-      {list.map((person) => (
+  const waiting = carpool ? people.filter((person) => person.wantsCarpool) : [];
+  const rest = carpool ? people.filter((person) => !person.wantsCarpool) : people;
+  const chips = (list: RideParticipant[], area = false) => (
+    <PersonChips people={list} showTransport={showTransport && !area} showArea={area && Boolean(carpool?.showArea)} editable={editable} selected={selected} onToggle={onToggle} onStart={onStart} />
+  );
+  const section = (key: string, name: string, list: RideParticipant[], size: string, body: ReactNode) => {
+    const ids = list.map((person) => person.participantId);
+    const head = (
+      <>
+        <span className="event-rides__group-name">{name}</span>
+        <span className="event-groups__meta">{size}명</span>
+        <GenderCounts people={list} />
+      </>
+    );
+    return (
+      <section key={key} className="event-rides__group" aria-label={name}>
+        {editable ? (
+          <label className="event-rides__group-head event-rides__group-head--pick" onPointerDown={(event) => onStart(event, ids, `${name} ${ids.length}명`)}>
+            <input type="checkbox" checked={ids.every((id) => selected.has(id))} onChange={(change) => onToggleAll(ids, change.target.checked)} aria-label={`${name} ${ids.length}명 고르기`} />
+            {head}
+          </label>
+        ) : (
+          <div className="event-rides__group-head">{head}</div>
+        )}
+        {body}
+      </section>
+    );
+  };
+  return (
+    <div className={`event-rides__groups${className ? ` ${className}` : ""}`} role="group" aria-label={label}>
+      {waiting.length > 0 ? section("carpool", "카풀 희망", waiting, String(waiting.length), chips(waiting, true)) : null}
+      {groups.any
+        ? groups.split(rest).map((group) => {
+            const partial = showTotal && !searching && group.groupId !== null && group.people.length < group.total;
+            const size = `${group.people.length}${partial ? `/${group.total}` : ""}`;
+            return section(group.groupId ?? "none", group.name ?? t`조 없음`, group.people, size, open ? chips(group.people) : null);
+          })
+        : open && rest.length > 0
+          ? chips(rest)
+          : null}
+    </div>
+  );
+}
+
+function PersonChips({
+  label,
+  people,
+  showTransport,
+  showArea,
+  editable,
+  selected,
+  onToggle,
+  onStart,
+}: {
+  label?: string;
+  people: RideParticipant[];
+  showTransport: boolean;
+  /** The 동네 a 카풀 rider wants to be picked up in. */
+  showArea: boolean;
+  editable: boolean;
+  selected: ReadonlySet<string>;
+  onToggle: (participantId: string) => void;
+  onStart: StartPeople;
+}) {
+  return (
+    <ul className="event-rides__chips" aria-label={label}>
+      {people.map((person) => (
         <li key={person.participantId}>
           <PersonChip
             person={person}
             showTransport={showTransport}
+            showArea={showArea}
             editable={editable}
             checked={selected.has(person.participantId)}
             onToggle={() => onToggle(person.participantId)}
@@ -972,47 +1123,12 @@ function PeopleGroups({
       ))}
     </ul>
   );
-  return (
-    <div className={`event-rides__groups${className ? ` ${className}` : ""}`} role="group" aria-label={label}>
-      {groups.any
-        ? groups.split(people).map((group) => {
-            const ids = group.people.map((person) => person.participantId);
-            const name = group.name ?? t`조 없음`;
-            const partial = showTotal && !searching && group.groupId !== null && ids.length < group.total;
-            const head = (
-              <>
-                <span className="event-rides__group-name">{name}</span>
-                <span className="event-groups__meta">
-                  {ids.length}
-                  {partial ? `/${group.total}` : ""}명
-                </span>
-                <GenderCounts people={group.people} />
-              </>
-            );
-            return (
-              <section key={group.groupId ?? "none"} className="event-rides__group" aria-label={name}>
-                {editable ? (
-                  <label className="event-rides__group-head event-rides__group-head--pick" onPointerDown={(event) => onStart(event, ids, `${name} ${ids.length}명`)}>
-                    <input type="checkbox" checked={ids.every((id) => selected.has(id))} onChange={(change) => onToggleAll(ids, change.target.checked)} aria-label={`${name} ${ids.length}명 고르기`} />
-                    {head}
-                  </label>
-                ) : (
-                  <div className="event-rides__group-head">{head}</div>
-                )}
-                {open ? chips(group.people) : null}
-              </section>
-            );
-          })
-        : open
-          ? chips(people)
-          : null}
-    </div>
-  );
 }
 
 function PersonChip({
   person,
   showTransport,
+  showArea,
   editable,
   checked,
   onToggle,
@@ -1020,6 +1136,7 @@ function PersonChip({
 }: {
   person: RideParticipant;
   showTransport: boolean;
+  showArea: boolean;
   editable: boolean;
   checked: boolean;
   onToggle: () => void;
@@ -1030,6 +1147,7 @@ function PersonChip({
   const body = (
     <>
       <PersonName label={label} applicationId={editable ? null : person.applicationId} tone={rideTone(person)} genderLabel={person.gender?.label} mark={person.gender !== null} />
+      {showArea && person.wantsCarpool ? <span className="event-groups__meta">{person.carpoolArea ?? "동네 없음"}</span> : null}
       {transport ? <span className={`event-rooms__tag${person.wantsRide ? "" : " event-rides__tag"}`}>{transport}</span> : null}
     </>
   );
@@ -1332,7 +1450,7 @@ function Filters({ filters, board, flight, onChange }: { filters: RideFilters; b
   return (
     <div className="event-groups__filters" role="group" aria-label="참가자 거르기">
       <label className="event-groups__field event-groups__field--search">
-        <span className="event-groups__field-label">이름 검색</span>
+        <span className="event-groups__field-label">{board.participants.some((person) => person.wantsCarpool) ? "이름·동네 검색" : "이름 검색"}</span>
         <input className="event-groups__input" type="search" value={filters.q} placeholder={nameSearchExample(words)} autoComplete="off" onChange={(change) => onChange({ ...filters, q: change.target.value })} />
       </label>
       {board.transportAsked && !flight ? (

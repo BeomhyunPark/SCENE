@@ -279,6 +279,8 @@ public class PublicApplicationService {
     if (!RegistrationWindow.editsOpen(location, form.acceptingEdits(), clock.instant())) {
       throw new SceneException(ErrorCode.EDITS_CLOSED);
     }
+    // An edit can take the person out of a vehicle (DEC-169): the event row before the participant.
+    events.getForUpdate(location.spaceId(), eventId);
     ApplicationRevisionRow current =
         revisions.lockCurrent(location.spaceId(), eventId, participant.id());
     ApplicationRevisions.Result result =

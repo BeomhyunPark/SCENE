@@ -94,6 +94,9 @@ describe("transport branches by arrival and departure (#324, #328)", () => {
     expect(drive).not.toContain("TRANSPORT_OUT");
     const ride = shown(pick({ ATTENDANCE: "opt_full", TRANSPORT_IN: "opt_ride" }));
     expect(ride).not.toContain("CARPOOL_OFFER");
+    // Where to pick them up is asked of the rider only (DEC-170).
+    expect(ride).toContain("CARPOOL_PICKUP");
+    expect(drive).not.toContain("CARPOOL_PICKUP");
     expect(ride).toContain("TRANSPORT_OUT");
     expect(fieldOf(fields, id("TRANSPORT_IN")).config.options?.find((o) => o.optionId === "opt_ride")?.label).toBe(
       "카풀 (다른 사람 차를 타요)",

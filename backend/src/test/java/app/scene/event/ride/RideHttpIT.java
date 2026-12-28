@@ -53,14 +53,17 @@ class RideHttpIT {
   private static final String TRANSPORT_OPTIONS =
       "{\"options\":[{\"optionId\":\"opt_group\",\"label\":\"단체 이동 차량\",\"hidden\":false},"
           + "{\"optionId\":\"opt_car\",\"label\":\"자차 (직접 운전)\",\"hidden\":false},"
+          + "{\"optionId\":\"opt_ride\",\"label\":\"카풀\",\"hidden\":false},"
           + "{\"optionId\":\"opt_public\",\"label\":\"대중교통\",\"hidden\":true}]}";
   private static final String GROUP = "{\"optionId\":\"opt_group\"}";
   private static final String CAR = "{\"optionId\":\"opt_car\"}";
+  private static final String RIDE = "{\"optionId\":\"opt_ride\"}";
   private static final String PUBLIC = "{\"optionId\":\"opt_public\"}";
 
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
+  @Autowired app.scene.event.erasure.ParticipantErasure erasure;
 
   MockMvc mvc;
 
@@ -108,6 +111,7 @@ class RideHttpIT {
             "driverNote",
             "sortOrder",
             "version",
+            "carpool",
             "memberCount",
             "warnings");
     assertThat(ride.get("name").asString()).isEqualTo("1호차");
@@ -457,6 +461,215 @@ class RideHttpIT {
     created(write(post(ridesPath(w)), staff, "{\"name\":\"1호차\"}"));
     lifecycle(w.eventId, "ENDED");
     problem(write(post(ridesPath(w)), w.owner, "{\"name\":\"2호차\"}"), 409, "EVENT_ENDED");
+  }
+
+  /**
+   * 시험 조건 11 (DEC-169): an edit to 자차 takes the person out of the vehicle; someone who already
+   * drove and was seated on purpose stays, and so does an edit to 카풀.
+   */
+  @Test
+  void changingToOwnCarLeavesTheVehicle() throws Exception {
+    World w = world();
+    w.nameField = w.system("NAME", "이름", 0);
+    w.phoneField = w.system("PHONE", "전화번호", 1);
+    w.transport();
+    Person own = w.participant("가본인", "010-7500-0001", GROUP);
+    Person byOperator = w.participant("나운영", "010-7500-0002", GROUP);
+    Person driver = w.participant("다자차", "010-7500-0003", CAR);
+    Person stays = w.participant("라카풀", "010-7500-0004", GROUP);
+    String r1 = createRide(w, "1호차", null);
+    assign(
+        w,
+        change(own.id, null, r1),
+        change(byOperator.id, null, r1),
+        change(driver.id, null, r1),
+        change(stays.id, null, r1));
+    String flight =
+        json.readTree(
+                created(
+                    write(
+                        post(ridesPath(w)),
+                        w.owner,
+                        "{\"kind\":\"FLIGHT\",\"leg\":\"OUTBOUND\",\"name\":\"KE689\"}")))
+            .get("ride")
+            .get("rideId")
+            .asString();
+    assignIn(w, "OUTBOUND", "FLIGHT", change(own.id, null, flight));
+    json.readTree(ok(publishRequest(w, true, false)));
+    long version = board(w).get("boardVersion").asLong();
+
+    ok(
+        write(
+            put("/api/v1/participant/application"),
+            own.session,
+            edit(w, "가본인", "010-7500-0001", CAR)));
+    JsonNode board = board(w);
+    assertThat(person(board, own).get("rideId").isNull()).isTrue();
+    assertThat(board.get("boardVersion").asLong()).isEqualTo(version + 1);
+    assertThat(
+            count(
+                "SELECT count(*) FROM ride_assignments WHERE participant_id = ? AND kind = 'FLIGHT'",
+                own.id))
+        .isEqualTo(1);
+    assertThat(
+            count(
+                "SELECT count(*) FROM ride_assignment_logs WHERE participant_id = ?"
+                    + " AND cause = 'ANSWER_CHANGED' AND actor_user_id IS NULL",
+                own.id))
+        .isEqualTo(1);
+    // What participants see waits for the next publication, as with every change on the board.
+    assertThat(myRides(own).get("myRide").get("name").asString()).isEqualTo("1호차");
+
+    revise(w, byOperator, "나운영", "010-7500-0002", CAR);
+    assertThat(person(board(w), byOperator).get("rideId").isNull()).isTrue();
+    assertThat(
+            count(
+                "SELECT count(*) FROM ride_assignment_logs WHERE participant_id = ?"
+                    + " AND cause = 'ANSWER_CHANGED' AND actor_user_id = ?",
+                byOperator.id,
+                w.ownerId))
+        .isEqualTo(1);
+
+    revise(w, driver, "다자차둘", "010-7500-0003", CAR);
+    revise(w, stays, "라카풀", "010-7500-0004", RIDE);
+    board = board(w);
+    assertThat(person(board, driver).get("rideId").asString()).isEqualTo(r1);
+    assertThat(person(board, stays).get("rideId").asString()).isEqualTo(r1);
+  }
+
+  /**
+   * DEC-170: a driver who offers seats is a car on the board with the area, note and seats from the
+   * answers; 카풀 people need a ride and show where they want to be picked up; the car takes no one
+   * past its seats and leaves the board, with its riders unassigned, when the driver stops
+   * offering.
+   */
+  @Test
+  void carpoolRidersGoInTheCarOfADriverWhoOffersSeats() throws Exception {
+    World w = world();
+    w.transport();
+    Person driver = w.participant("가운전", "010-7170-0001", CAR);
+    Person alone = w.participant("나혼자", "010-7170-0002", CAR);
+    Person rider = w.participant("다카풀", "010-7170-0003", RIDE);
+    Person other = w.participant("라카풀", "010-7170-0004", RIDE);
+    UUID offer = w.preset("CARPOOL_OFFER", "YES_NO", "{\"style\":\"YES_NO\"}");
+    UUID seats = w.preset("CARPOOL_SEATS", "NUMBER", "{\"min\":1,\"max\":10}");
+    UUID area = w.preset("CARPOOL_AREA", "SHORT_TEXT", "{\"maxLength\":100}");
+    UUID pickup = w.preset("CARPOOL_PICKUP", "SHORT_TEXT", "{\"maxLength\":100}");
+    w.answer(driver, offer, "{\"value\":true}");
+    w.answer(driver, seats, "{\"number\":1}");
+    w.answer(driver, area, "{\"text\":\"합정동\"}");
+    w.answer(alone, offer, "{\"value\":false}");
+    w.answer(rider, pickup, "{\"text\":\" 망원동 \"}");
+
+    String bus = createRide(w, "1호차");
+    String car = driver.id.toString();
+    JsonNode board = board(w);
+    assertThat(names(board.get("rides"))).containsExactly("1호차", "가운전 차");
+    JsonNode shown = board.get("rides").get(1);
+    assertThat(shown.get("rideId").asString()).isEqualTo(car);
+    assertThat(shown.get("carpool").asBoolean()).isTrue();
+    assertThat(shown.get("meetingPoint").asString()).isEqualTo("합정동");
+    assertThat(shown.get("capacity").asInt()).isEqualTo(1);
+    assertThat(person(board, rider).get("wantsCarpool").asBoolean()).isTrue();
+    assertThat(person(board, rider).get("carpoolArea").asString()).isEqualTo("망원동");
+    assertThat(person(board, other).get("carpoolArea").isNull()).isTrue();
+    assertThat(board.get("publication").get("unassignedCount").asLong()).isEqualTo(2);
+
+    // The car is not the operators' to edit, delete or order, and its driver is not a passenger.
+    problem(
+        write(patch(ridesPath(w) + "/" + car), w.owner, "{\"capacity\":3,\"expectedVersion\":0}"),
+        404,
+        "RESOURCE_NOT_FOUND");
+    problem(
+        write(delete(ridesPath(w) + "/" + car + "?expectedVersion=0"), w.owner, null),
+        404,
+        "RESOURCE_NOT_FOUND");
+    ok(write(put(ridesPath(w) + "/order"), w.owner, ids("rideIds", bus)));
+    problem(
+        write(post(assignPath(w)), w.owner, "{\"changes\":[" + change(driver.id, null, car) + "]}"),
+        400,
+        "VALIDATION_FAILED");
+
+    assign(w, change(rider.id, null, car));
+    problem(
+            write(
+                post(assignPath(w)),
+                w.owner,
+                "{\"changes\":[" + change(other.id, null, car) + "]}"),
+            409,
+            "CONFLICT")
+        .andExpect(jsonPath("$.reason").value("OVER_CAPACITY"));
+    assertThat(board(w).get("rides").get(1).get("memberCount").asLong()).isEqualTo(1);
+
+    // Participants see whose car it is; what is stored names no one.
+    long version = board(w).get("boardVersion").asLong();
+    ok(
+        write(
+            post(ridesPath(w) + "/publish"),
+            w.owner,
+            "{\"expectedBoardVersion\":" + version + ",\"confirmUnassigned\":true}"));
+    mvc.perform(get(MY_RIDES).cookie(rider.session))
+        .andExpect(jsonPath("$.myRide.name").value("가운전 차"))
+        .andExpect(jsonPath("$.myRide.meetingPoint").value("합정동"));
+    assertThat(board(w).get("publication").get("hasUnpublishedChanges").asBoolean()).isFalse();
+    assertThat(
+            count(
+                "SELECT (SELECT count(*) FROM ride_publications WHERE event_id = ?"
+                    + " AND snapshot::text LIKE '%가운전%')"
+                    + " + (SELECT count(*) FROM rides WHERE event_id = ? AND name LIKE '%가운전%')"
+                    + " + (SELECT count(*) FROM notifications WHERE event_id = ?"
+                    + " AND title || coalesce(body, '') LIKE '%가운전%')",
+                w.eventId, w.eventId, w.eventId))
+        .isZero();
+
+    jdbc.update(
+        "UPDATE answers SET value = '{\"value\":false}'::jsonb WHERE field_id = ? AND application_id = ?",
+        offer,
+        w.applications.get(driver.id));
+    board = board(w);
+    assertThat(names(board.get("rides"))).containsExactly("1호차");
+    assertThat(person(board, rider).get("rideId").isNull()).isTrue();
+    assertThat(board.get("publication").get("unassignedCount").asLong()).isEqualTo(2);
+    assertThat(board.get("publication").get("hasUnpublishedChanges").asBoolean()).isTrue();
+    assign(w, change(rider.id, null, bus));
+    assertThat(person(board(w), rider).get("rideId").asString()).isEqualTo(bus);
+
+    // Deleting the driver takes their car with them, even with someone in it.
+    jdbc.update(
+        "UPDATE answers SET value = '{\"value\":true}'::jsonb WHERE field_id = ? AND application_id = ?",
+        offer,
+        w.applications.get(driver.id));
+    assign(w, change(rider.id, bus, car));
+    erasure.delete(w.ownerId, w.eventId, driver.id);
+    assertThat(names(board(w).get("rides"))).containsExactly("1호차");
+    assertThat(person(board(w), rider).get("rideId").isNull()).isTrue();
+  }
+
+  private void revise(World w, Person person, String name, String phone, String transport)
+      throws Exception {
+    ok(
+        write(
+            put(eventPath(w) + "/applications/" + w.applications.get(person.id) + "/answers"),
+            w.owner,
+            edit(w, name, phone, transport)));
+  }
+
+  /** An edit body with every question of the form. */
+  private String edit(World w, String name, String phone, String transport) {
+    return "{\"expectedRevision\":1,\"answers\":["
+        + "{\"fieldId\":\""
+        + w.nameField
+        + "\",\"text\":\""
+        + name
+        + "\"},{\"fieldId\":\""
+        + w.phoneField
+        + "\",\"text\":\""
+        + phone
+        + "\"},{\"fieldId\":\""
+        + w.transportField
+        + "\",\"value\":"
+        + transport
+        + "}]}";
   }
 
   /** 시험 조건 9: a withdraw takes the vehicle out; the table and the CSV read the publication. */
@@ -959,6 +1172,8 @@ class RideHttpIT {
     final UUID ownerId;
     final Map<UUID, UUID> applications = new java.util.LinkedHashMap<>();
     UUID transportField;
+    UUID nameField;
+    UUID phoneField;
 
     World(UUID spaceId, UUID eventId, UUID formId, Cookie owner, UUID ownerId) {
       this.ownerId = ownerId;
@@ -966,6 +1181,26 @@ class RideHttpIT {
       this.eventId = eventId;
       this.formId = formId;
       this.owner = owner;
+    }
+
+    UUID system(String key, String label, int position) {
+      UUID id = UUID.randomUUID();
+      jdbc.update(
+          """
+          INSERT INTO fields (
+            id, space_id, event_id, form_id, kind, system_key, label, position, answer_type,
+            required, config)
+          VALUES (?, ?, ?, ?, 'SYSTEM', ?, ?, ?, 'SHORT_TEXT', true, ?::jsonb)
+          """,
+          id,
+          spaceId,
+          eventId,
+          formId,
+          key,
+          label,
+          position,
+          "{\"maxLength\":50" + ("PHONE".equals(key) ? ",\"format\":\"PHONE\"" : "") + "}");
+      return id;
     }
 
     void transport() {
@@ -985,6 +1220,44 @@ class RideHttpIT {
           formId,
           formId,
           TRANSPORT_OPTIONS);
+    }
+
+    /** Another question of the form setup, always shown. */
+    UUID preset(String key, String type, String config) {
+      UUID id = UUID.randomUUID();
+      jdbc.update(
+          """
+          INSERT INTO fields (
+            id, space_id, event_id, form_id, kind, label, position, answer_type, required,
+            config, preset_key, preset_state)
+          VALUES (?, ?, ?, ?, 'CUSTOM', ?,
+            (SELECT coalesce(max(position), -1) + 1 FROM fields WHERE form_id = ?),
+            ?, false, ?::jsonb, ?, '{"active": true}'::jsonb)
+          """,
+          id,
+          spaceId,
+          eventId,
+          formId,
+          key,
+          formId,
+          type,
+          config,
+          key);
+      return id;
+    }
+
+    void answer(Person person, UUID field, String value) {
+      jdbc.update(
+          """
+          INSERT INTO answers (id, space_id, event_id, application_id, field_id, value)
+          VALUES (?, ?, ?, ?, ?, ?::jsonb)
+          """,
+          UUID.randomUUID(),
+          spaceId,
+          eventId,
+          applications.get(person.id),
+          field,
+          value);
     }
 
     UUID operator(String name, String role) {

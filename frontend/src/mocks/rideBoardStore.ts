@@ -31,6 +31,8 @@ type RideRow = {
   driverNote: string | null;
   sortOrder: number;
   version: number;
+  /** A driving participant's car (DEC-170): `rideId` is the driver's id. */
+  carpool: boolean;
 };
 
 type Publication = {
@@ -44,6 +46,8 @@ type Board = {
   version: number;
   rides: RideRow[];
   assignments: Map<string, string>;
+  /** 카풀 riders and their 동네, from `seedCarpool`; empty means the form does not ask how people come. */
+  carpoolers: Map<string, string | null>;
   publications: Publication[];
 };
 
@@ -88,6 +92,7 @@ function boardOf(eventId: string): Board {
         version: 0,
         rides: [],
         assignments: new Map(),
+        carpoolers: new Map(),
         publications: [],
       }),
     );
@@ -178,6 +183,11 @@ function lanesInUse(board: Board): Lane[] {
   return used.length > 0 ? used : [DEFAULT];
 }
 
+/** Whose own car is on the board (DEC-170): they need no ride. */
+function drives(eventId: string, participantId: string): boolean {
+  return boardOf(eventId).rides.some((ride) => ride.rideId === participantId);
+}
+
 function placed(
   eventId: string,
   lane: Lane,
@@ -188,13 +198,15 @@ function placed(
 
 function counts(eventId: string, lane: Lane) {
   const people = active(eventId);
-  const assigned = people.filter(
-    (person) => placed(eventId, lane, person.participantId) !== null,
-  ).length;
+  const has = (person: { participantId: string }) =>
+    placed(eventId, lane, person.participantId) !== null;
+  const needs = people.filter(
+    (person) => lane.kind === "FLIGHT" || !drives(eventId, person.participantId),
+  );
   return {
-    eligibleCount: people.length,
-    assignedCount: assigned,
-    unassignedCount: people.length - assigned,
+    eligibleCount: needs.length,
+    assignedCount: people.filter(has).length,
+    unassignedCount: needs.filter((person) => !has(person)).length,
   };
 }
 
@@ -221,13 +233,19 @@ function boardRide(eventId: string, ride: RideRow) {
 function sorted(board: Board, lane?: Lane): RideRow[] {
   return board.rides
     .filter((ride) => !lane || same(ride, lane))
-    .sort((a, b) => rank(a) - rank(b) || a.sortOrder - b.sortOrder);
+    .sort((a, b) => rank(a) - rank(b) ||
+        Number(a.carpool) - Number(b.carpool) ||
+        a.sortOrder - b.sortOrder);
 }
 
 function snapshot(eventId: string): Publication["rides"] {
   const board = boardOf(eventId);
   const people = active(eventId);
-  return sorted(board).map((row) => {
+  const ridden = new Set(board.assignments.values());
+  const shown = sorted(board).filter(
+    (ride) => !ride.carpool || ridden.has(ride.rideId),
+  );
+  return shown.map((row) => {
     const ride: Omit<RideRow, "version" | "driverNote"> & {
       version?: number;
       driverNote?: string | null;
@@ -280,6 +298,16 @@ function differences(eventId: string): { people: number; rides: number } {
   return { people: changedPeople, rides };
 }
 
+function transportOf(eventId: string, participantId: string) {
+  const { carpoolers } = boardOf(eventId);
+  if (carpoolers.size === 0) return null;
+  if (drives(eventId, participantId))
+    return { optionId: "opt_car", label: "자차 (직접 운전)" };
+  return carpoolers.has(participantId)
+    ? { optionId: "opt_ride", label: "카풀 (다른 사람 차를 타요)" }
+    : { optionId: "opt_group", label: "단체 이동 차량" };
+}
+
 export function readRideBoard(eventId: string, actorId: string, url: URL) {
   const gate = readGate(eventId, actorId);
   if (gate) return gate;
@@ -302,7 +330,7 @@ export function readRideBoard(eventId: string, actorId: string, url: URL) {
   return {
     eventStatus: eventById(eventId)!.lifecycleStatus,
     boardVersion: board.version,
-    transportAsked: false,
+    transportAsked: board.carpoolers.size > 0,
     rides: sorted(board, lane).map((ride) => boardRide(eventId, ride)),
     participants: active(eventId).map((person) => ({
       participantId: person.participantId,
@@ -311,9 +339,11 @@ export function readRideBoard(eventId: string, actorId: string, url: URL) {
         submittedApplicationIdOf(eventId, person.participantId),
       name: person.name,
       cohort: person.cohort,
-      transport: null,
+      transport: transportOf(eventId, person.participantId),
       gender: person.gender,
-      wantsRide: true,
+      wantsRide: !drives(eventId, person.participantId),
+      wantsCarpool: board.carpoolers.has(person.participantId),
+      carpoolArea: board.carpoolers.get(person.participantId) ?? null,
       group: person.group,
       draftGroupId: drafts ? person.draftGroupId : null,
       rideId: placed(eventId, lane, person.participantId),
@@ -365,7 +395,10 @@ function values(
   kind: Kind,
   base: RideRow | null,
 ):
-  | Omit<RideRow, "rideId" | "leg" | "kind" | "sortOrder" | "version">
+  | Omit<
+      RideRow,
+      "rideId" | "leg" | "kind" | "sortOrder" | "version" | "carpool"
+    >
   | RideFailure {
   const has = (key: string) => key in body;
   const pick = <T>(
@@ -463,7 +496,7 @@ function values(
       return value as RideFailure;
   return out as Omit<
     RideRow,
-    "rideId" | "leg" | "kind" | "sortOrder" | "version"
+    "rideId" | "leg" | "kind" | "sortOrder" | "version" | "carpool"
   >;
 }
 
@@ -478,7 +511,7 @@ export function createRide(eventId: string, actorId: string, body: unknown) {
   const state = stateGate(eventId);
   if (state) return state;
   const board = boardOf(eventId);
-  if (board.rides.length >= 100)
+  if (board.rides.filter((ride) => !ride.carpool).length >= 100)
     return { status: 409, code: "CONFLICT", reason: "RIDE_LIMIT" };
   if (
     board.rides.some((ride) => ride.leg === lane.leg && ride.name === read.name)
@@ -490,6 +523,7 @@ export function createRide(eventId: string, actorId: string, body: unknown) {
     ...read,
     sortOrder: sorted(board, lane).length,
     version: 0,
+    carpool: false,
   };
   board.rides.push(ride);
   board.version += 1;
@@ -509,7 +543,9 @@ export function updateRide(
   const state = stateGate(eventId);
   if (state) return state;
   const board = boardOf(eventId);
-  const ride = board.rides.find((item) => item.rideId === rideId);
+  const ride = board.rides.find(
+    (item) => item.rideId === rideId && !item.carpool,
+  );
   if (!ride) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   if (body.leg != null && body.leg !== ride.leg) return invalid("leg");
   if (body.kind != null && body.kind !== ride.kind) return invalid("kind");
@@ -547,7 +583,9 @@ export function deleteRide(
   const state = stateGate(eventId);
   if (state) return state;
   const board = boardOf(eventId);
-  const ride = board.rides.find((item) => item.rideId === rideId);
+  const ride = board.rides.find(
+    (item) => item.rideId === rideId && !item.carpool,
+  );
   if (!ride) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   if (String(ride.version) !== url.searchParams.get("expectedVersion"))
     return {
@@ -577,7 +615,7 @@ export function reorderRides(eventId: string, actorId: string, body: unknown) {
   const state = stateGate(eventId);
   if (state) return state;
   const board = boardOf(eventId);
-  const here = sorted(board, lane);
+  const here = sorted(board, lane).filter((ride) => !ride.carpool);
   const ids = body.rideIds as string[];
   if (
     ids.length !== here.length ||
@@ -830,6 +868,7 @@ export function seedFlightTrip(eventId: string): void {
       driverNote: null,
       sortOrder: sorted(board, lane).length,
       version: 0,
+      carpool: false,
       ...ride,
     };
     board.rides.push(row);
@@ -874,6 +913,41 @@ export function seedFlightTrip(eventId: string): void {
       board.assignments.set(slot(person.participantId, DEFAULT), bus);
   });
   board.version += 1;
+}
+
+/**
+ * Mock-click seam (`window.sceneMock.rides.seedCarpool(eventId, riders, drivers)`): the last people of the roster chose
+ * 카풀 or drive and offer seats (DEC-170). A rider's 동네 may be null. Everyone else takes the bus.
+ */
+export function seedCarpool(
+  eventId: string,
+  riders: (string | null)[],
+  drivers: { area: string; seats: number; note?: string }[],
+): void {
+  const board = boardOf(eventId);
+  const last = active(eventId).slice(-(riders.length + drivers.length));
+  riders.forEach((area, index) =>
+    board.carpoolers.set(last[index].participantId, area),
+  );
+  drivers.forEach((driver, index) => {
+    const person = last[riders.length + index];
+    board.rides.push({
+      rideId: person.participantId,
+      ...DEFAULT,
+      name: `${person.cohort ? `${person.cohort} ` : ""}${person.name} 차`,
+      meetingPoint: driver.area,
+      departureDay: null,
+      departureTime: null,
+      arrivalPoint: null,
+      arrivalDay: null,
+      arrivalTime: null,
+      capacity: driver.seats,
+      driverNote: driver.note ?? null,
+      sortOrder: index,
+      version: 0,
+      carpool: true,
+    });
+  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

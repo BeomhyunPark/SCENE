@@ -224,6 +224,15 @@
   }
 }
 
+/* 카풀 가능 차량 (DEC-170): 차량 카드 아래 한 묶음. */
+.event-rides__cars {
+  margin-top: 24px;
+}
+
+.event-rides__cars > h3 {
+  margin: 0 0 8px;
+}
+
 .event-rides__fold {
   display: flex;
   align-items: center;
