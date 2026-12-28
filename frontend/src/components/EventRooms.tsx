@@ -39,10 +39,11 @@ import {
   membersOfRoom,
   roomName,
   roomGenderOptions,
-  roomOptionLabel,
+  roomOption,
   type RoomAssignmentFilter,
   type RoomFilters,
 } from "./roomBoardView";
+import { seatsLeft } from "./rideBoardView";
 import { useBoardDrag, useStableHandler, type DragOver } from "./useBoardDrag";
 import { RoomCard } from "./RoomCard";
 import { AddRooms } from "./RoomForm";
@@ -245,6 +246,9 @@ function Board({
   const peopleDrag = drag?.item.kind === "people";
   const movingIds = drag?.item.kind === "people" ? drag.item.ids : null;
 
+  /** How many of `ids` a move into the room would add: not those already there or not sleeping over. */
+  const arriving = (ids: string[], roomId: string) => ids.filter((id) => byId.get(id)?.roomId !== roomId && byId.get(id)?.lodging !== "NOT_LODGING").length;
+
   const hint = publicationHint(board);
   const targetId = target && board.rooms.some((room) => room.roomId === target) ? target : "";
 
@@ -368,6 +372,8 @@ function Board({
                   dim={dim}
                   dragging={peopleDrag}
                   over={over?.kind === "group" && over.groupId === room.roomId}
+                  sendShort={arriving(chosen, room.roomId) > seatsLeft(room)}
+                  dragShort={movingIds !== null && arriving(movingIds, room.roomId) > seatsLeft(room)}
                   onToggle={onToggle}
                   onSend={onSend}
                   onEdit={onEdit}
@@ -496,7 +502,7 @@ function Board({
             id="rooms-target"
             className="event-groups__select"
             value={targetId}
-            options={[{ value: "", label: "보낼 방 고르기" }, ...board.rooms.map((room) => ({ value: room.roomId, label: roomOptionLabel(room) }))]}
+            options={[{ value: "", label: "보낼 방 고르기" }, ...board.rooms.map(roomOption)]}
             onChange={setTarget}
           />
           <Button type="button" variant="primary" size={40} disabled={busy || !targetId} onClick={() => move(targetId, chosen)}>

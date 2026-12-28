@@ -311,6 +311,14 @@ export function assignRooms(eventId: string, actorId: string, body: unknown) {
     return { status: 409, code: "INVALID_STATE_TRANSITION", reason: "NOT_LODGING", participantIds: notLodging.map((c) => c.participantId) };
   }
   if (moves.length === 0) return { changed: 0, alreadyApplied, boardVersion: board.version, rooms: [] };
+  const inRoom = (roomId: string) => activePeople(eventId).filter((person) => board.assignments.get(person.participantId)?.roomId === roomId).length;
+  const over = board.rooms.find((room) => {
+    if (room.capacity === null) return false;
+    const arriving = moves.filter((change) => change.toRoomId === room.roomId).length;
+    const leaving = moves.filter((change) => change.fromRoomId === room.roomId && all.get(change.participantId)!.submitted).length;
+    return arriving > leaving && inRoom(room.roomId) + arriving - leaving > room.capacity;
+  });
+  if (over) return { status: 409, code: "CONFLICT", reason: "OVER_CAPACITY" };
   const touched = new Set<string>();
   for (const change of moves) {
     const before = board.assignments.get(change.participantId)?.roomId ?? null;

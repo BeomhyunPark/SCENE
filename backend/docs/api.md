@@ -4318,7 +4318,7 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 
 ### 경고
 
-정원·성별은 **막지 않고** 경고만 계산한다. 배정판의 방마다, 배정 응답에서는 사람이 드나든 방마다 돌려준다. 활성 참가자만 센다.
+성별은 **막지 않고** 경고만 계산한다. 정원을 넘는 배정은 막는다(DEC-167). `OVER_CAPACITY`는 사람이 든 뒤 정원을 낮췄을 때만 남는다. 배정판의 방마다, 배정 응답에서는 사람이 드나든 방마다 돌려준다. 활성 참가자만 센다.
 
 | `code` | 뜻 | 함께 주는 값 |
 |---|---|---|
@@ -4437,8 +4437,9 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 - 사람마다: 지금 = `toRoomId`면 이미 반영(바꾸지 않음), 지금 = `fromRoomId`면 옮김, 그 밖은 충돌이다. 충돌이 하나라도 있으면 **아무것도 저장하지 않고** `409 CONCURRENT_MODIFICATION`, 확장 필드 `conflicts: [{ "participantId", "currentRoomId" }]`·`boardVersion`. 서로 다른 사람을 옮기는 두 운영자는 충돌하지 않는다(DEC-046).
 - 방에 넣는(이미 반영이 아닌) 사람이 활성 참가자가 아니면 `409 INVALID_STATE_TRANSITION`, `reason: APPLICATION_NOT_SUBMITTED`, `participantIds`. 취소자를 빼는 것(`toRoomId: null`)은 된다.
 - **숙박하지 않는 사람은 방에 넣지 못한다.** 방에 넣는 사람 중 `lodging`이 `NOT_LODGING`인 사람이 하나라도 있으면 **아무것도 저장하지 않고** `409 INVALID_STATE_TRANSITION`, `reason: NOT_LODGING`, `participantIds`(그 사람들). 빼는 것은 된다. 이미 그 방에 있는 사람은 이미 반영으로 보고 거절하지 않는다. `UNKNOWN`은 막지 않는다. 배정한 뒤 숙박을 뺀 사람도 다른 방으로는 옮기지 못한다.
-- 판정 순서: 형식(`400`) → 행사 상태(`409`) → 없는 방·참가자(`404`) → 충돌 → 활성 아님 → 숙박 안 함.
-- **정원 초과·성별 불일치·성별 답 없음은 막지 않는다.** 저장하고 경고를 돌려준다.
+- 판정 순서: 형식(`400`) → 행사 상태(`409`) → 없는 방·참가자(`404`) → 충돌 → 활성 아님 → 숙박 안 함 → 정원 초과.
+- **정원을 넘는 배정은 저장하지 않는다(DEC-167).** 아무것도 저장하지 않고 `409 CONFLICT`, `reason: OVER_CAPACITY`, `roomId`, `capacity`, `memberCount`(지금 방의 활성 인원). 요청을 모두 반영한 뒤의 인원으로 보므로 같은 요청에서 빠지는 사람의 자리는 비는 자리다. 이미 정원을 넘은 방에서 빼거나 한 명씩 맞바꾸는 요청은 받는다.
+- **성별 불일치·성별 답 없음은 막지 않는다.** 저장하고 경고를 돌려준다.
 - 옮긴 사람마다 `room_assignment_logs`에 `MOVE` 한 줄, 배정 행에 판단 근거(`basis`)를 지금 값으로 찍는다(그래서 옮기면 "다시 볼 것"도 지워진다).
 
 `200`
@@ -4659,7 +4660,7 @@ audit `GROUPS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCo
 1. 작업본 저장(방 만들기·배정·지우기)은 `GET /participant/rooms`·`updates.rooms`·조장 `leaderView.members[].room`을 바꾸지 않는다. 공개하면 모두 바뀌고 `updates.rooms`가 정확히 1 오른다. 참가 현황 표·CSV·현장 명단·체크인 결과도 같다(G5, `RoomDeskHttpIT`: 작업본에서 옮기거나 방을 지워도 다음 공개까지 그대로다).
 2. 같은 공개를 다시 보내면 `ALREADY_PUBLISHED`이고 `room_publications`·`updates.rooms`·알림·audit이 늘지 않는다.
 3. 두 운영자가 같은 사람을 다른 방으로 옮기면 늦은 쪽이 `409 CONCURRENT_MODIFICATION`이고 그 요청의 누구도 저장되지 않는다. 다른 사람이면 둘 다 저장된다.
-4. 정원 초과·성별 불일치·성별 답 없음은 `200`과 경고. 숙박하지 않는 사람이 하나라도 든 요청은 `409 INVALID_STATE_TRANSITION`(`reason: NOT_LODGING`)이고 누구도 저장되지 않으며 `boardVersion`이 그대로다. 빼는 요청은 `200`. `UNKNOWN`은 모두 배정된다.
+4. 성별 불일치·성별 답 없음은 `200`과 경고. 정원을 넘는 요청은 `409 CONFLICT`(`reason: OVER_CAPACITY`)이고 누구도 저장되지 않으며, 한 요청 안의 맞바꾸기는 된다. 숙박하지 않는 사람이 하나라도 든 요청은 `409 INVALID_STATE_TRANSITION`(`reason: NOT_LODGING`)이고 누구도 저장되지 않으며 `boardVersion`이 그대로다. 빼는 요청은 `200`. `UNKNOWN`은 모두 배정된다.
 5. 집회만·`NO_LODGING`·같은 날 도착 출발은 `NOT_LODGING`이고 `unassignedCount`에 들지 않으며 방에 넣을 수 없다. 신청 집계의 밤별 인원과 배정판 `lodgingNights`로 센 인원이 같다.
 6. 배정 뒤 숙박을 빼면 방은 그대로이고 그 방에 `NOT_LODGING` 경고, `notLodgingAssignedCount` 1, `review.reasons` `["NOT_LODGING"]`. `confirmNotLodging` 없이 공개하면 `409 CONFIRMATION_REQUIRED`, 켜면 공개되고 공개본 방 명단에 있다. 다른 방으로 옮기면 거절된다.
 7. 신청을 취소하면 취소 경로가 배정 행을 지우고 `WITHDRAWN` 이력을 남기며, 그 사람은 다음 요청부터 참가자 응답·공개본 조회·경고·인원에서 빠진다. 취소한 본인은 세션이 끝나 `401`이다. 되돌려도 방은 돌아오지 않는다.

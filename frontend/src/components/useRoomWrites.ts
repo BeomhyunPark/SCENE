@@ -27,6 +27,7 @@ import { commonFailure, count, type BoardWords, type Notice } from "./boardText"
 import { withJosa } from "./josa";
 import { participantLabel } from "./participantLabel";
 import { applyRoomMove, applyRoomResult, planRoomMove, roomName, warningSummary } from "./roomBoardView";
+import { seatsLeft, seatsShort } from "./rideBoardView";
 import type { Publishing } from "./RoomPublishDialog";
 
 export const WORDS: BoardWords = { subject: "숙소", board: "배정판" };
@@ -124,6 +125,11 @@ export function useRoomWrites({
       return;
     }
     const toName = roomName(board.rooms, toRoomId);
+    const to = board.rooms.find((room) => room.roomId === toRoomId);
+    if (to && changes.length > seatsLeft(to)) {
+      setNotice({ tone: "error", text: `${withJosa(to.name, "은/는")} ${seatsShort(seatsLeft(to))}.` });
+      return;
+    }
     void write(
       async () => {
         const result = await assignRooms(eventId, changes);
@@ -155,6 +161,7 @@ export function useRoomWrites({
             .filter(Boolean);
           return `다른 운영자가 먼저 옮긴 사람이 있어 아무것도 저장하지 않았어요: ${names.join(", ")}. 최신 배정판을 불러왔으니 다시 보내 주세요.`;
         }
+        if (isApiError(error, "CONFLICT") && error.extensions.reason === "OVER_CAPACITY") return `그사이 ${toName}에 자리가 부족해져 저장하지 않았어요. 최신 배정판을 불러왔어요.`;
         if (isApiError(error, "RESOURCE_NOT_FOUND")) return "그사이 지워진 방이 있어 저장하지 않았어요. 최신 배정판을 불러왔어요.";
         return "옮기지 못했어요. 배정판을 다시 불러왔어요.";
       },
