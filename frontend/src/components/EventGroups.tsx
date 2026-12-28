@@ -25,7 +25,7 @@ import { getMyPermissions } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, LeaderIcon, PlusIcon } from "./Icon";
+import { ChevronLeftIcon, ChevronRightIcon, LeaderIcon, PlusIcon } from "./Icon";
 import { LeadingIconButton } from "./IconButton";
 import { useRefreshAiCredits } from "./aiCredits";
 import { Button } from "./Button";
@@ -62,7 +62,7 @@ import { participantLabel } from "./participantLabel";
 import "./EventGroups.css";
 import { RetryButton } from "./RetryButton";
 import { sentenceLines } from "./sentenceLines";
-import { PageHead } from "./BoardParts";
+import { NoticeToast, PageHead } from "./BoardParts";
 import { blockedReason, poolTitle, publicationHint } from "./boardText";
 import { leadersFirst } from "./groupMembers";
 import { Filters } from "./GroupFilters";
@@ -438,19 +438,7 @@ function Board({
         </p>
       ) : null}
 
-      <div className={`event-groups__toast-dock${editable && chosen.length > 0 ? " event-groups__toast-dock--raised" : ""}`} aria-live="polite">
-        {notice ? (
-          <p
-            className={`event-groups__notice event-groups__notice--${notice.tone} event-groups__toast`}
-            role={notice.tone === "error" ? "alert" : "status"}
-          >
-            <span>{sentenceLines(notice.text)}</span>
-            <button type="button" className="event-groups__toast-close" aria-label="알림 닫기" onClick={() => setNotice(null)}>
-              <CloseIcon size={16} />
-            </button>
-          </p>
-        ) : null}
-      </div>
+      <NoticeToast notice={notice} raised={editable && chosen.length > 0} onClose={() => setNotice(null)} />
       <div className="event-groups__notice-slot">
         {conflict ? (
           <ConflictPanel

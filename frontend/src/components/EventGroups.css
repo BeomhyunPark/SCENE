@@ -1482,6 +1482,13 @@ body.event-groups--dragging {
   outline: 2px solid var(--color-focus-ring);
 }
 
+/* 두 줄로 접힌 막대가 떠 있어도 마지막 사람까지 올려 볼 수 있게 한다. */
+@media (max-width: 1023px) {
+  .event-groups {
+    padding-bottom: 136px;
+  }
+}
+
 /* 고른 사람 막대도 흐름 밖에 띄운다: 나타나고 사라질 때 페이지 길이가 바뀌지 않는다. */
 .event-groups__bar.event-groups__bar--float {
   position: fixed;

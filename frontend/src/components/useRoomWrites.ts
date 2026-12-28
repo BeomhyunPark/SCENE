@@ -29,6 +29,7 @@ import { participantLabel } from "./participantLabel";
 import { applyRoomMove, applyRoomResult, planRoomMove, roomName, warningSummary } from "./roomBoardView";
 import { seatsLeft, seatsShort } from "./rideBoardView";
 import type { Publishing } from "./RoomPublishDialog";
+import { useBoardNotice } from "./useBoardNotice";
 
 export const WORDS: BoardWords = { subject: "숙소", board: "배정판" };
 
@@ -47,7 +48,7 @@ export function useRoomWrites({
   setSelected: Dispatch<SetStateAction<ReadonlySet<string>>>;
 }) {
   const queryClient = useQueryClient();
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useBoardNotice();
   const [busy, setBusy] = useState(false);
   // The room as it was when 고치기 opened (#732). The board may be read again meanwhile, but the form still
   // holds these values, so saving keeps this version and gets "먼저 고쳐서". A conflict moves it to the latest.

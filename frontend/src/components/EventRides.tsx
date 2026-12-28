@@ -71,12 +71,13 @@ import {
 } from "./rideBoardView";
 import { SegmentedControl } from "./SegmentedControl";
 import { Select, type SelectOption } from "./Select";
+import { useBoardNotice } from "./useBoardNotice";
 import { useBoardDrag, type DragOver } from "./useBoardDrag";
 import "./EventGroups.css";
 import "./EventRooms.css";
 import "./EventRides.css";
 import { sentenceLines } from "./sentenceLines";
-import { FilterSelect, Grip, PageHead } from "./BoardParts";
+import { FilterSelect, Grip, NoticeToast, PageHead } from "./BoardParts";
 import { blockedReason, commonFailure, count, poolTitle, publicationHint, type BoardWords, type Notice } from "./boardText";
 import { useSay, useWords } from "./eventWordsContext";
 import { nameSearchExample } from "../api/eventWords";
@@ -205,7 +206,7 @@ function Board({
   const [filters, setFilters] = useState<RideFilters>(EMPTY_RIDE_FILTERS);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [target, setTarget] = useState("");
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useBoardNotice();
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Ride | null>(null);
   const [deleting, setDeleting] = useState<Ride | null>(null);
@@ -470,24 +471,20 @@ function Board({
           </Button>
         }
       />
-      {hint || fetching ? (
+      {hint ? (
         <p className={`event-groups__hint${showsUnpublished(board.eventStatus, board.publication) ? " event-groups__hint--unpublished" : ""}`}>
           {hint}
-          {fetching ? <span className="event-groups__fetching"> 최신 상태를 확인하는 중…</span> : null}
         </p>
       ) : null}
+      <p className="event-groups__visually-hidden" aria-live="polite">
+        {fetching ? <span className="event-groups__fetching">최신 상태를 확인하는 중…</span> : null}
+      </p>
       {blocked ? (
         <p className="event-groups__blocked" role="note">
           {sentenceLines(blocked)}
         </p>
       ) : null}
-      <div className="event-groups__notice-slot" aria-live="polite">
-        {notice ? (
-          <p className={`event-groups__notice event-groups__notice--${notice.tone}`} role={notice.tone === "error" ? "alert" : "status"}>
-            {sentenceLines(notice.text)}
-          </p>
-        ) : null}
-      </div>
+      <NoticeToast notice={notice} raised={editable && chosen.length > 0} onClose={() => setNotice(null)} />
 
       <section className="event-groups__board" aria-labelledby="rides-board-title">
         {lanes.length > 1 ? (
@@ -664,7 +661,7 @@ function Board({
       </section>
 
       {editable && chosen.length > 0 ? (
-        <div className="event-groups__bar" role="region" aria-label="고른 사람 옮기기">
+        <div className="event-groups__bar event-groups__bar--float" role="region" aria-label="고른 사람 옮기기">
           <p className="event-groups__bar-count">{chosen.length}명 골랐어요</p>
           <label className="event-groups__visually-hidden" htmlFor="rides-target">
             보낼 {noun}
@@ -908,15 +905,21 @@ function RideCard({
           })}
         </ul>
       )}
+      {/* 끌어 놓는 칸과 "고른 사람 보내기"는 같은 자리·같은 높이다(조 편성과 같다). 카드 높이가 바뀌면 아래 명단이 밀린다. */}
       {editable ? (
-        <div className={`event-groups__drop-end${dragging && !noRoom ? " event-groups__drop-end--active" : ""}${over && !noRoom ? " event-groups__drop-end--over" : ""}`} aria-hidden="true">
-          {noRoom || left === 0 ? seatsShort(left) : sentenceLines(`${members.length === 0 ? "아직 아무도 없어요. " : ""}+ 여기로 끌어서 태우기`)}
+        <div
+          className={`event-groups__drop-end${dragging && !noRoom ? " event-groups__drop-end--active" : ""}${over && !noRoom ? " event-groups__drop-end--over" : ""}${chosenCount > 0 && !dragging ? " event-groups__drop-end--send" : ""}`}
+        >
+          {chosenCount > 0 && !dragging ? (
+            <Button type="button" variant="secondary" size={40} className="event-groups__send" disabled={busy || chosenCount > left} onClick={onSend}>
+              {chosenCount > left ? seatsShort(left) : `고른 ${chosenCount}명 이 ${noun}으로 보내기`}
+            </Button>
+          ) : (
+            <span aria-hidden="true">
+              {noRoom || left === 0 ? seatsShort(left) : sentenceLines(`${members.length === 0 ? "아직 아무도 없어요. " : ""}+ 여기로 끌어서 태우기`)}
+            </span>
+          )}
         </div>
-      ) : null}
-      {editable && chosenCount > 0 ? (
-        <Button type="button" variant="secondary" size={40} className="event-groups__send" disabled={busy || chosenCount > left} onClick={onSend}>
-          {chosenCount > left ? seatsShort(left) : `고른 ${chosenCount}명 이 ${noun}으로 보내기`}
-        </Button>
       ) : null}
     </article>
   );
