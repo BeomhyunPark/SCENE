@@ -86,6 +86,8 @@ public class ParticipantApplicationService {
         events
             .findLocation(self.eventId())
             .orElseThrow(() -> new SceneException(ErrorCode.RESOURCE_NOT_FOUND));
+    // An edit can take the person out of a vehicle (DEC-169): the event row before the participant.
+    events.getForUpdate(self.spaceId(), self.eventId());
     ApplicationRevisionRow current =
         revisions.lockCurrent(self.spaceId(), self.eventId(), self.participantId());
     // #916: a date shift moves the questions' ranges and the answers; wait for it to finish.

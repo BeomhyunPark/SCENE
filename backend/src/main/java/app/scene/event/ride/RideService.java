@@ -905,6 +905,39 @@ public class RideService {
     return Optional.of(new RemovedRide(ride.rideId(), ride.name()));
   }
 
+  /**
+   * Takes a participant out of the working-copy vehicles, both ways, because their edited
+   * application now says 자차 (DEC-169), with an {@code ANSWER_CHANGED} history row each. Flights
+   * stay: everyone flies. The publication stays until an operator publishes again. The caller holds
+   * the event row lock. {@code actorId} is null for the participant's own edit.
+   */
+  @Transactional
+  public void removeOwnCar(
+      UUID spaceId, UUID eventId, UUID participantId, UUID actorId, Instant at) {
+    boolean removed = false;
+    for (RideRepository.Assignment row : rides.assignments(spaceId, eventId, participantId)) {
+      RideLane lane = row.lane();
+      if (lane.flight()) {
+        continue;
+      }
+      rides.log(
+          spaceId,
+          eventId,
+          lane,
+          participantId,
+          row.rideId(),
+          null,
+          RideRepository.ANSWER_CHANGED,
+          actorId,
+          at);
+      rides.assign(spaceId, eventId, lane, participantId, null, actorId, at);
+      removed = true;
+    }
+    if (removed) {
+      rides.bumpBoardVersion(spaceId, eventId, at);
+    }
+  }
+
   // ---- shared ----
 
   /** Rides in board order with active rider counts ({@code counts} by ride id) and warnings. */

@@ -25,6 +25,7 @@ public class RideRepository {
   static final String MOVE = "MOVE";
   static final String RIDE_DELETED = "RIDE_DELETED";
   static final String WITHDRAWN = "WITHDRAWN";
+  static final String ANSWER_CHANGED = "ANSWER_CHANGED";
 
   private final RideMapper rides;
   private final JsonMapper json;

@@ -7,6 +7,8 @@ import app.scene.event.application.mapper.ApplicationRevisionMapper;
 import app.scene.event.application.param.AnswerInsert;
 import app.scene.event.form.FieldDefinition;
 import app.scene.event.participant.ParticipantRepository;
+import app.scene.event.ride.RidePerson;
+import app.scene.event.ride.RideService;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -30,9 +32,10 @@ import tools.jackson.databind.node.ObjectNode;
  * them; an operator's revision also carries consent answers over, since an operator does not
  * consent for the participant (DEC-088 §2), and records the operator ({@code revised_by OPERATOR}).
  * The operator memo moves to the new row (DEC-075). Group assignments and check-ins hang on the
- * participant and stay. When nothing changed, no row is written. The current row is normally {@code
- * SUBMITTED}; a withdrawn participant who applies again revises the {@code WITHDRAWN} row (DEC-084
- * §5), which then becomes {@code SUPERSEDED} too.
+ * participant and stay; a vehicle stays unless the transport answer changed to 자차 (DEC-169), so
+ * callers hold the event row lock. When nothing changed, no row is written. The current row is
+ * normally {@code SUBMITTED}; a withdrawn participant who applies again revises the {@code
+ * WITHDRAWN} row (DEC-084 §5), which then becomes {@code SUPERSEDED} too.
  */
 @Component
 public class ApplicationRevisions {
@@ -57,6 +60,7 @@ public class ApplicationRevisions {
   private final ApplicationRepository applications;
   private final AnswerMapper answers;
   private final ParticipantRepository participants;
+  private final RideService rides;
   private final Clock clock;
   private final JsonMapper json;
 
@@ -65,12 +69,14 @@ public class ApplicationRevisions {
       ApplicationRepository applications,
       AnswerMapper answers,
       ParticipantRepository participants,
+      RideService rides,
       Clock clock,
       JsonMapper json) {
     this.revisions = revisions;
     this.applications = applications;
     this.answers = answers;
     this.participants = participants;
+    this.rides = rides;
     this.clock = clock;
     this.json = json;
   }
@@ -173,6 +179,25 @@ public class ApplicationRevisions {
       return before == after;
     }
     return comparable(before).equals(SAME_VALUE, comparable(after));
+  }
+
+  /**
+   * Whether the edit changed the way there to 자차 (DEC-169). Someone who drives there drives back,
+   * and the form does not ask them about the way back. An answer left as it was keeps the person
+   * where the operator put them.
+   */
+  private static boolean changedToOwnCar(
+      List<FieldDefinition> fields, Map<UUID, JsonNode> before, Map<UUID, JsonNode> after) {
+    for (FieldDefinition field : fields) {
+      if (field.hidden() || !"TRANSPORT_IN".equals(field.presetKey())) {
+        continue;
+      }
+      JsonNode next = after.get(field.fieldId());
+      return next != null
+          && RidePerson.OWN_CAR.equals(next.path("optionId").asString())
+          && !sameAnswer(before.get(field.fieldId()), next);
+    }
+    return false;
   }
 
   /** The answer with a multiple choice's {@code optionIds} sorted. */
@@ -325,6 +350,9 @@ public class ApplicationRevisions {
     revisions.moveOperation(spaceId, eventId, current.applicationId(), nextId);
     if (newName != null && !newName.equals(currentName)) {
       participants.updateName(spaceId, eventId, current.participantId(), newName, now);
+    }
+    if (changedToOwnCar(fields, before, after)) {
+      rides.removeOwnCar(spaceId, eventId, current.participantId(), revisedByUserId, now);
     }
     String name = newName != null ? newName : currentName;
     return new Result(

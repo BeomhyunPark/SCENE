@@ -4860,7 +4860,11 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 ### 이력과 감사 로그
 
-배정 변경은 `ride_assignment_logs`(`leg`·`kind`, `MOVE`·`RIDE_DELETED`·`WITHDRAWN`, 참가자 본인 취소는 `actor_user_id` 없음). 공개는 audit `RIDES_PUBLISHED`(`publicationId`, `boardVersion`, 개수, `notify`). 이름·전화·답은 없다.
+배정 변경은 `ride_assignment_logs`(`leg`·`kind`, `MOVE`·`RIDE_DELETED`·`WITHDRAWN`·`ANSWER_CHANGED`(V94), 참가자 본인 취소·수정은 `actor_user_id` 없음). 공개는 audit `RIDES_PUBLISHED`(`publicationId`, `boardVersion`, 개수, `notify`). 이름·전화·답은 없다.
+
+### 신청을 자차로 고칠 때 (DEC-169)
+
+신청 수정(참가자 본인, 운영자, 다시 신청해 고치기)에서 `TRANSPORT_IN` 답이 자차(`opt_car`)로 바뀌면 같은 트랜잭션에서 작업본의 갈 때·올 때 차량 배정을 지우고 `boardVersion`을 올린다. 전부터 자차였던 사람과 다른 이동 수단으로 바꾼 사람의 배정은 그대로다. 항공편은 남는다. 공개본은 다음 공개까지 그대로다. 답을 되돌려도 차량은 돌아오지 않는다.
 
 ### 시험 조건 (`RideHttpIT`)
 
@@ -4874,6 +4878,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 8. `RIDE_WRITE`가 없으면 쓰기가 `403`이다.
 9. 신청을 취소하면 배정 행이 빠지고, 표·CSV는 공개본 기준이며 공개 전 CSV에는 `차량` 열이 없다.
 10. 항공편 구간(DEC-134): 갈 때·올 때 항공편을 만들고(정원 500, 차량은 도착 값 `400`), 구간마다 한 사람을 배정하며, 기본 구간 판은 그대로고, 공개 수는 구간 합이며, 참가자 `myRides`에 차량·항공편이 구간 순서로 나온다.
+11. 이동 수단을 자차로 고치면 차량에서 빠지고 이력이 남는다. 항공편, 전부터 자차인데 태운 사람, 카풀로 바꾼 사람은 그대로다(DEC-169).
 
 ## 질문
 
