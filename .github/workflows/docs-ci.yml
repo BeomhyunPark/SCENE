@@ -27,7 +27,7 @@ concurrency:
 jobs:
   docs-check:
     name: docs-check
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.SCENE_CI_RUNNER || 'ubuntu-latest' }}   # see ci.yml
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
