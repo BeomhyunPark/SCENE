@@ -1,6 +1,9 @@
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
+import type { Notice } from "./boardText";
 import { ANY } from "./groupBoardView";
+import { CloseIcon } from "./Icon";
 import { Select, type SelectOption } from "./Select";
+import { sentenceLines } from "./sentenceLines";
 
 /**
  * 조 편성·숙소·차량 편성판이 함께 쓰는 화면 부품(#1147). 세 화면에 글자까지 같게(또는 이름 하나만 다르게) 복사돼 있던 것만
@@ -75,6 +78,25 @@ export function AnswerSelect({
       options={[{ value: ANY, label: "전체" }, ...options.map((option) => ({ value: option.value, label: `${option.label} (${option.count})` }))]}
       onChange={onChange}
     />
+  );
+}
+
+/** 저장 결과 알림. 흐름 밖(화면 아래)에 띄워 판이 밀리지 않는다. `raised`면 고른 사람 막대 위로 올린다. */
+export function NoticeToast({ notice, raised, onClose }: { notice: Notice | null; raised: boolean; onClose: () => void }) {
+  return (
+    <div className={`event-groups__toast-dock${raised ? " event-groups__toast-dock--raised" : ""}`} aria-live="polite">
+      {notice ? (
+        <p
+          className={`event-groups__notice event-groups__notice--${notice.tone} event-groups__toast`}
+          role={notice.tone === "error" ? "alert" : "status"}
+        >
+          <span>{sentenceLines(notice.text)}</span>
+          <button type="button" className="event-groups__toast-close" aria-label="알림 닫기" onClick={onClose}>
+            <CloseIcon size={16} />
+          </button>
+        </p>
+      ) : null}
+    </div>
   );
 }
 

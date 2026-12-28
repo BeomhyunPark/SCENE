@@ -57,7 +57,7 @@ import "./EventGroups.css";
 import "./EventRooms.css";
 import { RetryButton } from "./RetryButton";
 import { sentenceLines } from "./sentenceLines";
-import { PageHead } from "./BoardParts";
+import { NoticeToast, PageHead } from "./BoardParts";
 import { blockedReason, count, poolTitle, publicationHint } from "./boardText";
 import { useSay } from "./eventWordsContext";
 
@@ -280,12 +280,14 @@ function Board({
         }
       />
       {/* 저장·공개 안내는 한 문장만(#496): 공개 안 한 변경이 있으면 그 문장, 없으면 마지막 공개(D04 v2 머리와 같은 정보). */}
-      {hint || fetching ? (
+      {hint ? (
         <p className={`event-groups__hint${showsUnpublished(board.eventStatus, board.publication) ? " event-groups__hint--unpublished" : ""}`}>
           {hint}
-          {fetching ? <span className="event-groups__fetching"> 최신 상태를 확인하는 중…</span> : null}
         </p>
       ) : null}
+      <p className="event-groups__visually-hidden" aria-live="polite">
+        {fetching ? <span className="event-groups__fetching">최신 상태를 확인하는 중…</span> : null}
+      </p>
 
       {blocked ? (
         <p className="event-groups__blocked" id="rooms-blocked" role="note">
@@ -293,13 +295,7 @@ function Board({
         </p>
       ) : null}
 
-      <div className="event-groups__notice-slot" aria-live="polite">
-        {notice ? (
-          <p className={`event-groups__notice event-groups__notice--${notice.tone}`} role={notice.tone === "error" ? "alert" : "status"}>
-            {sentenceLines(notice.text)}
-          </p>
-        ) : null}
-      </div>
+      <NoticeToast notice={notice} raised={editable && chosen.length > 0} onClose={() => setNotice(null)} />
 
       {reviews.length > 0 ? (
         <ReviewPanel
@@ -493,7 +489,7 @@ function Board({
       <RosterScope eventId={eventId} maySet={maySetScope && board.eventStatus !== "ENDED" && board.eventStatus !== "ARCHIVED"} status={board.eventStatus} published={board.publication.lastPublishedAt !== null} />
 
       {editable && chosen.length > 0 ? (
-        <div className="event-groups__bar" role="region" aria-label="고른 사람 옮기기">
+        <div className="event-groups__bar event-groups__bar--float" role="region" aria-label="고른 사람 옮기기">
           <p className="event-groups__bar-count">{chosen.length}명 골랐어요</p>
           <label className="event-groups__visually-hidden" htmlFor="rooms-target">
             보낼 방

@@ -196,15 +196,21 @@ export const RoomCard = memo(function RoomCard({
         </ul>
         </>
       )}
+      {/* 끌어 놓는 칸과 "고른 사람 보내기"는 같은 자리·같은 높이다(조 편성과 같다). 카드 높이가 바뀌면 아래 명단이 밀린다. */}
       {editable ? (
-        <div className={`event-groups__drop-end${dragging && !dragShort ? " event-groups__drop-end--active" : ""}${over && !dragShort ? " event-groups__drop-end--over" : ""}`} aria-hidden="true">
-          {dragShort || left === 0 ? seatsShort(left) : members.length === 0 ? sentenceLines("아직 아무도 없어요. + 여기로 끌어서 넣기") : "+ 여기로 끌어서 넣기"}
+        <div
+          className={`event-groups__drop-end${dragging && !dragShort ? " event-groups__drop-end--active" : ""}${over && !dragShort ? " event-groups__drop-end--over" : ""}${chosenCount > 0 && !dragging ? " event-groups__drop-end--send" : ""}`}
+        >
+          {chosenCount > 0 && !dragging ? (
+            <Button type="button" variant="secondary" size={40} className="event-groups__send" disabled={busy || sendShort} onClick={() => onSend(room)}>
+              {sendShort ? seatsShort(left) : `고른 ${chosenCount}명 이 방으로 보내기`}
+            </Button>
+          ) : (
+            <span aria-hidden="true">
+              {dragShort || left === 0 ? seatsShort(left) : members.length === 0 ? sentenceLines("아직 아무도 없어요. + 여기로 끌어서 넣기") : "+ 여기로 끌어서 넣기"}
+            </span>
+          )}
         </div>
-      ) : null}
-      {editable && chosenCount > 0 ? (
-        <Button type="button" variant="secondary" size={40} className="event-groups__send" disabled={busy || sendShort} onClick={() => onSend(room)}>
-          {sendShort ? seatsShort(left) : `고른 ${chosenCount}명 이 방으로 보내기`}
-        </Button>
       ) : null}
     </article>
   );

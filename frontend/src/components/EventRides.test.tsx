@@ -404,6 +404,20 @@ describe("차량 (DEC-118)", () => {
     expect(boardQueries).toContain("?leg=RETURN&kind=FLIGHT");
   });
 
+  it("puts the send button in the drop slot and floats the bar and the notice, so picking and sending never push the list", async () => {
+    rides = [vehicle("v1", "1호차")];
+    await open();
+    const card = screen.getByRole("article", { name: "1호차" });
+    const parts = card.children.length;
+    fireEvent.click(screen.getByRole("checkbox", { name: "94 가람 고르기" }));
+    const button = within(card).getByRole("button", { name: /1명.*보내기/ });
+    expect(button.closest(".event-groups__drop-end")).not.toBeNull();
+    expect(card.children).toHaveLength(parts);
+    expect(screen.getByRole("region", { name: "고른 사람 옮기기" })).toHaveClass("event-groups__bar--float");
+    fireEvent.click(button);
+    expect((await screen.findByText(/1호차에 태웠어요/, {}, WAIT)).closest(".event-groups__toast-dock")).not.toBeNull();
+  });
+
   it("shows a move before the server answers, and puts the person back when the seats ran out meanwhile (#1467)", async () => {
     rides = [vehicle("v1", "1호차"), vehicle("v2", "2호차", { capacity: 1 })];
     people[0].rideId = "v1";

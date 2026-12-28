@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { isApiError } from "../api/errors";
 import type { GroupBoard } from "../api/groups";
@@ -7,6 +7,7 @@ import { commonFailure, type BoardWords, type Notice } from "./boardText";
 import type { ConflictReport } from "./GroupConflictPanel";
 import { applyPlan, type DropPlan } from "./groupDrop";
 import { useSay } from "./eventWordsContext";
+import { useBoardNotice } from "./useBoardNotice";
 
 export const WORDS: BoardWords = { subject: `조 편성`, board: "편성판" };
 
@@ -17,16 +18,9 @@ export const WORDS: BoardWords = { subject: `조 편성`, board: "편성판" };
 export function useGroupBoardWrite(eventId: string) {
   const t = useSay();
   const queryClient = useQueryClient();
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useBoardNotice();
   const [conflict, setConflict] = useState<ConflictReport | null>(null);
   const [busy, setBusy] = useState(false);
-
-  // 알림은 화면 아래에 떠서 잠시 뒤 사라진다. 줄을 끼워 넣지 않으니 조장 표시·옮기기 때 화면이 밀리지 않는다.
-  useEffect(() => {
-    if (!notice || notice.tone === "error") return;
-    const timer = window.setTimeout(() => setNotice((current) => (current === notice ? null : current)), 4000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
 
   function reload() {
     return queryClient.invalidateQueries({ queryKey: queryKeys.groupBoard(eventId) });

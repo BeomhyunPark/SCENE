@@ -88,12 +88,12 @@ async function idle() {
 }
 
 /**
- * Waits for a write's outcome in the notice slot only. With 200 people on the board, a screen-wide findByText
+ * Waits for a write's outcome in the notice dock only. With 200 people on the board, a screen-wide findByText
  * walks the whole DOM every 50 ms while the screen is still sending, which starved a 40-room batch to 6+ s.
  */
 async function findNotice(text: string | RegExp, timeout = 10000): Promise<HTMLElement> {
-  const slot = document.querySelector<HTMLElement>(".event-groups__notice-slot");
-  if (!slot) throw new Error("no notice slot");
+  const slot = document.querySelector<HTMLElement>(".event-groups__toast-dock");
+  if (!slot) throw new Error("no notice dock");
   return within(slot).findByText(text, {}, { timeout });
 }
 
