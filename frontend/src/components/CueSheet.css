@@ -227,6 +227,7 @@
   .cue-sheet__row {
     grid-template-columns: 48px 1fr auto;
     gap: 0 10px;
+    align-content: center;
     min-height: 60px;
     padding: 10px 14px;
   }
