@@ -92,6 +92,7 @@ final class EventPurge {
           "event_privacy_cleanups",
           "event_retrospectives",
           "event_roster_sheets",
+          "event_ask_turns",
           "name_tag_templates",
           "notice_boards",
           "notices",

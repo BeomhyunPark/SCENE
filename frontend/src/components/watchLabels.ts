@@ -18,6 +18,8 @@ const AI_LABEL: Record<string, string> = {
   DESIGN_BRIEF: "디자인 구상",
   DESIGN_PICTURE: "디자인 그림",
   DESIGN_LETTERS: "디자인 글자",
+  ONE_LINE: "참가자 빠른 수정",
+  ASK: "AI에게 묻기",
 };
 
 const STEP_LABEL: Record<string, string> = {

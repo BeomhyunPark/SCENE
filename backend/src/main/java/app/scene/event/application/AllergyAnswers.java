@@ -10,9 +10,9 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * The allergy answer of a submitted application, found by label like the sheet AI's private labels
- * (SheetContext.PRIVATE_LABELS): a visible text question whose label has 알레르기 (the "알레르기·복용약"
- * question bundle, or an operator's own). No stored column: the answer stays in the application.
- * "없음" style answers read as no allergy.
+ * (PrivateLabels): a visible text question whose label has 알레르기 (the "알레르기·복용약" question bundle, or
+ * an operator's own). No stored column: the answer stays in the application. "없음" style answers
+ * read as no allergy.
  */
 final class AllergyAnswers {
 

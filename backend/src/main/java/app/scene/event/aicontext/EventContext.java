@@ -9,7 +9,6 @@ import app.scene.event.schedule.ScheduleResponses.Board;
 import app.scene.event.schedule.ScheduleResponses.OperatorItem;
 import app.scene.event.schedule.ScheduleService;
 import app.scene.event.task.OperatorTaskCommandService;
-import app.scene.event.task.TaskListItem;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -45,8 +44,15 @@ public class EventContext {
     this.applications = applications;
   }
 
+  /** A line of the context and the row it stands for. */
+  public record Line(UUID id, String text) {}
+
   /** One line per item within the event days: {@code 1일차 18:00 저녁 식사 (식당)}. */
   public List<String> schedule(UUID actorId, UUID eventId) {
+    return scheduleLines(actorId, eventId).stream().map(Line::text).toList();
+  }
+
+  public List<Line> scheduleLines(UUID actorId, UUID eventId) {
     Board board = ifAllowed(() -> schedule.board(actorId, eventId));
     if (board == null) {
       return List.of();
@@ -54,7 +60,7 @@ public class EventContext {
     return board.items().stream()
         .filter(item -> !item.outOfPeriod())
         .limit(SCHEDULE_MAX)
-        .map(EventContext::line)
+        .map(item -> new Line(item.itemId(), line(item)))
         .toList();
   }
 
@@ -63,17 +69,20 @@ public class EventContext {
    * exceptTaskId}. A team STAFF gets their own team's, as on the task screen.
    */
   public List<String> taskTitles(UUID actorId, UUID eventId, UUID team, UUID exceptTaskId) {
+    return taskLines(actorId, eventId, team, exceptTaskId).stream().map(Line::text).toList();
+  }
+
+  public List<Line> taskLines(UUID actorId, UUID eventId, UUID team, UUID exceptTaskId) {
     var page = ifAllowed(() -> tasks.list(actorId, eventId, 0, TASKS_READ, null, team));
     if (page == null) {
       return List.of();
     }
     return page.items().stream()
         .filter(task -> !"CANCELLED".equals(task.status()) && !task.taskId().equals(exceptTaskId))
-        .map(TaskListItem::title)
-        .map(ContactMask::strip)
-        .filter(title -> !title.isEmpty())
+        .map(task -> new Line(task.taskId(), ContactMask.strip(task.title())))
+        .filter(task -> !task.text().isEmpty())
         .limit(TASKS_MAX)
-        .map(EventContext::clip)
+        .map(task -> new Line(task.id(), clip(task.text())))
         .toList();
   }
 

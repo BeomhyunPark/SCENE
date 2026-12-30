@@ -97,6 +97,10 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       SCENE_AI_IMAGE_MODEL: ${SCENE_AI_IMAGE_MODEL:-}
       SCENE_AI_IMAGE_QUALITY: ${SCENE_AI_IMAGE_QUALITY:-}
+      SCENE_AI_MODELS_ONELINE: ${SCENE_AI_MODELS_ONELINE:-}
+      SCENE_AI_MODELS_ASK: ${SCENE_AI_MODELS_ASK:-}
+      # 참가자 빠른 수정 (DEC-179). false turns only this feature off.
+      SCENE_ONELINE_ENABLED: ${SCENE_ONELINE_ENABLED:-true}
       # The app owner's overview (#1390). Either one empty: the address does not exist.
       SCENE_WATCH_EMAIL: ${SCENE_WATCH_EMAIL:-}
       SCENE_WATCH_KEY: ${SCENE_WATCH_KEY:-}

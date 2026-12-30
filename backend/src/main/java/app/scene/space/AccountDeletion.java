@@ -48,6 +48,7 @@ public class AccountDeletion {
           new String[] {"space_notifications", "recipient_user_id"},
           new String[] {"notifications", "recipient_user_id"},
           new String[] {"operator_notices", "recipient_user_id"},
+          new String[] {"event_ask_turns", "user_id"},
           new String[] {"user_google_identities", "user_id"});
 
   static final List<String> INVITATIONS = List.of("space_invitations", "event_invitations");

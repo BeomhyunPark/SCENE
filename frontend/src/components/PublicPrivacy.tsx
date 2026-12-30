@@ -34,7 +34,7 @@ const POLICY: Record<Lang, Policy> = {
       {
         title: "2. 처리하는 정보",
         items: [
-          "운영자: Google 로그인으로 받는 이름, 이메일 주소, Google 계정 식별자, 앱에 보이는 이름, 마지막 접속 시각, 알림 설정, 로그인·로그인 실패·로그아웃 시각과 그때의 IP 주소·브라우저 정보, AI 기능을 쓴 기록(기능, 행사, 시각, 사용량)",
+          "운영자: Google 로그인으로 받는 이름, 이메일 주소, Google 계정 식별자, 앱에 보이는 이름, 마지막 접속 시각, 알림 설정, 로그인·로그인 실패·로그아웃 시각과 그때의 IP 주소·브라우저 정보, AI 기능을 쓴 기록(기능, 행사, 시각, 사용량), AI에게 묻기에서 나눈 대화",
           "교회·단체를 등록한 운영자: 교회·단체명, 지역, 대표 연락처, 대표자 또는 담당 목회자 성명",
           "운영진으로 초대받는 사람: 초대 메일을 받을 이메일 주소",
           "행사 참가자: 신청서에 적은 이름, 전화번호, 또래와 운영진이 신청서에 넣은 질문의 답. 보호자가 대신 신청하면 보호자의 이름과 연락처도 받아요.",
@@ -71,6 +71,7 @@ const POLICY: Record<Lang, Policy> = {
           "휴지통으로 옮긴 행사는 30일 뒤 모든 정보와 함께 지워요.",
           '운영자가 설정의 "계정 삭제"로 탈퇴하면 이름, Google 연결(이메일), 로그인 상태, 알림 설정, 받은 초대를 바로 지워요. 혼자 남은 조직은 그 조직의 행사와 참가자 정보까지 함께 지워요. 남은 기록에는 "삭제된 계정"으로만 보여요.',
           "운영자 로그인 기록과 개인정보를 보고 고치고 내려받은 기록은 사고 조사를 위해 2년, 운영자 작업 기록은 3년 동안 보관하고 지워요. 탈퇴해도 이 기간 안에는 지우지 않아요.",
+          'AI에게 묻기에서 나눈 대화는 물은 운영자 본인에게만 보여요. 행사마다 최근 100개까지 보관하고, "새 대화"를 누르거나, 행사의 개인정보를 지우거나, 그 행사 운영진에서 빠지거나, 탈퇴하면 바로 지워요. 참가자 한 명을 삭제하면 그 사람이 나온 대화도 지워요.',
           "교회·단체 정보는 조직을 운영하는 동안 보관하고, 조직 대표 관리자가 고치거나 삭제를 요청할 수 있어요.",
           "서버 오류 기록은 90일 뒤 지워요.",
           "장애에 대비한 백업은 암호화해서 보관하고 30일 뒤 지워요. 그래서 지운 정보도 최대 30일 동안 암호화된 백업에 남아 있어요.",
@@ -125,9 +126,11 @@ const POLICY: Record<Lang, Policy> = {
           "AI 디자인: 행사 이름·종류·대상·날짜·장소, 교회·단체 이름, 운영자가 적은 느낌·주제·말씀을 Anthropic에 보내 그릴 장면과 글자 자리를 정해요. OpenAI에는 장면 설명만 보내고 행사 이름, 날짜, 장소, 사람 이름은 보내지 않아요.",
           "영수증 읽기: 운영자가 올린 영수증 사진을 가리지 않고 그대로 보내요. 날짜·가게·합계·분류만 읽어서 채워요.",
           "조 자동 편성: 이름 대신 이번에만 쓰는 번호(P1 등)와 성별, 또래(임시 코드), 새가족 여부, 참석 구간, 같이·따로 둘 사람 조건만 보내요. 이름, 연락처, 신청 답은 보내지 않아요.",
-          '참가 현황 표 도우미: 열 이름과 종류, 선택형 답의 값 요약(예: 성별·또래), 이름을 "참가자1"처럼 바꾼 예시 몇 줄을 보내요. 이름·연락처·주소·생년월일·건강·종교 같은 열과 직접 쓴 답·메모는 값을 보내지 않아요.',
+          '참가 현황 표 도우미: 열 이름과 종류, 선택형 답의 값 요약(예: 성별·또래), 이름을 "참가자1"처럼 바꾼 예시 몇 줄을 보내요. 이름·연락처·주소·생년월일·건강·종교 같은 열과 직접 쓴 답·메모는 값을 보내지 않아요. 부탁하는 글에 적은 참가자와 운영진의 이름은 "[사람1]"처럼 바꿔서 보내요.',
+          '참가자 빠른 수정: 운영자가 적은 한 줄, 지금 날짜와 시각, 행사 날짜와 끼니·집회 시각, 이름이 적힌 참가자가 참석하는 때를 보내요. 참가자 명단에 있는 이름은 "[사람1]"처럼 바꿔서 보내고, 명단에 없는 이름은 적은 그대로 가요. 행사 이름, 조·방·차량 배정, 다른 신청 답은 보내지 않아요.',
+          'AI에게 묻기: 운영자가 적은 질문과 바로 앞에 물은 것 3개까지, 지금 날짜와 시각, 행사 날짜와 끼니·집회, 일정과 할 일의 제목, 신청서의 선택형 질문과 보기를 보내요. 참가자와 운영진의 이름은 "[사람1]"처럼 바꿔서 보내고, 명단에 없는 이름은 적은 그대로 가요. AI는 무엇을 물었는지만 읽고 답은 SCENE 서버가 찾아요. 참가자 명단과 신청 답은 보내지 않아요. 여기서 참가자를 고치거나 표를 만들거나 할 일 순서를 물으면 위의 그 기능에 적은 정보도 보내요.',
           "사진을 올릴 때는 이름, 연락처 등 개인정보는 가리고 올려 주세요.",
-          "AI는 제안만 해요. 조 편성, 공지, 일정은 운영진이 확인하고 고친 뒤 정해요.",
+          "AI는 제안만 해요. 조 편성, 공지, 일정, 참석 변경은 운영진이 확인하고 고친 뒤 정해요.",
         ],
       },
       {
@@ -193,7 +196,7 @@ const POLICY: Record<Lang, Policy> = {
       {
         title: "2. Information we process",
         items: [
-          "Operators: name, email address, and Google account identifier received through Google sign-in, the name shown in the app, last activity time, notification settings, and the times of sign-in, failed sign-in and sign-out with the IP address and browser information at that time, and a record of AI features used (feature, event, time and amount)",
+          "Operators: name, email address, and Google account identifier received through Google sign-in, the name shown in the app, last activity time, notification settings, and the times of sign-in, failed sign-in and sign-out with the IP address and browser information at that time, and a record of AI features used (feature, event, time and amount), and conversations in Ask AI",
           "Operators who register a church or organization: its name, region, contact number, and the name of its leader or pastor in charge",
           "People invited as organizers: the email address the invitation is sent to",
           "Event participants: name, phone number, and age group entered on the registration form, plus answers to questions the organizers added. When a guardian registers for someone, the guardian's name and contact details as well.",
@@ -230,6 +233,7 @@ const POLICY: Record<Lang, Policy> = {
           "An event moved to the trash is deleted with all its data after 30 days.",
           'When an operator leaves through "Delete account" in Settings, their name, Google connection (email), sign-in sessions, notification settings and received invitations are deleted at once. An organization they were the only member of is deleted with its events and participant data. Remaining records show only "deleted account".',
           "Operator sign-in records and records of viewing, changing or downloading personal information are kept for 2 years, and operator action records for 3 years, for incident investigation, then deleted. They are not deleted within that period even if the account is deleted.",
+          'Conversations in Ask AI are visible only to the operator who asked. The latest 100 per event are kept, and they are deleted at once when the operator presses "New conversation", when the event\'s personal information is deleted, when the operator leaves the event\'s team, or when the account is deleted. Deleting one participant also deletes the exchanges that person appears in.',
           "Church and organization details are kept while the organization uses SCENE. Its lead administrator can correct them or ask for deletion.",
           "Server error records are deleted after 90 days.",
           "Backups for recovering from failures are encrypted and deleted after 30 days, so deleted data can remain in encrypted backups for up to 30 days.",
@@ -284,9 +288,11 @@ const POLICY: Record<Lang, Policy> = {
           "AI designs: the event's name, kind, audience, dates and place, the organization's name, and the mood, theme and verse the operator typed go to Anthropic, which decides the scene to paint and where the words go. OpenAI gets the description of the scene only, never the event's name, dates, place or anyone's name.",
           "Receipt reading: receipt photos the operator uploads go as they are, unmasked. Only the date, store, total and category are read and filled in.",
           "Automatic group assignment: only a number used for this run (P1 and so on) instead of a name, gender, age group (a temporary code), newcomer status, attendance, and who must or must not share a group. No names, contacts or registration answers.",
-          'Roster sheet assistant: column names and types, a summary of choice-answer values (such as gender or age group), and a few sample rows with names replaced by "participant1" and so on. Columns such as names, contacts, addresses, dates of birth, health or religion, and free-text answers and memos, never send their values.',
+          'Roster sheet assistant: column names and types, a summary of choice-answer values (such as gender or age group), and a few sample rows with names replaced by "participant1" and so on. Columns such as names, contacts, addresses, dates of birth, health or religion, and free-text answers and memos, never send their values. Names of participants and organizers in the request are replaced with "[person1]" and so on.',
+          'Quick participant edits: the line the operator typed, the current date and time, the event\'s days with meal and meeting times, and when the participants named in the line attend. Names on the participant list are replaced with "[person1]" and so on; a name that is not on the list goes as typed. No event name, group, room or ride assignments, or other registration answers.',
+          'Ask AI: the question the operator typed and up to three asked just before it, the current date and time, the event\'s days with meal and meeting times, the titles of schedule items and tasks, and the choice questions of the registration form with their options. Names of participants and organizers are replaced with "[person1]" and so on; a name that is not on a list goes as typed. AI only reads what was asked, and SCENE\'s server finds the answer. No participant list or registration answers. Changing a participant, making a table or asking for the order of tasks here also sends what is listed for that feature above.',
           "When uploading photos, cover names, contact details and other personal information first.",
-          "AI only makes suggestions. Organizers review and correct groups, notices and timetables before deciding.",
+          "AI only makes suggestions. Organizers review and correct groups, notices, timetables and attendance changes before deciding.",
         ],
       },
       {

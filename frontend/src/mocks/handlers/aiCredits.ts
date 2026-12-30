@@ -23,6 +23,8 @@ const EVENTS = ["2027년 청년부 겨울수련회", "2026년 성탄 발표회",
 
 /** AI 사용 내역 rows, newest first: minutes ago, feature, credits, event, who (null: before names were kept). */
 const USAGE: [number, string, number, number, string | null][] = [
+  [2, "ASK", 2, 0, "박서연"],
+  [5, "ONE_LINE", 3, 0, "박서연"],
   [20, "TASK_SUGGEST", 18, 0, "김하늘"],
   [50, "NOTICE_POLISH", 4, 1, "이도윤"],
   [1440, "GROUP_AUTO", 42, 0, "김하늘"],

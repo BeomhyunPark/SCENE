@@ -25,4 +25,12 @@
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
   </delete>
 
+  <!-- AI에게 묻기 (DEC-193): the conversation of one who no longer runs the event, or with no event of
+       one who left the space. -->
+  <delete id="deleteAskTurns">
+    DELETE FROM event_ask_turns
+    WHERE space_id = #{spaceId} AND user_id = #{userId}
+    <if test="eventId != null">AND event_id = #{eventId}</if>
+  </delete>
+
 </mapper>

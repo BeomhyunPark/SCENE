@@ -88,6 +88,9 @@ scene:
       openai-api-key: ${OPENAI_API_KEY:}
       model: ${SCENE_AI_IMAGE_MODEL:gpt-image-2.5-sunburst}
       quality: ${SCENE_AI_IMAGE_QUALITY:medium}
+  # 참가자 빠른 수정 (DEC-179): false turns this one AI feature off; AI에게 묻기 (DEC-193) then answers only.
+  one-line:
+    enabled: ${SCENE_ONELINE_ENABLED:true}
   # Plans (#889). false (default): the plan tab shows plans and usage and creating an event is never
   # refused for the plan. true: an organization at its plan's limit of events in progress gets 409.
   plans:

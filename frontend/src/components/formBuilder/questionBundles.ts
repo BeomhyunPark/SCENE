@@ -9,7 +9,7 @@ import type { FieldInput, FormField, ShowWhen } from "../../api/forms";
  *
  * Privacy follows what the app already does by label and format: phone answers use `format: PHONE`
  * (hidden without contact permission, #332), and the labels carry 보호자·연락처·알레르기·복용약·여권 so
- * the sheet AI never sees their values (SheetContext.PRIVATE_LABELS). 여권번호 is not asked.
+ * the sheet AI never sees their values (PrivateLabels). 여권번호 is not asked.
  */
 export type BundleQuestion = FieldInput & {
   /**

@@ -2672,7 +2672,7 @@ data: {}
 
 [DEC-122](../../docs/product/PRODUCT_DECISIONS.md), #1076 (상위 #1075, 화면 #1077). 운영자 행사 홈 맨 위 "다음 할 일"이 쓴다. 운영자 세션 쿠키. `POST`는 CSRF가 필요하고 본문은 없다. 저장하는 것이 없어 감사 기록은 없다. 컨트롤러는 `event/nextstep/NextStepController`다.
 
-화면은 홈을 열 때 `GET`을 한 번 읽고, "AI에게 물어보기"를 누를 때만 `POST …/ask`를 부른다. 물어보기는 행사 OWNER만 한다(사용자 결정 2026-12-11). 문구와 버튼은 화면이 `action`·`count`·`feature`로 만든다. `feature`가 있으면 버튼은 [`PUT …/features/{feature}`](#행사-기능)로 그 기능을 켠 뒤 아래 표의 화면으로 간다(시스템이 묻지 않고 켜지 않는다, DEC-120 §5).
+화면은 홈을 열 때 `GET`을 한 번 읽는다. 순서를 묻는 것은 [AI에게 묻기](#ai에게-묻기)로 옮겼고(DEC-193), 그 서버가 아래 `ask`와 같은 일을 부른다. AI가 순서를 정하는 것은 행사 OWNER가 물을 때만이다(사용자 결정 2026-12-11). 문구와 버튼은 화면이 `action`·`count`·`feature`로 만든다. `feature`가 있으면 버튼은 [`PUT …/features/{feature}`](#행사-기능)로 그 기능을 켠 뒤 아래 표의 화면으로 간다(시스템이 묻지 않고 켜지 않는다, DEC-120 §5).
 
 ### `GET /api/v1/operator/events/{eventId}/next-steps`
 
@@ -2694,8 +2694,8 @@ data: {}
 - `steps`: 지금 할 일을 우선순위대로 최대 3개. 없으면 `[]`이다("미완료"가 아니다, DEC-025). 보관(`ARCHIVED`) 행사는 늘 `[]`.
 - `count`: 그 할 일의 근거 숫자(뜻은 아래 표). 없으면 `null`. 다른 화면의 응답 값을 그대로 쓴다.
 - `feature`: 이 할 일이 켜야 하는 기능 키(`groups`·`rooms`·`meals`·`rides`·`checkin`·`wrapup`). 이미 켜져 있거나 기능과 상관없으면 `null`. 값이 있는 항목은 기능을 켤 수 있는 행사 OWNER(`EVENT_LIFECYCLE`)만 받는다.
-- `askAvailable`: 서버에 `ANTHROPIC_API_KEY`가 있는지. 누구에게나 같다. `false`면 화면은 "AI에게 물어보기"를 보이지 않는다. 따로 확인 경로는 없다.
-- `askAllowed`: 읽는 사람이 물어볼 수 있는지. 기능 켜기와 같은 기준(유효 `EVENT_LIFECYCLE`, 곧 행사 OWNER)이다. 화면은 `askAvailable && !askAllowed`이면 버튼을 비활성화로 보인다. 화면이 권한을 따로 계산하지 않는다.
+- `askAvailable`: 서버에 `ANTHROPIC_API_KEY`가 있는지. 누구에게나 같다. 따로 확인 경로는 없다. DEC-193부터 앱은 이 값과 `askAllowed`를 읽지 않는다(예전에 열어 둔 화면을 위해 남긴다).
+- `askAllowed`: 읽는 사람이 물어볼 수 있는지. 기능 켜기와 같은 기준(유효 `EVENT_LIFECYCLE`, 곧 행사 OWNER)이다. AI에게 묻기도 이 값으로 AI의 순서와 규칙의 순서를 가른다.
 - 각 운영자는 자기가 할 수 있는 항목만 받는다(아래 표의 권한). 할 수 있는 것이 없으면 `[]`다.
 - 판정 순서: 행사 `404` → `403 FORBIDDEN`(행사 읽기: `EVENT_READ`, 또는 행사 줄이 없어도 공간 소유자·관리자. 기능 읽기와 같은 기준이고, 행사 권한이 없는 관리자는 빈 목록을 받는다) → `200`. 응답은 `Cache-Control: no-store`.
 
@@ -2735,6 +2735,8 @@ data: {}
 
 ### `POST /api/v1/operator/events/{eventId}/next-steps/ask`
 
+DEC-193부터 앱은 이 주소를 직접 부르지 않는다. 예전에 열어 둔 화면을 위해 남긴다.
+
 같은 상태와 **모든** 후보(위 규칙이 만든 전부, 3개로 자르기 전)를 Claude API에 한 번 보내, 후보 중 최대 3개의 순서와 항목마다 한 줄 이유를 받는다.
 
 ```json
@@ -2759,7 +2761,7 @@ data: {}
 
 #857 (상위 #854). 운영자 세션 쿠키. 컨트롤러는 `ai/credit/AiCreditController`다.
 
-공간(교회·단체)마다 결제일부터 다음 달 결제일 전날까지를 한 달로 치는 크레딧 풀이 하나 있고, 모든 AI 기능(공지 다듬기·업무 추천·조 자동 편성·일정 붙여넣기·회고 초안·다음 할 일 물어보기, 앞으로의 시트 AI 채팅)이 같은 풀에서 쓴다.
+공간(교회·단체)마다 결제일부터 다음 달 결제일 전날까지를 한 달로 치는 크레딧 풀이 하나 있고, 모든 AI 기능(공지 다듬기·업무 추천·조 자동 편성·일정 붙여넣기·회고 초안·다음 할 일 물어보기·시트 AI 채팅·참가자 빠른 수정·AI에게 묻기)이 같은 풀에서 쓴다.
 
 - 차감: 모델이 답한 뒤 실제 입력·출력 토큰 × 모델별 단가(`scene.ai.credits.rates.<모델>`, 100만 토큰당 크레딧, 기본 입력 1,000·출력 5,000)를 올림한 정수. 답을 쓰지 못해도(`502`) 답이 왔으면 차감한다. 기록은 `ai_usage`(누른 사람·기능·모델·토큰·크레딧, 글 없음)와 `ai_credit_months`(공간·기간 첫날·사용량, 한 문장 upsert). `month` 열은 그 기간의 첫날이다.
 - 한도: `ai_credit_limits`에 공간 행이 있으면 그 값, 없으면 `scene.ai.credits.monthly-limit`(`SCENE_AI_CREDITS_MONTHLYLIMIT`, 기본 3,000).
@@ -6192,7 +6194,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 
 ## 시트 AI 채팅
 
-#856(상위 #854). 참가 현황 스프레드시트 옆 패널에서 운영자가 말로 부탁하면 수식 제안을 돌려준다. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없다: "적용"은 화면이 [운영 시트](#운영-시트-참가-현황-스프레드시트) `roster-sheet/ops`로 쓴다(거기서 감사 기록). 컨트롤러는 `event/rostersheet/chat/SheetChatController`다.
+#856(상위 #854). 참가 현황 스프레드시트를 연 운영자가 [AI에게 묻기](#ai에게-묻기)에서 말로 부탁하면 수식 제안을 돌려준다. 묻기의 답이 `SHEET`이면 화면이 시트를 요약해 이 주소를 부른다(DEC-193). 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없다: "시트에 넣기"는 화면이 [운영 시트](#운영-시트-참가-현황-스프레드시트) `roster-sheet/ops`로 쓴다(거기서 감사 기록). 컨트롤러는 `event/rostersheet/chat/SheetChatController`다.
 
 ### `GET /api/v1/operator/sheet-chat`
 
@@ -6200,7 +6202,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 { "available": true }
 ```
 
-- 서버에 `ANTHROPIC_API_KEY`가 없으면 `false`다. 화면은 이때 "AI에게 부탁하기"를 보이지 않는다. `Cache-Control: no-store`.
+- 서버에 `ANTHROPIC_API_KEY`가 없으면 `false`다. `Cache-Control: no-store`. DEC-193부터 앱은 부르지 않는다(예전에 열어 둔 화면을 위해 남긴다).
 
 ### `POST /api/v1/operator/events/{eventId}/roster-sheet/chat`
 
@@ -6228,8 +6230,148 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 - `kind`: `CELLS`(시트 아래 새 운영자 행에 A열부터 넣을 작은 표, 60행·10열·시트 열 수까지), `COLUMN`(새 운영자 열, `formula`는 1행 수식이고 화면이 참가자 행마다 행 번호를 옮겨 채운다), `TAB`(#855 새 자유 탭: `tabName`(50자, `! ' [ ]` 없이)과 A1부터 채울 `cells`, 100행·26열까지. 참가자 시트는 `참가자!C:C`로 가리킨다), `NONE`(`summary`에 이유). 응답에는 `tabName`도 있다(`TAB`이 아니면 `null`).
 - `sheet.tabs`(선택): 기존 자유 탭 이름 목록(20개, 50자까지). 새 탭이 다른 이름을 갖게 모델에 알려 준다. 화면은 그래도 겹치면 " 2"를 붙이고, '적용'은 `addTab`+`setCell`(`tab`) 한 번으로 쓴다.
 - 밖으로 가는 것: 부탁 글과 `sheet`를 서버가 다시 거른 글(열 글자·이름·종류, 값 요약, 가명 샘플 5줄). 서버도 같은 규칙을 다시 건다: `person`·`text`·`memo` 열과 라벨이 이름·연락처·주소·생년월일·메모·fieldPrivacy 키워드에 걸리는 열은 값을 보내지 않는다. 또래·중그룹·셀은 화면이 `category`로 보내 요약을 허용한다. `sheet`(운영자 열)는 서로 다른 값 10개까지만, 다른 열은 30개·40자까지만 값을 보낸다. 선택 답의 "기타: …"는 "기타"로만 간다. 샘플 칸은 보낸 요약에 있는 값만 남고 나머지는 `(비공개)`, 이름은 `참가자N`.
+- 부탁 글과 앞 대화, 시트 요약에 적힌 명단·운영진 이름은 `[사람1]`, 연락처는 `[연락처1]`로 바꿔 보내고, 돌아온 제안의 그 글자를 원래대로 되돌린다(DEC-193).
 - 수식은 모델이 쓰고 계산은 화면이 실제 값으로 한다.
 - 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 운영 시트 변경과 같은 `404`·`403 FORBIDDEN`(`PARTICIPANT_WRITE`)·`409 EVENT_ENDED`·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`message`·`retry`·`sheet`) → `429 AI_CREDITS_EXHAUSTED` → `429 AI_DAILY_LIMIT` → `502 AI_FAILED`.
 - 하루 상한은 공지 다듬기와 같은 설정값을 기능 `SHEET_CHAT`으로 따로 센다. 모델을 부르기 전에 공간의 이번 달 [AI 크레딧](#ai-크레딧)을 확인하고(`429 AI_CREDITS_EXHAUSTED`), 답을 받으면 그 토큰을 `SHEET_CHAT`으로 차감한다(답을 쓰지 못해도 차감).
 - `502 AI_FAILED`: API 오류·시간 초과, 거절·출력 잘림, 알 수 없는 `kind`, 너무 큰 표, `=`로 시작하지 않는 열 수식, 쓸 수 없는 탭 이름.
 - 로그에는 행사 id·모델·`kind`·재시도 여부·토큰 수·걸린 시간만 남는다. 부탁 글과 시트는 남기지 않는다.
+
+## 참가자 빠른 수정
+
+[AI에게 묻기](#ai에게-묻기)에 "하늘이 내일 저녁에 온대"처럼 적으면 그 사람의 참석·차량·방에서 무엇이 바뀌는지 보여 주고, 확인한 것만 한 번에 저장한다(DEC-179, #1494). 운영자 세션, `POST`는 CSRF가 필요하다. DB 변경은 없다. 저장은 신청 고치기·차량 배정·방 배정과 같은 서비스를 거치므로 권한·정원·숙박·기록·알림이 그 화면들과 같다. 공개는 하지 않는다.
+
+### `GET /api/v1/operator/events/{eventId}/one-line`
+
+`{ "available": true }`. 서버에 AI 키가 있고 이 기능이 켜져 있고(`SCENE_ONELINE_ENABLED`, 기본 켜짐), 조회한 운영자에게 `PARTICIPANT_WRITE`가 있고, 행사가 `DRAFT`·`ACTIVE`이고, 신청한 사람이 있을 때 `true`다. DEC-193부터 앱은 부르지 않고 AI에게 묻기의 `mayChange`를 읽는다(예전에 열어 둔 화면을 위해 남긴다).
+
+### `POST /api/v1/operator/events/{eventId}/one-line`
+
+무엇이 바뀌는지만 답한다. 저장하는 것은 없다.
+
+```json
+{ "text": "하늘이 내일 저녁에 온대", "picks": [{ "word": "하늘", "participantId": "…" }] }
+```
+
+```json
+{
+  "message": null,
+  "question": null,
+  "people": [
+    {
+      "participantId": "…", "applicationId": "…", "name": "김하늘", "cohort": "88", "group": "1조",
+      "withdraw": false, "note": null,
+      "rows": [
+        { "kind": "ATTENDANCE", "label": "참석", "before": "전체 참석", "after": "23일(토) 저녁부터", "blocked": null, "warning": null, "changes": ["…"] },
+        { "kind": "RIDE", "label": "갈 때 차량", "before": "1호차", "after": "미배정", "blocked": null, "warning": null, "changes": ["…"] },
+        { "kind": "ROOM", "label": "방", "before": "은혜관 203호", "after": null, "blocked": null, "warning": null, "changes": [] }
+      ]
+    }
+  ]
+}
+```
+
+- 처음 한 줄은 AI에게 묻기의 `POST …/ask`가 읽어 같은 모양을 `answer.change`로 준다. 화면은 보기를 고를 때 이 주소를 부른다.
+- 본문은 `text`(1–500자)와 `picks`(어느 말이 누구인지, 선택), 또는 `wants`(이미 읽은 내용) 하나다. `wants`가 있으면 모델을 부르지 않는다. 화면은 `picks`·`wants`를 만들지 않고 `question.choices[].next`를 받은 그대로 다음 본문으로 보낸다.
+- `question`: 누구인지, 언제부터·언제까지인지, 어느 차량·방인지 한 가지로 정해지지 않을 때 `{ "text", "choices": [{ "label", "next" }] }`(보기 12개까지). 이때 `people`은 비어 있다. 짐작해서 고르지 않는다.
+- `message`: 읽지 못한 것을 말하는 문장이거나 `null`. 명단에서 이름을 하나도 찾지 못하면 모델을 부르지 않고 이 문장만 답한다. `people`과 함께 올 수도 있다. 한 번에 10명까지다.
+- `rows[].after`가 `null`이면 그대로인 것, `blocked`는 바꿀 수 없는 이유(정원, 숙박하는 밤 없음, 신청서가 받지 않는 답), `warning`은 알리기만 하는 것(방의 성별)이다. `changes`는 저장할 때 그대로 돌려보낼 값이고 `blocked`면 비어 있다.
+- 새 참석과 맞지 않게 된 차량(처음 참석하는 때보다 먼저 떠나는 차, 떠난 뒤의 차)과 숙박이 없어진 방은 서버 규칙으로 찾아 `미배정`으로 바꾸는 줄을 붙인다. 원래부터 맞지 않던 배정은 건드리지 않는다. 자차로 온다고 하면 이동 수단 답을 자차로 바꾸고 양쪽 차량에서 내리는 한 줄이 된다(DEC-169).
+- `withdraw`가 `true`면 못 온다는 말이다. `note`는 함께 빠지는 조·차량·방이고, 화면이 [신청 취소](#신청-취소와-되돌리기) API를 부른다. `apply`로는 취소하지 않는다.
+- 참석 방식이 날짜와 시각(`SLOTS`)이거나 부분 참석이 없는 신청서는 참석 줄이 `blocked`이고 차량·방은 그대로 고칠 수 있다. 차량·방은 기능이 켜져 있고 `RIDE_WRITE`·`ROOM_WRITE`가 있을 때만, 조 이름은 `GROUP_WRITE`가 있을 때만 나온다.
+- 밖으로 가는 것: 명단의 이름을 `[사람1]`로, 연락처를 `[연락처1]`로 바꾼 한 줄, 행사 시간대의 지금 날짜와 시각, 행사 날짜와 때(끼니·집회)와 시작 시각, 이름이 적힌 사람의 지금 참석 구간. 행사 이름·차량·방·조 목록은 나가지 않는다. 명단에 없는 이름은 적힌 그대로 나간다.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음·꺼짐) → 신청 고치기와 같은 `404`·`403 FORBIDDEN`·`409 EVENT_ENDED`·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`text`·`picks`·`wants`) → `429 AI_CREDITS_EXHAUSTED` → `429 AI_DAILY_LIMIT` → `502 AI_FAILED`.
+- 하루 상한과 크레딧은 기능 `ONE_LINE`으로 센다. 로그에는 행사 id·모델·사람 수·토큰 수·걸린 시간만 남고 적은 글은 남기지 않는다.
+
+### `POST /api/v1/operator/events/{eventId}/one-line/apply`
+
+```json
+{ "changes": ["…체크한 줄들의 changes를 이어 붙인 것(60개까지)…"] }
+```
+
+```json
+{ "undo": ["…"], "ridesUnpublished": true, "roomsUnpublished": false }
+```
+
+- 전부 저장하거나 하나도 저장하지 않는다. 차량에서 내리기 → 신청 답 → 차량에 타기 → 방 순서라 두 사람이 자리를 바꿀 수 있다. 화면에서 새 참석과 방을 함께 보고 확인했으므로, 이 변경 때문에 생길 방의 "다시 볼 것" 표시는 남기지 않는다. 전부터 있던 표시는 그대로 둔다.
+- `undo`를 같은 주소로 보내면 되돌린다. 그사이 누가 고쳤으면 `409`다.
+- `ridesUnpublished`·`roomsUnpublished`: 공개한 적 있는 배정판을 이번에 바꿨다. 화면이 "차량 공개"·"숙소 공개"로 가는 버튼을 보인다.
+- 오류: 미리 보기와 같은 `404`·`403`·`409` → `400 VALIDATION_FAILED`(`changes`) → `409 CONCURRENT_MODIFICATION`(미리 본 뒤 신청이나 배정이 바뀜) → `409 CONFLICT`(`reason: OVER_CAPACITY`) → `409 INVALID_STATE_TRANSITION`(취소한 신청, 숙박 없음). 이 요청은 모델을 부르지 않는다.
+
+## AI에게 묻기
+
+운영자가 어느 화면에서나 행사 전체에 대해 묻고 답을 받는다(DEC-193, #1524). "아직 안 온 사람 누구야?"처럼 묻거나, "하늘이 내일 저녁에 온대"처럼 고칠 것을 적거나([참가자 빠른 수정](#참가자-빠른-수정)), "또래별 인원 표 만들어 줘"처럼 시트에 부탁한다([시트 AI 채팅](#시트-ai-채팅)). 운영자 세션이고, `GET` 말고는 CSRF가 필요하다. 대화는 `event_ask_turns`(V106)에 운영자·행사마다 저장하고 물은 사람에게만 보인다. 컨트롤러는 `event/ask/AskController`다.
+
+AI는 물음에서 **무엇을 찾을지만** 읽는다. 찾고 세고 이름을 붙이는 것은 서버가 묻는 사람의 권한으로 그 화면들과 같은 읽기 서비스를 불러서 한다. 그래서 답에는 그 사람의 화면에 없는 것이 들어가지 않고, 숫자는 화면의 숫자와 같다.
+
+### `GET /api/v1/operator/events/{eventId}/ask`
+
+```json
+{
+  "available": true,
+  "mayChange": true,
+  "starts": ["아직 안 온 사람 누구야?", "아직 안 끝난 할 일 뭐야?"],
+  "turns": [
+    { "turnId": "…", "text": "아직 안 온 사람 누구야?", "answer": { "kind": "FOUND", "…": "…" }, "outcome": null, "askedAt": "2027-02-25T04:20:00Z" }
+  ]
+}
+```
+
+- `available`: AI 키가 있고 행사가 보관되지 않았을 때 `true`. `false`면 화면에 아이콘이 없다.
+- `mayChange`: 여기서 참가자를 고칠 수 있는지. 참가자 빠른 수정의 `available`과 같은 기준이다.
+- `starts`: 행사 상태와 묻는 사람의 권한에 맞는 첫 질문 최대 4개. 이 문장 그대로 물으면 모델을 부르지 않는다("지금 뭐부터 하면 돼?"는 행사 OWNER면 다음 할 일의 AI를 부른다).
+- `turns`: 오래된 것부터 최대 100개. 그 뒤로 권한이 바뀌어 더는 볼 수 없는 것이 든 답은 `TOLD`("지금은 볼 수 있는 권한이 없어요.")로 바뀌고 `outcome`은 `null`이다.
+- 오류: 행사 읽기와 같은 `404`·`403`. 응답은 `Cache-Control: no-store`.
+
+### `POST /api/v1/operator/events/{eventId}/ask`
+
+```json
+{ "text": "아직 안 온 사람 누구야?", "sheetOpen": false }
+```
+
+```json
+{
+  "turnId": "…", "text": "아직 안 온 사람 누구야?", "outcome": null, "askedAt": "…",
+  "answer": {
+    "kind": "FOUND",
+    "say": "아직 안 온 사람은 14명이에요.",
+    "rows": [{ "title": "88 김하늘", "meta": "1조 · 3호차", "late": false, "to": { "screen": "PARTICIPANT", "id": "…" } }],
+    "to": { "screen": "FIELD" }
+  }
+}
+```
+
+- `text` 1–500자. `sheetOpen`(선택)은 참가 현황 시트가 열려 있는지로, 시트 이야기인지 읽는 데만 쓴다.
+- `answer.kind`마다 있는 것만 온다.
+
+| `kind` | 뜻 | 함께 오는 것 |
+|---|---|---|
+| `FOUND` | 찾았다 | `say`와 `fact`(`value`·`label`·`meta`) 또는 `cards`(`title`·`lines`·`to`) 또는 `rows`(`title`·`meta`·`late`·`to`, 모두 온다) 또는 `table`(`head`·`rows`). `to`는 같은 것이 보이는 화면 |
+| `TOLD` | 말로만 답한다: 없음, 권한 없음, 답하지 않는 것(연락처·건강), 알아듣지 못함 | `say` |
+| `CHANGE` | 고칠 것을 보여 준다 | `change`(참가자 빠른 수정의 응답과 같은 모양) |
+| `SHEET` | 시트에 부탁한다. 화면이 `roster-sheet/chat`을 부른다 | 없음 |
+| `NEXT` | 지금 할 일 | `steps`(다음 할 일의 항목과 같은 모양, AI가 정한 순서면 `reason`) |
+
+- `to.screen`: `PARTICIPANT`·`TASK`·`NOTICE`(이 셋은 `id`), `PARTICIPANTS`·`FIELD`·`GROUPS`·`ROOMS`·`RIDES`·`FEES`·`EXPENSES`·`TASKS`·`SCHEDULE`·`NOTICES`·`QUESTIONS`·`SETTINGS`. 묻는 사람이 그 화면을 열 수 없으면 없다.
+- **권한**은 화면과 같다. 회비·지출은 `FINANCE_READ`, 참가자·신청 답은 `PARTICIPANT_READ`, 조·숙소·차량의 공개 전 배정은 그 판의 쓰기 권한이 있을 때만 읽고, 없으면 공개한 배정만 읽는다. 팀 STAFF는 자기 팀의 할 일과 일정, 공지만 묻는다. 볼 수 없는 것을 물으면 "회비를 볼 수 있는 권한이 없어요."처럼 `TOLD`로 답한다.
+- **숫자의 기준**도 화면과 같다. "안 온 사람"은 현장 운영의 미도착이고, 도착 예정인 사람은 빼고 `say`에서 따로 말한다.
+- 연락처, 건강·보호자·여권처럼 민감한 제목의 답(`PrivateLabels`), 직접 쓴 답은 답하지 않는다.
+- 같은 대화의 뒤 물음("그중에 2조는?")을 읽으려고 6시간 안의 앞 물음 3개와 그것을 어떻게 읽었는지를 함께 보낸다.
+- 밖으로 가는 것: 물음과 앞 물음, 행사 시간대의 지금, 행사 날짜와 때(끼니·집회), 묻는 사람이 볼 수 있는 일정 제목과 할 일 제목, 신청서의 선택형 질문과 보기. 명단과 운영진의 이름은 `[사람1]`, 연락처는 `[연락처1]`로 바꾼다. 명단에 없는 이름은 적힌 그대로 나간다. 신청 답, 인원, 배정, 찾은 답은 나가지 않는다.
+- 답을 받지 못한 물음은 저장하지 않는다.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 행사 `404`·`403` → `409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`text`·`sheetOpen`) → `429 AI_CREDITS_EXHAUSTED` → `429 AI_DAILY_LIMIT`(`scope`) → `502 AI_FAILED`.
+- 하루 상한과 크레딧은 기능 `ASK`로 센다. 짧은 물음이 이어지므로 하루 상한은 다른 기능의 5배다(기본 행사 150번, 공간 500번). `CHANGE`·`NEXT`·`SHEET`이 부르는 AI는 그 기능의 이름으로 한 번 더 센다. 로그에는 행사 id·모델·읽은 종류·토큰 수·걸린 시간만 남는다.
+
+### `PUT /api/v1/operator/events/{eventId}/ask/{turnId}`
+
+`{ "outcome": { … } }` 또는 `{ "outcome": null }`. 답으로 화면이 한 일(고친 결과와 되돌릴 값, 시트 제안과 넣었는지)을 그 물음에 붙인다. 모양은 화면이 정하고 서버는 그대로 돌려준다. 객체 하나, 64,000자까지. `204`. 자기 대화에 없는 `turnId`는 `404`. 안에 든 `participantId`도 그 물음에 나온 사람으로 센다.
+
+### `DELETE /api/v1/operator/events/{eventId}/ask`
+
+"새 대화". 이 행사의 자기 대화를 모두 지운다. `204`.
+
+### 지워지는 때
+
+- 물음과 답에 나온 참가자를 삭제하면 그 물음(글·답·결과)을 지운다.
+- 행사의 개인정보를 지우거나(손으로, 보관 기간이 지나서) 휴지통의 행사를 지우면 그 행사의 대화를 모두 지운다.
+- 행사 운영진에서 빠지면 그 사람의 그 행사 대화를, 조직을 나가거나 탈퇴하면 그 사람의 대화를 지운다.

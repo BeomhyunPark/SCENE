@@ -120,12 +120,26 @@ public class ApplicationTableService {
 
   @Transactional
   public ApplicationTable read(UUID actorId, UUID eventId) {
+    return read(actorId, eventId, true);
+  }
+
+  /**
+   * The same rows without the phone questions for anyone, for AI에게 묻기 (DEC-193): it never shows a
+   * contact, so nothing is recorded as viewed.
+   */
+  @Transactional(readOnly = true)
+  public ApplicationTable readWithoutContacts(UUID actorId, UUID eventId) {
+    return read(actorId, eventId, false);
+  }
+
+  private ApplicationTable read(UUID actorId, UUID eventId, boolean contacts) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     boolean spaceAdmin = opened.membership().seesEveryEvent();
     if (!allows(opened, actorId, Permission.PARTICIPANT_READ) && !spaceAdmin) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
-    boolean contactVisible = allows(opened, actorId, Permission.PARTICIPANT_CONTACT_READ);
+    boolean contactVisible =
+        contacts && allows(opened, actorId, Permission.PARTICIPANT_CONTACT_READ);
     boolean groupVisible = allows(opened, actorId, Permission.GROUP_WRITE) || spaceAdmin;
     UUID spaceId = opened.location().spaceId();
 

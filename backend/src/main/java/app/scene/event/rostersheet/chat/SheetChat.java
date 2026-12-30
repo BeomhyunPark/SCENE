@@ -2,6 +2,8 @@ package app.scene.event.rostersheet.chat;
 
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
+import app.scene.event.aicontext.HiddenNames;
+import app.scene.event.aicontext.HiddenNamesReader;
 import app.scene.event.notice.polish.AiDailyCalls;
 import app.scene.event.notice.polish.AiProperties;
 import app.scene.event.rostersheet.RosterSheetService;
@@ -10,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -18,9 +21,10 @@ import tools.jackson.databind.JsonNode;
 /**
  * 시트 AI 채팅 (#856): the operator asks in words, the model proposes a formula (or a small table, or a
  * new column) and the screen shows it with values it computes on the real data. Nothing is saved
- * here: only the operator's "적용" writes, through the sheet's own operations. Only the ask and the
- * sheet's shape as {@link SheetContext} keeps it go out. Logs carry the event, the outcome, tokens
- * and time, never the ask or the sheet.
+ * here: only the operator's "시트에 넣기" writes, through the sheet's own operations. Only the ask and
+ * the sheet's shape as {@link SheetContext} keeps it go out, both without the names of participants
+ * and operators or their contacts ({@link HiddenNames}); the reply gets them back. Logs carry the
+ * event, the outcome, tokens and time, never the ask or the sheet.
  */
 @Service
 public class SheetChat {
@@ -84,16 +88,19 @@ public class SheetChat {
   private final SheetChatModel model;
   private final RosterSheetService sheets;
   private final AiDailyCalls daily;
+  private final HiddenNamesReader hidden;
 
-  public SheetChat(
+  SheetChat(
       AiProperties properties,
       SheetChatModel model,
       RosterSheetService sheets,
-      AiDailyCalls daily) {
+      AiDailyCalls daily,
+      HiddenNamesReader hidden) {
     this.properties = properties;
     this.model = model;
     this.sheets = sheets;
     this.daily = daily;
+    this.hidden = hidden;
   }
 
   /** Whether the key is set. Off: the screen shows no button and the POST is 404. */
@@ -119,14 +126,21 @@ public class SheetChat {
     List<SheetChatModel.MadeTab> made = madeTabs(body.get("tabs"));
     daily.take(FEATURE, spaceId, eventId);
 
+    HiddenNames names = hidden.read(spaceId, eventId);
     SheetChatModel.Request request =
-        new SheetChatModel.Request(message.strip(), context.describe(), retry, history, made);
+        new SheetChatModel.Request(
+            names.mask(message.strip(), context.tabs()),
+            names.plain(context.describe()),
+            retry == null ? null : names.plain(retry),
+            history.stream().map(turn -> masked(names, turn, context.tabs())).toList(),
+            made.stream().map(tab -> masked(names, tab)).toList());
     long started = System.nanoTime();
     try {
       SheetChatModel.Reply reply = model.propose(request);
       // Charged as soon as it answers, also when the answer is then refused (#857).
       daily.used(FEATURE, spaceId, eventId, actorId, reply.inputTokens(), reply.outputTokens());
-      Result result = checked(reply.proposal(), context.columns().size(), context.tabs());
+      Result result =
+          checked(unmasked(names, reply.proposal()), context.columns().size(), context.tabs());
       log.info(
           "sheet chat ok event={} model={} kind={} retry={} turns={} inputTokens={} outputTokens={}"
               + " ms={}",
@@ -148,6 +162,56 @@ public class SheetChat {
           millis(started));
       throw new SceneException(ErrorCode.AI_FAILED);
     }
+  }
+
+  private static SheetChatModel.Turn masked(
+      HiddenNames names, SheetChatModel.Turn turn, List<String> tabs) {
+    return new SheetChatModel.Turn(
+        names.mask(turn.ask(), tabs),
+        turn.kind(),
+        names.plain(turn.summary()),
+        names.plain(turn.tabName()),
+        turn.applied());
+  }
+
+  private static SheetChatModel.MadeTab masked(HiddenNames names, SheetChatModel.MadeTab tab) {
+    return new SheetChatModel.MadeTab(
+        names.plain(tab.name()),
+        tab.cells().stream().map(row -> row.stream().map(names::plain).toList()).toList());
+  }
+
+  /** The names back where the model wrote their tokens, such as a formula that looks one up. */
+  private static SheetChatModel.Proposal unmasked(HiddenNames names, SheetChatModel.Proposal made) {
+    if (made == null) return null;
+    UnaryOperator<String> back = text -> text == null ? null : names.unmask(text);
+    return new SheetChatModel.Proposal(
+        made.kind(),
+        back.apply(made.summary()),
+        back.apply(made.columnLabel()),
+        back.apply(made.formula()),
+        back.apply(made.tabName()),
+        back.apply(made.newTabName()),
+        made.cells() == null
+            ? null
+            : made.cells().stream()
+                .map(row -> row == null ? null : row.stream().map(back).toList())
+                .toList(),
+        made.formats(),
+        made.rules() == null
+            ? null
+            : made.rules().stream()
+                .map(
+                    rule ->
+                        rule == null
+                            ? null
+                            : new SheetChatModel.Rule(
+                                rule.column(),
+                                rule.op(),
+                                back.apply(rule.value()),
+                                rule.fill(),
+                                rule.color(),
+                                rule.bold()))
+                .toList());
   }
 
   /** The shape the screen can place; anything else is a failed call. */

@@ -85,7 +85,8 @@ export const queryKeys = {
   schedulePaste: ["schedule-paste"] as const,
   scheduleChoices: (eventId: string, itemId: string) => ["events", eventId, "schedule", itemId, "choices"] as const,
   scheduleChoicePeople: (eventId: string, itemId: string) => ["events", eventId, "schedule", itemId, "choices", "people"] as const,
-  sheetChat: ["sheet-chat"] as const,
+  /** AI에게 묻기 (DEC-193). Not under the event: a change to the event does not read the conversation again. */
+  ask: (eventId: string) => ["ask", eventId] as const,
   forms: (eventId: string, page: number) => ["events", eventId, "forms", page] as const,
   form: (eventId: string, formId: string) => ["events", eventId, "forms", formId] as const,
   applications: (eventId: string, page: number) => ["events", eventId, "applications", page] as const,

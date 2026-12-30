@@ -36,6 +36,8 @@ import { taskSuggestHandlers } from "./taskSuggest";
 import { shareCardHandlers } from "./shareCard";
 import { eventOverviewHandlers } from "./eventOverview";
 import { nextStepHandlers } from "./nextSteps";
+import { oneLineHandlers } from "./oneLine";
+import { askHandlers } from "./ask";
 import { aiCreditHandlers } from "./aiCredits";
 import { operatorHandlers } from "./operators";
 import { ownNameHandlers } from "./ownName";
@@ -96,6 +98,8 @@ export const handlers = [
   ...taskSuggestHandlers,
   ...eventOverviewHandlers,
   ...nextStepHandlers,
+  ...oneLineHandlers,
+  ...askHandlers,
   ...aiCreditHandlers,
   ...checkInHandlers,
   ...groupHandlers,

@@ -2,11 +2,10 @@ package app.scene.event.rostersheet.chat;
 
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
-import java.text.Normalizer;
+import app.scene.event.aicontext.PrivateLabels;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import tools.jackson.databind.JsonNode;
@@ -66,16 +65,6 @@ final class SheetContext {
           "memo",
           "sheet",
           "edited");
-
-  /**
-   * Labels that name personal or sensitive information: names, contacts, addresses, birth dates,
-   * and the keywords of frontend/src/ai/fieldPrivacy (keep the two lists together).
-   */
-  static final List<String> PRIVATE_LABELS =
-      List.of(
-          "이름", "성명", "연락처", "전화", "휴대폰", "핸드폰", "이메일", "메일", "주소", "메모", "생년월일", "생일", "보호자", "주민",
-          "외국인등록", "여권", "운전면허", "계좌", "카드번호", "신용카드", "신분증", "건강", "질병", "병력", "지병", "복용약", "약복용",
-          "약물", "알레르기", "장애", "정신", "임신", "종교", "신앙", "정치", "정당", "노조", "성생활", "성적지향", "범죄", "전과");
 
   record Value(String value, int count) {}
 
@@ -271,14 +260,7 @@ final class SheetContext {
   }
 
   static boolean privateLabel(String label) {
-    String normalized = normalize(label);
-    return PRIVATE_LABELS.stream().anyMatch(word -> normalized.contains(normalize(word)));
-  }
-
-  private static String normalize(String value) {
-    return Normalizer.normalize(value, Normalizer.Form.NFC)
-        .toLowerCase(Locale.ROOT)
-        .replaceAll("[\\s\\p{P}\\p{S}]", "");
+    return PrivateLabels.contains(label);
   }
 
   /** The text the model reads. */

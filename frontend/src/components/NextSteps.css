@@ -40,27 +40,12 @@
   background: var(--color-bg-canvas);
 }
 
-.next-steps__copy {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
 .next-steps__text {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
   color: var(--color-text-primary);
   font: var(--scene-label-m);
-  letter-spacing: 0;
-}
-
-/* The row's second line: the AI's one-line reason, empty for the rules' list. */
-.next-steps__reason {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font: var(--scene-label-s);
-  font-weight: 400;
   letter-spacing: 0;
 }
 
@@ -72,28 +57,10 @@
   gap: 6px;
 }
 
-.next-steps__ask {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-top: 2px;
-}
-
-.next-steps__note {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font: var(--scene-body-s);
-}
-
 .next-steps__error {
   margin: 0;
   color: var(--color-danger-fg);
   font: var(--scene-body-s);
-}
-
-.next-steps__ask .next-steps__error {
-  flex-basis: 100%;
 }
 
 @media (max-width: 560px) {

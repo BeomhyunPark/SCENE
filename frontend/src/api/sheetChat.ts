@@ -2,10 +2,9 @@ import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
 /**
- * 시트 AI 채팅 (#856). The screen sends the operator's ask with the sheet's shape (letters, labels,
+ * 시트 AI (#856), asked through AI에게 묻기 (DEC-193). The screen sends the operator's ask with the sheet's shape (letters, labels,
  * types, value summaries and a few pseudonymous rows; see `chatSheetOf`) and gets a proposal back.
- * Nothing is saved: only "적용" writes, through the sheet's own operations. `available` is false
- * when the server has no AI key; the sheet then shows no button.
+ * Nothing is saved: only "시트에 넣기" writes, through the sheet's own operations.
  */
 export type ChatValue = { value: string; count: number };
 
@@ -51,20 +50,13 @@ export type ChatProposal =
   | { kind: "NONE"; summary: string };
 
 /**
- * An earlier turn of the panel (#869): the operator's ask and what came back, never a sheet value.
+ * An earlier turn about the sheet (#869): the operator's ask and what came back, never a sheet value.
  * `tabName` is the tab a TAB or EDIT_TAB made or changed.
  */
 export type ChatTurn = { ask: string; kind: ChatProposal["kind"]; summary: string; tabName: string; applied: boolean };
 
 /** A tab this conversation made or changed, with the cells the model last wrote there (#869). */
 export type ChatMadeTab = { name: string; cells: string[][] };
-
-export function getSheetChatAvailable(signal?: AbortSignal): Promise<boolean> {
-  return apiRequest<unknown>("/api/v1/operator/sheet-chat", { signal }).then((value) => {
-    const info = value as { available?: unknown } | null;
-    return typeof info === "object" && info !== null && info.available === true;
-  });
-}
 
 export function askSheetChat(
   eventId: string,

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.ask.mapper.AskTurnMapper">
+
+  <select id="findAll" resultType="app.scene.event.ask.AskTurnRow">
+    SELECT id, text, answer::text AS answer, read_as, outcome::text AS outcome, read_areas,
+           team_id, created_at
+    FROM event_ask_turns
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
+    ORDER BY seq
+  </select>
+
+  <insert id="insert">
+    INSERT INTO event_ask_turns
+      (id, space_id, event_id, user_id, text, answer, read_as, read_areas, team_id,
+       participant_ids, created_at)
+    VALUES
+      (#{id}, #{spaceId}, #{eventId}, #{userId}, #{text}, CAST(#{answer} AS jsonb), #{readAs},
+       #{readAreas}, #{teamId},
+       <foreach collection="participantIds" item="p" open="ARRAY[" separator="," close="]::uuid[]">#{p}</foreach>
+       <if test="participantIds.isEmpty()">'{}'::uuid[]</if>,
+       #{at})
+  </insert>
+
+  <delete id="trim">
+    DELETE FROM event_ask_turns
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
+      AND seq &lt; (
+        SELECT min(seq) FROM (
+          SELECT seq FROM event_ask_turns
+          WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
+          ORDER BY seq DESC LIMIT #{keep}) AS newest)
+  </delete>
+
+  <update id="updateOutcome">
+    UPDATE event_ask_turns
+    SET outcome = CAST(#{outcome} AS jsonb)
+        <if test="!participantIds.isEmpty()">,
+        participant_ids = ARRAY(SELECT DISTINCT unnest(participant_ids ||
+          <foreach collection="participantIds" item="p" open="ARRAY[" separator="," close="]::uuid[]">#{p}</foreach>))
+        </if>
+    WHERE id = #{id} AND space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
+  </update>
+
+  <delete id="deleteAll">
+    DELETE FROM event_ask_turns
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
+  </delete>
+
+</mapper>

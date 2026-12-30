@@ -60,11 +60,25 @@ public class AiDailyCalls {
     if (!free) {
       credits.ensureLeft(spaceId);
     }
+    count(feature, spaceId, eventId, 1);
+  }
+
+  /**
+   * {@code times} as many calls a day as other features have, for a conversation of short asks
+   * (DEC-193). The space's credits still bound it.
+   */
+  @Transactional
+  public void takeOften(String feature, UUID spaceId, UUID eventId, int times) {
+    credits.ensureLeft(spaceId);
+    count(feature, spaceId, eventId, times);
+  }
+
+  private void count(String feature, UUID spaceId, UUID eventId, int times) {
     LocalDate day = LocalDate.now(clock.withZone(ZONE));
-    if (mapper.take(feature, "EVENT", eventId, day, properties.eventDailyLimit()) == 0) {
+    if (mapper.take(feature, "EVENT", eventId, day, properties.eventDailyLimit() * times) == 0) {
       throw new SceneException(ErrorCode.AI_DAILY_LIMIT, Map.of("scope", "EVENT"));
     }
-    if (mapper.take(feature, "SPACE", spaceId, day, properties.spaceDailyLimit()) == 0) {
+    if (mapper.take(feature, "SPACE", spaceId, day, properties.spaceDailyLimit() * times) == 0) {
       throw new SceneException(ErrorCode.AI_DAILY_LIMIT, Map.of("scope", "SPACE"));
     }
   }
