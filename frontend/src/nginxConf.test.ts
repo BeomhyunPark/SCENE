@@ -110,6 +110,7 @@ describe("nginx.conf AI paths", () => {
     "/api/v1/operator/events/e1/retrospective-draft",
     "/api/v1/operator/events/e1/next-steps/ask",
     "/api/v1/operator/events/e1/roster-sheet/chat",
+    "/api/v1/operator/events/e1/one-line",
     "/api/v1/operator/events/e1/schedule-paste",
     "/api/v1/operator/events/e1/schedule-draft/stream",
     "/api/v1/operator/events/e1/name-tag-template/ai/suggest",
@@ -125,5 +126,6 @@ describe("nginx.conf AI paths", () => {
     expect(find("/api/v1/operator/events/e1/groups/auto-assign")).toBeUndefined();
     expect(find("/api/v1/operator/events/e1/tasks")).toBeUndefined();
     expect(find("/api/v1/operator/events/e1/roster-sheet")).toBeUndefined();
+    expect(find("/api/v1/operator/events/e1/one-line/apply")).toBeUndefined();
   });
 });

@@ -20,6 +20,7 @@ import { OperatorShell } from "./OperatorShell";
 import { eventContext, lifecycleLabel } from "./eventFormat";
 import { StaffNoticesCard } from "./notices/StaffNoticesCard";
 import { NextSteps } from "./NextSteps";
+import { OneLineFix } from "./OneLineFix";
 import { fieldCounts } from "./fieldState";
 import { predictActivationBlock } from "./eventStart";
 import { localDate } from "./participant/scheduleNow";
@@ -94,6 +95,7 @@ function EventHomeCards({ event, team, closed }: { event: EventDetail; team: boo
     <>
         {/* 바로가기 (#1118): each operator's own way to the screens they open most, kept in this browser. */}
         {team ? null : <HomeShortcuts event={event} />}
+        {team || closed ? null : <OneLineFix eventId={eventId} />}
         {/* An ended event's 회고 is a 지금 할 일 line now (#1077), so this band only says where the event stands;
             an archived one, with no steps, keeps its way into 회고. */}
         {closed && features.has("wrapup") && !team ? (

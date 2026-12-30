@@ -33,6 +33,7 @@ import { retrospectiveDraftHandlers } from "./retrospectiveDraft";
 import { taskSuggestHandlers } from "./taskSuggest";
 import { eventOverviewHandlers } from "./eventOverview";
 import { nextStepHandlers } from "./nextSteps";
+import { oneLineHandlers } from "./oneLine";
 import { aiCreditHandlers } from "./aiCredits";
 import { operatorHandlers } from "./operators";
 import { ownNameHandlers } from "./ownName";
@@ -90,6 +91,7 @@ export const handlers = [
   ...taskSuggestHandlers,
   ...eventOverviewHandlers,
   ...nextStepHandlers,
+  ...oneLineHandlers,
   ...aiCreditHandlers,
   ...checkInHandlers,
   ...groupHandlers,
