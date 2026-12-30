@@ -127,6 +127,45 @@ describe("operator schedule (C4)", () => {
     expect(item).toMatchObject({ startTime: "18:10", place: "본관 식당", change: { kind: "CHANGED", previous: { startTime: "18:00", endTime: "19:00", place: "식당" } } });
   });
 
+  it("pushes back what follows in the same save, except what is unticked (DEC-171)", async () => {
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "11:00", endTime: "12:00", title: "특강" });
+    seedScheduleItem(EVENT, { day: 1, startTime: "12:00", endTime: "13:00", title: "점심", category: "MEAL" });
+    seedScheduleItem(EVENT, { day: 1, startTime: "13:00", endTime: "14:00", title: "휴식" });
+    seedScheduleItem(EVENT, { day: 1, startTime: "14:00", endTime: "15:00", title: "조별 활동" });
+    seedScheduleItem(EVENT, { day: 1, startTime: "22:00", title: "취침" });
+    publishAsOtherOperator(EVENT);
+    await openAs(0);
+    const form = await editItem(/11:00 특강 고치기/);
+    expect(within(form).queryByText(/뒤 일정/)).toBeNull();
+    fireEvent.change(within(form).getByLabelText("끝 (선택)"), { target: { value: "12:30" } });
+    expect(within(form).getByRole("radio", { name: "그대로" })).toBeChecked();
+    fireEvent.click(within(form).getByRole("radio", { name: "휴식 줄이기" }));
+    expect(within(form).getByRole("checkbox", { name: /휴식 1시간 → 30분/ })).toBeChecked();
+    expect(within(form).queryByRole("checkbox", { name: /조별 활동/ })).toBeNull();
+    fireEvent.click(within(form).getByRole("radio", { name: "30분씩 미루기" }));
+    fireEvent.click(within(form).getByRole("checkbox", { name: /취침/ }));
+    fireEvent.click(within(form).getByRole("button", { name: "저장하고 바로 공개" }));
+    expect(await screen.findByText(/저장하고 공개했어요\. 변경 4 · 알림/, {}, WAIT)).toBeInTheDocument();
+    expect(participantView().items.map((item) => `${item.startTime} ${item.title}`)).toEqual(["11:00 특강", "12:30 점심", "13:30 휴식", "14:30 조별 활동", "22:00 취침"]);
+  });
+
+  it("saves nothing when another operator changed an item that would move along", async () => {
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "11:00", endTime: "12:00", title: "특강" });
+    const lunch = seedScheduleItem(EVENT, { day: 1, startTime: "12:00", endTime: "13:00", title: "점심", category: "MEAL" });
+    await openAs(0);
+    const form = await editItem(/11:00 특강 고치기/);
+    fireEvent.change(within(form).getByLabelText("끝 (선택)"), { target: { value: "12:30" } });
+    fireEvent.click(within(form).getByRole("radio", { name: "30분씩 미루기" }));
+    editAsOtherOperator(EVENT, lunch, { startTime: "12:10" });
+    fireEvent.click(within(form).getByRole("button", { name: "저장만" }));
+    expect(await within(form).findByText(/다른 운영자가 뒤 일정을 고쳤어요/, {}, WAIT)).toBeInTheDocument();
+    expect(await within(form).findByText("12:10 → 12:40", {}, WAIT)).toBeInTheDocument();
+    fireEvent.click(within(form).getByRole("button", { name: "저장만" }));
+    expect(await screen.findByRole("link", { name: "12:40 점심 고치기" }, WAIT)).toBeInTheDocument();
+  });
+
   it("asks before publishing other unpublished changes, and saves nothing on cancel", async () => {
     period();
     seedScheduleItem(EVENT, { day: 1, startTime: "18:00", title: "저녁", category: "MEAL" });

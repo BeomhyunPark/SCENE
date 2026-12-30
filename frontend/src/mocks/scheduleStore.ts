@@ -626,8 +626,23 @@ export function updateScheduleItem(eventId: string, itemId: string, actorId: str
   if ((content.day !== found.day || content.startTime !== found.startTime) && !("sortOrder" in body)) {
     content.sortOrder = nextSort(board, content.day, content.startTime, itemId);
   }
+  // DEC-171: the items after it move in the same transaction.
+  const following: { itemId: string; content: Content }[] = [];
+  for (const entry of Array.isArray(body.following) ? body.following : []) {
+    if (!isRecord(entry) || !("endTime" in entry)) return field("following");
+    const row = board.items.find((item) => item.itemId === entry.itemId);
+    if (!row || row.version !== entry.expectedVersion) return { status: 409, code: "CONCURRENT_MODIFICATION", followingItemId: entry.itemId };
+    const next = merge(eventId, contentOf(row), { startTime: entry.startTime, endTime: entry.endTime }, false);
+    if ("code" in next) return next;
+    following.push({ itemId: row.itemId, content: next });
+  }
   return withPublish(eventId, actorId, flags, itemId, () => {
     const target = boardOf(eventId).items.find((item) => item.itemId === itemId)!;
+    for (const move of following) {
+      const row = boardOf(eventId).items.find((item) => item.itemId === move.itemId)!;
+      const sortOrder = nextSort(boardOf(eventId), move.content.day, move.content.startTime, move.itemId);
+      Object.assign(row, move.content, { sortOrder, version: row.version + 1, updatedAt: new Date().toISOString(), updatedBy: actorId });
+    }
     if (sameContent(target, content)) return target;
     if (target.slotId !== content.slotId) {
       if (target.slotId) dismissedOf(eventId).add(target.slotId);

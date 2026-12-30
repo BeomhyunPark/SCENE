@@ -22,6 +22,7 @@ import {
   DeleteDialog,
   DescriptionField,
   FieldError,
+  FollowingField,
   NotifyCheck,
   OtherChangesDialog,
   PlaceField,
@@ -182,6 +183,7 @@ function ItemForm({
             </Button>
           ) : null}
         </div>
+        <FollowingField writer={writer} />
         <TitleField writer={writer} />
         <PlaceField writer={writer} />
         <label className="event-schedule__field">

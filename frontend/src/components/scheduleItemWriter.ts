@@ -12,6 +12,7 @@ import {
   currentItemOf,
   deleteScheduleItem,
   diffInput,
+  followingChanged,
   inputOf,
   otherChangesOf,
   updateScheduleItem,
@@ -25,6 +26,7 @@ import {
   type ScheduleItemInput,
   type ScheduleWriteResult,
 } from "../api/schedule";
+import { followingPlan, movesOf, type FollowingMode, type FollowingPlan } from "./scheduleFollowing";
 import type { ScheduleNotice } from "./EventSchedule";
 import { draftAfterPublish, withDraftOutcome, readBeforePublish, type ScheduleNoticeDraftState } from "./scheduleNoticeDraft";
 import { commonFailure, publishedText, useScheduleWrite, writeBlocked } from "./scheduleAccess";
@@ -173,6 +175,20 @@ export function useScheduleItemWriter({
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [deleting, setDeleting] = useState(false);
+  // 뒤 일정 (DEC-171): what the items after this one do when its time changes, and the ones kept in place.
+  const [followingMode, setFollowingMode] = useState<FollowingMode>("none");
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
+  const planFrom = (base: ScheduleItemInput): FollowingPlan | null => (item && !item.outOfPeriod ? followingPlan(board, item.itemId, base, inputFrom(draft)) : null);
+  const following = planFrom(baseline.input);
+
+  function keepInPlace(itemId: string, keep: boolean) {
+    setKept((current) => {
+      const next = new Set(current);
+      if (keep) next.add(itemId);
+      else next.delete(itemId);
+      return next;
+    });
+  }
 
   const endsNextDay = draft.endTime !== "" && draft.startTime !== "" && draft.endTime < draft.startTime;
   /** Something typed since opening: closing then asks before throwing it away. */
@@ -252,7 +268,7 @@ export function useScheduleItemWriter({
     try {
       const before = wantsNotice(mode) ? await readBeforePublish(eventId) : null;
       const result = item
-        ? await updateScheduleItem(eventId, item.itemId, base.version, diffInput(base.input, input), options(mode, confirm))
+        ? await updateScheduleItem(eventId, item.itemId, base.version, diffInput(base.input, input), options(mode, confirm), movesOf(planFrom(base.input), followingMode, kept))
         : await createScheduleItem(eventId, input, options(mode, confirm));
       await finish(result, mode, creating ? "create" : "update", before);
     } catch (failure) {
@@ -286,6 +302,10 @@ export function useScheduleItemWriter({
       return;
     }
     void queryClient.invalidateQueries({ queryKey: queryKeys.scheduleBoard(eventId) });
+    if (followingChanged(failure)) {
+      setError({ field: null, text: "그사이 다른 운영자가 뒤 일정을 고쳤어요. 저장하지 않았어요. 바뀐 시각을 확인하고 다시 저장해 주세요." });
+      return;
+    }
     const current = currentItemOf(failure);
     if (current) {
       if (action === "write" && sameInput(inputOf(current), mine)) {
@@ -353,6 +373,11 @@ export function useScheduleItemWriter({
     endsNextDay,
     update,
     moveBy,
+    following,
+    followingMode,
+    setFollowingMode,
+    kept,
+    keepInPlace,
     notify,
     setNotify,
     noticeDraft,
