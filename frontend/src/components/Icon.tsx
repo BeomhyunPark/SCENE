@@ -32,6 +32,10 @@ export function PlusIcon(props: IconProps) {
   return <Svg {...props} d="M10 4.5V15.5M4.5 10H15.5" />;
 }
 
+export function CirclePlusIcon(props: IconProps) {
+  return <Svg {...props} d="M10 2.5A7.5 7.5 0 1 0 10 17.5A7.5 7.5 0 1 0 10 2.5M10 7V13M7 10H13" />;
+}
+
 /**
  * 압정: 공지 고정. `filled`면 고정된 상태라 속을 채운다. 비어 있으면 아직 고정하지 않은 공지다.
  */

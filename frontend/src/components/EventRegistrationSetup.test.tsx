@@ -305,6 +305,99 @@ describe("event registration setup", () => {
     expect(await screen.findByRole("heading", { name: "직책" })).toBeInTheDocument();
   });
 
+  describe("순서도 (DEC-173)", () => {
+    /** 직책 with 셀리더 → 셀원 수 and 엘더 → 담당 셀, then the 순서도. */
+    async function openFlow(after?: (formId: string) => void) {
+      await login({ userId: localUsers[0].userId });
+      const { formId } = await createSetForm(localEvent.eventId);
+      const label = (name: string) => ({ label: name, answerType: "SHORT_TEXT" as const });
+      const made = await addField(localEvent.eventId, formId, {
+        label: "직책",
+        answerType: "SINGLE_CHOICE",
+        config: { options: [{ label: "셀리더" }, { label: "엘더" }] },
+      });
+      const role = made.fields.find((field) => field.label === "직책")!;
+      const [leader, elder] = role.config.options!.map((option) => ({ fieldId: role.fieldId, optionIds: [option.optionId] }));
+      await addField(localEvent.eventId, formId, { ...label("셀원 수"), showWhen: leader });
+      await addField(localEvent.eventId, formId, { ...label("담당 셀"), showWhen: elder });
+      after?.(formId);
+      renderSetup();
+      fireEvent.click(await screen.findByRole("button", { name: "순서도" }, { timeout: 4000 }));
+      return { formId, leader, elder };
+    }
+
+    const card = (name: string, at = 0) => screen.getAllByRole("region", { name })[at];
+    const rows = (name: string, at = 0) =>
+      within(card(name, at))
+        .queryAllByRole("button", { name: / 수정$/ })
+        .map((button) => button.getAttribute("aria-label")!.replace(/ 수정$/, ""));
+
+    /** Drags to the top of a card's questions. jsdom has no layout, so the chart's own places are the page's. */
+    function drag(label: string, to: HTMLElement) {
+      const row = screen.getByRole("button", { name: `${label} 수정` });
+      const [x, y] = [parseFloat(to.style.left) + 30, parseFloat(to.style.top) + 46];
+      fireEvent.pointerDown(row, { button: 0, pointerId: 1, clientX: 1, clientY: 1 });
+      fireEvent.pointerMove(row, { pointerId: 1, clientX: x, clientY: y });
+      fireEvent.pointerUp(row, { pointerId: 1, clientX: x, clientY: y });
+      fireEvent.click(row);
+    }
+
+    it("shows a card for each answer, adds a question in place and folds a card", async () => {
+      const { elder } = await openFlow();
+      expect(rows("셀리더")).toEqual(["셀원 수"]);
+      expect(rows("엘더")).toEqual(["담당 셀"]);
+      expect(screen.queryByRole("region", { name: "참가자 화면 미리보기" })).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "엘더 질문 추가" }));
+      expect(await screen.findByRole("heading", { name: "엘더 › 새 질문" })).toBeInTheDocument();
+      fireEvent.change(screen.getByRole("textbox", { name: "질문" }), { target: { value: "모임 요일" } });
+      fireEvent.click(screen.getByRole("button", { name: "질문 추가" }));
+      await waitFor(() => expect(rows("엘더")).toEqual(["담당 셀", "모임 요일"]));
+      expect((await waitForField("모임 요일")).showWhen).toEqual(elder);
+
+      fireEvent.click(screen.getByRole("button", { name: "엘더 질문 2개 접기" }));
+      expect(rows("엘더")).toEqual([]);
+      expect(rows("셀리더")).toEqual(["셀원 수"]);
+      fireEvent.click(screen.getByRole("button", { name: "엘더 질문 2개 펼치기" }));
+      expect(rows("엘더")).toEqual(["담당 셀", "모임 요일"]);
+
+      fireEvent.click(screen.getByRole("button", { name: "목록" }));
+      expect(screen.getByRole("switch", { name: "모임 요일 사용" })).toBeInTheDocument();
+    });
+
+    it("moves a dragged question to another answer, and keeps 이름 with everyone", async () => {
+      const { leader } = await openFlow();
+      drag("담당 셀", card("셀리더"));
+      expect(rows("셀리더")).toEqual(["담당 셀", "셀원 수"]);
+      await waitFor(async () => expect((await waitForField("담당 셀")).showWhen).toEqual(leader));
+      // The click that ends a drag does not open the question.
+      expect(screen.queryByRole("textbox", { name: "질문" })).not.toBeInTheDocument();
+
+      await waitFor(() => expect(screen.getByRole("button", { name: "엘더 질문 추가" })).toBeEnabled());
+      const mark = operatorRequests.length;
+      drag("이름", card("셀리더"));
+      expect(rows("셀리더")).toEqual(["담당 셀", "셀원 수"]);
+      expect(operatorRequests.slice(mark).filter((request) => request.method !== "GET")).toEqual([]);
+    });
+
+    it("puts a question back when the move is refused", async () => {
+      await openFlow();
+      server.use(http.put("*/forms/:formId/fields/order", () => problem(409, "FORM_LOCKED")));
+      server.use(http.patch("*/forms/:formId/fields/:fieldId", () => problem(409, "FIELD_LOCKED")));
+      drag("담당 셀", card("셀리더"));
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(rows("셀리더")).toEqual(["셀원 수"]);
+      expect(rows("엘더")).toEqual(["담당 셀"]);
+    });
+
+    it("moves nothing to another answer once applications arrived", async () => {
+      await openFlow((formId) => markSubmitted(localEvent.eventId, formId));
+      drag("담당 셀", card("셀리더"));
+      expect(rows("셀리더")).toEqual(["셀원 수"]);
+      expect(rows("엘더")).toEqual(["담당 셀"]);
+    });
+  });
+
   it("offers hiding instead of deleting once applications arrive", async () => {
     await login({ userId: localUsers[0].userId });
     const created = await createForm(localEvent.eventId);
