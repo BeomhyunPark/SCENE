@@ -232,7 +232,8 @@
 
 /* 16px on phones: iOS zooms the page into any field under 16px. */
 @media (max-width: 639px) {
-  .choices__cell {
+  .choices__cell,
+  .choices__seats .choices__cell {
     font-size: 16px;
   }
 }
