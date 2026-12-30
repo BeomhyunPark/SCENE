@@ -1,9 +1,10 @@
 package app.scene.event.notice;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
-/** Participant notice detail: the list item plus the whole {@code body}. */
+/** Participant notice detail: the list item plus the whole {@code body} and its photos. */
 public record ParticipantNoticeDetail(
     UUID noticeId,
     String title,
@@ -14,4 +15,5 @@ public record ParticipantNoticeDetail(
     boolean leadersOnly,
     Instant publishedAt,
     Instant editedAt,
-    boolean unread) {}
+    boolean unread,
+    List<UUID> photoIds) {}

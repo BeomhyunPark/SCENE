@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.notice.mapper.NoticePhotoMapper">
+  <select id="findIds" resultType="app.scene.event.notice.NoticePhotoIdRow">
+    SELECT notice_id, id
+    FROM notice_photos
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+      AND notice_id IN
+      <foreach collection="noticeIds" item="noticeId" open="(" separator="," close=")">#{noticeId}</foreach>
+    ORDER BY notice_id, position, id
+  </select>
+
+  <select id="find" resultType="app.scene.event.notice.NoticePhoto">
+    SELECT data
+    FROM notice_photos
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND notice_id = #{noticeId} AND id = #{id}
+  </select>
+
+  <insert id="insert">
+    INSERT INTO notice_photos (id, space_id, event_id, notice_id, position, data, created_at)
+    VALUES (#{id}, #{spaceId}, #{eventId}, #{noticeId}, #{position}, #{data}, #{at})
+  </insert>
+
+  <update id="move">
+    UPDATE notice_photos
+    SET position = #{position}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND notice_id = #{noticeId} AND id = #{id}
+  </update>
+
+  <delete id="delete">
+    DELETE FROM notice_photos
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND notice_id = #{noticeId} AND id = #{id}
+  </delete>
+</mapper>

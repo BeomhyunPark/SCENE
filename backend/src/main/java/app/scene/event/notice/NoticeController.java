@@ -1,8 +1,11 @@
 package app.scene.event.notice;
 
 import app.scene.identity.OperatorPrincipal;
+import java.time.Duration;
 import java.util.UUID;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -51,6 +54,22 @@ public class NoticeController {
   @GetMapping(BASE + "/{noticeId}")
   Notice detail(@PathVariable UUID eventId, @PathVariable UUID noticeId) {
     return notices.detail(actor(), eventId, noticeId);
+  }
+
+  /**
+   * A photo never changes under its id, so the browser may keep it for a day, only for this user.
+   */
+  @GetMapping(BASE + "/{noticeId}/photos/{photoId}")
+  ResponseEntity<byte[]> photo(
+      @PathVariable UUID eventId, @PathVariable UUID noticeId, @PathVariable UUID photoId) {
+    return photo(notices.photo(actor(), eventId, noticeId, photoId));
+  }
+
+  static ResponseEntity<byte[]> photo(NoticePhoto photo) {
+    return ResponseEntity.ok()
+        .contentType(MediaType.IMAGE_JPEG)
+        .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
+        .body(photo.data());
   }
 
   @PatchMapping(BASE + "/{noticeId}")

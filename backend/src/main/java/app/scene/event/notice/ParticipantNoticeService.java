@@ -40,12 +40,15 @@ public class ParticipantNoticeService {
   private final ParticipantAudience audience;
   private final Notifications notifications;
   private final JsonMapper json;
+  private final NoticePhotos photos;
 
   public ParticipantNoticeService(
       NoticeQueryMapper queries,
       ParticipantAudience audience,
       Notifications notifications,
-      JsonMapper json) {
+      JsonMapper json,
+      NoticePhotos photos) {
+    this.photos = photos;
     this.queries = queries;
     this.audience = audience;
     this.notifications = notifications;
@@ -94,15 +97,9 @@ public class ParticipantNoticeService {
   }
 
   public ParticipantNoticeDetail detail(ParticipantSelf self, UUID noticeId) {
-    NoticeRow row = queries.find(self.spaceId(), self.eventId(), noticeId);
-    if (row == null || !row.isPublished()) {
-      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
-    }
-    Audience stored = Audience.read(json, row.audience());
     ParticipantAudience.Viewer viewer = audience.viewer(self);
-    if (!viewer.sees(stored)) {
-      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
-    }
+    NoticeRow row = visible(self, viewer, noticeId);
+    Audience stored = Audience.read(json, row.audience());
     boolean unread =
         notifications.hasUnread(
                 NotificationRecipient.participant(self), NoticeService.TARGET_TYPE, row.id())
@@ -117,7 +114,23 @@ public class ParticipantNoticeService {
         stored.leadersOnly(),
         row.publishedAt(),
         row.editedAt(),
-        unread);
+        unread,
+        photos.ids(self.spaceId(), self.eventId(), row.id()));
+  }
+
+  /** One photo (DEC-185): 404 unless the participant can see the notice right now. */
+  public NoticePhoto photo(ParticipantSelf self, UUID noticeId, UUID photoId) {
+    visible(self, audience.viewer(self), noticeId);
+    return photos.find(self.spaceId(), self.eventId(), noticeId, photoId);
+  }
+
+  private NoticeRow visible(
+      ParticipantSelf self, ParticipantAudience.Viewer viewer, UUID noticeId) {
+    NoticeRow row = queries.find(self.spaceId(), self.eventId(), noticeId);
+    if (row == null || !row.isPublished() || !viewer.sees(Audience.read(json, row.audience()))) {
+      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
+    }
+    return row;
   }
 
   /** Notices that reached another person of the family (DEC-178) and are unread for them. */
