@@ -75,19 +75,54 @@
 
 .question-editor__option {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
-  padding-bottom: 8px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--color-border-default);
 }
 
-.question-editor__option > input:first-child {
-  flex: 1 1 200px;
+.question-editor__option-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
-.question-editor__option > input:nth-child(2) {
+.question-editor__option-head > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.question-editor__option-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.question-editor__option-settings > input {
   flex: 0 1 180px;
+}
+
+/* The questions this option leads to hang under it. */
+.question-editor__follow-ups {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-left: 12px;
+  padding-left: 12px;
+  border-left: 2px solid var(--color-border-default);
+}
+
+.question-editor__follow-ups ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  list-style: none;
 }
 
 .question-editor__option .question-editor__condition {

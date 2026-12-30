@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import type { FormField } from "../../api/forms";
 import { Button } from "../Button";
 import { FieldPrivacyWarning } from "../FieldPrivacyWarning";
 import { Select } from "../Select";
+import "../RowMenu.css";
 import { sentenceLines } from "../sentenceLines";
 import { ConditionPicker } from "./ConditionPicker";
+import { followUpsOf } from "./followUps";
 import {
   TYPE_CHOICES,
   draftProblem,
@@ -35,7 +37,10 @@ export function QuestionEditor({
   targets,
   pending,
   serverError,
+  fields = [],
+  fieldId,
   onSave,
+  onFollowUp,
   onCancel,
 }: {
   initial: QuestionDraft;
@@ -47,7 +52,15 @@ export function QuestionEditor({
   targets: FormField[];
   pending: boolean;
   serverError: string;
+  /** Every question of the form and this one's id, to list what already follows each option. */
+  fields?: FormField[];
+  fieldId?: string;
   onSave: (draft: QuestionDraft) => void;
+  /**
+   * 이어질 질문 추가 under an option: `index` counts the written options, `changed` tells whether this
+   * question has to be saved first. Without it the options offer no follow-ups.
+   */
+  onFollowUp?: (draft: QuestionDraft, index: number, changed: boolean) => void;
   onCancel: () => void;
 }) {
   const [draft, setDraft] = useState(initial);
@@ -68,6 +81,13 @@ export function QuestionEditor({
     event.preventDefault();
     setChecked(true);
     if (!draftProblem(draft)) onSave(draft);
+  }
+
+  function addFollowUp(option: OptionDraft) {
+    setChecked(true);
+    if (draftProblem(draft)) return;
+    const written = draft.options.filter((item) => item.label.trim());
+    onFollowUp?.(draft, written.indexOf(option), isNew || JSON.stringify(draft) !== JSON.stringify(initial));
   }
 
   function changeType(choice: TypeChoice) {
@@ -134,71 +154,25 @@ export function QuestionEditor({
       {hasOptions(draft.answerType) ? (
         <fieldset className="question-editor__options">
           <legend>보기</legend>
-          {draft.options.map((option, index) => {
-            const stored = Boolean(option.optionId);
-            return (
-              <div key={option.key} className="question-editor__option">
-                <input
-                  aria-label={`보기 ${index + 1}`}
-                  value={option.label}
-                  onChange={(change) => updateOption(option.key, { label: change.target.value })}
-                />
-                <input
-                  aria-label={`보기 ${index + 1} 묶음`}
-                  placeholder="묶음 (예: 1월 22일)"
-                  value={option.group}
-                  onChange={(change) => updateOption(option.key, { group: change.target.value })}
-                />
-                <label className="question-editor__check">
-                  <input
-                    type="checkbox"
-                    checked={option.end}
-                    disabled={locked && stored}
-                    title={locked && stored ? lockedSetting : undefined}
-                    onChange={(change) => updateOption(option.key, { end: change.target.checked })}
-                  />
-                  여기서 끝
-                </label>
-                {stored ? (
-                  <label className="question-editor__check">
-                    <input
-                      type="checkbox"
-                      checked={option.hidden}
-                      onChange={(change) => updateOption(option.key, { hidden: change.target.checked })}
-                    />
-                    숨기기
-                  </label>
-                ) : null}
-                <Button
-                  type="button"
-                  variant="tertiary"
-                  size={32}
-                  disabled={locked && stored}
-                  title={locked && stored ? lockedOption : undefined}
-                  aria-label={`보기 ${index + 1} 지우기`}
-                  onClick={() =>
-                    setDraft((current) => ({
-                      ...current,
-                      options: current.options.filter((item) => item.key !== option.key),
-                    }))
-                  }
-                >
-                  지우기
-                </Button>
-                <FieldPrivacyWarning label={option.label} />
-                {targets.length > 0 ? (
-                  <ConditionPicker
-                    id={`${idBase}-option-${option.key}`}
-                    label={`보기 ${index + 1} 표시 조건`}
-                    value={option.showWhen}
-                    targets={targets}
-                    disabled={locked && stored}
-                    onChange={(next) => updateOption(option.key, { showWhen: next })}
-                  />
-                ) : null}
-              </div>
-            );
-          })}
+          {draft.options.map((option, index) => (
+            <OptionRow
+              key={option.key}
+              id={`${idBase}-option-${option.key}`}
+              name={`보기 ${index + 1}`}
+              option={option}
+              targets={targets}
+              locked={locked && Boolean(option.optionId)}
+              lockedOption={lockedOption}
+              lockedSetting={lockedSetting}
+              followUps={fieldId && option.optionId ? followUpsOf(fieldId, option.optionId, fields) : []}
+              pending={pending}
+              onChange={(patch) => updateOption(option.key, patch)}
+              onRemove={() =>
+                setDraft((current) => ({ ...current, options: current.options.filter((item) => item.key !== option.key) }))
+              }
+              onFollowUp={onFollowUp ? () => addFollowUp(option) : undefined}
+            />
+          ))}
           {locked ? <p className="question-editor__hint">{sentenceLines(lockedOption)}</p> : null}
           <Button
             type="button"
@@ -239,6 +213,131 @@ export function QuestionEditor({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** One option: its words, the questions that follow it, and behind "⋯" the settings few options need. */
+function OptionRow({
+  id,
+  name,
+  option,
+  targets,
+  locked,
+  lockedOption,
+  lockedSetting,
+  followUps,
+  pending,
+  onChange,
+  onRemove,
+  onFollowUp,
+}: {
+  id: string;
+  /** "보기 1" */
+  name: string;
+  option: OptionDraft;
+  targets: FormField[];
+  /** A stored option once applications arrived. */
+  locked: boolean;
+  lockedOption: string;
+  lockedSetting: string;
+  followUps: FormField[];
+  pending: boolean;
+  onChange: (patch: Partial<OptionDraft>) => void;
+  onRemove: () => void;
+  onFollowUp?: () => void;
+}) {
+  // An option that uses one of the settings opens with them in view.
+  const [open, setOpen] = useState(Boolean(option.group || option.end || option.hidden || option.showWhen));
+  const settingsId = useId();
+  return (
+    <div className="question-editor__option">
+      <div className="question-editor__option-head">
+        <input aria-label={name} value={option.label} onChange={(change) => onChange({ label: change.target.value })} />
+        <button
+          type="button"
+          className="row-menu__trigger scene-press scene-press--quiet"
+          aria-label={`${name} 설정`}
+          aria-expanded={open}
+          aria-controls={open ? settingsId : undefined}
+          onClick={() => setOpen((current) => !current)}
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="4.5" cy="10" r="1.5" fill="currentColor" />
+            <circle cx="10" cy="10" r="1.5" fill="currentColor" />
+            <circle cx="15.5" cy="10" r="1.5" fill="currentColor" />
+          </svg>
+        </button>
+      </div>
+      <FieldPrivacyWarning label={option.label} />
+      {open ? (
+        <div className="question-editor__option-settings" id={settingsId}>
+          <input
+            aria-label={`${name} 묶음`}
+            placeholder="묶음 (예: 1월 22일)"
+            value={option.group}
+            onChange={(change) => onChange({ group: change.target.value })}
+          />
+          <label className="question-editor__check">
+            <input
+              type="checkbox"
+              checked={option.end}
+              disabled={locked}
+              title={locked ? lockedSetting : undefined}
+              onChange={(change) => onChange({ end: change.target.checked })}
+            />
+            여기서 끝
+          </label>
+          {option.optionId ? (
+            <label className="question-editor__check">
+              <input type="checkbox" checked={option.hidden} onChange={(change) => onChange({ hidden: change.target.checked })} />
+              숨기기
+            </label>
+          ) : null}
+          <Button
+            type="button"
+            variant="tertiary"
+            size={32}
+            disabled={locked}
+            title={locked ? lockedOption : undefined}
+            aria-label={`${name} 지우기`}
+            onClick={onRemove}
+          >
+            지우기
+          </Button>
+          {targets.length > 0 ? (
+            <ConditionPicker
+              id={id}
+              label={`${name} 표시 조건`}
+              value={option.showWhen}
+              targets={targets}
+              disabled={locked}
+              onChange={(next) => onChange({ showWhen: next })}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {onFollowUp ? (
+        <div className="question-editor__follow-ups">
+          {followUps.length > 0 ? (
+            <ul aria-label={`${option.label} 다음 질문`}>
+              {followUps.map((field) => (
+                <li key={field.fieldId}>{field.label}</li>
+              ))}
+            </ul>
+          ) : null}
+          <Button
+            type="button"
+            variant="secondary"
+            size={32}
+            disabled={pending || !option.label.trim()}
+            aria-label={option.label.trim() ? `${option.label.trim()} 이어질 질문 추가` : `${name} 이어질 질문 추가`}
+            onClick={onFollowUp}
+          >
+            이어질 질문 추가
+          </Button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

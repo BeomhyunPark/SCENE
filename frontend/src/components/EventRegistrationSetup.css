@@ -525,27 +525,9 @@
   gap: 12px;
 }
 
-.registration-period__times label {
-  display: flex;
+.registration-period__times .date-time-field {
   flex: 1 1 220px;
-  flex-direction: column;
-  gap: 6px;
   max-width: 280px;
-  color: var(--color-text-primary);
-  font: var(--scene-label-m);
-  letter-spacing: 0;
-}
-
-.registration-period__times input {
-  box-sizing: border-box;
-  width: 100%;
-  height: var(--scene-control-height);
-  padding: 0 12px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 8px;
-  background: var(--color-bg-surface);
-  color: var(--color-text-primary);
-  font: var(--scene-body-m);
 }
 
 .registration-period__title {
@@ -730,6 +712,29 @@ span.registration-setup__open {
 
 .registration-setup__chip--state {
   flex: none;
+}
+
+/* A follow-up stands a step in from the question it follows, led by the answer that brings it. */
+.registration-setup__question--follow .registration-setup__open {
+  padding-left: 20px;
+}
+
+.registration-setup__question--deep .registration-setup__open {
+  padding-left: 40px;
+}
+
+.registration-setup__answer {
+  flex: none;
+  box-sizing: border-box;
+  max-width: 8.5rem;
+  overflow: hidden;
+  padding: 3px 6px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 4px;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .registration-setup__chip--required {
@@ -1114,5 +1119,64 @@ span.registration-setup__open {
 @media (min-width: 1024px) {
   .registration-setup__status:has(.registration-period):has(.capacity-setting) {
     grid-template-columns: minmax(250px, 1.1fr) minmax(0, 1fr) minmax(170px, 0.8fr) max(320px, calc((100% - 16px) * 0.385));
+  }
+}
+
+/* On a phone the answer goes above the question, so the question keeps the whole width. */
+@media (max-width: 599px) {
+  .registration-setup__question--follow .registration-setup__open {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    padding-top: 4px;
+  }
+
+  .registration-setup__question--follow .registration-setup__label {
+    flex: 1 1 100%;
+  }
+
+  .registration-setup__question--follow .registration-setup__chips {
+    padding-left: 20px;
+  }
+
+  .registration-setup__question--deep .registration-setup__chips {
+    padding-left: 40px;
+  }
+}
+
+/* Four cells do not fit a small laptop: 신청 기간 was squeezed under 정원 and could not be pressed (#1483). */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .registration-setup__status:has(.registration-period):has(.capacity-setting) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .registration-setup__status:has(.capacity-setting) > .registration-period ~ * {
+    border-top: 1px solid var(--color-border-default);
+  }
+
+  .registration-setup__status:has(.registration-period) > .capacity-setting {
+    border-left: 0;
+  }
+}
+
+/* While the times are typed they take a row of their own, so both boxes show in full (#1483). */
+@media (min-width: 1024px) {
+  .registration-setup__status:has(.registration-period__form):has(.capacity-setting) {
+    grid-template-columns: minmax(250px, 1.2fr) minmax(0, 1fr) max(320px, calc((100% - 16px) * 0.385));
+  }
+
+  .registration-setup__status:has(.registration-period__form) > .capacity-setting {
+    border-top: 0;
+    border-left: 1px solid var(--color-border-default);
+  }
+
+  .registration-setup__status:has(.registration-period__form) > .registration-period ~ * {
+    border-top: 0;
+  }
+
+  .registration-setup__status > .registration-period:has(.registration-period__form) {
+    grid-column: 1 / -1;
+    order: 1;
+    border-top: 1px solid var(--color-border-default);
+    border-left: 0;
   }
 }

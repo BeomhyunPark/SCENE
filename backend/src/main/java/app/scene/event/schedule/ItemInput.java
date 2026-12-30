@@ -60,6 +60,18 @@ final class ItemInput {
     return read(body, true);
   }
 
+  /** New times only, both sent ({@code endTime} may be null): an entry of {@code following}. */
+  static ItemInput forTimes(JsonNode body) {
+    requireObject(body);
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("startTime", time(body.get("startTime"), "startTime", false));
+    if (!body.has("endTime")) {
+      throw invalid("endTime");
+    }
+    out.put("endTime", time(body.get("endTime"), "endTime", true));
+    return new ItemInput(out);
+  }
+
   private static ItemInput read(JsonNode body, boolean update) {
     Map<String, Object> out = new LinkedHashMap<>();
     if (body.has("day")) {

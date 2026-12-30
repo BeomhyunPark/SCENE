@@ -1,3 +1,4 @@
+import type { FormField } from "../api/forms";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { http } from "msw";
@@ -19,6 +20,7 @@ import { problem } from "../mocks/problem";
 import { server } from "../mocks/server";
 import { EventRegistrationSetup } from "./EventRegistrationSetup";
 import { chooseOption, chooseOptionByLabel, optionLabels } from "../test/select";
+import { fillDateTime } from "../test/dateTime";
 
 function renderSetup(eventId: string = localEvent.eventId) {
   return render(
@@ -78,7 +80,7 @@ function previewRegion() {
 }
 
 async function waitForField(label: string) {
-  let found: { fieldId: string } | undefined;
+  let found: FormField | undefined;
   await waitFor(async () => {
     const page = await listForms(localEvent.eventId, { page: 0, size: 50 });
     const detail = await getForm(localEvent.eventId, page.items[0].formId);
@@ -240,7 +242,7 @@ describe("event registration setup", () => {
     const carId = (await waitForField("자차로 오나요?")).fieldId;
     chooseOption(screen.getByRole("combobox", { name: "조건 질문" }), carId);
     fireEvent.click(screen.getByRole("button", { name: "질문 추가" }));
-    expect(await list.findByTitle("'자차로 오나요?'에 예일 때 보여요")).toHaveTextContent("조건");
+    expect(await list.findByTitle("'자차로 오나요?'에 예일 때 보여요")).toHaveTextContent("예");
     const posted = operatorRequests.filter((request) => request.method === "POST" && request.url.endsWith("/fields"));
     expect(posted.at(-1)?.body).toMatchObject({ showWhen: { fieldId: carId, equals: true } });
 
@@ -264,6 +266,45 @@ describe("event registration setup", () => {
     await waitFor(() => expect(list.queryByText("몇 명 태울 수 있나요?")).not.toBeInTheDocument());
   });
 
+  it("adds follow-up questions under an option and keeps them in the order of the options", async () => {
+    await login({ userId: localUsers[0].userId });
+    renderSetup();
+    await startForm();
+    fireEvent.click(await screen.findByRole("button", { name: "직접 질문 추가" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "질문" }), { target: { value: "직책" } });
+    chooseOption(screen.getByRole("combobox", { name: "답변 유형" }), "SINGLE_CHOICE");
+    expect(screen.getByRole("button", { name: "보기 1 이어질 질문 추가" })).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox", { name: "보기 1" }), { target: { value: "셀리더" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "보기 2" }), { target: { value: "엘더" } });
+
+    // 엘더 first, 셀리더 after: the question itself is saved on the way.
+    for (const [option, label] of [
+      ["엘더", "담당 셀"],
+      ["셀리더", "셀원 수"],
+    ]) {
+      fireEvent.click(await screen.findByRole("button", { name: `${option} 이어질 질문 추가` }));
+      expect(await screen.findByRole("heading", { name: `${option} › 새 질문` })).toBeInTheDocument();
+      fireEvent.change(screen.getByRole("textbox", { name: "질문" }), { target: { value: label } });
+      fireEvent.click(screen.getByRole("button", { name: "질문 추가" }));
+      expect(await screen.findByRole("list", { name: `${option} 다음 질문` })).toHaveTextContent(label);
+    }
+
+    const list = await questionList();
+    await waitFor(() => {
+      const names = list.getAllByRole("button", { name: / 수정$/ }).map((button) => button.getAttribute("aria-label"));
+      const at = names.indexOf("직책 수정");
+      expect(names.slice(at, at + 3)).toEqual(["직책 수정", "셀원 수 수정", "담당 셀 수정"]);
+    });
+    expect(list.getByTitle("'직책'이 셀리더일 때 보여요")).toHaveTextContent("셀리더");
+    const role = await waitForField("직책");
+    const cell = await waitForField("셀원 수");
+    expect(cell.showWhen).toEqual({ fieldId: role.fieldId, optionIds: [role.config.options![0].optionId] });
+
+    fireEvent.click(screen.getByRole("button", { name: "셀리더 이어질 질문 추가" }));
+    fireEvent.click(await screen.findByRole("button", { name: "취소" }));
+    expect(await screen.findByRole("heading", { name: "직책" })).toBeInTheDocument();
+  });
+
   it("offers hiding instead of deleting once applications arrive", async () => {
     await login({ userId: localUsers[0].userId });
     const created = await createForm(localEvent.eventId);
@@ -283,6 +324,7 @@ describe("event registration setup", () => {
     expect(screen.getByRole("switch", { name: "식사 사용" })).not.toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "식사 수정" }));
     expect(screen.getByRole("combobox", { name: "답변 유형" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "보기 1 설정" }));
     expect(screen.getByRole("button", { name: "보기 1 지우기" })).toBeDisabled();
   });
 
@@ -1137,8 +1179,8 @@ describe("신청 기간 (DEC-095, #574)", () => {
 
   async function fillPeriod(opens: string, closes: string) {
     fireEvent.click(await within(periodPanel()).findByRole("button", { name: "기간 정하기" }));
-    fireEvent.change(within(periodPanel()).getByLabelText("여는 시각"), { target: { value: opens } });
-    fireEvent.change(within(periodPanel()).getByLabelText("닫는 시각"), { target: { value: closes } });
+    fillDateTime(periodPanel(), "여는", opens);
+    fillDateTime(periodPanel(), "닫는", closes);
     fireEvent.click(within(periodPanel()).getByRole("button", { name: "저장" }));
   }
 

@@ -492,6 +492,62 @@ class ScheduleHttpIT {
   }
 
   @Test
+  void followingItemsMoveInTheSameTransaction() throws Exception {
+    World w = f.world();
+    Person p = w.participant("가");
+    String talk = w.create(2, "11:00", "특강", "ALL").get("itemId").asString();
+    String lunch = w.create(2, "12:00", "점심", "ALL").get("itemId").asString();
+    Map<String, Object> flight = item(2, "13:00", "공항 집합", "ALL");
+    flight.put("koreaTime", true);
+    String airport =
+        f.body(w.createRaw(w.owner, flight).andExpect(status().isCreated()))
+            .get("item")
+            .get("itemId")
+            .asString();
+    w.publish();
+    long feed = w.feed();
+    long boardVersion = w.boardVersion();
+
+    Map<String, Object> body = new HashMap<>();
+    body.put("expectedVersion", 1);
+    body.put("startTime", "11:30");
+    body.put("publish", true);
+    // One item someone else changed refuses everything, without the edited item's own conflict.
+    body.put("following", List.of(times(lunch, 1, "12:30"), times(airport, 7, "13:30")));
+    w.patchRaw(w.owner, talk, body)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("CONCURRENT_MODIFICATION"))
+        .andExpect(jsonPath("$.followingItemId").value(airport))
+        .andExpect(jsonPath("$.item").doesNotExist());
+    body.put("following", List.of(times(lunch, 1, "12:30"), times(lunch, 1, "12:40")));
+    w.patchRaw(w.owner, talk, body)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[0].field").value("itemId"));
+    assertThat(w.boardVersion()).isEqualTo(boardVersion);
+    assertThat(find(w.board(), lunch).get("startTime").asString()).isEqualTo("12:00");
+
+    body.put("following", List.of(times(lunch, 1, "12:30"), times(airport, 1, "13:30")));
+    JsonNode saved = w.update(talk, body);
+    assertThat(saved.get("boardVersion").asLong()).isEqualTo(boardVersion + 1);
+    assertThat(saved.get("publication").get("changes").get("changed")).hasSize(3);
+    assertThat(w.feed()).isEqualTo(feed + 1);
+    assertThat(find(w.schedule(p), lunch).get("startTime").asString()).isEqualTo("12:30");
+    JsonNode moved = find(w.board(), airport);
+    assertThat(moved.get("startTime").asString()).isEqualTo("13:30");
+    // A move keeps the item on Korea's clock (#1411).
+    assertThat(moved.get("koreaTime").asBoolean()).isTrue();
+  }
+
+  private static Map<String, Object> times(String itemId, int version, String start) {
+    Map<String, Object> out = new HashMap<>();
+    out.put("itemId", itemId);
+    out.put("expectedVersion", version);
+    out.put("startTime", start);
+    out.put("endTime", null);
+    return out;
+  }
+
+  @Test
   void failingPublicationRollsTheSaveBack() throws Exception {
     World w = f.world();
     Person p = w.participant("가");

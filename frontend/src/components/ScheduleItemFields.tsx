@@ -16,6 +16,7 @@ import {
 import { Button } from "./Button";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { ChangeGroup } from "./EventSchedule";
+import { durationText, shownMode, type FollowingMode } from "./scheduleFollowing";
 import { FIELD_LABEL, type ScheduleItemWriter } from "./scheduleItemWriter";
 import { sentenceLines } from "./sentenceLines";
 import { useSay } from "./eventWordsContext";
@@ -110,6 +111,62 @@ export function TimeFields({ writer }: { writer: ScheduleItemWriter }) {
         </label>
       </div>
     </>
+  );
+}
+
+/**
+ * 뒤 일정 (DEC-171): shown only once this item's time changed and something follows it that day. Nothing
+ * else moves unless the operator picks it; the rows then show each new time and can be left in place.
+ */
+export function FollowingField({ writer }: { writer: ScheduleItemWriter }) {
+  const labelId = useId();
+  const { following, kept } = writer;
+  if (!following) return null;
+  const mode = shownMode(following, writer.followingMode);
+  const by = durationText(Math.abs(following.delta));
+  const options: { value: FollowingMode; label: string }[] = [
+    { value: "none", label: "그대로" },
+    { value: "all", label: `${by}씩 ${following.delta > 0 ? "미루기" : "당기기"}` },
+    ...(following.absorb ? [{ value: "absorb" as const, label: "휴식 줄이기" }] : []),
+  ];
+  const rows = mode === "none" ? [] : mode === "absorb" ? (following.absorb ?? []) : following.all;
+  return (
+    <div className="event-schedule__field">
+      <span className="event-schedule__label" id={labelId}>
+        뒤 일정 {following.all.length}개
+      </span>
+      <div className="event-schedule__segments" role="radiogroup" aria-labelledby={labelId}>
+        {options.map((option) => (
+          <label key={option.value} className={`event-schedule__segment scene-press scene-press--chip${mode === option.value ? " event-schedule__segment--on" : ""}`}>
+            <input type="radio" name={`${labelId}-following`} checked={mode === option.value} onChange={() => writer.setFollowingMode(option.value)} />
+            <span>{option.label}</span>
+          </label>
+        ))}
+      </div>
+      {rows.length > 0 ? (
+        <ul className="event-schedule__following">
+          {rows.map((move) => {
+            const length = move.shortened ? `${durationText(move.shortened.from)} → ${durationText(move.shortened.to)}` : null;
+            return (
+              <li key={move.item.itemId}>
+                <label>
+                  <input
+                    type="checkbox"
+                    disabled={move.pastMidnight}
+                    checked={!move.pastMidnight && !kept.has(move.item.itemId)}
+                    onChange={(event) => writer.keepInPlace(move.item.itemId, !event.target.checked)}
+                  />
+                  <span className="event-schedule__following-title">{move.item.title}</span>{" "}
+                  <span className="event-schedule__following-time">
+                    {move.pastMidnight ? `${move.item.startTime} · 자정 넘음` : (length ?? `${move.item.startTime} → ${move.startTime}`)}
+                  </span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
   );
 }
 

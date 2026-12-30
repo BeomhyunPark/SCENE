@@ -428,12 +428,17 @@ public class ScheduleService {
     return new DraftTarget(spaceId, profile, days, schedule.items(spaceId, eventId));
   }
 
-  /** {@code PATCH …/schedule/items/{itemId}}: only the sent fields change. */
+  /**
+   * {@code PATCH …/schedule/items/{itemId}}: only the sent fields change. {@code following}
+   * (DEC-171) moves the items after it in the same transaction, so a longer 특강 and what it pushes
+   * back are saved and published together or not at all.
+   */
   @Transactional
   public ItemWritten update(UUID actorId, UUID eventId, UUID itemId, JsonNode body) {
     UUID spaceId = openForWrite(actorId, eventId);
     ItemInput input = ItemInput.forUpdate(body);
     int expectedVersion = requiredVersion(body.get("expectedVersion"));
+    List<Following> following = following(body.get("following"), itemId);
     PublishOptions options = PublishOptions.fromBody(body);
     Locked locked = lockWritable(spaceId, eventId);
 
@@ -448,15 +453,16 @@ public class ScheduleService {
     if (merged.slotId() != null && !merged.slotId().equals(base.slotId())) {
       requireFreeSlot(spaceId, eventId, merged.slotId(), itemId);
     }
+    List<Moved> moves = moves(spaceId, eventId, following, locked);
     Optional<LatestPublication> latest = schedule.latestPublication(spaceId, eventId);
     if (options.publish()) {
+      // Read before the write: an item in `following` is listed only for changes it already had.
       confirmOthers(
           options, without(pending(schedule.items(spaceId, eventId), snapshotOf(latest)), itemId));
     }
-    long boardVersion;
-    if (merged.equals(base)) {
-      boardVersion = schedule.boardVersion(spaceId, eventId);
-    } else {
+    Instant now = now();
+    boolean changed = !merged.equals(base);
+    if (changed) {
       boolean moved = merged.day() != base.day() || !merged.startTime().equals(base.startTime());
       if (moved && !input.has("sortOrder")) {
         merged =
@@ -465,7 +471,6 @@ public class ScheduleService {
                     base,
                     schedule.nextSortOrder(spaceId, eventId, merged.day(), merged.startTime())));
       }
-      Instant now = now();
       if (!Objects.equals(merged.slotId(), base.slotId())) {
         // Unlinking takes the slot off the schedule like a delete; linking puts it back (DEC-090
         // §4).
@@ -477,9 +482,74 @@ public class ScheduleService {
         }
       }
       schedule.update(spaceId, eventId, itemId, merged, actorId, now);
-      boardVersion = schedule.bumpBoardVersion(spaceId, eventId, now);
     }
+    for (Moved move : moves) {
+      ItemContent to = move.to();
+      if (!to.startTime().equals(move.from().startTime())) {
+        to = withSortOrder(to, schedule.nextSortOrder(spaceId, eventId, to.day(), to.startTime()));
+      }
+      schedule.update(spaceId, eventId, move.itemId(), to, actorId, now);
+    }
+    long boardVersion =
+        changed || !moves.isEmpty()
+            ? schedule.bumpBoardVersion(spaceId, eventId, now)
+            : schedule.boardVersion(spaceId, eventId);
     return written(spaceId, eventId, itemId, actorId, boardVersion, options, locked);
+  }
+
+  /** One entry of {@code following}: the item as the operator saw it and its new times. */
+  private record Following(UUID itemId, int expectedVersion, ItemInput times) {}
+
+  private record Moved(UUID itemId, ItemContent from, ItemContent to) {}
+
+  private static List<Following> following(JsonNode list, UUID itemId) {
+    if (list == null || list.isNull()) {
+      return List.of();
+    }
+    if (!list.isArray() || list.size() > ITEMS_MAX) {
+      throw ItemInput.invalid("following");
+    }
+    List<Following> out = new ArrayList<>();
+    Set<UUID> seen = new HashSet<>(Set.of(itemId));
+    for (int i = 0; i < list.size(); i++) {
+      JsonNode node = list.get(i);
+      try {
+        ItemInput times = ItemInput.forTimes(node);
+        UUID id = RequestBodies.uuid(node.get("itemId"));
+        if (id == null || !seen.add(id)) {
+          throw ItemInput.invalid("itemId");
+        }
+        out.add(new Following(id, requiredVersion(node.get("expectedVersion")), times));
+      } catch (SceneException e) {
+        throw indexed(e, i);
+      }
+    }
+    return out;
+  }
+
+  /** The checked moves. One item changed or deleted since the operator read it refuses them all. */
+  private List<Moved> moves(UUID spaceId, UUID eventId, List<Following> following, Locked locked) {
+    List<Moved> out = new ArrayList<>();
+    for (int i = 0; i < following.size(); i++) {
+      Following entry = following.get(i);
+      ScheduleItemRow row = schedule.find(spaceId, eventId, entry.itemId()).orElse(null);
+      if (row == null || row.version() != entry.expectedVersion()) {
+        throw new SceneException(
+            ErrorCode.CONCURRENT_MODIFICATION,
+            Map.of("followingItemId", entry.itemId().toString()));
+      }
+      ItemContent from = schedule.content(row);
+      ItemContent to = entry.times().merge(from);
+      try {
+        ItemInput.check(to, locked.dayCount(), false);
+      } catch (SceneException e) {
+        throw indexed(e, i);
+      }
+      if (!to.equals(from)) {
+        out.add(new Moved(entry.itemId(), from, to));
+      }
+    }
+    return out;
   }
 
   /** {@code DELETE …/schedule/items/{itemId}?expectedVersion=…}. */
@@ -1295,7 +1365,8 @@ public class ScheduleService {
         c.category(),
         c.audience(),
         c.slotId(),
-        sortOrder);
+        sortOrder,
+        c.koreaTime());
   }
 
   private static int requiredVersion(JsonNode node) {

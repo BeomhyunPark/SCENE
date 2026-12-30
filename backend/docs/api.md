@@ -5298,6 +5298,16 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 
 `200` 본문은 `POST`와 같다.
 
+**`following`(선택, DEC-171).** 이 일정 뒤의 다른 일정 시각을 같은 트랜잭션에서 함께 바꾼다.
+
+```json
+{ "expectedVersion": 3, "endTime": "12:30", "following": [{ "itemId": "…", "expectedVersion": 1, "startTime": "12:30", "endTime": "13:30" }] }
+```
+
+- 줄마다 네 필드가 모두 필수다(`endTime`은 `null`을 받는다). 새 시각은 화면이 계산해 보내고 서버는 시각 규칙만 본다. 일차·제목 등 다른 필드는 바꾸지 않는다. 300건까지. 같은 항목을 두 번 넣거나 고치는 항목 자신을 넣으면 `400`(필드 `itemId`)이고 `index`가 붙는다.
+- 한 줄이라도 그사이 바뀌었거나 지워졌으면 아무것도 저장하지 않고 `409 CONCURRENT_MODIFICATION`에 `followingItemId`를 준다(`item`은 없다).
+- `boardVersion`은 한 번 오르고, `publish: true`면 공개와 알림도 한 번이다. 함께 옮긴 항목은 전부터 공개하지 않은 변경이 있던 것만 `otherChanges`에 나온다.
+
 ### `DELETE /api/v1/operator/events/{eventId}/schedule/items/{itemId}?expectedVersion=3`
 
 작업본에서 지운다. 지난 공개본은 그대로라 다시 공개하기 전까지 참가자는 그 항목을 계속 본다. 쿼리 `publish=true`(와 `confirmOtherChanges=true`, `notify=false`)로 저장하고 바로 공개한다. 값은 `true`·`false`만 받는다(그 밖은 `400`, 그 키). `expectedVersion`이 없거나 1 이상 정수가 아니면 `400`(필드 `expectedVersion`).
