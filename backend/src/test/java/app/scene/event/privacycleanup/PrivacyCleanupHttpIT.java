@@ -91,6 +91,7 @@ class PrivacyCleanupHttpIT {
         .andExpect(jsonPath("$.eventStatus").value("ENDED"))
         .andExpect(jsonPath("$.participants").value(2))
         .andExpect(jsonPath("$.lastRun").doesNotExist());
+    report(fx, owner, 2, 1, false);
 
     mvc.perform(write(post(path(fx)), owner).content("{\"eventName\":\" " + EVENT_NAME + " \"}"))
         .andExpect(status().isOk())
@@ -131,6 +132,20 @@ class PrivacyCleanupHttpIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.participants").value(0))
         .andExpect(jsonPath("$.lastRun.kept.submitted").value(2));
+
+    // 결과 보고서 (DEC-183) keeps its numbers, also after a second run that found nobody new.
+    report(fx, owner, 2, 1, true);
+    mvc.perform(write(post(path(fx)), owner).content(body(EVENT_NAME))).andExpect(status().isOk());
+    report(fx, owner, 2, 1, true);
+  }
+
+  private void report(Fixture fx, Cookie as, int applied, int attended, boolean cleared)
+      throws Exception {
+    mvc.perform(get("/api/v1/operator/events/" + fx.eventId + "/report").cookie(as))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applied").value(applied))
+        .andExpect(jsonPath("$.attended").value(attended))
+        .andExpect(jsonPath("$.peopleCleared").value(cleared));
   }
 
   @Test

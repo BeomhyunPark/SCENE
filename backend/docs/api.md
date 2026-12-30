@@ -5644,6 +5644,22 @@ data: {}
 
 `200` 본문은 읽기와 같다. version이 1 오른다. 저장마다 audit `EVENT_RETROSPECTIVE_UPDATED` 한 줄을 남기고 details는 `{ "version" }`뿐이다. 본문은 audit·로그·오류 응답에 넣지 않는다.
 
+## 결과 보고서
+
+[DEC-183](../../docs/product/PRODUCT_DECISIONS.md), #1507. 컨트롤러는 `event/report/EventReportController`다. 화면이 쓰는 나머지(행사·개요·신청 요약·정산표·설문 결과·회고)는 각자의 API로 읽고 권한도 각자의 것이다.
+
+### `GET /api/v1/operator/events/{eventId}/report`
+
+권한과 판정 순서는 [회고](#회고) 읽기와 같다. 모든 행사 상태에서 읽는다.
+
+`200`
+
+```json
+{ "applied": 128, "attended": 121, "peopleCleared": false }
+```
+
+`applied`는 지금 `SUBMITTED`인 신청 수, `attended`는 도착으로 기록된 사람 수다(날마다 체크인하는 행사는 날짜와 상관없이 한 사람을 한 번 센다). 둘 다 [참가자 개인정보 삭제](#참가자-개인정보-삭제)가 남긴 `kept`를 모두 더한다. 삭제를 한 번이라도 했으면 `peopleCleared`가 `true`다.
+
 ## 참가자 개인정보 삭제
 
 끝난 행사의 참가자 개인정보를 한 번에 지운다([DEC-113](../../docs/product/PRODUCT_DECISIONS.md), #12 J12, #970). 컨트롤러는 `event/privacycleanup/PrivacyCleanupController`, 서비스는 `PrivacyCleanupService`다. 스키마는 `V49__event_privacy_cleanups.sql`. `Idempotency-Key`는 읽지 않는다.
