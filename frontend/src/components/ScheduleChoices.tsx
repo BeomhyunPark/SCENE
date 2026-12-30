@@ -103,10 +103,10 @@ function Choices({ eventId, board, item }: { eventId: string; board: ScheduleBoa
   const opening = useMutation({
     mutationFn: ({ open, tell }: { open: boolean; tell: boolean }) => openScheduleChoices(eventId, item.itemId, open, tell),
     onSuccess: keep,
-    onError: () => query.refetch(),
+    onError: () => reloadQuery(query),
     onSettled: () => setAsking(false),
   });
-  const remind = useMutation({ mutationFn: () => remindUnpicked(eventId, item.itemId), onError: () => query.refetch() });
+  const remind = useMutation({ mutationFn: () => remindUnpicked(eventId, item.itemId), onError: () => reloadQuery(query) });
 
   if (!query.data) return query.isError ? <LoadFailure onRetry={() => reloadQuery(query)} /> : <Loading />;
   const stored = query.data;

@@ -144,7 +144,9 @@ class ScheduleChoiceHttpIT {
     assertThat(onItem(w, late).isNull()).isTrue();
   }
 
-  /** One Kakao account's children (DEC-130): each has their own pick, and nobody else's child does. */
+  /**
+   * One Kakao account's children (DEC-130): each has their own pick, and nobody else's child does.
+   */
   @Test
   void aFamilyPicksForEachChild() throws Exception {
     World w = world();
