@@ -236,11 +236,16 @@ public class SchedulePaste {
    * when the request ends.
    */
   public static List<PasteModel.Image> images(JsonNode body) {
+    return images(body, IMAGES_MAX);
+  }
+
+  /** As above, up to {@code max} of them (DEC-191: the pages of a plan). */
+  public static List<PasteModel.Image> images(JsonNode body, int max) {
     JsonNode value = body == null ? null : body.get("images");
     if (value == null || value.isNull()) {
       return List.of();
     }
-    if (!value.isArray() || value.size() > IMAGES_MAX) {
+    if (!value.isArray() || value.size() > max) {
       throw imagesInvalid();
     }
     List<PasteModel.Image> images = new ArrayList<>();

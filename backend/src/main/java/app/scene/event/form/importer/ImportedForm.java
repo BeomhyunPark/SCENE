@@ -85,7 +85,7 @@ public record ImportedForm(String notice, List<Question> questions) {
       When when) {}
 
   /** {@code contacts} puts the operator's own phone numbers back, or takes out read ones. */
-  static ImportedForm check(
+  public static ImportedForm check(
       FormImportModel.Reply reply, EventWords.Cohort cohort, UnaryOperator<String> contacts) {
     List<Question> out = new ArrayList<>();
     Map<Integer, Question> byModelNumber = new HashMap<>();

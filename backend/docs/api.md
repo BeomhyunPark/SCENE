@@ -1611,6 +1611,48 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 - 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → `404`·`403 FORBIDDEN`(`FORM_WRITE`)·`409 EVENT_ENDED`·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`text`, `images`) → `429 AI_CREDITS_EXHAUSTED`·`429 AI_DAILY_LIMIT` → `502 AI_FAILED`.
 - 하루 상한과 크레딧은 기능 `FORM_IMPORT`로 따로 센다. 로그에는 행사 id·모델·글자 수·캡처 수·질문 수·토큰 수·걸린 시간만 남는다.
 
+## 기획서로 행사 만들기
+
+[DEC-191](../../docs/product/PRODUCT_DECISIONS.md), #1526. 운영자 세션 쿠키와 CSRF가 필요하다. 행사가 생기기 전이라 주소가 공간에 있다. 저장하는 것이 없고, 화면이 확인을 받은 뒤 보통의 행사 생성·행사 개요·일정표 한꺼번에 넣기·준비 업무·신청서 요청으로 만든다. 감사 기록은 없다. 컨트롤러는 `event/planimport/EventPlanController`다. AI 키가 있는지는 [준비 업무 추천](#준비-업무-추천)의 `available`로 안다.
+
+### `POST /api/v1/operator/spaces/{spaceId}/event-plan/stream`
+
+```json
+{ "text": "", "images": [{ "mediaType": "image/jpeg", "data": "<base64>" }] }
+```
+
+읽는 대로 `text/event-stream`으로 하나씩 보낸다. 끝은 `done`이다.
+
+```text
+event: info
+data: {"name":"2026 전교인 여름캠프","eventType":"CAMP","startDate":"2026-08-06","days":3,"place":"푸른솔수양관","purpose":"","audience":"전교인 120명","budgetWon":9600000}
+
+event: schedule
+data: {"day":1,"startTime":"14:00","endTime":null,"title":"여는 예배","place":null,"note":"[이름3] 목사","category":"WORSHIP","page":2}
+
+event: task
+data: {"title":"버스 3대 예약","note":null,"daysBefore":42,"page":3}
+
+event: question
+data: {"count":1}
+
+event: form
+data: {"notice":"회비는 어른 6만 원이에요.","questions":[],"page":4}
+
+event: done
+data: {}
+```
+
+- `text` 0–30,000자, `images` 0–20장(기획서의 쪽, 모두 합쳐 15 MB). 둘 중 하나는 있어야 한다. 한 장의 모양과 검사는 [일정표 붙여넣기](#일정표-붙여넣기)와 같고, nginx도 이 주소에 같은 본문 크기와 대기 시간을 준다.
+- 화면은 이름과 연락처를 기기에서 가리고 보낸다. 그림에는 검은 칸에 `이름1`·`연락처1`, 글에는 `[이름1]`·`[연락처1]`로 적는다. 서버는 원래 이름을 받지 않고, 결과의 자리표시를 화면이 되돌린다. 화면이 놓친 전화번호·이메일은 서버가 보내기 전 글과 모델의 답에서 지운다.
+- `info`: `eventType`을 알 수 없으면 `OTHER`. `startDate`는 기획서에 없으면 `null`이고, 연도 없이 월일만 있으면 오늘부터 처음 오는 그 날짜다. `days`는 알 수 없으면 `0`. `budgetWon`은 없으면 `null`.
+- `schedule`: 100개까지. `day`는 1부터. `startTime`이 적혀 있지 않거나 읽을 수 없으면 `null`이고 화면이 시각을 받는다. `endTime`이 시작보다 늦지 않으면 `null`.
+- `task`: 60개까지. `daysBefore`는 첫날의 며칠 전인지, 행사 뒤면 음수, 날짜가 없으면 `null`.
+- `question`: 신청서 질문을 읽는 동안 지금까지 읽은 수만 보낸다. 질문은 모두 본 뒤 `form`으로 한꺼번에 온다. 모양과 검사는 [쓰던 신청서 옮기기](#쓰던-신청서-옮기기)와 같다. 기획서에 신청서 내용이 없으면 `form`이 오지 않는다.
+- `page`: 그 내용이 적힌 쪽(`images`의 차례), 알 수 없으면 `null`.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 행사 생성과 같은 `404`·`403 NOT_A_MEMBER`·`403 FORBIDDEN`·`409 PLAN_LIMIT_REACHED` → `400 VALIDATION_FAILED`(`text`, `images`) → `429 AI_CREDITS_EXHAUSTED`·`429 AI_DAILY_LIMIT`(`scope`: `SPACE`) → `502 AI_FAILED`. 첫 항목을 보낸 뒤의 실패는 `failed` 이벤트(`{"code":"AI_FAILED"}`)다.
+- 하루 상한은 공간만 센다. 크레딧은 기능 `EVENT_PLAN`, 행사 없이 기록한다(`ai_usage.event_id`가 `NULL`). 남은 크레딧은 [AI 사용 내역](#get-apiv1operatorai-usage)의 `balance`로 읽는다. 로그에는 공간 id·모델·글자 수·쪽 수·바이트·항목 수·토큰 수·걸린 시간만 남는다.
+
 ## 신청 읽기
 
 컨트롤러는 `event/application/OperatorApplicationController`다(참가 현황 표는 `ApplicationTableController`). 읽기는 신청서와 같다. `EVENT_READ` 또는 활성 공간 `OWNER`·`ADMIN`이다. [신청 집계](#get-apiv1operatoreventseventidapplicationssummary)도 같다. 신청자 CSV만 `DATA_EXPORT`다(아래). `APPLICATION_READ`는 보지 않는다. `sort` 허용 필드는 없다. 순서는 신청 id다.

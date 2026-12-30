@@ -112,17 +112,13 @@ public final class PasteRows {
     if (place.codePointCount(0, place.length()) > PLACE_MAX) {
       problems.add("PLACE_TOO_LONG");
     }
-    String category = clean(row.category()).toUpperCase(Locale.ROOT);
-    if (!CATEGORIES.contains(category)) {
-      category = "OTHER";
-    }
     return new Draft(
         day != null && day >= 1 && day <= dayCount ? day : null,
         startTime,
         endTime,
         title,
         place.isEmpty() ? null : place,
-        category,
+        category(row.category()),
         List.copyOf(problems),
         new Original(rawDay, rawStart, rawEnd),
         Boolean.TRUE.equals(row.koreaTime()));
@@ -201,7 +197,7 @@ public final class PasteRows {
    * {@code HH:mm}, or null when it cannot be read or is not a time of day. "9:00", "09:00", "9.30",
    * "9시", "9시 30분", "9시반", "오후 2시", "저녁 7:30". "24:00" and "25:00" are not times.
    */
-  static String time(String text) {
+  public static String time(String text) {
     if (text.isEmpty()) {
       return null;
     }
@@ -248,6 +244,12 @@ public final class PasteRows {
       return null;
     }
     return String.format(Locale.ROOT, "%02d:%02d", hour, minute);
+  }
+
+  /** A kind of item the timetable has; anything else is {@code OTHER}. */
+  public static String category(String raw) {
+    String category = clean(raw).toUpperCase(Locale.ROOT);
+    return CATEGORIES.contains(category) ? category : "OTHER";
   }
 
   private static String clean(String value) {
