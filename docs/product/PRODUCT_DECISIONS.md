@@ -6978,7 +6978,7 @@ SCENE은 모든 시각을 한국 시간(`Asia/Seoul`)으로 계산했다. 비전
 
 **Date:** 2026-12-30
 
-**Status:** PROPOSED (사용자 2026-12-30: 시안을 보고 "이대로 만들기". 완성된 화면은 병합 전에 다시 확인받는다. [#1508](https://github.com/BeomhyunPark/SCENE/issues/1508))
+**Status:** CONFIRMED (사용자 2026-12-30: 시안을 보고 "이대로 만들기", 완성된 화면을 보고 "이대로 병합". [#1508](https://github.com/BeomhyunPark/SCENE/issues/1508))
 
 **누가 언제 쓰는가:** 운영자가 집합 장소나 주차 안내처럼 글로 설명하기 어려운 곳을 사진으로 알릴 때. 참가자는 그 공지를 열어 사진을 보고 찾아간다.
 
