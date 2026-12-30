@@ -2956,7 +2956,7 @@ AI 사용 내역([DEC-164](../../docs/product/PRODUCT_DECISIONS.md), #1462). 컨
 { "title": "저녁 식사 시간이 바뀌었어요", "body": "…문의 010-1234-5678", "shareText": "[겨울 수련회] 저녁 식사 시간 변경\n…\n자세한 내용은 공지에서 확인해 주세요." }
 ```
 
-- `title` 0–100자(비어도 된다), `body` 1–5,000자, `audience`는 `ALL`(기본)·`LEADERS`·`STAFF`·`EVERYONE`(참가자 전체와 운영진)·`LEADERS_STAFF`(조장과 운영진). 앞뒤 공백은 자른다.
+- `title` 0–100자(비어도 된다), `body` 1–5,000자, `audience`는 `ALL`(기본)·`LEADERS`·`STAFF`·`EVERYONE`(참가자 전체와 운영진)·`PICKED`(골라 보내기, 참가자 일부)·`LEADERS_STAFF`(조장과 운영진). 앞뒤 공백은 자른다.
 - `tone`은 `DEFAULT`(기본)·`FORMAL`(격식 있게)·`FRIENDLY`(친근하게)·`BRIEF`(짧고 굵게)·`OWN`(내 말투 + 이모지)이고 없으면 `DEFAULT`다. 이 다섯 값 밖이면 `400 VALIDATION_FAILED`(`errors[0].field`는 `tone`)이고 모델을 부르지도, 하루 횟수에 세지도 않는다. 지시문에는 서버가 정한 말투 문장만 들어간다.
 - 밖으로 가는 것: 행사 이름, 받는 사람 이름(참가자 전체·조장·운영진, 둘을 골랐으면 둘 다), 제목·본문. 본문·제목의 전화번호·이메일은 `[연락처N]`으로 바꿔 보내고 응답에서 되돌린다.
 - 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → 공지 쓰기와 같은 `404`·`403 FORBIDDEN`(`NOTICE_WRITE`)·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`errors[0].field`) → `429 AI_CREDITS_EXHAUSTED`([AI 크레딧](#ai-크레딧)) → `429 AI_DAILY_LIMIT`(`scope`: `EVENT`·`SPACE`) → `502 AI_FAILED`.
@@ -3123,7 +3123,7 @@ AI 사용 내역([DEC-164](../../docs/product/PRODUCT_DECISIONS.md), #1462). 컨
 | `body` | 필수. 앞뒤 공백을 자르고 1–5,000자. 일반 글이다. 줄바꿈은 그대로 두고 HTML·마크다운을 해석하지 않는다 |
 | `important` | 불리언, 기본 `false` |
 | `pinned` | 불리언, 기본 `false`. 행사당 `PUBLISHED`이면서 고정인 공지는 3개까지. `DRAFT`의 값은 발행할 때 적용할 값이다. 보관하면 `false`가 된다 |
-| `audience` | 필수. 한 항목 `[{ "type": "ALL" }]`이고 `type`은 `ALL`(참가자)·`LEADERS`·`STAFF` 중 하나, 또는 그 여러 개(#1216·#1218, 예: 전체 = `ALL`+`STAFF`, 조장+운영진 = `LEADERS`+`STAFF`). 순서 무관, `ALL`·`LEADERS`·`STAFF` 순서로 저장하고 `ALL` 옆의 `LEADERS`는 뺀다(이미 포함). 같은 type 두 번·다른 키(`ids` 등)는 받지 않는다 |
+| `audience` | 필수. 한 항목 `[{ "type": "ALL" }]`이고 `type`은 `ALL`(참가자)·`LEADERS`·`STAFF` 중 하나, 또는 그 여러 개(#1216·#1218, 예: 전체 = `ALL`+`STAFF`, 조장+운영진 = `LEADERS`+`STAFF`). 순서 무관, `ALL`·`LEADERS`·`STAFF` 순서로 저장하고 `ALL` 옆의 `LEADERS`는 뺀다(이미 포함). 같은 type 두 번·다른 키는 받지 않는다. 골라 보내기 종류는 [아래](#받는-사람-골라-보내기) |
 | `status` | `DRAFT`·`PUBLISHED`·`ARCHIVED` |
 | `version` | 실제로 바뀔 때마다 1 오른다. 처음은 1. 같은 값 저장과 `ALREADY_…`는 그대로다 |
 | `firstPublishedAt` | 처음 발행한 시각. 다시 바뀌지 않는다. 발행한 적이 없으면 `null` |
@@ -3131,7 +3131,42 @@ AI 사용 내역([DEC-164](../../docs/product/PRODUCT_DECISIONS.md), #1462). 컨
 | `editedAt` | **발행된 뒤** 제목·본문·중요·대상을 고친 마지막 시각. 발행 전 수정·고정·보관은 바꾸지 않는다. 없으면 `null` |
 | `archivedAt` | 보관한 시각. 보관 해제하면 `null` |
 | `createdByDisplayName`, `updatedByDisplayName`, `updatedAt` | 처음 쓴 사람, 마지막으로 바꾼 사람과 그 시각(상태 명령 포함) |
-| `reads` | 읽음 수(D6, [DEC-082 Follow-up 2026-12-03](../../docs/product/PRODUCT_DECISIONS.md)). `PUBLISHED`이고 대상이 `ALL`·`LEADERS`인 공지만 있고, 그 밖(초안·보관·`STAFF`)은 `null`이다. `total`은 이 공지의 알림(`NOTICE_PUBLISHED`·`NOTICE_UPDATED`)을 받은 참가자 중 지금 `SUBMITTED` 신청이 있는 사람 수, `read`는 그중 이 공지를 가리키는 알림을 모두 읽은 사람 수다(참가자 목록의 `unread`가 `false`인 사람). 공지 상세를 열거나 알림함에서 누르면 읽음이 된다. 보관이 읽음으로 바꾼 알림은 세지 않아, 보관했다가 해제한 공지도 실제로 연 사람만 센다(#712). `notify: true`로 고치면 새 알림이 생겨 다시 안 읽음이 된다. 받은 사람이 없으면 `{ "read": 0, "total": 0 }`. 참가자 경로에는 없다 |
+| `reads` | 읽음 수(D6, [DEC-082 Follow-up 2026-12-03](../../docs/product/PRODUCT_DECISIONS.md)). `PUBLISHED`이고 대상에 참가자가 있는 공지만 있고, 그 밖(초안·보관·`STAFF`)은 `null`이다. `total`은 이 공지의 알림(`NOTICE_PUBLISHED`·`NOTICE_UPDATED`)을 받은 참가자 중 지금 `SUBMITTED` 신청이 있는 사람 수, `read`는 그중 이 공지를 가리키는 알림을 모두 읽은 사람 수다(참가자 목록의 `unread`가 `false`인 사람). 공지 상세를 열거나 알림함에서 누르면 읽음이 된다. 보관이 읽음으로 바꾼 알림은 세지 않아, 보관했다가 해제한 공지도 실제로 연 사람만 센다(#712). `notify: true`로 고치면 새 알림이 생겨 다시 안 읽음이 된다. 받은 사람이 없으면 `{ "read": 0, "total": 0 }`. 참가자 경로에는 없다 |
+
+### 받는 사람 골라 보내기
+
+DEC-178. `audience`에 아래 종류를 더 담을 수 있다. 여럿이면 합집합이다. `ALL`과 함께 보내면 골라 보내기 종류는 뺀다(이미 포함).
+
+| `type` | 요청 | 받는 사람 |
+| --- | --- | --- |
+| `GROUP`·`RIDE`·`ROOM` | `{ "type": "RIDE", "ids": ["…"] }`. `ids`는 1–300개 | 가장 최근 조·차량·숙소 공개본에서 그 조·차량·방에 있는 활성 참가자. 카풀 차는 없다 |
+| `UNPAID` | `{ "type": "UNPAID" }` | 회비 기능이 켜져 있고 금액이 정해진 행사에서 입금 확인이 안 된 활성 참가자. 낼 금액이 0이면 빠진다 |
+
+- 새로 더하는 `ids`는 가장 최근 공개본에 있어야 한다. 아니면 `400`(필드 `audience`). 이미 저장된 id는 공개본에서 사라졌어도 그대로 둘 수 있다.
+- `UNPAID`를 더하려면 유효한 `FINANCE_READ`가 필요하다(`403`). 없는 운영자에게 `UNPAID` 공지의 `reads`는 `null`이다.
+- 응답의 항목은 `ids` 대신 `targets`를 준다: `{ "type": "RIDE", "targets": [{ "id": "…", "name": "3호차", "leg": "OUTBOUND" }] }`. `leg`는 차량에만 있고, 최근 공개본에 없으면 `name`이 `null`이다.
+- 골라 보낸 공지의 `reads`는 알림을 받은 사람 중 **지금** 대상인 사람만 센다.
+- 한 카카오 계정의 가족(DEC-130)은 한 사람이라도 대상이면 그 세션에 보인다. 그 공지를 읽으면 가족 모두의 알림이 읽음이 된다.
+
+### `GET /api/v1/operator/events/{eventId}/notices/audience-options`
+
+`NOTICE_WRITE`가 필요하다. 공개 대상에서 고를 수 있는 것과, 겹치는 사람을 한 번만 세기 위한 활성 참가자 id다. 이름은 없다. `200`
+
+```json
+{
+  "leaderIds": ["…"],
+  "groups": [{ "id": "…", "name": "1조", "memberIds": ["…"] }],
+  "rides": [{ "id": "…", "name": "3호차", "leg": "OUTBOUND", "memberIds": ["…"] }],
+  "rooms": [],
+  "unpaidIds": null
+}
+```
+
+기능이 꺼져 있으면 `null`, 켜져 있고 공개한 적이 없으면 `[]`다. `unpaidIds`는 회비가 꺼져 있거나 `FINANCE_READ`가 없으면 `null`이다.
+
+### `POST /api/v1/operator/events/{eventId}/notices/{noticeId}/remind`
+
+`NOTICE_WRITE`와 CSRF가 필요하고 본문은 없다. 지금 대상이면서 이 공지의 알림을 읽지 않은 참가자에게 `NOTICE_PUBLISHED`를 다시 만든다(읽지 않은 행과 합쳐지고 푸시도 다시 간다). 공지의 `version`·`editedAt`은 그대로다. `PUBLISHED`가 아니면 `409 INVALID_STATE_TRANSITION`, `UNPAID` 공지는 `FINANCE_READ`가 없으면 `403`. `200` 본문은 `{ "notice", "notifiedCount" }`이고, 모두 읽었으면 `notifiedCount`가 0이며 아무것도 쓰지 않는다.
 
 ### 권한과 판정 순서
 
@@ -3268,7 +3303,7 @@ CSRF가 필요하다.
 
 참가자 세션 쿠키가 필요하다. 없거나 저장된 세션이 아니면 `401 AUTHENTICATION_REQUIRED`(운영자 쿠키로는 열리지 않는다). 응답은 `Cache-Control: no-store`, audit 없음, 행사 상태로 막지 않는다.
 
-`PUBLISHED`이고 내가 대상에 드는 공지만 준다: `ALL`은 활성 참가자, `LEADERS`는 가장 최근 조 편성 공개본의 활성 조장, `STAFF`는 아무도 아니다. 판정은 읽을 때마다 한다. 신청이 취소된 사람의 남은 쿠키는 [DEC-084](#참가자-세션)대로 `401`이고, 세션이 있더라도 대상 판정에서 빠진다.
+`PUBLISHED`이고 내가 대상에 드는 공지만 준다: `ALL`은 활성 참가자, `LEADERS`는 가장 최근 조 편성 공개본의 활성 조장, 골라 보내기 종류는 [위](#받는-사람-골라-보내기)의 사람, `STAFF`는 아무도 아니다. 판정은 읽을 때마다 한다. 신청이 취소된 사람의 남은 쿠키는 [DEC-084](#참가자-세션)대로 `401`이고, 세션이 있더라도 대상 판정에서 빠진다.
 
 `200`
 
@@ -3293,7 +3328,7 @@ CSRF가 필요하다.
 
 - 순서: 고정 → `publishedAt` 내림차순 → `noticeId` 내림차순. `limit` 1–50, 기본 20. `before`는 직전 응답의 `nextBefore`(형식을 해석하지 않는 문자열, 깨지면 `400` 필드 `before`). 대상으로 거른 **뒤에** 자르므로 마지막이 아닌 페이지는 늘 `limit`개다. 고정은 3개까지라 기본 `limit`이면 첫 페이지에 모두 나온다.
 - `bodyPreview`: 본문 앞 80자. 줄바꿈(앞뒤 공백 포함)은 공백 하나로 바꾸고, 잘랐으면 끝에 `…`를 붙인다.
-- `leadersOnly`: 대상이 `LEADERS`면 `true`. `audience` 원본은 없다.
+- `leadersOnly`: 참가자 대상이 `LEADERS`뿐이면 `true`. `audience` 원본은 없다.
 - `editedAt`: 발행 뒤 내용을 고쳤으면 그 시각. 화면은 "수정됨 HH:mm"을 붙인다.
 - `unread`: 이 공지를 가리키는 내 알림 중 읽지 않은 것이 있으면 `true`. 알림이 없는 공지(나중에 조장이 된 사람 등)는 `false`.
 - 작성자 이름·다른 참가자 정보는 없다.
@@ -5880,7 +5915,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 | `ROOM` | `ROOM_MOVED` | `room_assignment_logs` `MOVE` | `participant`, `from`·`to`(방 이름) |
 | | `ROOM_DELETED` | 〃 `ROOM_DELETED` | `participant` |
 | `PUBLICATION` | `GROUPS_PUBLISHED`, `ROOMS_PUBLISHED`, `SCHEDULE_PUBLISHED` | `audit_logs` | — |
-| | `NOTICE_PUBLISHED`, `NOTICE_UPDATED`, `NOTICE_ARCHIVED`, `NOTICE_UNARCHIVED` | `audit_logs` | `notice`(`noticeId`, 지금 `title`; 지운 초안이면 `title: null`) |
+| | `NOTICE_PUBLISHED`, `NOTICE_UPDATED`, `NOTICE_REMINDED`, `NOTICE_ARCHIVED`, `NOTICE_UNARCHIVED` | `audit_logs` | `notice`(`noticeId`, 지금 `title`; 지운 초안이면 `title: null`) |
 | | `EVENT_RETURNED_TO_DRAFT`(준비 중으로 돌아감, DEC-111) | `audit_logs` | — |
 | | `EVENT_DATES_SHIFTED` | `audit_logs` | `changedFields`(옮기기 전·뒤 기간 `YYYY-MM-DD~YYYY-MM-DD` 두 개, #916) |
 | `APPLICATION` | `APPLICATION_REVISED` | `applications` revision 2 이상 | `participant`, `changedFields`(바뀐 질문 제목, 저장 당시 제목), `changes`(아래) |
@@ -5928,6 +5963,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 | `PARTICIPANT_ADDED` | 운영자가 참가자를 직접 추가할 때. detail은 `participantId`·`applicationId`이고 임시 번호는 없다(DEC-088) |
 | `NOTICE_PUBLISHED` | 공지를 발행할 때(만들며 발행 포함, `ALREADY_PUBLISHED` 제외). detail은 `noticeId`·`version`·`audienceTypes`·`important`·`notifiedCount` |
 | `NOTICE_UPDATED` | **발행된** 공지의 제목·본문·중요·대상을 고칠 때. detail은 `noticeId`·`version`·`fields`(바뀐 필드 이름, 고정을 같이 바꿨으면 `pinned` 포함)·`notify`·`notifiedCount` |
+| `NOTICE_REMINDED` | 안 읽은 사람에게 다시 알려 한 명 이상에게 보냈을 때(DEC-178). detail은 `noticeId`·`notifiedCount` |
 | `NOTICE_ARCHIVED`, `NOTICE_UNARCHIVED` | 보관·보관 해제가 실제로 일어날 때. detail은 `noticeId`·`version` |
 | `FEE_SETTINGS_UPDATED` | 회비 설정 값이 바뀔 때. detail은 `fields`·`version`이고 값은 없다([회비](#회비)) |
 | `EMERGENCY_CONTACTS_UPDATED` | 비상 연락 줄이 바뀔 때. detail은 `count`뿐이고 이름·전화·주소는 없다([비상 연락](#비상-연락)) |
