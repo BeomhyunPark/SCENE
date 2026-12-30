@@ -46,6 +46,7 @@ async function shoot(size) {
     await page.getByRole("menu", { name: "계정과 조직" }).waitFor();
     await page.waitForTimeout(400);
   };
+  await page.screenshot({ path: `${outDir}/${size}-0-list.png` });
   await openMenu();
   await page.screenshot({ path: `${outDir}/${size}-1-menu.png` });
   await page.getByRole("menuitem", { name: "새 교회·단체 등록" }).click();

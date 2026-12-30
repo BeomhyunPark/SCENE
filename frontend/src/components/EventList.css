@@ -374,7 +374,7 @@
   font: var(--scene-label-s);
 }
 
-/* A collaborator with no organization may still register one (DEC-097), below the list. */
+/* An organization admin may still register one of their own (DEC-172), below the list. */
 .event-list__register {
   align-self: flex-start;
   margin-top: 24px;

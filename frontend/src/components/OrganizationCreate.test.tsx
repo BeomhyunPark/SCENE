@@ -118,6 +118,20 @@ describe("organization registration (DEC-097, #584)", () => {
     expect(screen.queryByRole("menuitem", { name: "새 교회·단체 등록" })).toBeNull();
   });
 
+  it("shows a member registration on the event list itself, and not once they own one (DEC-172)", async () => {
+    flags.prototypes = false;
+    await login({ userId: STAFF, email: "staff@example.com" });
+    const view = renderAt("/events");
+    const register = await screen.findByRole("link", { name: "새 교회·단체 등록" });
+    expect(register).toHaveAttribute("href", "/register-organization");
+    expect(register.closest("header")).not.toBeNull();
+    view.unmount();
+    await login({ userId: OWNER, email: "owner@example.com" });
+    renderAt("/events");
+    expect(await screen.findByRole("link", { name: "새 행사" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "새 교회·단체 등록" })).toBeNull();
+  });
+
   it("says why creating failed and keeps the form", async () => {
     flags.prototypes = false;
     server.use(http.post("/api/v1/operator/spaces", () => problem(409, "CONFLICT")));
@@ -293,7 +307,7 @@ describe("contact number format (DEC-097, #584)", () => {
 });
 
 describe("registration for a collaborator without an organization (DEC-097)", () => {
-  it("offers a quiet register line under 협력 중인 행사", async () => {
+  it("offers registration in the header above 협력 중인 행사", async () => {
     flags.prototypes = false;
     server.use(
       http.get("/api/v1/operator/events", () =>

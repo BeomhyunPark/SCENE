@@ -12,7 +12,7 @@ import {
   type OperatedEventItem,
   type TrashedEvent,
 } from "../api/events";
-import { mayCreateEvents } from "../api/spaces";
+import { mayCreateEvents, mayRegisterSpace } from "../api/spaces";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { useCurrentSpace } from "../api/useCurrentSpace";
@@ -76,14 +76,11 @@ export function EventList() {
   );
   if (!spaces.space && (operated.data?.page.totalItems ?? 0) > 0) {
     // No organization of their own, only events they help on: they may still register one
-    // (DEC-097), from a quiet line under the list.
+    // (DEC-097), from the header like a member of another organization (DEC-172).
     return (
-      <OperatorShell title="행사" framed>
+      <OperatorShell title="행사" framed action={<RegisterButton />}>
         <div className="event-list__body">
           {collaborations}
-          <Link className="event-list__register scene-press scene-press--text" to="/register-organization">
-            새 교회·단체 등록
-          </Link>
         </div>
       </OperatorShell>
     );
@@ -97,9 +94,19 @@ export function EventList() {
       spaceId={spaces.space.spaceId}
       spaceName={spaces.space.name}
       mayCreate={mayCreateEvents(spaces.space.role)}
+      mayRegister={mayRegisterSpace(spaces.data?.items ?? [])}
       showSpaceName={(spaces.data?.items.length ?? 0) > 1}
       extra={collaborations}
     />
+  );
+}
+
+/** Where "새 행사" sits for those who may create events: someone who owns no organization registers one (DEC-172). */
+function RegisterButton() {
+  return (
+    <ButtonLink variant="secondary" size={40} to="/register-organization">
+      새 교회·단체 등록
+    </ButtonLink>
   );
 }
 
@@ -292,12 +299,15 @@ function EventRows({
   spaceId,
   spaceName,
   mayCreate,
+  mayRegister,
   showSpaceName,
   extra,
 }: {
   spaceId: string;
   spaceName: string;
   mayCreate: boolean;
+  /** Owns no organization yet (DEC-172). */
+  mayRegister: boolean;
   /** "OO의 행사" only when the operator belongs to two or more organizations (#656). */
   showSpaceName: boolean;
   extra?: ReactNode;
@@ -339,6 +349,8 @@ function EventRows({
           <ButtonLink variant="primary" size={40} className="event-list__new" to="/events/new">
             <PlusIcon size={16} />새 행사
           </ButtonLink>
+        ) : mayRegister ? (
+          <RegisterButton />
         ) : undefined
       }
     >
@@ -395,6 +407,12 @@ function EventRows({
           <Trash items={trash.data.items} restoring={restore.isPending ? restore.variables : undefined} onRestore={(id) => restore.mutate(id)} />
         ) : null}
         {extra}
+        {/* An admin's header holds "새 행사", so theirs is a quiet line under the list. */}
+        {mayCreate && mayRegister ? (
+          <Link className="event-list__register scene-press scene-press--text" to="/register-organization">
+            새 교회·단체 등록
+          </Link>
+        ) : null}
       </div>
       {deleting ? (
         <ConfirmDialog
