@@ -194,6 +194,9 @@ export type PublishedScheduleItem = {
   title: string;
   place: string | null;
   audience: ScheduleAudience;
+  /** For the 책자 (DEC-181): a 조 모임 item's description is its 나눔 질문. */
+  category: ScheduleCategory;
+  description: string | null;
 };
 
 export type PublishedSchedule = {
@@ -225,6 +228,8 @@ export function getPublishedSchedule(eventId: string, signal?: AbortSignal): Pro
             title: item.title,
             place: stringOrNull(item.place),
             audience: audienceOf(item.audience),
+            category: SCHEDULE_CATEGORIES.find((category) => category === item.category) ?? "OTHER",
+            description: stringOrNull(item.description),
           },
         ];
       }),

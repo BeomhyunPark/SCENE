@@ -7,6 +7,7 @@ import { getPrintout, type PrintGroup, type PrintRoom } from "../api/printout";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { AUDIENCE_LABEL, getPublishedSchedule, type PublishedSchedule } from "../api/schedule";
+import { EventBooklet } from "../booklet/EventBooklet";
 import { BackLink } from "./BackLink";
 import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
@@ -19,7 +20,7 @@ import "./printSheets.css";
 import { sentenceLines } from "./sentenceLines";
 import { useSay } from "./eventWordsContext";
 
-export type PrintSheet = "groups" | "rooms" | "schedule";
+export type PrintSheet = "groups" | "rooms" | "schedule" | "booklet";
 
 /**
  * 전날 인쇄본 (J11 #960): the published groups, rooms and schedule on paper, for the front desk and the group
@@ -63,11 +64,14 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
               { value: "groups", label: t`조별` },
               { value: "rooms", label: "방별" },
               { value: "schedule", label: "일정표" },
+              { value: "booklet", label: "책자" },
             ]}
           />
-          <Button variant="primary" size={40} disabled={!current.data} onClick={() => window.print()}>
-            인쇄
-          </Button>
+          {sheet === "booklet" ? null : (
+            <Button variant="primary" size={40} disabled={!current.data} onClick={() => window.print()}>
+              인쇄
+            </Button>
+          )}
         </div>
         {current.isPending ? <p role="status">불러오는 중이에요.</p> : null}
         {current.isError ? (
@@ -93,6 +97,9 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           ) : (
             <RoomSheets rooms={printout.data.rooms.rooms} />
           )
+        ) : null}
+        {sheet === "booklet" && printout.data && schedule.data ? (
+          <EventBooklet event={event} spaceName={spaceName} printout={printout.data} schedule={schedule.data} />
         ) : null}
         {sheet === "schedule" && schedule.data ? <ScheduleSheets schedule={schedule.data} /> : null}
       </div>
