@@ -3,6 +3,7 @@ package app.scene.event.question;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -100,6 +101,9 @@ class AnswerDraftHttpIT {
     notice("준비물 안내", "수건, 세면도구\\n문의 010-2222-3333", "ALL", true);
     notice("조장 모임", "조장만 아는 이야기", "LEADERS", true);
     notice("운영진 회의", "운영진만 아는 이야기", "STAFF", true);
+    // A notice for picked people (DEC-178) stays out too.
+    body(write(put(path("/fees/settings")), owner, "{\"amount\":80000,\"expectedVersion\":0}"));
+    notice("회비 안내", "미납자만 아는 이야기", "UNPAID", true);
     notice("쓰는 중", "아직 안 올린 이야기", "ALL", false);
     item("18:00", "저녁 식사", "ALL", "식당");
     item("22:00", "운영진 정리", "STAFF", "본부");
