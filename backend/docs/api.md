@@ -2756,7 +2756,7 @@ data: {}
 
 #857 (상위 #854). 운영자 세션 쿠키. 컨트롤러는 `ai/credit/AiCreditController`다.
 
-공간(교회·단체)마다 결제일부터 다음 달 결제일 전날까지를 한 달로 치는 크레딧 풀이 하나 있고, 모든 AI 기능(공지 다듬기·업무 추천·조 자동 편성·일정 붙여넣기·회고 초안·다음 할 일 물어보기, 앞으로의 시트 AI 채팅)이 같은 풀에서 쓴다.
+공간(교회·단체)마다 결제일부터 다음 달 결제일 전날까지를 한 달로 치는 크레딧 풀이 하나 있고, 모든 AI 기능(공지 다듬기·업무 추천·조 자동 편성·일정 붙여넣기·회고 초안·다음 할 일 물어보기·시트 AI 채팅·한 줄로 고치기)이 같은 풀에서 쓴다.
 
 - 차감: 모델이 답한 뒤 실제 입력·출력 토큰 × 모델별 단가(`scene.ai.credits.rates.<모델>`, 100만 토큰당 크레딧, 기본 입력 1,000·출력 5,000)를 올림한 정수. 답을 쓰지 못해도(`502`) 답이 왔으면 차감한다. 기록은 `ai_usage`(누른 사람·기능·모델·토큰·크레딧, 글 없음)와 `ai_credit_months`(공간·기간 첫날·사용량, 한 문장 upsert). `month` 열은 그 기간의 첫날이다.
 - 한도: `ai_credit_limits`에 공간 행이 있으면 그 값, 없으면 `scene.ai.credits.monthly-limit`(`SCENE_AI_CREDITS_MONTHLYLIMIT`, 기본 3,000).
@@ -6013,3 +6013,63 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 - 하루 상한은 공지 다듬기와 같은 설정값을 기능 `SHEET_CHAT`으로 따로 센다. 모델을 부르기 전에 공간의 이번 달 [AI 크레딧](#ai-크레딧)을 확인하고(`429 AI_CREDITS_EXHAUSTED`), 답을 받으면 그 토큰을 `SHEET_CHAT`으로 차감한다(답을 쓰지 못해도 차감).
 - `502 AI_FAILED`: API 오류·시간 초과, 거절·출력 잘림, 알 수 없는 `kind`, 너무 큰 표, `=`로 시작하지 않는 열 수식, 쓸 수 없는 탭 이름.
 - 로그에는 행사 id·모델·`kind`·재시도 여부·토큰 수·걸린 시간만 남는다. 부탁 글과 시트는 남기지 않는다.
+
+## 한 줄로 고치기
+
+행사 홈에서 "하늘이 내일 저녁에 온대"처럼 한 줄을 적으면 그 사람의 참석·차량·방에서 무엇이 바뀌는지 보여 주고, 확인한 것만 한 번에 저장한다(DEC-179, #1494). 운영자 세션, `POST`는 CSRF가 필요하다. DB 변경은 없다. 저장은 신청 고치기·차량 배정·방 배정과 같은 서비스를 거치므로 권한·정원·숙박·기록·알림이 그 화면들과 같다. 공개는 하지 않는다.
+
+### `GET /api/v1/operator/events/{eventId}/one-line`
+
+`{ "available": true }`. 서버에 AI 키가 있고 이 기능이 켜져 있고(`SCENE_ONELINE_ENABLED`, 기본 켜짐), 조회한 운영자에게 `PARTICIPANT_WRITE`가 있고, 행사가 `DRAFT`·`ACTIVE`이고, 신청한 사람이 있을 때 `true`다. `false`면 홈에 칸이 없다.
+
+### `POST /api/v1/operator/events/{eventId}/one-line`
+
+무엇이 바뀌는지만 답한다. 저장하는 것은 없다.
+
+```json
+{ "text": "하늘이 내일 저녁에 온대", "picks": [{ "word": "하늘", "participantId": "…" }] }
+```
+
+```json
+{
+  "message": null,
+  "question": null,
+  "people": [
+    {
+      "participantId": "…", "applicationId": "…", "name": "김하늘", "cohort": "88", "group": "1조",
+      "withdraw": false, "note": null,
+      "rows": [
+        { "kind": "ATTENDANCE", "label": "참석", "before": "전체 참석", "after": "23일(토) 저녁부터", "blocked": null, "warning": null, "changes": ["…"] },
+        { "kind": "RIDE", "label": "갈 때 차량", "before": "1호차", "after": "미배정", "blocked": null, "warning": null, "changes": ["…"] },
+        { "kind": "ROOM", "label": "방", "before": "은혜관 203호", "after": null, "blocked": null, "warning": null, "changes": [] }
+      ]
+    }
+  ]
+}
+```
+
+- 본문은 `text`(1–300자)와 `picks`(어느 말이 누구인지, 선택), 또는 `wants`(이미 읽은 내용) 하나다. `wants`가 있으면 모델을 부르지 않는다. 화면은 `picks`·`wants`를 만들지 않고 `question.choices[].next`를 받은 그대로 다음 본문으로 보낸다.
+- `question`: 누구인지, 언제부터·언제까지인지, 어느 차량·방인지 한 가지로 정해지지 않을 때 `{ "text", "choices": [{ "label", "next" }] }`(보기 12개까지). 이때 `people`은 비어 있다. 짐작해서 고르지 않는다.
+- `message`: 읽지 못한 것을 말하는 문장이거나 `null`. 명단에서 이름을 하나도 찾지 못하면 모델을 부르지 않고 이 문장만 답한다. `people`과 함께 올 수도 있다. 한 번에 10명까지다.
+- `rows[].after`가 `null`이면 그대로인 것, `blocked`는 바꿀 수 없는 이유(정원, 숙박하는 밤 없음, 신청서가 받지 않는 답), `warning`은 알리기만 하는 것(방의 성별)이다. `changes`는 저장할 때 그대로 돌려보낼 값이고 `blocked`면 비어 있다.
+- 새 참석과 맞지 않게 된 차량(처음 참석하는 때보다 먼저 떠나는 차, 떠난 뒤의 차)과 숙박이 없어진 방은 서버 규칙으로 찾아 `미배정`으로 바꾸는 줄을 붙인다. 원래부터 맞지 않던 배정은 건드리지 않는다. 자차로 온다고 하면 이동 수단 답을 자차로 바꾸고 양쪽 차량에서 내리는 한 줄이 된다(DEC-169).
+- `withdraw`가 `true`면 못 온다는 말이다. `note`는 함께 빠지는 조·차량·방이고, 화면이 [신청 취소](#신청-취소와-되돌리기) API를 부른다. `apply`로는 취소하지 않는다.
+- 참석 방식이 날짜와 시각(`SLOTS`)이거나 부분 참석이 없는 신청서는 참석 줄이 `blocked`이고 차량·방은 그대로 고칠 수 있다. 차량·방은 기능이 켜져 있고 `RIDE_WRITE`·`ROOM_WRITE`가 있을 때만, 조 이름은 `GROUP_WRITE`가 있을 때만 나온다.
+- 밖으로 가는 것: 명단의 이름을 `[사람1]`로, 연락처를 `[연락처1]`로 바꾼 한 줄, 행사 시간대의 지금 날짜와 시각, 행사 날짜와 때(끼니·집회)와 시작 시각, 이름이 적힌 사람의 지금 참석 구간. 행사 이름·차량·방·조 목록은 나가지 않는다. 명단에 없는 이름은 적힌 그대로 나간다.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음·꺼짐) → 신청 고치기와 같은 `404`·`403 FORBIDDEN`·`409 EVENT_ENDED`·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`text`·`picks`·`wants`) → `429 AI_CREDITS_EXHAUSTED` → `429 AI_DAILY_LIMIT` → `502 AI_FAILED`.
+- 하루 상한과 크레딧은 기능 `ONE_LINE`으로 센다. 로그에는 행사 id·모델·사람 수·토큰 수·걸린 시간만 남고 적은 글은 남기지 않는다.
+
+### `POST /api/v1/operator/events/{eventId}/one-line/apply`
+
+```json
+{ "changes": ["…체크한 줄들의 changes를 이어 붙인 것(60개까지)…"] }
+```
+
+```json
+{ "undo": ["…"], "ridesUnpublished": true, "roomsUnpublished": false }
+```
+
+- 전부 저장하거나 하나도 저장하지 않는다. 차량에서 내리기 → 신청 답 → 차량에 타기 → 방 순서라 두 사람이 자리를 바꿀 수 있다. 화면에서 새 참석과 방을 함께 보고 확인했으므로, 이 변경 때문에 생길 방의 "다시 볼 것" 표시는 남기지 않는다. 전부터 있던 표시는 그대로 둔다.
+- `undo`를 같은 주소로 보내면 되돌린다. 그사이 누가 고쳤으면 `409`다.
+- `ridesUnpublished`·`roomsUnpublished`: 공개한 적 있는 배정판을 이번에 바꿨다. 화면이 "차량 공개"·"숙소 공개"로 가는 버튼을 보인다.
+- 오류: 미리 보기와 같은 `404`·`403`·`409` → `400 VALIDATION_FAILED`(`changes`) → `409 CONCURRENT_MODIFICATION`(미리 본 뒤 신청이나 배정이 바뀜) → `409 CONFLICT`(`reason: OVER_CAPACITY`) → `409 INVALID_STATE_TRANSITION`(취소한 신청, 숙박 없음). 이 요청은 모델을 부르지 않는다.
