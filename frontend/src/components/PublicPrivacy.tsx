@@ -22,7 +22,7 @@ const POLICY: Record<Lang, Policy> = {
   ko: {
     title: "개인정보처리방침",
     lead: "SCENE은 행사 운영에 꼭 필요한 정보만 받고, 그 목적에만 사용해요.",
-    updated: "시행일: 2026년 12월 26일 (이전 판: 2026년 12월 25일)",
+    updated: "시행일: 2026년 12월 31일 (이전 판: 2026년 12월 26일)",
     sections: [
       {
         title: "1. 정보를 책임지는 곳",
@@ -92,6 +92,7 @@ const POLICY: Record<Lang, Policy> = {
           "Cloudflare: 접속 연결과 보안(HTTPS), 암호화된 백업 파일 보관",
           "Amazon Web Services(AWS): 서버와 데이터베이스 보관(서울).",
           "Anthropic: 운영자가 누른 AI 기능의 요청 처리",
+          "OpenAI: 운영자가 누른 AI 디자인의 그림 그리기",
           "Google: 운영자 로그인(Google 계정 인증), 운영진 초대 메일 발송(Gmail)",
           "카카오: 참가자 로그인(카카오 계정 인증)",
           "브라우저 알림 서비스(Google·Apple·Mozilla 등): 알림 받기를 켠 기기로 알림 전달. 알림 내용은 암호화돼 있어 업체가 읽을 수 없어요.",
@@ -103,10 +104,11 @@ const POLICY: Record<Lang, Policy> = {
         items: [
           "아래 업체는 해외에 있어요. 서비스 제공 계약을 이행하는 데 필요해서 맡기고, 그 내용을 이 처리방침에 공개해요(개인정보 보호법 제28조의8제1항제3호).",
           "Anthropic, PBC(미국, privacy@anthropic.com): 9번에 기능별로 적은 정보. 운영자가 AI 기능을 누를 때마다 암호화된 연결(HTTPS)로 보내요. Anthropic은 요청을 처리하는 데만 사용하고 AI 학습에 사용하지 않으며, 받은 뒤 30일 안에 지워요(이용 정책 위반 조사 등 법적으로 필요한 경우는 예외).",
+          "OpenAI OpCo, LLC(미국, privacy@openai.com): 그릴 장면을 영어로 쓴 설명과 앞서 그린 그림. 운영자가 AI 디자인을 누를 때 암호화된 연결(HTTPS)로 보내요. 그림을 그리는 데만 사용하고 AI 학습에 사용하지 않으며, 받은 뒤 30일 안에 지워요(법적으로 필요한 경우는 예외).",
           "Cloudflare, Inc.(미국과 Cloudflare 데이터센터가 있는 나라, privacyquestions@cloudflare.com): 서비스를 오가는 정보와 매일 만드는 암호화된 백업. 접속할 때마다 암호화된 연결로 오가고, 백업은 SCENE에서 암호화한 뒤 매일 보내요. 연결 처리에만 사용하고, 백업은 30일 뒤 지워요.",
           "Google LLC(미국, policies.google.com/privacy): 운영진 초대 메일의 받는 사람 이메일과 초대 내용. 초대할 때 Gmail로 보내요. 메일 발송에만 사용하고 Google의 보관 기간을 따라요.",
           "브라우저 알림 서비스(미국 등): 알림 주소와 암호화된 알림 내용. 알림을 보낼 때마다 보내고, 전달에만 사용해요.",
-          "거부하는 방법: AI 기능을 누르지 않으면 Anthropic으로 보내지 않아요. 초대 메일 대신 초대 링크를 직접 전해도 되고, 알림 받기를 끄면 알림 서비스로 보내지 않아요. Cloudflare는 서비스 접속에 꼭 필요해서 거부하면 SCENE을 쓸 수 없어요.",
+          "거부하는 방법: AI 기능을 누르지 않으면 Anthropic과 OpenAI로 보내지 않아요. 초대 메일 대신 초대 링크를 직접 전해도 되고, 알림 받기를 끄면 알림 서비스로 보내지 않아요. Cloudflare는 서비스 접속에 꼭 필요해서 거부하면 SCENE을 쓸 수 없어요.",
         ],
       },
       {
@@ -120,6 +122,7 @@ const POLICY: Record<Lang, Policy> = {
           "공지 다듬기: 행사 이름, 받는 사람, 운영자가 쓴 공지 제목과 본문을 보내요. 본문 속 사람 이름은 그대로 가요.",
           "회고 초안: 인원·체크인 같은 숫자, 일정이 바뀐 날짜와 시각, 공지 제목, 마감을 넘긴 할 일 제목, 설문 문항과 고른 답의 수, 예산과 분류별 지출 합계, 자주 묻는 질문을 보내요. 연락처는 가리고, 할 일 제목 등에 적힌 사람 이름은 그대로 가요. 참가자 명단, 신청 답, 설문에 직접 쓴 글, 참가자가 보낸 질문, 일정 제목·장소는 보내지 않아요.",
           "명찰 만들기: 행사 이름, 교회·단체 이름, 명찰 크기, 운영자가 적은 주제·문구, 따라 만들 명찰 사진을 보내요. 명찰 사진은 가리지 않고 그대로 가요. 참가자 명단은 보내지 않아요.",
+          "AI 디자인: 행사 이름·종류·대상·날짜·장소, 교회·단체 이름, 운영자가 적은 느낌·주제·말씀을 Anthropic에 보내 그릴 장면과 글자 자리를 정해요. OpenAI에는 장면 설명만 보내고 행사 이름, 날짜, 장소, 사람 이름은 보내지 않아요.",
           "영수증 읽기: 운영자가 올린 영수증 사진을 가리지 않고 그대로 보내요. 날짜·가게·합계·분류만 읽어서 채워요.",
           "조 자동 편성: 이름 대신 이번에만 쓰는 번호(P1 등)와 성별, 또래(임시 코드), 새가족 여부, 참석 구간, 같이·따로 둘 사람 조건만 보내요. 이름, 연락처, 신청 답은 보내지 않아요.",
           '참가 현황 표 도우미: 열 이름과 종류, 선택형 답의 값 요약(예: 성별·또래), 이름을 "참가자1"처럼 바꾼 예시 몇 줄을 보내요. 이름·연락처·주소·생년월일·건강·종교 같은 열과 직접 쓴 답·메모는 값을 보내지 않아요.',
@@ -178,7 +181,7 @@ const POLICY: Record<Lang, Policy> = {
     title: "Privacy Policy",
     lead: "SCENE collects only the information needed to run events, and uses it only for that purpose.",
     updated:
-      "Effective date: December 26, 2026 (previous version: December 25, 2026)",
+      "Effective date: December 31, 2026 (previous version: December 26, 2026)",
     sections: [
       {
         title: "1. Who is responsible",
@@ -248,6 +251,7 @@ const POLICY: Record<Lang, Policy> = {
           "Cloudflare: network connection and security (HTTPS), storage of encrypted backup files",
           "Amazon Web Services (AWS): hosting the server and database (Seoul)",
           "Anthropic: processing requests from AI features an operator presses",
+          "OpenAI: painting the pictures of AI designs an operator asks for",
           "Google: operator sign-in (Google account authentication), sending organizer invitation emails (Gmail)",
           "Kakao: participant sign-in (Kakao account authentication)",
           "Browser push services (Google, Apple, Mozilla and others): delivering notifications to devices that turned them on. Notification contents are encrypted, so these services cannot read them.",
@@ -259,10 +263,11 @@ const POLICY: Record<Lang, Policy> = {
         items: [
           "The providers below are outside Korea. We entrust data to them because it is needed to provide the service, and we disclose the details in this policy (Personal Information Protection Act, Article 28-8(1)3).",
           "Anthropic, PBC (United States, privacy@anthropic.com): the information listed per feature in section 9. Sent over an encrypted connection (HTTPS) each time an operator presses an AI feature. Anthropic uses it only to process the request, does not use it to train AI, and deletes it within 30 days of receipt (except where needed by law, such as investigating usage policy violations).",
+          "OpenAI OpCo, LLC (United States, privacy@openai.com): a description in English of the scene to paint, and pictures painted earlier. Sent over an encrypted connection (HTTPS) when an operator asks for an AI design. Used only to paint the picture, not to train AI, and deleted within 30 days of receipt (except where needed by law).",
           "Cloudflare, Inc. (United States and countries with Cloudflare data centers, privacyquestions@cloudflare.com): information passing to and from the service, and encrypted daily backups. Traffic passes over encrypted connections on every visit; backups are encrypted by SCENE and sent daily. Used only to carry connections; backups are deleted after 30 days.",
           "Google LLC (United States, policies.google.com/privacy): the recipient's email address and the invitation contents of organizer invitations. Sent through Gmail when someone is invited. Used only to send the email, under Google's retention.",
           "Browser push services (United States and others): the notification address and encrypted notification contents. Sent each time a notification goes out, and used only for delivery.",
-          "How to refuse: if no AI feature is pressed, nothing goes to Anthropic. An invitation link can be passed on directly instead of by email, and turning notifications off stops anything going to push services. Cloudflare is required to reach the service, so refusing it means SCENE cannot be used.",
+          "How to refuse: if no AI feature is pressed, nothing goes to Anthropic or OpenAI. An invitation link can be passed on directly instead of by email, and turning notifications off stops anything going to push services. Cloudflare is required to reach the service, so refusing it means SCENE cannot be used.",
         ],
       },
       {
@@ -276,6 +281,7 @@ const POLICY: Record<Lang, Policy> = {
           "Notice polishing: the event's name, who the notice is for, and the title and body the operator wrote. Names in the body go as written.",
           "Retrospective drafts: numbers such as headcounts and check-ins, the days and times of schedule changes, notice titles, titles of tasks that ran late, survey questions with how many chose each answer, the budget and spending totals by category, and frequently asked questions. Contacts are masked; names written in titles such as tasks go as they are. No participant list, registration answers, typed survey answers, questions participants sent, or schedule titles and places.",
           "Name tags: the event's name, the organization's name, the tag size, the theme and phrase the operator typed, and photos of a tag to copy. Name tag photos go as they are, unmasked. No participant list.",
+          "AI designs: the event's name, kind, audience, dates and place, the organization's name, and the mood, theme and verse the operator typed go to Anthropic, which decides the scene to paint and where the words go. OpenAI gets the description of the scene only, never the event's name, dates, place or anyone's name.",
           "Receipt reading: receipt photos the operator uploads go as they are, unmasked. Only the date, store, total and category are read and filled in.",
           "Automatic group assignment: only a number used for this run (P1 and so on) instead of a name, gender, age group (a temporary code), newcomer status, attendance, and who must or must not share a group. No names, contacts or registration answers.",
           'Roster sheet assistant: column names and types, a summary of choice-answer values (such as gender or age group), and a few sample rows with names replaced by "participant1" and so on. Columns such as names, contacts, addresses, dates of birth, health or religion, and free-text answers and memos, never send their values.',

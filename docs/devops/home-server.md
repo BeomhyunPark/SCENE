@@ -210,9 +210,22 @@ IP는 nginx가 넘기는 `CF-Connecting-IP`(→ `X-Forwarded-For`, `SERVER_FORWA
 - 끄려면 `ANTHROPIC_API_KEY`를 비우고 `docker compose up -d backend`. 키를 바꿔도 다른 데이터에는 영향이 없다.
 - 로그에는 공지 글이 남지 않는다(행사 id·결과·토큰 수·시간만).
 - 같은 키로 일정표 "AI로 만들기"(DEC-104, DEC-149)도 켜진다. 확인: 일정표 → "AI로 만들기" → "AI로 일정표 짜기" → 줄이 하나씩 나오면 된다. "그대로 옮기기"는 일정표 글을 붙여 넣고 "AI로 표 만들기". 로그는 `grep "schedule draft"`(첫 줄까지 `firstMs`)와 `grep "schedule paste"`, 하루 상한은 같은 설정값을 기능마다 따로 센다.
-- **기능별 모델 (#1182):** 기능 하나만 다른 모델을 쓰려면 `.env`에 `SCENE_AI_MODELS_<기능>=`(모델 ID)을 채우고 `docker compose up -d backend`. 비우면 `SCENE_AI_MODEL`을 따른다. 기능 이름: `NOTICEPOLISH`(공지 다듬기), `TASKSUGGEST`(업무 추천), `TASKCHECKLIST`(체크리스트 추천), `RETRODRAFT`(회고 초안), `NEXTSTEPS`(지금 할 일), `SHEETCHAT`(시트 AI 채팅), `GROUPAUTO`(조 자동 편성), `SCHEDULEPASTE`(일정표 그대로 옮기기), `SCHEDULEDRAFT`(일정표 새로 짜기), `NAMETAGREFERENCE`(명찰 참고 사진), `NAMETAGSUGGEST`(명찰 추천), `RECEIPTREAD`(영수증 읽기). 예: `SCENE_AI_MODELS_NOTICEPOLISH=claude-haiku-5-5`. 바꾼 뒤에는 그 기능을 몇 번 써 보고 결과가 괜찮은지 본다. 크레딧은 모델 값에 맞춰 덜 깎인다(Opus 5.5 대비 Sonnet 5.5 절반, Haiku 5.5 1/40).
+- **기능별 모델 (#1182):** 기능 하나만 다른 모델을 쓰려면 `.env`에 `SCENE_AI_MODELS_<기능>=`(모델 ID)을 채우고 `docker compose up -d backend`. 비우면 `SCENE_AI_MODEL`을 따른다. 기능 이름: `NOTICEPOLISH`(공지 다듬기), `TASKSUGGEST`(업무 추천), `TASKCHECKLIST`(체크리스트 추천), `RETRODRAFT`(회고 초안), `NEXTSTEPS`(지금 할 일), `SHEETCHAT`(시트 AI 채팅), `GROUPAUTO`(조 자동 편성), `SCHEDULEPASTE`(일정표 그대로 옮기기), `SCHEDULEDRAFT`(일정표 새로 짜기), `NAMETAGREFERENCE`(명찰 참고 사진), `NAMETAGSUGGEST`(명찰 추천), `RECEIPTREAD`(영수증 읽기), `DESIGNBRIEF`(디자인 장면 짜기·고치기), `DESIGNLETTERS`(디자인 글자 놓기, 비우면 `claude-sonnet-5-6`). 예: `SCENE_AI_MODELS_NOTICEPOLISH=claude-haiku-5-5`. 바꾼 뒤에는 그 기능을 몇 번 써 보고 결과가 괜찮은지 본다. 크레딧은 모델 값에 맞춰 덜 깎인다(Opus 5.5 대비 Sonnet 5.5 절반, Haiku 5.5 1/40).
 - **시간 제한 (#1182):** AI 한 번은 최대 85초, 재시도 없음. nginx는 AI 경로에서 95초를 기다려 Cloudflare(100초)보다 먼저 답한다. 실제로 걸린 시간은 로그 끝의 `ms=`다: `docker compose logs backend | grep "model=.*ms="`.
 - 같은 키로 조 편성판의 "자동 편성"(DEC-103)도 AI를 쓴다. 키가 없으면 자동 편성은 코드 분배로만 동작한다. 확인: `docker compose logs backend | grep "group auto"`의 `method=AI`와 토큰 수.
+
+### AI 디자인 키 (DEC-190, #1528)
+
+행사 메뉴의 "디자인"은 Claude가 장면과 글자 자리를 정하고 OpenAI의 GPT Image 2.5가 그림을 그린다. OpenAI 키가 없으면 메뉴가 보이지 않고 주소도 없는 것으로 답한다. 다른 기능은 그대로다.
+
+1. **키를 만든다.** [OpenAI Platform](https://platform.openai.com) → Billing에서 금액을 채우고 → API keys → Create new secret key. 이미지 모델은 조직 본인 확인(Settings → Organization → General → Verify)을 요구할 수 있다. 키는 `.env`에만 둔다. 저장소·대화·메신저·PR에 붙여 넣지 않는다.
+2. `~/scene/deploy/home/.env`에 `OPENAI_API_KEY=`(키)를 채운다. `ANTHROPIC_API_KEY`도 있어야 한다.
+3. `cd ~/scene/deploy/home && docker compose up -d backend`. 빌드나 배포는 필요 없고 1분 안팎 끊긴다.
+4. 확인: 운영자로 행사 → 디자인 → "AI로 디자인하기" → 시안 세 개가 차례로 채워지면 된다. 실패하면 `docker compose logs backend | grep "design ai"`에 단계와 이유(`http 401`, `http 429 insufficient_quota`, `http 403`은 본인 확인)만 남는다.
+
+- **밖으로 나가는 연결이 생긴다:** `api.openai.com`(443). 영어로 쓴 장면 설명과 앞서 그린 그림만 간다. 행사 이름·날짜·장소·사람 이름은 가지 않는다.
+- 그림 품질은 `SCENE_AI_IMAGE_QUALITY`(`low`·`medium`·`high`, 비우면 `medium`). 높일수록 비싸고 오래 걸린다. 한 번은 85초를 넘기지 못한다.
+- 끄려면 `OPENAI_API_KEY`를 비우고 3번을 다시 한다. 이미 바꾼 포스터·명찰·표지·큰 화면은 남는다.
 
 ### 조직 현황 화면 (DEC-151, #1390)
 
