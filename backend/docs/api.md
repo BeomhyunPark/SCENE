@@ -5385,6 +5385,40 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 - `startedAt`은 일정 시작 앞뒤 12시간 안에 눌린 것만 센다. 전날 연습하며 누른 시각은 집회 때 남지 않는다.
 - 행사 복사는 큐시트를 가져오되 `person`과 시작 시각은 비운다. 개인정보 정리는 큐시트를 지운다.
 
+### 집회장 큰 화면
+
+`GET /api/v1/operator/events/{eventId}/schedule/items/{itemId}/hall-screen` (DEC-186). 큐시트를 읽을 수 있는 사람이 읽는다. 팀원은 공개 대상인 일정만 읽고, 아니면 `404`다.
+
+```json
+{
+  "itemId": "…",
+  "title": "저녁 집회",
+  "startTime": "19:30",
+  "endTime": "21:30",
+  "startsAt": "2027-02-25T10:30:00Z",
+  "eventName": "겨울 수련회",
+  "spaceName": "새봄교회",
+  "designVersion": 0,
+  "serverTime": "2027-02-25T10:17:26Z"
+}
+```
+
+- `startsAt`은 행사 기간이 없으면 `null`이다. 담당과 메모는 주지 않는다.
+- `designVersion`은 저장한 디자인의 버전이고 없으면 `0`이다. 열어 둔 화면은 이 값이 커지면 디자인을 다시 읽는다.
+
+### 행사 디자인 저장
+
+행사와 종류(`kind`)마다 디자인 하나를 저장한다(DEC-186, V105 `event_designs`). 문서의 모양과 권한은 종류가 정한다.
+
+| 종류 | 문서 | 읽기 | 쓰기 |
+|---|---|---|---|
+| `hall-screen` | [명찰 템플릿](#명찰-템플릿)과 같다. 카드는 160×90mm, 변수는 `집회 이름`·`남은 시간`·`시작 시각`·`행사 이름`·`조직 이름` | `EVENT_READ` | `SCHEDULE_WRITE` |
+
+- `GET /api/v1/operator/events/{eventId}/designs/{kind}` → `{ "document": …, "version": 1 }`. 저장한 적이 없으면 `{ "document": null, "version": 0 }`.
+- `PUT` 같은 주소, 본문 `{ "document": …, "expectedVersion": 0 }` → 저장한 문서와 새 버전.
+- 모르는 종류는 `404`, 모양이 틀리면 `400 VALIDATION_FAILED`(`errors[0].field`는 `document.front.elements[0].text` 같은 경로), 보관한 행사는 `409 EVENT_ARCHIVED`, 버전이 다르면 `409 CONCURRENT_MODIFICATION`과 지금 `version`.
+- 행사 복사는 디자인을 가져오지 않는다. 행사를 완전히 지우면 함께 지운다. 개인정보 정리는 그대로 둔다.
+
 ### 식사·집회 칸
 
 [DEC-090](../../docs/product/PRODUCT_DECISIONS.md)(로드맵 C6). 코드는 `event/schedule/ScheduleSlotFill`.

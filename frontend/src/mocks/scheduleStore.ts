@@ -1,7 +1,8 @@
 import { eventDays } from "../components/eventDays";
-import { localUsers } from "./fixtures/seed";
+import { localSpace, localUsers } from "./fixtures/seed";
 import { requireEventRead } from "./formStore";
 import { boardSlotsOf, groupPeople, readParticipantGroup } from "./groupStore";
+import { designVersion } from "./eventDesignStore";
 import { eventById, eventZoneOf } from "./operatorStore";
 import { wallTimeToIso } from "../components/eventTimeZone";
 import { bumpFeed } from "./participantFeedStore";
@@ -456,6 +457,28 @@ export function readCueSheet(eventId: string, itemId: string, actorId: string) {
   return sheetBody(itemId, sheetOf(eventId, item));
 }
 
+/** 집회장 큰 화면 (DEC-186): whoever opens the item's 큐시트 opens this. */
+export function readHallScreen(eventId: string, itemId: string, actorId: string) {
+  const sheet = readCueSheet(eventId, itemId, actorId);
+  if (sheet.status !== 200) return sheet as ScheduleFailure;
+  const item = boardOf(eventId).items.find((entry) => entry.itemId === itemId)!;
+  const event = eventById(eventId)!;
+  return {
+    status: 200 as const,
+    body: {
+      itemId,
+      title: item.title,
+      startTime: item.startTime,
+      endTime: item.endTime,
+      startsAt: times(eventId, item).startsAt,
+      eventName: event.name,
+      spaceName: localSpace.name,
+      designVersion: designVersion(eventId, "hall-screen"),
+      serverTime: new Date().toISOString(),
+    },
+  };
+}
+
 export function saveCueSheet(eventId: string, itemId: string, actorId: string, body: unknown) {
   const gate = writeGate(eventId, actorId) ?? stateGate(eventId);
   if (gate) return gate;
@@ -495,7 +518,7 @@ export function seedCueSheet(itemId: string, cues: MockCue[], started: Record<st
 
 type PublishFlags = { publish: boolean; confirmOtherChanges: boolean; notify: boolean };
 
-function writeGate(eventId: string, actorId: string): ScheduleFailure | null {
+export function writeGate(eventId: string, actorId: string): ScheduleFailure | null {
   const event = eventById(eventId);
   if (!event) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   const perms = permissionsFor(eventId, actorId, actorId);

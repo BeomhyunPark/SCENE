@@ -13,7 +13,7 @@ const SAVE_DELAY_MS = 600;
  */
 export function useSignSettings(eventId: string, children: boolean) {
   const queryClient = useQueryClient();
-  const key = queryKeys.design(eventId, SETTINGS_KIND);
+  const key = queryKeys.eventDesign(eventId, SETTINGS_KIND);
   const stored = useQuery({ queryKey: key, queryFn: ({ signal }) => getEventDesign(eventId, SETTINGS_KIND, readSettings, signal), staleTime: Infinity, retry: false });
   const [draft, setDraft] = useState<SignSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export function useSignSettings(eventId: string, children: boolean) {
     now.saving = true;
     while (now.dirty && now.draft) {
       now.dirty = false;
-      const designKey = queryKeys.design(eventId, SETTINGS_KIND);
+      const designKey = queryKeys.eventDesign(eventId, SETTINGS_KIND);
       const version = queryClient.getQueryData<StoredDesign<SignSettings>>(designKey)?.version ?? 0;
       try {
         queryClient.setQueryData(designKey, await saveEventDesign(eventId, SETTINGS_KIND, now.draft, version, readSettings));

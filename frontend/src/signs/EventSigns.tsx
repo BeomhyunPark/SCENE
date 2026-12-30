@@ -1,8 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { isApiError } from "../api/errors";
-import { getEventDesign, saveEventDesign, type StoredDesign } from "../api/eventDesigns";
+import { getEventDesign, saveEventDesign } from "../api/eventDesigns";
 import { eventKind } from "../api/eventKinds";
 import type { EventDetail } from "../api/events";
 import { getNameTagTemplate } from "../api/nameTagTemplate";
@@ -23,7 +22,8 @@ import "../nameTag/fonts";
 import { embedImage } from "../nameTag/imageFile";
 import { createElement, type ArrowWay, type Template } from "../nameTag/template";
 import { timetableFrom } from "../nameTag/timetableLayout";
-import { useTemplateHistory } from "../nameTag/useTemplateHistory";
+import { SaveStatus } from "../nameTag/SaveStatus";
+import { useDesignDraft } from "../nameTag/useDesignDraft";
 import { posterColor } from "./posterColor";
 import { EMPTY_TEXT, groupSigns, placeNames, placeSign, rideSigns, roomSigns, type Sign } from "./signData";
 import { COLORS, DESIGN_LABEL, DESIGNS, SIGN, makeDesign, recolor, type DesignKey, type SignKind } from "./signDesigns";
@@ -55,7 +55,7 @@ export function EventSigns({ event, spaceName, printout, schedule }: { event: Ev
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState<Template | null>(null);
   const own = useQuery({
-    queryKey: queryKeys.design(eventId, templateKind(kind)),
+    queryKey: queryKeys.eventDesign(eventId, templateKind(kind)),
     queryFn: ({ signal }) => getEventDesign(eventId, templateKind(kind), readSignTemplate, signal),
     staleTime: Infinity,
     retry: false,
@@ -110,16 +110,19 @@ export function EventSigns({ event, spaceName, printout, schedule }: { event: Ev
         valuesOf={valuesOf}
         arrow={kind === "place"}
         onClose={() => setEditing(null)}
-        onSave={async (next) => {
-          const key = queryKeys.design(eventId, templateKind(kind));
-          queryClient.setQueryData(key, await saveEventDesign(eventId, templateKind(kind), next, own.data?.version ?? 0, readSignTemplate));
-          setMine({ custom: true });
-          setEditing(null);
+        version={own.data?.version ?? 0}
+        write={async (next, version) => {
+          const saved = await saveEventDesign(eventId, templateKind(kind), next, version, readSignTemplate);
+          queryClient.setQueryData(queryKeys.eventDesign(eventId, templateKind(kind)), saved);
+          return saved;
         }}
-        onReload={async () => {
-          const key = queryKeys.design(eventId, templateKind(kind));
-          await queryClient.invalidateQueries({ queryKey: key });
-          if (queryClient.getQueryData<StoredDesign<Template>>(key)?.document) setMine({ custom: true });
+        read={async () => {
+          const fresh = await getEventDesign(eventId, templateKind(kind), readSignTemplate);
+          queryClient.setQueryData(queryKeys.eventDesign(eventId, templateKind(kind)), fresh);
+          return { template: fresh.document, version: fresh.version };
+        }}
+        onSaved={() => {
+          setMine({ custom: true });
           setEditing(null);
         }}
       />
@@ -380,21 +383,23 @@ function SignEditor({
   valuesOf,
   arrow,
   onClose,
-  onSave,
-  onReload,
+  version,
+  write,
+  read,
+  onSaved,
 }: {
   start: Template;
   signs: Sign[];
   valuesOf: (sign: Sign) => Record<string, string>;
   arrow: boolean;
   onClose: () => void;
-  onSave: (template: Template) => Promise<void>;
-  onReload: () => Promise<void>;
+  version: number;
+  write: (template: Template, version: number) => Promise<{ version: number }>;
+  read: () => Promise<{ template: Template | null; version: number }>;
+  onSaved: () => void;
 }) {
-  const history = useTemplateHistory(start);
+  const draft = useDesignDraft({ stored: { template: start, version }, first: () => start, write, read });
   const [index, setIndex] = useState(0);
-  const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<"conflict" | string | null>(null);
   const sign = signs[Math.min(index, signs.length - 1)];
   const profile: EditorProfile = {
     name: "표지",
@@ -414,50 +419,20 @@ function SignEditor({
         : { icon: <PersonIcon />, label: "명단", create: (card) => createElement("roster", card) },
     ],
   };
-  const save = async () => {
-    setSaving(true);
-    setFailure(null);
-    try {
-      await onSave(history.template);
-    } catch (error) {
-      setSaving(false);
-      setFailure(
-        isApiError(error, "CONCURRENT_MODIFICATION")
-          ? "conflict"
-          : isApiError(error, "EVENT_ARCHIVED")
-            ? "보관한 행사라 저장할 수 없어요."
-            : isApiError(error, "FORBIDDEN")
-              ? "저장할 권한이 없어요."
-              : "저장하지 못했어요.",
-      );
-    }
-  };
+  const saving = draft.state.kind === "saving";
   return (
     <div className="signs-editor">
       <div className="signs-editor__bar">
         <Button variant="tertiary" size={40} onClick={onClose}>
           취소
         </Button>
-        {failure ? (
-          <span role="alert" className="signs__error">
-            {failure === "conflict" ? (
-              <>
-                다른 운영자가 먼저 저장했어요.{" "}
-                <button type="button" className="scene-press scene-press--text name-tags__link" onClick={() => void onReload()}>
-                  다시 불러오기
-                </button>
-              </>
-            ) : (
-              failure
-            )}
-          </span>
-        ) : null}
-        <Button variant="primary" size={40} loading={saving} disabled={saving} onClick={() => void save()}>
+        <SaveStatus draft={draft} />
+        <Button variant="primary" size={40} loading={saving} disabled={saving} onClick={() => void draft.save().then((saved) => saved && onSaved())}>
           저장
         </Button>
       </div>
       <NameTagEditor
-        history={history}
+        history={draft.history}
         side="front"
         onSide={() => undefined}
         values={valuesOf(sign)}

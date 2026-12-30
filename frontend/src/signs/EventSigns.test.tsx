@@ -12,7 +12,7 @@ import { defaultSettings, type SignSettings } from "./signSettings";
 
 const OWNER = localUsers[0].userId;
 const print = vi.fn();
-const saved = () => readEventDesign(RETREAT, OWNER, "signs") as { document: SignSettings | null; version: number };
+const saved = () => readEventDesign(RETREAT, "signs", OWNER) as { document: SignSettings | null; version: number };
 const member = (name: string) => ({ participantId: crypto.randomUUID(), name, cohort: "94", gender: "여" });
 
 beforeEach(async () => {
@@ -94,7 +94,7 @@ describe("안내 표지", () => {
     fireEvent.click(await screen.findByRole("button", { name: "텍스트" }));
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     expect(await screen.findByRole("button", { name: /직접 꾸민 것$/ })).toHaveAttribute("aria-pressed", "true");
-    expect(readEventDesign(RETREAT, OWNER, "sign-room")).toMatchObject({ version: 1 });
+    expect(readEventDesign(RETREAT, "sign-room", OWNER)).toMatchObject({ version: 1 });
     kind("장소");
     expect(screen.queryByRole("button", { name: /직접 꾸민 것$/ })).not.toBeInTheDocument();
   });
@@ -102,7 +102,7 @@ describe("안내 표지", () => {
   it("다른 운영자가 먼저 바꿨으면 그쪽 것을 보이고 알린다", async () => {
     await openSigns();
     await screen.findByRole("img", { name: "301호 표지" });
-    writeEventDesign(RETREAT, OWNER, "signs", { ...defaultSettings(false), design: "rainbow" }, 0);
+    writeEventDesign(RETREAT, "signs", OWNER, { ...defaultSettings(false), design: "rainbow" }, 0);
     fireEvent.click(screen.getByRole("button", { name: /밤하늘$/ }));
     expect(await screen.findByRole("alert", undefined, { timeout: 3000 })).toHaveTextContent("다른 운영자가 먼저 바꿔서 최신 내용을 불러왔어요.");
     expect(screen.getByRole("button", { name: /무지개$/ })).toHaveAttribute("aria-pressed", "true");

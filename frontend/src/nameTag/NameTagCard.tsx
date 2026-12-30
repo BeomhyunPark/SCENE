@@ -126,6 +126,16 @@ function RosterView({ element, people }: { element: RosterElement; people: SignE
   );
 }
 
+const COUNTING = /\{남은 시간\}/;
+
+function steady(text: string): ReactNode {
+  return [...text].map((letter, i) => (
+    <span key={i} className={letter >= "0" && letter <= "9" ? "ntc__digit" : undefined}>
+      {letter}
+    </span>
+  ));
+}
+
 /**
  * A text box. With `fit`, one line whose size makes it exactly as wide as the box (never taller than the box), so a
  * two-letter and a five-letter name both fill the width. The size is measured on a hidden copy at the set size and
@@ -133,8 +143,11 @@ function RosterView({ element, people }: { element: RosterElement; people: SignE
  */
 function TextView({ element, values }: { element: TextElement; values: DesignValues | null }) {
   const text = fill(element.text, values);
-  const fitted = useFitSize(element, text);
-  const size = element.fit ? fitted : element.size;
+  // A count that runs (남은 시간, DEC-186) must not shift each second: every digit is as wide as a 0, and a count
+  // that grew longer than its box ("1:02:34") gets smaller letters rather than a cut.
+  const counting = COUNTING.test(element.text);
+  const fitted = useFitSize(element, counting ? text.replace(/\d/g, "0") : text, counting);
+  const size = element.fit ? fitted : counting ? Math.min(element.size, fitted) : element.size;
   const style: CSSProperties = {
     fontFamily: FONT_FAMILY[element.font],
     fontWeight: element.weight,
@@ -144,21 +157,22 @@ function TextView({ element, values }: { element: TextElement; values: DesignVal
     textAlign: element.align,
     justifyContent: element.align === "left" ? "flex-start" : element.align === "right" ? "flex-end" : "center",
     fontSize: `${size}pt`,
-    whiteSpace: element.fit ? "nowrap" : "pre-wrap",
+    whiteSpace: element.fit || counting ? "nowrap" : "pre-wrap",
   };
   return (
     <div className="ntc__text" style={style}>
       {/* The trailing letter space is taken back so spaced-out text stays centred. */}
-      <span style={{ marginRight: `${-element.letterSpacing}em` }}>{text}</span>
+      <span style={{ marginRight: `${-element.letterSpacing}em` }}>{counting ? steady(text) : text}</span>
     </div>
   );
 }
 
-function useFitSize(element: TextElement, text: string): number {
+function useFitSize(element: TextElement, text: string, always = false): number {
+  const measured = element.fit || always;
   const [fontsTick, setFontsTick] = useState(0);
 
   useEffect(() => {
-    if (!element.fit || typeof document === "undefined" || !document.fonts) return;
+    if (!measured || typeof document === "undefined" || !document.fonts) return;
     let alive = true;
     const bump = () => alive && setFontsTick((t) => t + 1);
     void document.fonts.ready.then(bump);
@@ -167,11 +181,11 @@ function useFitSize(element: TextElement, text: string): number {
       alive = false;
       document.fonts.removeEventListener?.("loadingdone", bump);
     };
-  }, [element.fit]);
+  }, [measured]);
 
   // Measured while rendering (on a detached copy) so the first paint, and the print, already have the size.
   // `fontsTick` makes it measure again once the web fonts are in.
-  return useMemo(() => (element.fit && fontsTick >= 0 ? fitSize({ ...element, text }) : element.size), [element, text, fontsTick]);
+  return useMemo(() => (measured && fontsTick >= 0 ? fitSize({ ...element, text }) : element.size), [element, text, measured, fontsTick]);
 }
 
 function fitSize(probe: TextElement): number {

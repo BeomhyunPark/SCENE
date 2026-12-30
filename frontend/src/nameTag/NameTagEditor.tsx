@@ -78,7 +78,7 @@ export type EditorProfile = {
   /** What a roster and an arrow show (안내 표지, DEC-187). */
   extra?: SignExtra;
   /** More tiles after the usual ones, for elements only this design has. */
-  tools?: readonly { icon: ReactNode; label: string; create: (card: Template["card"]) => Element }[];
+  tools?: readonly { label: string; icon: ReactNode; create: (card: Template["card"]) => Element }[];
 };
 
 const NAME_TAG: EditorProfile = {

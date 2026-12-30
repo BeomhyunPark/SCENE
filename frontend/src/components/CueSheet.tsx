@@ -7,6 +7,7 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import type { ScheduleBoard, ScheduleItem } from "../api/schedule";
 import { Button } from "./Button";
+import { ButtonLink } from "./ButtonLink";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { cueTimes, leftText, reordered } from "./cueTimes";
 import { EventScreen } from "./EventScreen";
@@ -151,7 +152,15 @@ function Sheet({ eventId, board, item }: { eventId: string; board: ScheduleBoard
             {[`${board.days.find((entry) => entry.day === item.day)?.dayLabel ?? ""} ${itemTime(item)}`.trim(), item.place].filter(Boolean).join(" · ")}
           </p>
         </div>
-        {on && times.late > 0 ? <span className="cue-sheet__delay">{times.late}분 늦음</span> : null}
+        <div className="cue-sheet__side">
+          {on && times.late > 0 ? <span className="cue-sheet__delay">{times.late}분 늦음</span> : null}
+          {/* 집회장 큰 화면 (DEC-186): its own window, for the projector. */}
+          {wide && dated ? (
+            <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/schedule/${item.itemId}/screen`} target="_blank" rel="noopener">
+              큰 화면
+            </ButtonLink>
+          ) : null}
+        </div>
       </div>
       {error ? (
         <div className="event-groups__notice event-groups__notice--error" role="alert">

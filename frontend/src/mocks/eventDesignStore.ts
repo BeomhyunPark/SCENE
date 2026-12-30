@@ -15,7 +15,7 @@ export function resetEventDesignStore(): void {
   designs.clear();
 }
 
-function gate(eventId: string, actorId: string, kind: string, way: "read" | "write"): Failure | null {
+function gate(eventId: string, kind: string, actorId: string, way: "read" | "write"): Failure | null {
   const event = eventById(eventId);
   if (!event || !KINDS[kind]) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   const perms = permissionsFor(eventId, actorId, actorId);
@@ -24,16 +24,20 @@ function gate(eventId: string, actorId: string, kind: string, way: "read" | "wri
   return way === "write" && event.lifecycleStatus === "ARCHIVED" ? { status: 409, code: "EVENT_ARCHIVED" } : null;
 }
 
-export function readEventDesign(eventId: string, actorId: string, kind: string): Stored | Failure {
-  return gate(eventId, actorId, kind, "read") ?? designs.get(`${eventId}:${kind}`) ?? { document: null, version: 0 };
+export function designVersion(eventId: string, kind: string): number {
+  return designs.get(`${eventId}:${kind}`)?.version ?? 0;
 }
 
-export function writeEventDesign(eventId: string, actorId: string, kind: string, document: unknown, expectedVersion: unknown): Stored | Failure {
-  const denied = gate(eventId, actorId, kind, "write");
+export function readEventDesign(eventId: string, kind: string, actorId: string): Stored | Failure {
+  return gate(eventId, kind, actorId, "read") ?? designs.get(`${eventId}:${kind}`) ?? { document: null, version: 0 };
+}
+
+export function writeEventDesign(eventId: string, kind: string, actorId: string, document: unknown, expectedVersion: unknown): Stored | Failure {
+  const denied = gate(eventId, kind, actorId, "write");
   if (denied) return denied;
   if (typeof document !== "object" || document === null || typeof expectedVersion !== "number") return { status: 400, code: "VALIDATION_FAILED" };
   const key = `${eventId}:${kind}`;
-  const current = designs.get(key)?.version ?? 0;
+  const current = designVersion(eventId, kind);
   if (current !== expectedVersion) return { status: 409, code: "CONCURRENT_MODIFICATION", extra: { version: current } };
   const stored = { document, version: current + 1 };
   designs.set(key, stored);

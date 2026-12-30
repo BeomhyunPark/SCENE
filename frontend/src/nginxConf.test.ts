@@ -87,6 +87,12 @@ describe("nginx.conf name-tag template", () => {
     expect(Number(m?.[1])).toBeGreaterThanOrEqual(18);
   });
 
+  it("lets a design saved by kind (DEC-186) through with the same size, and nothing under it", () => {
+    const at = new RegExp(loc!.head.slice(1).trim());
+    expect(at.test("/api/v1/operator/events/e1/designs/hall-screen")).toBe(true);
+    expect(at.test("/api/v1/operator/events/e1/designs/hall-screen/x")).toBe(false);
+  });
+
   it("waits longer than the 85 s model call but under Cloudflare's 100 s", () => {
     const m = /proxy_read_timeout (\d+)s;/.exec(loc?.body ?? "");
     expect(Number(m?.[1])).toBeGreaterThan(85);
