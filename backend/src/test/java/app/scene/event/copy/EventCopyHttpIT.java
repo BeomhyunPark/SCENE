@@ -175,6 +175,20 @@ class EventCopyHttpIT {
             s.event.eventId);
     assertThat(items).hasSameSizeAs(sourceItems);
     assertThat(items).extracting(row -> row.get("title")).contains("조별 모임");
+    // Its 큐시트 comes along without 담당 or the times it ran (DEC-177).
+    Map<String, Object> cueSheet =
+        jdbc.queryForMap(
+            "SELECT si.title, cs.cues::text AS cues, cs.started::text AS started, cs.version"
+                + " FROM schedule_cue_sheets cs JOIN schedule_items si ON si.id = cs.item_id"
+                + " AND si.event_id = cs.event_id WHERE cs.event_id = ?",
+            eventId);
+    assertThat(cueSheet.get("title")).isEqualTo("조별 모임");
+    assertThat(cueSheet.get("started")).isEqualTo("{}");
+    JsonNode copiedCues = json.readTree((String) cueSheet.get("cues"));
+    assertThat(copiedCues).hasSize(2);
+    assertThat(copiedCues.get(0).get("title").asString()).isEqualTo("찬양");
+    assertThat(copiedCues.get(0).get("minutes").asInt()).isEqualTo(20);
+    assertThat(copiedCues.toString()).doesNotContain("김담당");
 
     // Tasks: title, description, star (#1138) and checklist; dates move by the start-date
     // difference (364
@@ -400,16 +414,29 @@ class EventCopyHttpIT {
     submit(event, formId);
 
     OffsetDateTime now = OffsetDateTime.now();
+    UUID meetingId = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO schedule_items (id, space_id, event_id, day, start_time, title, category,"
             + " audience, sort_order, version, created_by, created_at, updated_by, updated_at)"
             + " VALUES (?, ?, ?, 3, '10:00', '조별 모임', 'GROUP', '[{\"type\":\"ALL\"}]'::jsonb, 0,"
             + " 2, ?, ?, ?, ?)",
-        UUID.randomUUID(),
+        meetingId,
         event.spaceId,
         event.eventId,
         event.ownerId,
         now,
+        event.ownerId,
+        now);
+    jdbc.update(
+        "INSERT INTO schedule_cue_sheets (item_id, space_id, event_id, cues, started, version,"
+            + " updated_by, updated_at) VALUES (?, ?, ?, ?::jsonb, ?::jsonb, 4, ?, ?)",
+        meetingId,
+        event.spaceId,
+        event.eventId,
+        "[{\"cueId\":\"00000000-0000-4000-8000-0000000000a1\",\"title\":\"찬양\",\"person\":\"김담당\","
+            + "\"minutes\":20,\"note\":null},{\"cueId\":\"00000000-0000-4000-8000-0000000000a2\","
+            + "\"title\":\"기도\",\"person\":null,\"minutes\":5,\"note\":\"핀 마이크\"}]",
+        "{\"00000000-0000-4000-8000-0000000000a1\":\"2027-01-24T01:00:00Z\"}",
         event.ownerId,
         now);
 

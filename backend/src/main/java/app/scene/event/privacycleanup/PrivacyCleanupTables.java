@@ -16,7 +16,7 @@ final class PrivacyCleanupTables {
    * picked a child up, #1229), group, room and ride placement, fee payments, receipt photos, the
    * pairs kept apart in groups, and the published rosters that name them, survey responses,
    * per-person logs and notifications, sessions and push subscriptions, the roster sheet whose
-   * cells operators typed per person, and the 비상 연락 phone numbers.
+   * cells operators typed per person, the 비상 연락 phone numbers, and the 큐시트.
    */
   static final List<String> CLEARED =
       List.of(
@@ -47,6 +47,8 @@ final class PrivacyCleanupTables {
           "event_expense_photos",
           // 비상 연락 (DEC-160): operators' and hosts' phone numbers go with the participants'.
           "event_emergency_contacts",
+          // 큐시트 (DEC-177): 담당 and 메모 often name who prays or leads.
+          "schedule_cue_sheets",
           "event_survey_responses",
           // 질문 (DEC-157): what a participant asked, which may hold health or family details.
           "participant_questions",

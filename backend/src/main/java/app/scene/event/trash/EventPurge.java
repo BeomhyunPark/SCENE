@@ -94,6 +94,7 @@ final class EventPurge {
           "operator_notices",
           "participant_feed_versions",
           "schedule_boards",
+          "schedule_cue_sheets",
           "schedule_items",
           "schedule_publications",
           "schedule_slot_dismissals");

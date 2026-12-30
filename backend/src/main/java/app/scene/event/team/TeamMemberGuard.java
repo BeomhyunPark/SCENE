@@ -49,6 +49,8 @@ class TeamMemberGuard implements HandlerInterceptor, WebMvcConfigurer {
       List.of(
           Pattern.compile("^/teams$"),
           Pattern.compile("^/schedule$"),
+          // 큐시트 (DEC-177) of an item shared with the team (CueSheetService), never a write.
+          Pattern.compile("^/schedule/items/[0-9a-fA-F-]{36}/cues$"),
           Pattern.compile("^/next-steps$"),
           Pattern.compile("^/operators$"),
           // The notices the 준비팀 shared with the team (NoticeService), never a write.

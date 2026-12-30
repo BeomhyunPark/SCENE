@@ -39,6 +39,7 @@ import app.scene.event.schedule.ScheduleResponses.Published;
 import app.scene.event.schedule.ScheduleResponses.PublishedItem;
 import app.scene.event.schedule.ScheduleResponses.PublishedRemoved;
 import app.scene.event.schedule.ScheduleResponses.Slot;
+import app.scene.event.schedule.mapper.CueSheetMapper;
 import app.scene.event.team.TeamSchedule;
 import app.scene.event.team.TeamScope;
 import app.scene.space.EventUserPermissionRepository;
@@ -104,6 +105,7 @@ public class ScheduleService {
   private final ScheduleSlotFill slotFill;
   private final TeamScope teamScope;
   private final TeamSchedule teamSchedule;
+  private final CueSheetMapper cueSheets;
 
   public ScheduleService(
       EventAccessGate gate,
@@ -118,7 +120,8 @@ public class ScheduleService {
       Notifications notifications,
       ScheduleSlotFill slotFill,
       TeamScope teamScope,
-      TeamSchedule teamSchedule) {
+      TeamSchedule teamSchedule,
+      CueSheetMapper cueSheets) {
     this.gate = gate;
     this.events = events;
     this.schedule = schedule;
@@ -132,6 +135,7 @@ public class ScheduleService {
     this.slotFill = slotFill;
     this.teamScope = teamScope;
     this.teamSchedule = teamSchedule;
+    this.cueSheets = cueSheets;
   }
 
   // ---------------------------------------------------------------- operator reads
@@ -158,9 +162,10 @@ public class ScheduleService {
     List<ScheduleItemRow> rows = schedule.items(spaceId, eventId);
     Map<UUID, List<UUID>> itemTeams =
         withTeams ? teamSchedule.itemTeams(spaceId, eventId) : Map.of();
+    Map<UUID, Integer> cues = withTeams ? cueCounts(spaceId, eventId) : Map.of();
     UUID team = withTeams ? teamScope.memberTeam(spaceId, eventId, actorId) : null;
     if (team != null) {
-      return teamBoard(profile, dayCount, rows, itemTeams, team, spaceId, eventId);
+      return teamBoard(profile, dayCount, rows, itemTeams, cues, team, spaceId, eventId);
     }
     Optional<LatestPublication> latest = schedule.latestPublication(spaceId, eventId);
     ScheduleSnapshot previous = latest.map(LatestPublication::snapshot).orElse(null);
@@ -176,7 +181,8 @@ public class ScheduleService {
               profile.zone(),
               previous,
               published,
-              itemTeams.getOrDefault(row.itemId(), List.of())));
+              itemTeams.getOrDefault(row.itemId(), List.of()),
+              cues.getOrDefault(row.itemId(), 0)));
     }
     ScheduleChanges pending = pending(rows, previous);
     Publication publication =
@@ -640,7 +646,8 @@ public class ScheduleService {
             locked.zone(),
             snapshot,
             publishedContent(snapshot),
-            teamSchedule.itemTeams(spaceId, eventId).getOrDefault(itemId, List.of()));
+            teamSchedule.itemTeams(spaceId, eventId).getOrDefault(itemId, List.of()),
+            cueCounts(spaceId, eventId).getOrDefault(itemId, 0));
     return new ItemWritten(item, boardVersion, publication);
   }
 
@@ -1103,7 +1110,8 @@ public class ScheduleService {
       ZoneId zone,
       ScheduleSnapshot snapshot,
       Map<UUID, ItemContent> published,
-      List<UUID> teamIds) {
+      List<UUID> teamIds,
+      int cueCount) {
     ItemContent content = schedule.content(row);
     String state;
     if (snapshot == null || !published.containsKey(row.itemId())) {
@@ -1143,7 +1151,8 @@ public class ScheduleService {
         row.day() > dayCount,
         row.autoFilled(),
         List.copyOf(teamIds),
-        row.koreaTime());
+        row.koreaTime(),
+        cueCount);
   }
 
   /**
@@ -1156,6 +1165,7 @@ public class ScheduleService {
       int dayCount,
       List<ScheduleItemRow> rows,
       Map<UUID, List<UUID>> itemTeams,
+      Map<UUID, Integer> cues,
       UUID team,
       UUID spaceId,
       UUID eventId) {
@@ -1198,7 +1208,8 @@ public class ScheduleService {
               false,
               false,
               List.of(team),
-              row.koreaTime()));
+              row.koreaTime(),
+              cues.getOrDefault(row.itemId(), 0)));
     }
     return new Board(
         profile.lifecycleStatus(),
@@ -1243,7 +1254,8 @@ public class ScheduleService {
         publishedContent(snapshot),
         teamSchedule
             .itemTeams(locked.spaceId(), locked.eventId())
-            .getOrDefault(row.itemId(), List.of()));
+            .getOrDefault(row.itemId(), List.of()),
+        cueCounts(locked.spaceId(), locked.eventId()).getOrDefault(row.itemId(), 0));
   }
 
   private static List<Slot> slots(List<MealSlots.Day> days, List<ScheduleItemRow> rows) {
@@ -1277,6 +1289,51 @@ public class ScheduleService {
   // ---------------------------------------------------------------- access and rules
 
   /** The locked event: its state is writable and its period is read under the lock. */
+  /** The item a 큐시트 (DEC-177) belongs to: its start with the offset, null without a period. */
+  record CueTarget(UUID spaceId, String startsAt, Instant now) {}
+
+  /** The checks of a sheet read: a team opens only the sheets of items shared with it. */
+  CueTarget openCuesForRead(UUID actorId, UUID eventId, UUID itemId) {
+    UUID spaceId = openForRead(actorId, eventId);
+    UUID team = teamScope.memberTeam(spaceId, eventId, actorId);
+    if (team != null
+        && !teamSchedule
+            .itemTeams(spaceId, eventId)
+            .getOrDefault(itemId, List.of())
+            .contains(team)) {
+      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
+    }
+    return cueTarget(spaceId, eventId, itemId);
+  }
+
+  /** The checks and the event lock of an item write, for its sheet. */
+  CueTarget openCuesForWrite(UUID actorId, UUID eventId, UUID itemId) {
+    UUID spaceId = openForWrite(actorId, eventId);
+    lockWritable(spaceId, eventId);
+    return cueTarget(spaceId, eventId, itemId);
+  }
+
+  private CueTarget cueTarget(UUID spaceId, UUID eventId, UUID itemId) {
+    ScheduleItemRow row = target(spaceId, eventId, itemId);
+    EventProfile profile = profile(eventId);
+    return new CueTarget(
+        spaceId,
+        ScheduleViews.startsAt(
+            profile.days(),
+            row.day(),
+            row.startTime(),
+            ScheduleViews.zone(profile.zone(), row.koreaTime())),
+        now());
+  }
+
+  private Map<UUID, Integer> cueCounts(UUID spaceId, UUID eventId) {
+    Map<UUID, Integer> out = new HashMap<>();
+    for (CueCountRow row : cueSheets.counts(spaceId, eventId)) {
+      out.put(row.itemId(), row.cues());
+    }
+    return out;
+  }
+
   private record Locked(UUID spaceId, UUID eventId, EventDays days, int dayCount, ZoneId zone) {}
 
   private Locked lockWritable(UUID spaceId, UUID eventId) {
