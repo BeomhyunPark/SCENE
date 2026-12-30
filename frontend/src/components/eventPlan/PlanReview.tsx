@@ -203,6 +203,8 @@ export function PlanReview({
       queryClient.setQueryData(queryKeys.event(event.eventId), event);
       await queryClient.invalidateQueries({ queryKey: ["spaces", spaceId, "events"] });
       navigate(`/events/${event.eventId}`);
+      // From the foot of a long list on a phone.
+      window.scrollTo({ top: 0, behavior: "instant" });
     } catch (error) {
       setPart(null);
       if (isApiError(error, "PLAN_LIMIT_REACHED")) {
