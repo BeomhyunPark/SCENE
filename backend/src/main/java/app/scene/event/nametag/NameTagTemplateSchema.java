@@ -281,7 +281,7 @@ public final class NameTagTemplateSchema {
       // The three of a sign (DEC-187): who is in the room, the way to a place and a drawn
       // background.
       case "roster" -> {
-        keys.addAll(List.of("font", "weight", "size", "color", "group"));
+        keys.addAll(List.of("font", "weight", "size", "color", "align", "group"));
         out.put("font", word(element.get("font"), path + ".font", FONTS));
         int weight = integer(element.get("weight"), path + ".weight", 100, 900);
         if (!WEIGHTS.contains(weight)) {
@@ -290,6 +290,7 @@ public final class NameTagTemplateSchema {
         out.put("weight", weight);
         out.put("size", round(number(element.get("size"), path + ".size", 4, 200)));
         out.put("color", color(element.get("color"), path + ".color"));
+        out.put("align", word(element.get("align"), path + ".align", ALIGNS));
         out.put("group", bool(element.get("group"), path + ".group"));
       }
       case "arrow" -> {

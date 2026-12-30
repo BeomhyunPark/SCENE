@@ -237,6 +237,18 @@
   justify-content: space-between;
 }
 
+.signs__error {
+  color: var(--color-danger-fg);
+  font: var(--scene-body-m);
+}
+
+/* 설명이 두 줄이 될 때 낱말 가운데서 끊기지 않게 한다. */
+.signs .ntc__text,
+.signs-editor .ntc__text,
+.signs-paper .ntc__text {
+  word-break: keep-all;
+}
+
 .signs-paper {
   display: none;
 }

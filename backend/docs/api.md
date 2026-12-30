@@ -5613,6 +5613,32 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 - 조·방·조원 순서는 공개본 그대로다. `gender`는 성별 질문의 현재 선택지 이름, 없으면 `null`. `room`·`group`은 상대 공개본의 이름이고 없으면 `null`.
 - 조에 못 든 사람(미배정)과 숙박하지 않아 방이 없는 사람은 목록에 없다.
 
+### 안내 표지
+
+방문·차량·식탁·장소에 붙이는 종이(DEC-187)의 디자인이다. 이름과 명단은 저장하지 않고 화면이 인쇄본(위)과 공개한 일정표에서 읽는다. 저장은 `GET·PUT /api/v1/operator/events/{eventId}/designs/{kind}`(행사 디자인 저장, V105)를 쓰고 버전·충돌·보관한 행사 규칙도 같다. 읽기와 쓰기 모두 유효한 `PARTICIPANT_READ`가 필요하다. 활성 공간 `OWNER`·`ADMIN`은 읽기만 된다.
+
+`signs`는 고른 것이다.
+
+```json
+{ "design": "night", "color": "#0e6a7a", "each": false,
+  "kinds": {
+    "room":  { "roster": true,  "size": "a4",   "custom": false },
+    "ride":  { "roster": false, "size": "a4",   "custom": false },
+    "group": { "roster": false, "size": "tent", "custom": true },
+    "place": { "roster": false, "size": "a4",   "custom": false } },
+  "places": [ { "name": "화장실", "way": "left", "added": true } ] }
+```
+
+- `design`: `photo`·`tag`·`sunrise`·`night`·`leaf`·`rainbow`·`ridge`, 고르기 전에는 `null`. `color`는 `#rrggbb` 또는 `null`(포스터에서 뽑은 색). `each`는 하나씩 다른 색.
+- `size`: `a4`·`a5`·`tent`(접어 세우기). `custom`이 `true`면 아래의 직접 꾸민 것을 쓴다.
+- `places`: 화살표를 바꿨거나 직접 더한 곳. 60개까지, 이름은 60자까지이고 겹치지 않는다. `way`는 `left`·`up`·`right`·`down`·`none`, `added`는 일정표에 없어 직접 적은 곳.
+
+`sign-room`·`sign-ride`·`sign-group`·`sign-place`는 직접 꾸민 표지다. [명찰 템플릿](#명찰-템플릿)과 같은 모양이고 카드는 297×210으로 고정이다. 넣을 수 있는 값은 `{이름}`·`{설명}`·`{행사 이름}`·`{조직 이름}`이고 요소가 셋 더 있다.
+
+- `roster`(명단): `font`, `weight`, `size`(가장 큰 글씨, pt), `color`, `align`, `group`(조 이름도 쓸지)
+- `arrow`(화살표): `color`. 방향은 장소마다 `places`의 값을 따른다.
+- `art`(앱이 그리는 배경): `art`(`sunrise`·`night`·`leaf`·`rainbow`·`ridge`), `color`
+
 ## 일정표 붙여넣기
 
 [DEC-104](../../docs/product/PRODUCT_DECISIONS.md), #623. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 읽기(`schedule-paste`)는 저장하는 것이 없고, 저장은 아래 [`POST …/schedule/items/batch`](#post-apiv1operatoreventseventidscheduleitemsbatch)다. 감사 기록은 없다. 컨트롤러는 `event/schedule/paste/SchedulePasteController`다.

@@ -115,7 +115,7 @@ function RosterView({ element, people }: { element: RosterElement; people: SignE
     if (size > best.size + 0.5) best = { cols, size };
   }
   return (
-    <div className="ntc-roster" style={{ gridTemplateColumns: `repeat(${best.cols}, max-content)`, fontFamily: FONT_FAMILY[element.font], fontWeight: element.weight, fontSize: `${best.size}pt`, color: element.color }}>
+    <div className="ntc-roster" style={{ gridTemplateColumns: `repeat(${best.cols}, max-content)`, justifyContent: element.align === "center" ? "space-evenly" : element.align, columnGap: "1.2em", fontFamily: FONT_FAMILY[element.font], fontWeight: element.weight, fontSize: `${best.size}pt`, color: element.color }}>
       {people.map((person, index) => (
         <span key={index}>
           {person.name}

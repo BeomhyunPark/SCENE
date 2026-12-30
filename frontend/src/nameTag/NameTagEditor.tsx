@@ -78,7 +78,7 @@ export type EditorProfile = {
   /** What a roster and an arrow show (안내 표지, DEC-187). */
   extra?: SignExtra;
   /** More tiles after the usual ones, for elements only this design has. */
-  tools?: (add: (element: Element) => void, card: Template["card"]) => ReactNode;
+  tools?: readonly { icon: ReactNode; label: string; create: (card: Template["card"]) => Element }[];
 };
 
 const NAME_TAG: EditorProfile = {
@@ -331,7 +331,7 @@ export function NameTagEditor({
           <Tile icon={<LineIcon />} label="선" onClick={() => add(createElement("line", template.card, (profile === NAME_TAG ? {} : { color: profile.ink }) as Partial<Element>))} />
           <Tile icon={<RectIcon />} label="사각형" onClick={() => add(createElement("rect", template.card))} />
           {profile.timetable ? <Tile icon={<TimetableIcon />} label="시간표" onClick={() => add(createElement("timetable", template.card))} /> : null}
-          {profile.tools?.(add, template.card)}
+          {profile.tools?.map((tool) => <Tile key={tool.label} icon={tool.icon} label={tool.label} onClick={() => add(tool.create(template.card))} />)}
         </div>
         {aiTools ? <div className="nte__ai">{aiTools}</div> : null}
       </aside>
@@ -433,7 +433,7 @@ function TileFace({ icon, label }: { icon: ReactNode; label: string }) {
   );
 }
 
-export function Tile({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
+function Tile({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return (
     <button type="button" className="nte-tile scene-press scene-press--quiet" onClick={onClick}>
       <TileFace icon={icon} label={label} />
@@ -708,6 +708,9 @@ function ElementPanel({
         <>
           <NumberField label={unit("가장 큰 글씨", "pt")} value={element.size} min={8} max={80} step={1} onChange={(size) => update({ size } as Partial<Element>, `size-${element.id}`)} />
           <ColorField label="색" value={element.color} onChange={(color) => update({ color } as Partial<Element>, `color-${element.id}`)} />
+          <Field label="정렬">
+            <Select aria-label="정렬" className="nte__select" value={element.align} options={ALIGN_OPTIONS} onChange={(value) => update({ align: value as TextElement["align"] } as Partial<Element>)} />
+          </Field>
           <label className="nte-check nte-field--full">
             <input type="checkbox" checked={element.group} onChange={(event) => update({ group: event.target.checked } as Partial<Element>)} />
             {`${words.group} 이름`}

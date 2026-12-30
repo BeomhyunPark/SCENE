@@ -1,5 +1,4 @@
 import type { Printout } from "../api/printout";
-import type { RideBoard } from "../api/rides";
 import type { PublishedSchedule } from "../api/schedule";
 import type { ArrowWay, SignExtra } from "../nameTag/template";
 import type { SignKind } from "./signDesigns";
@@ -23,29 +22,29 @@ export function groupSigns(printout: Printout, leaderWord: string): Sign[] {
   });
 }
 
-/** 카풀은 붙일 표지가 없다. */
-export function rideSigns(board: RideBoard): Sign[] {
-  const dates = new Map(board.days.map((day) => [day.day, day.date]));
-  return board.rides
-    .filter((ride) => !ride.carpool && ride.kind === "VEHICLE")
-    .map((ride) => {
-      const date = ride.departureDay ? dates.get(ride.departureDay) : undefined;
-      const when = [date ? `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일` : "", ride.departureTime ?? ""].filter(Boolean).join(" ");
-      return {
-        key: ride.rideId,
-        name: ride.name,
-        sub: [when ? `${when} 출발` : "", ride.meetingPoint ?? ""].filter(Boolean).join(" · "),
-        extra: { arrow: null, roster: board.participants.filter((p) => p.publishedRideId === ride.rideId).map((p) => ({ name: p.name, group: p.group?.name ?? null })) },
-      };
-    });
+/** 공개한 차량. 갈 때와 올 때 차가 다 있으면 어느 쪽인지 먼저 쓴다. */
+export function rideSigns(printout: Printout, days: readonly string[]): Sign[] {
+  const { rides } = printout.rides;
+  const both = new Set(rides.map((ride) => ride.leg)).size > 1;
+  return rides.map((ride) => {
+    const date = ride.departureDay ? days[ride.departureDay - 1] : undefined;
+    const when = [date ? `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일` : "", ride.departureTime ?? ""].filter(Boolean).join(" ");
+    return {
+      key: ride.rideId,
+      name: ride.name,
+      sub: [both ? (ride.leg === "RETURN" ? "올 때" : "갈 때") : "", when ? `${when} 출발` : "", ride.meetingPoint ?? ""].filter(Boolean).join(" · "),
+      extra: { arrow: null, roster: ride.members.map((m) => ({ name: m.name, group: m.group })) },
+    };
+  });
 }
 
+/** 참가자에게 공개한 일정의 장소. 표지를 붙인 곳은 누구나 보므로 운영진·조장 일정의 장소는 넣지 않는다. */
 export function placeNames(schedule: PublishedSchedule | undefined): string[] {
-  return [...new Set((schedule?.items ?? []).filter((item) => item.audience !== "STAFF").map((item) => item.place?.trim() ?? "").filter(Boolean))];
+  return [...new Set((schedule?.items ?? []).filter((item) => item.audience === "ALL").map((item) => item.place?.trim() ?? "").filter(Boolean))];
 }
 
 export function placeSign(key: string, name: string, arrow: ArrowWay | null): Sign {
   return { key, name, sub: "", extra: { arrow, roster: [] } };
 }
 
-export const EMPTY_TEXT: Record<Exclude<SignKind, "place">, string> = { room: "공개한 방이 없어요.", ride: "차량이 없어요.", group: "공개한 조가 없어요." };
+export const EMPTY_TEXT: Record<Exclude<SignKind, "place">, string> = { room: "공개한 방이 없어요.", ride: "공개한 차량이 없어요.", group: "공개한 조가 없어요." };

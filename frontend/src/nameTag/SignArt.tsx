@@ -18,7 +18,7 @@ export function SignArt({ art, color }: { art: ArtKey; color: string }) {
 type Scene = (props: { id: string; color: string }) => ReactNode;
 
 /** 색의 색상(hue)만 이어받아 정한 밝기와 채도로 다시 만든다. 무채색을 고르면 그림도 무채색이다. */
-export function tone(color: string, lightness: number, chroma: number, turn = 0): string {
+function tone(color: string, lightness: number, chroma: number, turn = 0): string {
   const [l, a, b] = toLab(color);
   const grey = Math.hypot(a, b) < 0.02 || l > 0.98;
   const hue = Math.atan2(b, a) + (turn * Math.PI) / 180;
@@ -120,8 +120,8 @@ const Sunrise: Scene = ({ id, color }) => {
         ))}
       </defs>
       <rect width="297" height="210" fill={`url(#${id}s)`} />
-      <circle cx="226" cy="96" r="92" fill={`url(#${id}g)`} />
-      <circle cx="226" cy="96" r="27" fill={`url(#${id}u)`} />
+      <circle cx="222" cy="112" r="96" fill={`url(#${id}g)`} />
+      <circle cx="222" cy="112" r="24" fill={`url(#${id}u)`} />
       <path d={ridge([[-2, 104], [28, 92], [66, 108], [104, 90], [150, 112], [196, 94], [248, 110], [299, 88]], 11, 13)} fill={`url(#${id}m0)`} />
       <path d={ridge([[-2, 112], [44, 116], [92, 104], [134, 122], [184, 108], [226, 120], [268, 102], [299, 112]], 29, 12)} fill={`url(#${id}m1)`} />
       <path d={ridge([[-2, 116], [38, 126], [84, 122], [128, 131], [178, 124], [232, 130], [270, 120], [299, 116]], 7, 8)} fill={`url(#${id}m2)`} />
@@ -130,7 +130,6 @@ const Sunrise: Scene = ({ id, color }) => {
         fill={t(0.36, 0.075)}
         d={[[5, 133, 28, 3], [15, 134, 40, 5], [27, 134, 31, 9], [38, 136, 21, 13], [48, 137, 15, 17], [243, 135, 14, 19], [252, 135, 22, 23], [263, 135, 34, 27], [276, 135, 44, 31], [288, 136, 32, 37], [296, 136, 24, 41]].map(([x, y, h, s]) => pine(x, y, h, s)).join("")}
       />
-      <path fill="none" stroke={t(0.45, 0.06)} strokeWidth="0.7" strokeLinecap="round" d="M96 62q3-3 5.4-.2q2.6-2.6 5.4.2M112 70q2.2-2.2 4-.1q2-2 4 .1M104 77q1.8-1.7 3.2-.1q1.6-1.6 3.2.1" />
     </>
   );
 };
@@ -179,8 +178,8 @@ const Night: Scene = ({ id, color }) => {
       {[[38, 30, 2.6], [92, 16, 1.7], [205, 60, 2], [18, 96, 1.6], [282, 92, 2.2]].map(([x, y, r]) => (
         <path key={x} d={`M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`} fill="#fffbe9" />
       ))}
-      <circle cx="258" cy="34" r="48" fill={`url(#${id}m)`} />
-      <path d="M264 19.5A16 16 0 1 0 272.5 43A13 13 0 0 1 264 19.5Z" fill="#fff1c9" />
+      <circle cx="268" cy="21" r="46" fill={`url(#${id}m)`} />
+      <path d="M264 19.5A16 16 0 1 0 272.5 43A13 13 0 0 1 264 19.5Z" fill="#fff1c9" transform="translate(268 21) scale(.68) translate(-262 -33)" />
       <path d={ridge([[-2, 160], [40, 146], [84, 164], [130, 148], [176, 166], [222, 146], [262, 160], [299, 144]], 41, 14)} fill={t(0.36, 0.08)} />
       <path d={ridge([[-2, 172], [60, 166], [120, 176], [190, 166], [250, 174], [299, 162]], 53, 7)} fill={t(0.27, 0.065)} />
       <path
@@ -329,16 +328,16 @@ const Rainbow: Scene = ({ id, color }) => {
 const Ridge: Scene = ({ color }) => {
   const rnd = random(2027);
   const rows = 26;
-  const peaks = Array.from({ length: 9 }, () => ({ x: 20 + rnd() * 257, w: 10 + rnd() * 17, row: rnd() * rows, h: 0.5 + rnd() * 0.5 }));
+  const peaks = Array.from({ length: 16 }, (_, i) => ({ x: 6 + i * 19 + rnd() * 10, w: 7 + rnd() * 13, row: 2 + ((i * 7) % 16) + rnd() * 3, h: 0.45 + rnd() * 0.55 }));
   return (
     <>
       <rect width="297" height="210" fill="#fff" />
       {Array.from({ length: rows }, (_, row) => {
-        const base = 146 + (row * 66) / rows;
+        const base = 153 + (row * 60) / rows;
         const points: string[] = [];
         for (let x = -2; x <= 299; x += 1.5) {
           let y = 0;
-          for (const p of peaks) y += p.h * 30 * Math.exp(-(((x - p.x) / p.w) ** 2) - ((row - p.row) / 5.5) ** 2);
+          for (const p of peaks) y += p.h * 25 * Math.exp(-(((x - p.x) / p.w) ** 2) - ((row - p.row) / 4.2) ** 2);
           y += Math.sin(x * 0.21 + row * 1.7) * 0.35 + Math.sin(x * 0.47 + row * 2.9) * 0.25 + (rnd() - 0.5) * Math.min(1.2, 0.15 + y * 0.055);
           points.push(`${n(x)} ${n(base - y)}`);
         }

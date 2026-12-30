@@ -790,6 +790,30 @@ export function ridesPublished(eventId: string): boolean {
   return boardOf(eventId).publications.length > 0;
 }
 
+/** 인쇄본의 차량 (DEC-187): the latest publication's vehicles, without flights and carpools. */
+export function publishedVehiclesOf(eventId: string) {
+  const latest = boardOf(eventId).publications.at(-1);
+  const names = new Map(active(eventId).map((person) => [person.participantId, person]));
+  return {
+    publishedAt: latest?.publishedAt ?? null,
+    rides: (latest?.rides ?? [])
+      .filter((ride) => ride.kind === "VEHICLE" && !ride.carpool)
+      .sort((a, b) => rank(a) - rank(b) || a.sortOrder - b.sortOrder)
+      .map((ride) => ({
+        rideId: ride.rideId,
+        leg: ride.leg,
+        name: ride.name,
+        meetingPoint: ride.meetingPoint,
+        departureDay: ride.departureDay,
+        departureTime: ride.departureTime,
+        members: ride.memberIds.flatMap((id) => {
+          const person = names.get(id);
+          return person ? [{ participantId: id, name: person.name, group: person.group?.name ?? null }] : [];
+        }),
+      })),
+  };
+}
+
 /** GET /participant/rides: every lane's ride in trip order, `myRide` the first. */
 export function readParticipantRides(eventId: string, participantId: string) {
   const person = people(eventId).find(

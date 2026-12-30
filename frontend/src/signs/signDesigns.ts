@@ -50,7 +50,7 @@ const image = (x: number, y: number, w: number, h: number, src: string | null, e
 const art = (key: ArtKey, color: string): Element => ({ id: newId(), type: "art", x: 0, y: 0, w: SIGN.widthMm, h: SIGN.heightMm, art: key, color });
 
 type Area = { x: number; y: number; w: number; h: number };
-type Look = { font: FontKey; name: string; sub: string; people: string; align?: "left" | "center"; weight?: 400 | 700 | 900 };
+type Look = { font: FontKey; name: string; sub: string; people: string; align?: "left" | "center" };
 
 const nameText = (area: Area, look: Look) =>
   text(area.x, area.y, area.w, area.h, "{이름}", { font: look.font, weight: look.font === "display" ? 400 : 900, color: look.name, fit: true, size: 120, lineHeight: 1.12, align: look.align ?? "center" });
@@ -71,10 +71,15 @@ function body(input: DesignInput, { x, y, w, h }: Area, look: Look, people?: Are
     return [
       nameText({ x, y, w, h: top * 0.78 }, look),
       text(x, y + top * 0.8, w, top * 0.2, "{설명}", { color: look.sub, font: look.font === "myeongjo" ? "myeongjo" : "gothic", size: 22, align }),
-      { id: newId(), type: "roster", ...list, color: look.people, size: 34, font: look.font === "myeongjo" ? "myeongjo" : "gothic", weight: 700, group: true },
+      { id: newId(), type: "roster", ...list, color: look.people, size: 34, font: look.font === "myeongjo" ? "myeongjo" : "gothic", weight: 700, align, group: true },
     ];
   }
-  return [nameText({ x, y: y + h * 0.04, w, h: h * 0.7 }, look), text(x, y + h * 0.78, w, h * 0.17, "{설명}", { color: look.sub, font: look.font === "myeongjo" ? "myeongjo" : "gothic", size: 32, align })];
+  // 좁은 칸에서는 설명이 두 줄이 된다.
+  const narrow = w < 150;
+  return [
+    nameText({ x, y: y + h * 0.04, w, h: h * (narrow ? 0.62 : 0.7) }, look),
+    text(x, y + h * (narrow ? 0.68 : 0.78), w, h * (narrow ? 0.26 : 0.17), "{설명}", { color: look.sub, font: look.font === "myeongjo" ? "myeongjo" : "gothic", size: narrow ? 24 : 32, lineHeight: 1.3, align }),
+  ];
 }
 
 export function makeDesign(key: DesignKey, input: DesignInput): Template {
@@ -105,14 +110,14 @@ export function makeDesign(key: DesignKey, input: DesignInput): Template {
       return wrap(pale, [
         art("sunrise", c),
         ...(input.arrow
-          ? [nameText({ x: 22, y: 18, w: 253, h: 76 }, { font: "gothic", name: deep, sub: deep, people: "#ffffff" }), { id: newId(), type: "arrow" as const, x: 88.5, y: 134, w: 120, h: 50, color: "#ffffff" }]
+          ? [nameText({ x: 22, y: 13, w: 253, h: 76 }, { font: "gothic", name: deep, sub: deep, people: "#ffffff" }), { id: newId(), type: "arrow" as const, x: 88.5, y: 134, w: 120, h: 50, color: "#ffffff" }]
           : input.roster
-            ? body(input, { x: 22, y: 15, w: 253, h: 82 }, { font: "gothic", name: deep, sub: deep, people: "#ffffff" }, { x: 22, y: 137, w: 253, h: 52 })
-            : [nameText({ x: 22, y: 16, w: 253, h: 88 }, { font: "gothic", name: deep, sub: deep, people: "#ffffff" }), text(22, 146, 253, 26, "{설명}", { color: "#ffffff", size: 34 })]),
+            ? body(input, { x: 22, y: 12, w: 253, h: 82 }, { font: "gothic", name: deep, sub: deep, people: "#ffffff" }, { x: 22, y: 137, w: 253, h: 52 })
+            : [nameText({ x: 22, y: 13, w: 253, h: 78 }, { font: "gothic", name: deep, sub: deep, people: "#ffffff" }), text(22, 146, 253, 26, "{설명}", { color: "#ffffff", size: 34 })]),
         ...footer(194, light),
       ]);
     case "night":
-      return wrap("#10172b", [art("night", c), ...body(input, input.roster ? { x: 24, y: 16, w: 249, h: 138 } : { x: 24, y: 20, w: 249, h: 134 }, { font: "display", name: "#fff1c9", sub: "#ffffff", people: "#ffffff" }), ...footer(198, "#ffffff")]);
+      return wrap("#10172b", [art("night", c), ...body(input, { x: 24, y: 33, w: 249, h: 122 }, { font: "display", name: "#fff1c9", sub: "#ffffff", people: "#ffffff" }), ...footer(196, "#ffffff")]);
     case "leaf":
       return wrap("#fdf9f0", [
         art("leaf", c),
@@ -125,7 +130,7 @@ export function makeDesign(key: DesignKey, input: DesignInput): Template {
     case "ridge":
       return wrap("#ffffff", [
         art("ridge", INK),
-        ...body(input, { x: 20, y: 14, w: 257, h: 116 }, { font: "gothic", name: "#000000", sub: INK, people: "#000000" }),
+        ...body(input, { x: 20, y: 12, w: 257, h: 116 }, { font: "gothic", name: "#000000", sub: INK, people: "#000000" }),
       ]);
     case "tag":
       return fromTag(input, wrap, pale);
