@@ -35,13 +35,18 @@ public record PublicForm(
 
   /**
    * Absent period ends and place are null. {@code dates} lists the days of an event on days apart
-   * (#1324), null otherwise.
+   * (#1324), null otherwise. {@code posterId} is the poster on top of the page, or null (DEC-174).
    */
   public record Event(
-      String name, LocalDate startDate, LocalDate endDate, String place, List<LocalDate> dates) {
+      String name,
+      LocalDate startDate,
+      LocalDate endDate,
+      String place,
+      List<LocalDate> dates,
+      UUID posterId) {
 
     public Event(String name, LocalDate startDate, LocalDate endDate, String place) {
-      this(name, startDate, endDate, place, null);
+      this(name, startDate, endDate, place, null, null);
     }
   }
 }

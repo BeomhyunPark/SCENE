@@ -18,6 +18,7 @@ import { resetFeeStore } from "../mocks/feeStore";
 import { resetQuestionStore } from "../mocks/questionStore";
 import { resetCapacityStore } from "../mocks/capacityStore";
 import { resetExpenseStore } from "../mocks/expenseStore";
+import { resetShareCardStore } from "../mocks/shareCardStore";
 import { resetParticipantStore } from "../mocks/participantStore";
 import { resetPrivacyCleanups } from "../mocks/handlers/privacyCleanup";
 import { resetParticipantFeedStore } from "../mocks/participantFeedStore";
@@ -70,6 +71,7 @@ afterEach(() => {
   resetQuestionStore();
   resetCapacityStore();
   resetExpenseStore();
+  resetShareCardStore();
   resetEmergencyContactStore();
   resetTaskStore();
   resetTeamStore();

@@ -141,7 +141,7 @@ function ApplyStart({
   onWithoutKakao: () => void;
 }) {
   return (
-    <ApplyFrame event={event} notice={notice} full={full}>
+    <ApplyFrame event={event} notice={notice} full={full} poster>
       <ApplyCard>
         <div className="apply-start">
           <KakaoButton eventId={eventId} label="카카오로 신청하기" mockTarget={`/apply/${eventId}/${formId}?kakao=1`} />
