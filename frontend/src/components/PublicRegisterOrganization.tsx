@@ -2,11 +2,12 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "react-router";
 import pattern from "../assets/p01-04-hex-pattern.png";
+import { moveToSpace } from "../api/currentSpace";
 import { isApiError } from "../api/errors";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getMe } from "../api/session";
-import { createSpace, listMySpaces } from "../api/spaces";
+import { createSpace, listMySpaces, mayRegisterSpace } from "../api/spaces";
 import { prototypeScreensEnabled } from "../prototypeScreens";
 import { PublicHeader } from "./PublicHeader";
 import { Button } from "./Button";
@@ -35,9 +36,9 @@ function showsSample(name: string) {
 const NEXT = `/login?next=${encodeURIComponent("/register-organization")}`;
 
 /**
- * DEC-097 (#584): someone signed in with no organization makes one and becomes its first OWNER,
+ * DEC-097 (#584): someone signed in who owns no organization makes one and becomes its first OWNER,
  * then lands on its event screen. A signed-out visitor goes to login first; an account that already
- * belongs to an organization never sees the form.
+ * owns an organization never sees the form (DEC-172).
  */
 export function PublicRegisterOrganization() {
   const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
@@ -46,7 +47,7 @@ export function PublicRegisterOrganization() {
   if (isApiError(me.error) && me.error.status === 401) {
     return <Navigate to={NEXT} replace />;
   }
-  if (spaces.data && spaces.data.items.length > 0) {
+  if (spaces.data && !mayRegisterSpace(spaces.data.items)) {
     return <Navigate to="/events" replace />;
   }
   if (me.isError || spaces.isError) {
@@ -109,7 +110,9 @@ function RegisterForm() {
   const ready = profileReady(values);
   const create = useMutation({
     mutationFn: () => createSpace(trimmedProfile(values)),
-    onSuccess: async () => {
+    onSuccess: async (created) => {
+      // A member elsewhere lands on the new organization, not the one they were looking at.
+      moveToSpace(queryClient, created.spaceId);
       await queryClient.invalidateQueries({ queryKey: queryKeys.spaces });
       navigate("/events", { replace: true });
     },
@@ -189,7 +192,7 @@ function RegisterForm() {
 
 function createError(error: unknown): string | null {
   if (!error) return null;
-  if (isApiError(error, "CONFLICT")) return "이미 들어간 조직이 있어 새로 만들 수 없어요.";
+  if (isApiError(error, "CONFLICT")) return "이미 대표 관리자인 조직이 있어 새로 만들 수 없어요.";
   if (isApiError(error, "EMAIL_NOT_VERIFIED")) return "Google에서 인증한 이메일로 다시 로그인해 주세요.";
   return "만들지 못했어요. 다시 시도해 주세요.";
 }

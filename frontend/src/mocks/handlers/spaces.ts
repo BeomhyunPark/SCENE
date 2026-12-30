@@ -79,7 +79,7 @@ export const spaceHandlers = [
     });
   }),
 
-  // DEC-097 (#584): someone with no organization makes one and becomes its OWNER.
+  // DEC-097 (#584): someone who owns no organization makes one (DEC-172) and becomes its OWNER.
   http.post("/api/v1/operator/spaces", async ({ request, cookies }) => {
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
@@ -87,7 +87,7 @@ export const spaceHandlers = [
     const body = await readJson(request);
     operatorRequests.push({ method: "POST", url: "/api/v1/operator/spaces", body });
     if (!currentSessionEmail()) return problem(403, "EMAIL_NOT_VERIFIED");
-    if (spacesFor(operator.userId).length > 0) return problem(409, "CONFLICT");
+    if (spacesFor(operator.userId).some((space) => space.role === "OWNER")) return problem(409, "CONFLICT");
     const parsed = parse(body, [...FIELDS, "authorityConfirmed", "termsAgreed"]);
     if ("field" in parsed) return problem(400, "VALIDATION_FAILED", { errors: [{ field: parsed.field }] });
     if ((body as Record<string, unknown>).authorityConfirmed !== true) {

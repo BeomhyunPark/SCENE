@@ -591,6 +591,11 @@
   align-items: start;
 }
 
+/* 순서도 takes the whole width until a question opens beside it (DEC-173). */
+.registration-setup__workspace--wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .registration-setup__list {
   min-width: 0;
   border: 1px solid var(--color-border-default);

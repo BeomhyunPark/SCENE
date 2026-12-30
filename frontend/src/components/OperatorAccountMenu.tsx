@@ -2,11 +2,12 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { sentenceLines } from "./sentenceLines";
-import { chooseSpace } from "../api/currentSpace";
+import { moveToSpace } from "../api/currentSpace";
 import { isApiError } from "../api/errors";
 import { getSpaceName } from "../api/ownName";
 import { queryKeys } from "../api/queryKeys";
 import { getMe, logout } from "../api/session";
+import { mayRegisterSpace } from "../api/spaces";
 import { useCurrentSpace } from "../api/useCurrentSpace";
 import { useOpenSettings } from "./settingsContext";
 import { useLeaveAccount } from "./useLeaveAccount";
@@ -74,14 +75,7 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
   function switchTo(spaceId: string) {
     close();
     if (spaceId === spaces.space?.spaceId) return;
-    chooseSpace(spaceId);
-    // Nothing of the previous organization stays on screen: keep only who is signed in and the list.
-    queryClient.removeQueries({
-      predicate: (query) => {
-        const key = JSON.stringify(query.queryKey);
-        return key !== JSON.stringify(queryKeys.me) && key !== JSON.stringify(queryKeys.spaces);
-      },
-    });
+    moveToSpace(queryClient, spaceId);
     navigate("/events");
     onNavigate?.();
   }
@@ -156,6 +150,22 @@ export function OperatorAccountMenu({ spaceName, onNavigate }: { spaceName?: str
                   </button>
                 );
               })}
+              {/* A member elsewhere still makes one of their own (DEC-172). */}
+              {mayRegisterSpace(items) ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  tabIndex={-1}
+                  className="operator-account__item scene-press scene-press--row scene-press--inset"
+                  onClick={() => {
+                    close();
+                    navigate("/register-organization");
+                    onNavigate?.();
+                  }}
+                >
+                  새 교회·단체 등록
+                </button>
+              ) : null}
             </div>
           ) : null}
           <div className="operator-account__divider" role="separator" />

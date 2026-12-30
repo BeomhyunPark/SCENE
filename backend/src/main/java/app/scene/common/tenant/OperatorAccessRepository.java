@@ -49,6 +49,11 @@ public class OperatorAccessRepository {
     return spaces.count(userId);
   }
 
+  /** Active {@code OWNER} memberships only (DEC-172). */
+  public long countOwnedSpaces(UUID userId) {
+    return spaces.countOwned(userId);
+  }
+
   public List<SpaceMembershipListRow> findSpaces(UUID userId, PageRequest request) {
     long offset = request.offset();
     if (offset > Integer.MAX_VALUE) {

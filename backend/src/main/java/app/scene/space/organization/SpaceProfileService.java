@@ -24,12 +24,13 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Organization creation by someone who belongs to none, and its profile (DEC-097, #584).
+ * Organization creation by someone who owns none, and its profile (DEC-097, DEC-172).
  *
- * <p>Create: a signed-in operator with a verified email and no {@code ACTIVE} membership anywhere
- * makes one space and becomes its {@code OWNER}. Concurrent creates by the same user are serialized
- * on a per-user advisory lock, so only one space is made; the other gets {@code 409 CONFLICT}.
- * SCENE does not review the organization (DEC-036); the creator confirms they may create it.
+ * <p>Create: a signed-in operator with a verified email who is not an {@code ACTIVE} {@code OWNER}
+ * anywhere makes one space and becomes its {@code OWNER}; being a member elsewhere does not matter.
+ * Concurrent creates by the same user are serialized on a per-user advisory lock, so only one space
+ * is made; the other gets {@code 409 CONFLICT}. SCENE does not review the organization (DEC-036);
+ * the creator confirms they may create it.
  *
  * <p>Profile: only an active space {@code OWNER} reads and replaces the four values. Access order
  * is the space path's: no membership row {@code 404 RESOURCE_NOT_FOUND}, {@code LEFT} {@code 403
@@ -82,7 +83,7 @@ public class SpaceProfileService {
   }
 
   /**
-   * Order: no verified email {@code 403 EMAIL_NOT_VERIFIED}, an active membership {@code 409
+   * Order: no verified email {@code 403 EMAIL_NOT_VERIFIED}, already an active owner {@code 409
    * CONFLICT} (checked under the per-user lock), then the body.
    */
   @Transactional
@@ -91,7 +92,7 @@ public class SpaceProfileService {
       throw new SceneException(ErrorCode.EMAIL_NOT_VERIFIED);
     }
     spaces.lockCreator(actorId);
-    if (memberships.countSpaces(actorId) > 0) {
+    if (memberships.countOwnedSpaces(actorId) > 0) {
       throw new SceneException(ErrorCode.CONFLICT);
     }
     Values values = parse(body, CREATE_KEYS);

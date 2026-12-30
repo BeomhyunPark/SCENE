@@ -91,12 +91,48 @@ describe("organization registration (DEC-097, #584)", () => {
     });
   });
 
-  it("sends an account that already has an organization to its events instead of the form", async () => {
+  it("sends an account that already owns an organization to its events instead of the form", async () => {
     flags.prototypes = false;
     await login({ userId: OWNER, email: "owner@example.com" });
     renderAt("/register-organization");
     expect(await screen.findByRole("heading", { level: 1, name: "행사" })).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "교회·단체명" })).toBeNull();
+  });
+
+  it("lets a member of another organization make their own from the account menu and moves there (DEC-172)", async () => {
+    flags.prototypes = false;
+    await login({ userId: STAFF, email: "staff@example.com" });
+    renderAt("/events");
+    fireEvent.click((await screen.findAllByRole("button", { name: /^계정과 조직: Local space/ }))[0]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "새 교회·단체 등록" }));
+    expect(await screen.findByRole("textbox", { name: "교회·단체명" })).toBeInTheDocument();
+    fill(SAEBIT);
+    fireEvent.click(screen.getByRole("button", { name: "교회·단체 만들기" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "이용약관·개인정보 처리 위탁 동의 (필수)" }));
+    fireEvent.click(screen.getByRole("button", { name: "권한이 있어요, 만들기" }));
+
+    fireEvent.click((await screen.findAllByRole("button", { name: /^계정과 조직: 새빛교회/ }))[0]);
+    expect(screen.getByRole("menuitemradio", { name: "새빛교회" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("menuitemradio", { name: "Local space" })).toHaveAttribute("aria-checked", "false");
+    // One of their own is the limit.
+    expect(screen.queryByRole("menuitem", { name: "새 교회·단체 등록" })).toBeNull();
+  });
+
+  it("shows a member registration on the event list itself, and not once they own one (DEC-172)", async () => {
+    flags.prototypes = false;
+    await login({ userId: STAFF, email: "staff@example.com" });
+    const view = renderAt("/events");
+    const register = await screen.findByRole("link", { name: "새 교회·단체 등록" });
+    expect(register).toHaveAttribute("href", "/register-organization");
+    // Named as someone else's organization with my role, and kept apart from 내 조직.
+    const title = screen.getByRole("heading", { level: 2, name: "Local space의 행사" });
+    expect(title.parentElement).toHaveTextContent("멤버");
+    expect(screen.getByRole("region", { name: "내 조직" })).toContainElement(register);
+    view.unmount();
+    await login({ userId: OWNER, email: "owner@example.com" });
+    renderAt("/events");
+    expect(await screen.findByRole("link", { name: "새 행사" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "새 교회·단체 등록" })).toBeNull();
   });
 
   it("says why creating failed and keeps the form", async () => {
@@ -109,7 +145,7 @@ describe("organization registration (DEC-097, #584)", () => {
     fireEvent.click(screen.getByRole("button", { name: "교회·단체 만들기" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "이용약관·개인정보 처리 위탁 동의 (필수)" }));
     fireEvent.click(screen.getByRole("button", { name: "권한이 있어요, 만들기" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("이미 들어간 조직이 있어 새로 만들 수 없어요.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("이미 대표 관리자인 조직이 있어 새로 만들 수 없어요.");
     expect(screen.getByRole("heading", { name: "새 교회·단체 등록" })).toBeInTheDocument();
   });
 
@@ -274,7 +310,7 @@ describe("contact number format (DEC-097, #584)", () => {
 });
 
 describe("registration for a collaborator without an organization (DEC-097)", () => {
-  it("offers a quiet register line under 협력 중인 행사", async () => {
+  it("offers registration under 내 조직, below 협력 중인 행사", async () => {
     flags.prototypes = false;
     server.use(
       http.get("/api/v1/operator/events", () =>
