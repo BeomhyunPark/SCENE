@@ -3113,7 +3113,8 @@ AI 사용 내역([DEC-164](../../docs/product/PRODUCT_DECISIONS.md), #1462). 컨
   "createdByDisplayName": "김OO",
   "updatedByDisplayName": "이OO",
   "updatedAt": "2027-01-22T12:20:00Z",
-  "reads": { "read": 142, "total": 187 }
+  "reads": { "read": 142, "total": 187 },
+  "photoIds": ["9b2e…"]
 }
 ```
 
@@ -3128,10 +3129,29 @@ AI 사용 내역([DEC-164](../../docs/product/PRODUCT_DECISIONS.md), #1462). 컨
 | `version` | 실제로 바뀔 때마다 1 오른다. 처음은 1. 같은 값 저장과 `ALREADY_…`는 그대로다 |
 | `firstPublishedAt` | 처음 발행한 시각. 다시 바뀌지 않는다. 발행한 적이 없으면 `null` |
 | `publishedAt` | 목록 순서의 기준 시각. 처음 발행 때 정하고 수정·보관·보관 해제로 바뀌지 않는다 |
-| `editedAt` | **발행된 뒤** 제목·본문·중요·대상을 고친 마지막 시각. 발행 전 수정·고정·보관은 바꾸지 않는다. 없으면 `null` |
+| `editedAt` | **발행된 뒤** 제목·본문·중요·대상·사진을 고친 마지막 시각. 발행 전 수정·고정·보관은 바꾸지 않는다. 없으면 `null` |
 | `archivedAt` | 보관한 시각. 보관 해제하면 `null` |
 | `createdByDisplayName`, `updatedByDisplayName`, `updatedAt` | 처음 쓴 사람, 마지막으로 바꾼 사람과 그 시각(상태 명령 포함) |
 | `reads` | 읽음 수(D6, [DEC-082 Follow-up 2026-12-03](../../docs/product/PRODUCT_DECISIONS.md)). `PUBLISHED`이고 대상에 참가자가 있는 공지만 있고, 그 밖(초안·보관·`STAFF`)은 `null`이다. `total`은 이 공지의 알림(`NOTICE_PUBLISHED`·`NOTICE_UPDATED`)을 받은 참가자 중 지금 `SUBMITTED` 신청이 있는 사람 수, `read`는 그중 이 공지를 가리키는 알림을 모두 읽은 사람 수다(참가자 목록의 `unread`가 `false`인 사람). 공지 상세를 열거나 알림함에서 누르면 읽음이 된다. 보관이 읽음으로 바꾼 알림은 세지 않아, 보관했다가 해제한 공지도 실제로 연 사람만 센다(#712). `notify: true`로 고치면 새 알림이 생겨 다시 안 읽음이 된다. 받은 사람이 없으면 `{ "read": 0, "total": 0 }`. 참가자 경로에는 없다 |
+
+### 공지 사진
+
+[DEC-185](../../docs/product/PRODUCT_DECISIONS.md), [#1508](https://github.com/BeomhyunPark/SCENE/issues/1508). 공지 하나에 5장까지, 보이는 순서대로다. 공지 객체와 참가자 상세의 `photoIds`가 그 순서이고 없으면 빈 배열이다. 참가자 목록에는 없다.
+
+만들기(`POST`)와 고치기(`PATCH`)의 `photos`는 사진 전체를 순서대로 담은 배열이다.
+
+```json
+{ "photos": [ { "photoId": "9b2e…" }, { "mediaType": "image/jpeg", "data": "…base64…" } ] }
+```
+
+- `photoId`는 그 공지에 이미 있는 사진을 그대로 둔다. `mediaType`·`data`는 새 사진이고 JPEG만, 한 장 3 MB까지다. 화면은 긴 변 1,568px로 줄여 보낸다. 배열에서 빠진 사진은 지운다. 빈 배열이면 모두 지운다.
+- `PATCH`에서 `photos`를 빼면 사진은 그대로다. 사진이 바뀌면 공지의 **내용**이 바뀐 것이다(`version`·`editedAt`·`notify`가 제목·본문과 같다).
+- 6장 이상, 같은 `photoId` 두 번, 그 공지에 없는 `photoId`, JPEG가 아닌 데이터는 `400`(필드 `photos`)이고 아무것도 바꾸지 않는다.
+- 요청이 커서 nginx는 이 두 경로에만 21 MB까지 받는다(`frontend/nginx.conf`).
+
+사진 읽기는 `GET /api/v1/operator/events/{eventId}/notices/{noticeId}/photos/{photoId}`(운영자)와 `GET /api/v1/participant/notices/{noticeId}/photos/{photoId}`(참가자)다. `200` 본문은 `image/jpeg`, `Cache-Control: max-age=86400, private`. 그 공지를 읽을 수 있는 사람만 열 수 있고 판정은 공지 상세와 같다. 보이지 않는 공지와 그 공지에 없는 사진은 모두 `404 RESOURCE_NOT_FOUND`다.
+
+개인정보를 지울 때(직접·자동, DEC-113) 사진도 함께 지운다. 공지 글은 남는다.
 
 ### 받는 사람 골라 보내기
 
@@ -3183,7 +3203,7 @@ DEC-178. `audience`에 아래 종류를 더 담을 수 있다. 여럿이면 합�
 
 | 경우 | 응답 |
 | --- | --- |
-| 필드 형식·길이, `audience` 모양, 쿼리 값 | `400 VALIDATION_FAILED`, `errors[0].field`(`title`·`body`·`important`·`pinned`·`audience`·`publish`·`notify`·`expectedVersion`·`status`·`limit`·`before`). 본문이 JSON 객체가 아니면 필드 `body` |
+| 필드 형식·길이, `audience` 모양, 쿼리 값 | `400 VALIDATION_FAILED`, `errors[0].field`(`title`·`body`·`important`·`pinned`·`audience`·`photos`·`publish`·`notify`·`expectedVersion`·`status`·`limit`·`before`). 본문이 JSON 객체가 아니면 필드 `body` |
 | 그 행사의 공지가 아님 | `404 RESOURCE_NOT_FOUND` |
 | `expectedVersion`이 지금과 다름 | `409 CONCURRENT_MODIFICATION`, 확장 필드 `notice`: `{ "noticeId", "status", "version", "updatedAt", "updatedByDisplayName" }`. 제목·본문은 오류 본문에 넣지 않는다. 화면은 상세를 다시 읽는다 |
 | 보관된 공지 고치기·발행, `DRAFT`가 아닌 공지 지우기, 보관되지 않은 공지 보관 해제 | `409 INVALID_STATE_TRANSITION`, `noticeStatus` |
@@ -3253,8 +3273,8 @@ CSRF가 필요하다.
 { "expectedVersion": 4, "title": "집회 장소 변경 (정정)", "notify": true }
 ```
 
-- 바꿀 키만 보낸다: `title`·`body`·`important`·`pinned`·`audience`. `expectedVersion`은 필수. 키를 보내며 `null`을 주면 `400`.
-- `notify`(기본 `false`)는 `PUBLISHED` 공지의 **내용**(제목·본문·중요·대상)이 바뀔 때만 읽는다. `true`면 지금 대상에게 `NOTICE_UPDATED`(대상이 `STAFF`면 운영자에게 `STAFF_NOTICE_UPDATED`)를 만든다. 고정만 바꾸면 알리지 않는다.
+- 바꿀 키만 보낸다: `title`·`body`·`important`·`pinned`·`audience`·[`photos`](#공지-사진). `expectedVersion`은 필수. 키를 보내며 `null`을 주면 `400`.
+- `notify`(기본 `false`)는 `PUBLISHED` 공지의 **내용**(제목·본문·중요·대상·사진)이 바뀔 때만 읽는다. `true`면 지금 대상에게 `NOTICE_UPDATED`(대상이 `STAFF`면 운영자에게 `STAFF_NOTICE_UPDATED`)를 만든다. 고정만 바꾸면 알리지 않는다.
 - 값이 모두 그대로면 아무것도 바꾸지 않고 `200`(`version` 그대로, `notifiedCount` 0)이다.
 - `PUBLISHED` 공지의 내용이 바뀌면 `editedAt`이 그 시각이 된다. 대상을 바꾸면 바로 반영된다(넓히면 새로 보이고, 좁히면 사라진다).
 - `ARCHIVED`면 `409 INVALID_STATE_TRANSITION`. `PUBLISHED` 공지를 고정하면 고정 개수를 센다.
@@ -3335,7 +3355,7 @@ CSRF가 필요하다.
 
 ### `GET /api/v1/participant/notices/{noticeId}`
 
-`200` 본문은 목록 항목에 `body`(전체)를 더한 것이다.
+`200` 본문은 목록 항목에 `body`(전체)와 [`photoIds`](#공지-사진)를 더한 것이다.
 
 ```json
 {
@@ -3348,7 +3368,8 @@ CSRF가 필요하다.
   "leadersOnly": false,
   "publishedAt": "2027-01-22T12:00:00Z",
   "editedAt": null,
-  "unread": true
+  "unread": true,
+  "photoIds": []
 }
 ```
 
@@ -3356,9 +3377,9 @@ CSRF가 필요하다.
 
 ### 읽기 비용
 
-운영자 목록·상세(그리고 쓰기 응답)는 `reads` 때문에 SQL 한 문장을 더한다(페이지의 해당 공지를 한 번에, 색인 `notifications_target`). 읽음 수를 위해 쓰는 것은 없다: 참가자의 읽음은 원래 있던 [`POST /participant/notifications/read`](#post-apiv1participantnotificationsread)뿐이다.
+운영자 목록·상세(그리고 쓰기 응답)는 `reads`와 `photoIds` 때문에 SQL 한 문장씩을 더한다(둘 다 페이지의 해당 공지를 한 번에, 색인 `notifications_target`). 읽음 수를 위해 쓰는 것은 없다: 참가자의 읽음은 원래 있던 [`POST /participant/notifications/read`](#post-apiv1participantnotificationsread)뿐이다.
 
-참가자 목록 한 요청은 SQL 네 문장이다(세션 확인, 대상 판정 한 문장, 그 행사의 `PUBLISHED` 공지 한 문장 — 본문은 앞 81자만, 그 페이지의 `unread` 한 문장). 상세도 네 문장이다. `NoticeCostIT`가 참가자 200명이 발행 직후 한 번씩 다시 읽을 때 요청마다 세어 확인한다. 공지 수·참가자 수와 상관없이 문장 수가 같다.
+참가자 목록 한 요청은 SQL 네 문장이다(세션 확인, 대상 판정 한 문장, 그 행사의 `PUBLISHED` 공지 한 문장 — 본문은 앞 81자만, 그 페이지의 `unread` 한 문장). 상세는 사진 id를 읽는 한 문장이 더 있다. `NoticeCostIT`가 참가자 200명이 발행 직후 한 번씩 다시 읽을 때 요청마다 세어 확인한다. 공지 수·참가자 수와 상관없이 문장 수가 같다.
 
 ### 저장
 
@@ -3366,6 +3387,7 @@ CSRF가 필요하다.
 
 - `notices`: 공지 한 건이 한 행. `audience`는 `jsonb`(위 모양 그대로), 상태 `CHECK`, `PUBLISHED`면 `published_at`이 있고 `ARCHIVED`면 고정이 아니다. 색인 `(space_id, event_id, status, published_at DESC)`. 고정 3개는 색인이 아니라 행사 행 잠금 아래에서 센다. 전달 기록 열은 없다(알림 행이 기록이다).
 - `notice_boards`: 행사당 한 행(`space_id`, `event_id`, `version`, `updated_at`). 운영자 범위 값이다. 첫 쓰기 때 만든다.
+- `notice_photos`(`V101__notice_photos.sql`): 사진 한 장이 한 행(`position` 0–4, JPEG `bytea`). 공지를 지우면 함께 지운다.
 - 모두 DB에만 있다. 서버 메모리에 두는 상태는 없다. 이전 본문(수정 이력)은 저장하지 않는다.
 
 ## 체크인
@@ -5718,7 +5740,7 @@ data: {}
 
 CSRF가 필요하다. 행사가 `ENDED`·`ARCHIVED`일 때만 실행한다. 아니면 `409 INVALID_STATE_TRANSITION`(`eventStatus`)이다. `eventName`이 없거나 행사 이름과 다르면(앞뒤 공백만 무시) `400 VALIDATION_FAILED`, 필드 `eventName`이고 아무것도 지우지 않는다.
 
-한 트랜잭션에서 익명 숫자를 센 뒤 그 행사의 `answers`, `application_operations`, `application_status_logs`, `application_seen_revisions`, `privacy_logs`, `notifications`, `checkin_logs`, `checkins`, `group_assignment_logs`, `group_assignments`, `group_publications`, `room_assignment_logs`, `room_assignments`, `room_publications`, `participant_push_subscriptions`, `participant_sessions`, `participant_access`, `applications`, `participants`, `event_roster_sheets`, `event_survey_responses`, `departure_logs`, `departures`(데려간 사람 `picked_up_by` 포함, #1229), `ride_assignment_logs`, `ride_assignments`, `ride_publications` 행을 모두 지운다. 행사·질문·조·방(조원 없이)·차량(탄 사람 없이)·설문 문항(응답 없이)·일정·공지·업무·운영자·회고·audit는 남는다. 목록은 `PrivacyCleanupTables`이고, `event_id`가 있는 테이블이 둘 중 어디에도 없으면 `PrivacyCleanupHttpIT`가 실패한다.
+한 트랜잭션에서 익명 숫자를 센 뒤 그 행사의 `answers`, `application_operations`, `application_status_logs`, `application_seen_revisions`, `privacy_logs`, `notifications`, `checkin_logs`, `checkins`, `group_assignment_logs`, `group_assignments`, `group_publications`, `room_assignment_logs`, `room_assignments`, `room_publications`, `participant_push_subscriptions`, `participant_sessions`, `participant_access`, `applications`, `participants`, `event_roster_sheets`, `notice_photos`, `event_survey_responses`, `departure_logs`, `departures`(데려간 사람 `picked_up_by` 포함, #1229), `ride_assignment_logs`, `ride_assignments`, `ride_publications` 행을 모두 지운다. 행사·질문·조·방(조원 없이)·차량(탄 사람 없이)·설문 문항(응답 없이)·일정·공지·업무·운영자·회고·audit는 남는다. 목록은 `PrivacyCleanupTables`이고, `event_id`가 있는 테이블이 둘 중 어디에도 없으면 `PrivacyCleanupHttpIT`가 실패한다.
 
 `200` 본문은 읽기와 같다(`participants: 0`). 실행마다 `event_privacy_cleanups` 한 줄과 audit `EVENT_PRIVACY_CLEANED` 한 줄을 남기고, audit details는 `{ "participants", "rows" }`뿐이다. 되돌릴 수 없다. 다시 실행해도 된다(남은 사람이 없으면 0건을 지우고 기록만 남는다). 지운 뒤 조 편성·숙소·체크인·식수 현황·회고 초안·변경 기록은 사람이 없는 상태로 읽힌다.
 

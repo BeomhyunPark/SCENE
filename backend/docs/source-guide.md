@@ -59,6 +59,7 @@
 | 다른 기능이 읽는 일정 칸별 시작 시각 | `event/schedule/ScheduleSlotTimes` |
 | 식사·집회 칸을 일정표 작업본에 저절로 채움(설정 저장 뒤), 지운 칸 기억 (DEC-090) | `event/schedule/ScheduleSlotFill`(설정 저장은 `OperatorFormService.putSetup`이 부른다), 기본 시각·분류 `event/form/MealSlots.defaultStart`·`category` |
 | 참가자 공지 목록·상세 | `event/notice/ParticipantNoticeService` |
+| 공지 사진(5장까지, 순서, 저장) | `event/notice/NoticePhotos` |
 | 운영자가 대신 고치기·직접 추가(검사 차이, 임시 번호, 전화번호 바꾸기) | `event/application/OperatorApplicationEditService`, 운영자 검사 `AnswerEvaluator.evaluateForOperator`, 동의·숨긴 답 옮기기 `ApplicationRevisions.revise` |
 | 운영자 공지 갱신 값(`notice_boards`) | `event/notice/NoticeBoardVersions` |
 | 참가 현황 운영 시트(운영 열·운영 줄·칸 값·서식, 연산 합치기, DEC-091) | `event/rostersheet/RosterSheetService`, 문서 검사·연산 `RosterSheetDoc` |
@@ -302,6 +303,7 @@ Flyway만 스키마를 쓴다. `V1__baseline.sql`이 제품 테이블이고, `V2
 | 식사·집회 칸 자동 채움, 고친 항목 유지, 지운 칸이 되살아나지 않음(칸 연결로 돌아옴), 식수 현황 시각·"지남", V29 기존 행사 채움 | `event/schedule/ScheduleSlotFillHttpIT` |
 | 참가자 일정 한 요청의 SQL 문장 수, 200명 읽기 | `event/schedule/ParticipantScheduleCostIT` |
 | 공지 운영자·참가자 경로, 갱신 값, 알림, audit | `event/notice/NoticeHttpIT` |
+| 공지 사진 저장·순서·받는 사람 검사 | `event/notice/NoticePhotosHttpIT` |
 | 참가자 공지 목록 한 요청의 SQL 문장 수(200명) | `event/notice/NoticeCostIT` |
 | 운영자 알림, 신청 변경 알림의 받는 사람·문구·합치기, 운영자 `updates` | `event/notification/OperatorNotificationHttpIT` |
 | 운영자 `updates` 한 요청의 SQL 문장 수 | `event/notification/OperatorUpdatesCostIT` |
