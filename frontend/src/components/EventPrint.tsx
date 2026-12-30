@@ -16,10 +16,11 @@ import { SegmentedControl } from "./SegmentedControl";
 import "./EventHome.css";
 import "./EventPrint.css";
 import "./printSheets.css";
+import { EventSigns } from "../signs/EventSigns";
 import { sentenceLines } from "./sentenceLines";
 import { useSay } from "./eventWordsContext";
 
-export type PrintSheet = "groups" | "rooms" | "schedule";
+export type PrintSheet = "groups" | "rooms" | "schedule" | "signs";
 
 /**
  * 전날 인쇄본 (J11 #960): the published groups, rooms and schedule on paper, for the front desk and the group
@@ -51,6 +52,7 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventName={event.name}
       eventHref={eventHref}
       framed
+      wide
       leading={<BackLink to={`${eventHref}/field`} label="현장 운영" />}
     >
       <div className="print-sheets event-home">
@@ -63,11 +65,14 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
               { value: "groups", label: t`조별` },
               { value: "rooms", label: "방별" },
               { value: "schedule", label: "일정표" },
+              { value: "signs", label: "안내 표지" },
             ]}
           />
-          <Button variant="primary" size={40} disabled={!current.data} onClick={() => window.print()}>
-            인쇄
-          </Button>
+          {sheet === "signs" ? null : (
+            <Button variant="primary" size={40} disabled={!current.data} onClick={() => window.print()}>
+              인쇄
+            </Button>
+          )}
         </div>
         {current.isPending ? <p role="status">불러오는 중이에요.</p> : null}
         {current.isError ? (
@@ -93,6 +98,9 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           ) : (
             <RoomSheets rooms={printout.data.rooms.rooms} />
           )
+        ) : null}
+        {sheet === "signs" && printout.data ? (
+          <EventSigns event={event} spaceName={spaceName ?? event.spaceName} printout={printout.data} schedule={schedule.data} poster={(window as { scenePoster?: string }).scenePoster ?? null} />
         ) : null}
         {sheet === "schedule" && schedule.data ? <ScheduleSheets schedule={schedule.data} /> : null}
       </div>

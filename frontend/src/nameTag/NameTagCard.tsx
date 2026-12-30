@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { FONT_FAMILY, TIMETABLE_COLORS, fill, type Element, type Side, type TagValues, type Template, type TextElement, type TimetableElement } from "./template";
+import { FONT_FAMILY, TIMETABLE_COLORS, fill, type Element, type Side, type TagValues, type Template, type TextElement, type TimetableElement, type SignExtra, type RosterElement } from "./template";
 import { hourLabels, layoutTimetable, visibleHours, type TimetableData } from "./timetableLayout";
 import "./NameTagCard.css";
 
@@ -18,15 +18,17 @@ export function NameTagCard({
   overlay,
   className,
   label,
+  extra,
 }: {
   template: Template;
   side: Side;
-  values: TagValues | null;
+  values: TagValues | Record<string, string> | null;
   timetable: TimetableData;
   editing?: boolean;
   overlay?: ReactNode;
   className?: string;
   label?: string;
+  extra?: SignExtra;
 }) {
   return (
     <div
@@ -37,7 +39,7 @@ export function NameTagCard({
     >
       {side.elements.map((element) => (
         <div key={element.id} className="ntc__el" data-element-id={element.id} style={box(element)}>
-          <ElementView element={element} values={values} timetable={timetable} editing={editing} />
+          <ElementView element={element} values={values} timetable={timetable} editing={editing} extra={extra} />
         </div>
       ))}
       {overlay}
@@ -49,7 +51,7 @@ function box(element: Element): CSSProperties {
   return { left: `${element.x}mm`, top: `${element.y}mm`, width: `${element.w}mm`, height: `${element.h}mm` };
 }
 
-function ElementView({ element, values, timetable, editing }: { element: Element; values: TagValues | null; timetable: TimetableData; editing: boolean }) {
+function ElementView({ element, values, timetable, editing, extra }: { extra?: SignExtra; element: Element; values: TagValues | Record<string, string> | null; timetable: TimetableData; editing: boolean }) {
   switch (element.type) {
     case "text":
       return <TextView element={element} values={values} />;
@@ -85,17 +87,48 @@ function ElementView({ element, values, timetable, editing }: { element: Element
       );
     case "timetable":
       return <TimetableView element={element} data={timetable} />;
+    case "roster":
+      return <RosterView element={element} people={extra?.roster ?? []} />;
+    case "arrow":
+      return extra?.arrow ? (
+        <svg viewBox="0 0 100 60" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <path d={ARROW[extra.arrow]} fill="none" stroke={element.color} strokeWidth="9" strokeLinejoin="round" strokeLinecap="round" />
+        </svg>
+      ) : null;
   }
 }
 
 const PX_PER_PT = 96 / 72;
+const PT_PER_MM = 72 / 25.4;
+const ARROW = { right: "M12 30H88M64 8 88 30 64 52", left: "M88 30H12M36 8 12 30 36 52", up: "M50 54V7M28 27 50 7 72 27", down: "M50 6V53M28 33 50 53 72 33" };
+
+/** 명단: 사람 수에 맞춰 칸 수를 고르고, 상자 안에서 가장 크게 쓴다. */
+function RosterView({ element, people }: { element: RosterElement; people: SignExtra["roster"] }) {
+  const longest = Math.max(3, ...people.map((p) => p.name.length + (element.group && p.group ? 0.6 + p.group.length * 0.62 : 0)));
+  let best = { cols: 1, size: 0 };
+  for (let cols = 1; cols <= Math.min(8, Math.max(1, people.length)); cols += 1) {
+    const rows = Math.ceil(people.length / cols);
+    const size = Math.min(element.size, (element.h / rows / 1.4) * PT_PER_MM, ((element.w / cols - 5) / (longest * 0.95)) * PT_PER_MM);
+    if (size > best.size + 0.5) best = { cols, size };
+  }
+  return (
+    <div className="ntc-roster" style={{ gridTemplateColumns: `repeat(${best.cols}, max-content)`, fontFamily: FONT_FAMILY[element.font], fontWeight: element.weight, fontSize: `${best.size}pt`, color: element.color }}>
+      {people.map((person, index) => (
+        <span key={index}>
+          {person.name}
+          {element.group && person.group ? <small>{person.group}</small> : null}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 /**
  * A text box. With `fit`, one line whose size makes it exactly as wide as the box (never taller than the box), so a
  * two-letter and a five-letter name both fill the width. The size is measured on a hidden copy at the set size and
  * measured again when the web fonts arrive.
  */
-function TextView({ element, values }: { element: TextElement; values: TagValues | null }) {
+function TextView({ element, values }: { element: TextElement; values: TagValues | Record<string, string> | null }) {
   const text = fill(element.text, values);
   const fitted = useFitSize(element, text);
   const size = element.fit ? fitted : element.size;

@@ -42,7 +42,12 @@ export type TimetableElement = Box & {
   stroke: string;
 };
 export const TIMETABLE_COLORS = { fill: "#f3f3f3", headFill: "#eeeeee", stroke: "#999999" } as const;
-export type Element = TextElement | ImageElement | LineElement | RectElement | TimetableElement;
+/** 안내 표지(DEC-187)에만 있는 요소: 명단은 상자에 꽉 차게 줄 수와 크기를 맞추고, 화살표 방향은 표지마다 다르다. */
+export type RosterElement = Box & { type: "roster"; font: FontKey; weight: 400 | 700 | 900; size: number; color: string; group: boolean };
+export type ArrowElement = Box & { type: "arrow"; color: string };
+export type ArrowWay = "left" | "up" | "right" | "down";
+export type SignExtra = { roster: { name: string; group: string | null }[]; arrow: ArrowWay | null };
+export type Element = RosterElement | ArrowElement | TextElement | ImageElement | LineElement | RectElement | TimetableElement;
 export type ElementType = Element["type"];
 
 export type Side = { background: string; elements: Element[] };
@@ -98,9 +103,9 @@ export function valuesOf(
 const VARIABLE = /\{([^{}]*)\}/g;
 
 /** Fills `{이름}` and the like. An unknown `{…}` stays as typed (the server refuses to save it). */
-export function fill(text: string, values: TagValues | null): string {
+export function fill(text: string, values: TagValues | Record<string, string> | null): string {
   if (!values) return text;
-  return text.replace(VARIABLE, (whole, name: string) => (name in values ? values[name as Variable] : whole));
+  return text.replace(VARIABLE, (whole, name: string) => (name in values ? (values as Record<string, string>)[name] : whole));
 }
 
 export function unknownVariables(text: string): string[] {
@@ -134,6 +139,10 @@ export function createElement(type: ElementType, card: Template["card"], extra: 
       return { id, type, ...centred(Math.min(40, W - 10), Math.min(25, H - 10)), fill: "#e8f1f8", stroke: "none", strokeWidth: 0, radius: 2, ...(extra as Partial<RectElement>) };
     case "timetable":
       return { id, type, x: 3, y: 3, w: round(W - 6), h: round(H - 6), size: 6, color: "#000000", startHour: 7, endHour: 26, ...TIMETABLE_COLORS, headColor: "#000000", ...(extra as Partial<TimetableElement>) };
+    case "roster":
+      return { id, type, ...centred(W * 0.8, H * 0.4), font: "gothic", weight: 700, size: 34, color: "#111111", group: true, ...(extra as Partial<RosterElement>) };
+    case "arrow":
+      return { id, type, ...centred(80, 50), color: "#111111", ...(extra as Partial<ArrowElement>) };
   }
 }
 

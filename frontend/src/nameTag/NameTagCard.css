@@ -139,3 +139,21 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+
+/* 안내 표지의 명단 (DEC-187) */
+.ntc-roster {
+  display: grid;
+  align-content: center;
+  justify-content: space-evenly;
+  width: 100%;
+  height: 100%;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.ntc-roster small {
+  margin-left: 0.35em;
+  font-size: 0.62em;
+  font-weight: 400;
+  opacity: 0.75;
+}
