@@ -6,6 +6,7 @@ import {
   deleteOperatorNotice,
   listOperatorNotices,
   listParticipantNotices,
+  noticePhotoOf,
   patchOperatorNotice,
   readOperatorNotice,
   readParticipantNotice,
@@ -35,6 +36,14 @@ export const noticeHandlers = [
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     return reply(readOperatorNotice(String(params.eventId), String(params.noticeId), operator.userId));
+  }),
+  http.get(`${BASE}/:noticeId/photos/:photoId`, ({ params }) => {
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    const eventId = String(params.eventId);
+    const notice = readOperatorNotice(eventId, String(params.noticeId), operator.userId);
+    if ("code" in notice) return fail(notice as NoticeFailure);
+    return photo(noticePhotoOf(eventId, String(params.noticeId), String(params.photoId), null));
   }),
   http.patch(`${BASE}/:noticeId`, async ({ request, params, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
@@ -80,7 +89,17 @@ export const noticeHandlers = [
     const result = readParticipantNotice(participant.eventId, participant.participantId, String(params.noticeId));
     return "code" in result ? fail(result as NoticeFailure) : HttpResponse.json(result, NO_STORE);
   }),
+  http.get("/api/v1/participant/notices/:noticeId/photos/:photoId", ({ params }) => {
+    const participant = currentParticipant();
+    if (!participant) return problem(401, "AUTHENTICATION_REQUIRED", { detail: "hidden" });
+    return photo(noticePhotoOf(participant.eventId, String(params.noticeId), String(params.photoId), participant.participantId));
+  }),
 ];
+
+function photo(data: string | null): Response {
+  if (!data) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
+  return new HttpResponse(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)), { headers: { "Content-Type": "image/jpeg" } });
+}
 
 function reply(result: unknown, status = 200): Response {
   if (result && typeof result === "object" && "code" in result && "status" in result) return fail(result as NoticeFailure);

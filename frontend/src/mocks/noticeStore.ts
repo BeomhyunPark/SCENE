@@ -38,7 +38,26 @@ type Row = {
   order: number;
   /** 팀 (#1273): the teams that read it. */
   teamIds?: string[];
+  /** 사진 (DEC-185), in order; the bytes are in `photoBytes`. */
+  photoIds?: string[];
 };
+
+const photoBytes = new Map<string, string>();
+
+/** The kept ids and the new JPEGs as one ordered list of ids; null when the shape is wrong. */
+function photoIdsOf(value: unknown, had: string[]): string[] | null {
+  if (!Array.isArray(value) || value.length > 5) return null;
+  const ids: string[] = [];
+  for (const item of value as (Record<string, unknown> | null)[]) {
+    if (typeof item?.photoId === "string" && had.includes(item.photoId)) ids.push(item.photoId);
+    else if (item?.mediaType === "image/jpeg" && typeof item.data === "string" && item.data) {
+      const id = crypto.randomUUID();
+      photoBytes.set(id, item.data);
+      ids.push(id);
+    } else return null;
+  }
+  return ids;
+}
 
 function teamIdsOf(value: unknown): string[] | null {
   if (!Array.isArray(value) || value.some((one) => typeof one !== "string")) return null;
@@ -66,6 +85,7 @@ function bumpBoard(eventId: string): void {
 
 export function resetNoticeStore(): void {
   boards.clear();
+  photoBytes.clear();
   rows = [];
   order = 0;
   clock = 0;
@@ -83,6 +103,7 @@ function nameOf(userId: string): string | null {
 
 function toBody(row: Row, team: string | null = null) {
   return {
+    photoIds: row.photoIds ?? [],
     teamIds: team === null ? (row.teamIds ?? []) : [],
     noticeId: row.noticeId,
     title: row.title,
@@ -284,6 +305,8 @@ export function createOperatorNotice(eventId: string, actorId: string, input: un
   if (body.publish !== undefined && typeof body.publish !== "boolean") return field("publish");
   const teamIds = body.teamIds === undefined ? [] : teamIdsOf(body.teamIds);
   if (teamIds === null) return field("teamIds");
+  const photoIds = body.photos === undefined ? [] : photoIdsOf(body.photos, []);
+  if (photoIds === null) return field("photos");
   const archived = archivedEvent(eventId);
   if (archived) return archived;
   const publish = body.publish === true;
@@ -309,6 +332,7 @@ export function createOperatorNotice(eventId: string, actorId: string, input: un
     updatedAt: at,
     order: ++order,
     teamIds,
+    photoIds,
   };
   rows.push(row);
   bumpBoard(eventId);
@@ -360,8 +384,11 @@ export function patchOperatorNotice(eventId: string, noticeId: string, actorId: 
   if (!row) return { status: 404, code: "RESOURCE_NOT_FOUND" };
   if (row.version !== expected) return conflict(row);
   if (row.status === "ARCHIVED") return { status: 409, code: "INVALID_STATE_TRANSITION", noticeStatus: row.status };
+  const photoIds = "photos" in body ? photoIdsOf(body.photos, row.photoIds ?? []) : (row.photoIds ?? []);
+  if (photoIds === null) return field("photos");
+  const photosChanged = photoIds.join() !== (row.photoIds ?? []).join();
   const contentKeys = ["title", "body", "important", "audience"] as const;
-  const contentChanged = contentKeys.some((key) => next[key] !== undefined && next[key] !== row[key]);
+  const contentChanged = photosChanged || contentKeys.some((key) => next[key] !== undefined && next[key] !== row[key]);
   const pinChanged = next.pinned !== undefined && next.pinned !== row.pinned;
   // 보이는 팀 is no content: no new version.
   if (teamIds !== undefined) row.teamIds = teamIds;
@@ -370,7 +397,7 @@ export function patchOperatorNotice(eventId: string, noticeId: string, actorId: 
     return pinLimit(eventId);
   }
   const audienceBefore = row.audience;
-  Object.assign(row, next);
+  Object.assign(row, next, { photoIds });
   const at = now();
   row.version += 1;
   row.updatedBy = actorId;
@@ -515,6 +542,14 @@ export function listParticipantNotices(eventId: string, participantId: string, s
 export function readParticipantNotice(eventId: string, participantId: string, noticeId: string) {
   const row = find(eventId, noticeId);
   if (!row || !participantSees(row, participantId)) return { status: 404, code: "RESOURCE_NOT_FOUND" };
-  return { ...participantItem(row, participantId), body: row.body };
+  return { ...participantItem(row, participantId), body: row.body, photoIds: row.photoIds ?? [] };
+}
+
+/** base64 of a photo the reader may see, or null. `participantId` null is an operator who can read the notice. */
+export function noticePhotoOf(eventId: string, noticeId: string, photoId: string, participantId: string | null): string | null {
+  const row = find(eventId, noticeId);
+  if (!row || !(row.photoIds ?? []).includes(photoId)) return null;
+  if (participantId !== null && !participantSees(row, participantId)) return null;
+  return photoBytes.get(photoId) ?? null;
 }
 

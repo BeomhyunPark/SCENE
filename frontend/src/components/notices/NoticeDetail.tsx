@@ -9,6 +9,7 @@ import {
   getNotice,
   listNotices,
   noticeCommand,
+  noticePhotoUrl,
   patchNotice,
   pinLimitIds,
   type NoticeCommand,
@@ -36,6 +37,7 @@ import {
   readsCopy,
 } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
+import { NoticePhotos } from "./NoticePhotos";
 import { NoticeText } from "./NoticeText";
 import "./Notices.css";
 import { RetryButton } from "../RetryButton";
@@ -186,6 +188,7 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
           ) : null}
         </div>
         <NoticeText text={current.body} className="notice-text notice-detail__body" />
+        <NoticePhotos compact urls={current.photoIds.map((photoId) => noticePhotoUrl(eventId, current.noticeId, photoId))} />
         <p className="notice-form__hint">받는 사람 · {t(AUDIENCE_LABEL[current.audience])}</p>
         {message ? (
           <p className="notice-detail__message" role="status">

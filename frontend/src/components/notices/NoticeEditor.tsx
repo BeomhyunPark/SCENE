@@ -18,9 +18,11 @@ import {
   pinLimitIds,
   audienceFromGroups,
   noticeGroups,
+  noticePhotoUrl,
   type NoticeAudienceType,
   type NoticeGroup,
   type NoticeInput,
+  type NoticePhotoInput,
   type OperatorNotice,
 } from "../../api/notices";
 import { reloadQuery } from "../../api/queryClient";
@@ -28,6 +30,7 @@ import { queryKeys } from "../../api/queryKeys";
 import { Button } from "../Button";
 import { EventScreen } from "../EventScreen";
 import { NoticeShell } from "./EventNotices";
+import { NoticePhotoField } from "./NoticePhotos";
 import { NoticePolish } from "./NoticePolish";
 import { noticesHref } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
@@ -133,6 +136,7 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
         pinned: notice.pinned,
         audience: notice.audience,
         teamIds: notice.teamIds,
+        photos: photosOf(eventId, notice),
       }
     : scheduleDraft
       ? { ...EMPTY, title: scheduleDraft.title, body: scheduleDraft.body }
@@ -158,7 +162,8 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
     (value.title.trim() !== notice.title ||
       value.body.trim() !== notice.body ||
       value.important !== notice.important ||
-      value.audience !== notice.audience);
+      value.audience !== notice.audience ||
+      photosChanged(notice, value));
 
   const set = <K extends keyof NoticeInput>(key: K, next: NoticeInput[K]) => {
     setValue((current) => ({ ...current, [key]: next }));
@@ -186,6 +191,7 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
               pinned: latest.pinned,
               audience: latest.audience,
               teamIds: latest.teamIds,
+              photos: photosOf(eventId, latest),
             });
             setNotify(false);
           })
@@ -331,6 +337,7 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
           setMissing(null);
         }}
       />
+      <NoticePhotoField value={value.photos ?? []} disabled={pending !== null} onChange={(photos) => set("photos", photos)} />
       <fieldset className="notice-form__field notice-form__audience">
         <legend>공개 대상</legend>
         <AudienceChoice
@@ -461,6 +468,15 @@ function AudienceChoice({
   );
 }
 
+function photosOf(eventId: string, notice: OperatorNotice): NoticePhotoInput[] {
+  return notice.photoIds.map((photoId) => ({ photoId, url: noticePhotoUrl(eventId, notice.noticeId, photoId) }));
+}
+
+function photosChanged(notice: OperatorNotice, input: NoticeInput): boolean {
+  const photos = input.photos ?? [];
+  return photos.length !== notice.photoIds.length || photos.some((photo, index) => photo.photoId !== notice.photoIds[index]);
+}
+
 function changedKeys(notice: OperatorNotice, input: NoticeInput): Partial<NoticeInput> {
   const out: Partial<NoticeInput> = {};
   if (input.title !== notice.title) out.title = input.title;
@@ -470,6 +486,7 @@ function changedKeys(notice: OperatorNotice, input: NoticeInput): Partial<Notice
   if (input.audience !== notice.audience) out.audience = input.audience;
   const teams = input.teamIds ?? [];
   if (teams.length !== notice.teamIds.length || teams.some((one) => !notice.teamIds.includes(one))) out.teamIds = teams;
+  if (photosChanged(notice, input)) out.photos = input.photos ?? [];
   return out;
 }
 

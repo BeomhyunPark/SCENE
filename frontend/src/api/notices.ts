@@ -32,6 +32,8 @@ export function audienceFromGroups(groups: NoticeGroup[]): NoticeAudienceType | 
 
 export const NOTICE_TITLE_MAX = 100;
 export const NOTICE_BODY_MAX = 5_000;
+/** Photos under one notice (DEC-185). */
+export const NOTICE_PHOTOS_MAX = 5;
 /** Published pinned notices per event (DEC-082 §8). */
 export const NOTICE_PIN_LIMIT = 3;
 
@@ -55,7 +57,17 @@ export type OperatorNotice = {
   reads: NoticeReads | null;
   /** 팀 (#1273): the teams that read it; empty for the 준비팀 alone, and always for a team reader. */
   teamIds: string[];
+  /** 사진 (DEC-185), in the order they show. */
+  photoIds: string[];
 };
+
+/** A photo in the editor: one the server already has (`photoId`), or a new JPEG as base64 without the `data:` prefix. */
+export type NoticePhotoInput = { url: string; photoId?: string; data?: string };
+
+export const noticePhotoUrl = (eventId: string, noticeId: string, photoId: string) =>
+  `/api/v1/operator/events/${eventId}/notices/${noticeId}/photos/${photoId}`;
+export const participantNoticePhotoUrl = (noticeId: string, photoId: string) =>
+  `/api/v1/participant/notices/${noticeId}/photos/${photoId}`;
 
 export type NoticeReads = { read: number; total: number };
 
@@ -99,6 +111,8 @@ export type NoticeInput = {
   audience: NoticeAudienceType;
   /** 팀 (#1273): the teams that read it. Left out, the server keeps what it has. */
   teamIds?: string[];
+  /** 사진 (DEC-185): the whole list in order. Left out, the server keeps what it has. */
+  photos?: NoticePhotoInput[];
 };
 
 export type NoticeWriteResult = { notice: OperatorNotice; notifiedCount: number };
@@ -115,6 +129,7 @@ export function createNotice(eventId: string, input: NoticeInput & { publish: bo
       audience: audienceBody(input.audience),
       publish: input.publish,
       ...(input.teamIds && input.teamIds.length > 0 ? { teamIds: input.teamIds } : {}),
+      ...(input.photos && input.photos.length > 0 ? { photos: photosBody(input.photos) } : {}),
     },
   }).then(parseWriteResult);
 }
@@ -130,6 +145,7 @@ export function patchNotice(eventId: string, noticeId: string, patch: NoticePatc
   if (patch.pinned !== undefined) body.pinned = patch.pinned;
   if (patch.audience !== undefined) body.audience = audienceBody(patch.audience);
   if (patch.teamIds !== undefined) body.teamIds = patch.teamIds;
+  if (patch.photos !== undefined) body.photos = photosBody(patch.photos);
   if (patch.notify) body.notify = true;
   return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/notices/${noticeId}`, { method: "PATCH", body }).then(
     parseWriteResult,
@@ -205,7 +221,7 @@ export type ParticipantNotice = {
   unread: boolean;
 };
 
-export type ParticipantNoticeDetail = ParticipantNotice & { body: string };
+export type ParticipantNoticeDetail = ParticipantNotice & { body: string; photoIds: string[] };
 
 export type ParticipantNoticePage = { items: ParticipantNotice[]; nextBefore: string | null };
 
@@ -230,7 +246,7 @@ export function getParticipantNotice(noticeId: string, signal?: AbortSignal): Pr
     const item = parseParticipantNotice(value);
     const body = (value as Record<string, unknown>).body;
     if (typeof body !== "string") throw unexpected();
-    return { ...item, body };
+    return { ...item, body, photoIds: strings((value as Record<string, unknown>).photoIds) };
   });
 }
 
@@ -282,8 +298,17 @@ function parseOperatorNotice(value: unknown): OperatorNotice {
     updatedByDisplayName: text(value.updatedByDisplayName),
     updatedAt: text(value.updatedAt),
     reads: readsOf(value.reads),
-    teamIds: Array.isArray(value.teamIds) ? value.teamIds.filter((one): one is string => typeof one === "string") : [],
+    teamIds: strings(value.teamIds),
+    photoIds: strings(value.photoIds),
   };
+}
+
+function photosBody(photos: NoticePhotoInput[]): ({ photoId: string } | { mediaType: string; data: string })[] {
+  return photos.map(({ photoId, data }) => (photoId ? { photoId } : { mediaType: "image/jpeg", data: data ?? "" }));
+}
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((one): one is string => typeof one === "string") : [];
 }
 
 function readsOf(value: unknown): NoticeReads | null {
