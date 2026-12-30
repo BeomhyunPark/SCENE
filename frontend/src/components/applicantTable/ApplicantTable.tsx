@@ -80,6 +80,7 @@ export function ApplicantTable({
   withdrawnPanel,
   waitingPanel,
   capacityBar,
+  missingChip,
   mayWrite = false,
   exportXlsx,
 }: {
@@ -100,6 +101,8 @@ export function ApplicantTable({
   waitingPanel?: ReactNode;
   /** The 정원 line (DEC-158), over the chips; nothing without seats. */
   capacityBar?: ReactNode;
+  /** "신청 안 한 사람" (DEC-182), the last chip; it opens its own 옆 창. */
+  missingChip?: ReactNode;
 }) {
   const t = useSay();
   const navigate = useNavigate();
@@ -365,6 +368,7 @@ export function ApplicantTable({
             대기 <span className="roster__chip-count">{table.waiting.length}</span>
           </button>
         ) : null}
+        {missingChip}
       </div>
 
       {panel === "withdrawn" ? withdrawnPanel : null}

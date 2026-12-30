@@ -8,7 +8,6 @@ import { OperatorShell } from "./OperatorShell";
 import { getApplicationTable, type TableRow } from "../api/applications";
 import { listForms } from "../api/forms";
 import { isApiError } from "../api/errors";
-import type { LifecycleStatus } from "../api/events";
 import { getMyPermissions } from "../api/operators";
 import { getMe } from "../api/session";
 import { OperationDrawer } from "./OperationDrawer";
@@ -16,6 +15,7 @@ import { WithdrawnList } from "./ApplicationWithdraw";
 import { statusChangeBlocked } from "./applicationStatus";
 import { AddressButton } from "./ParticipantAddress";
 import { ApplicantTable } from "./applicantTable/ApplicantTable";
+import { MissingApplicants } from "./missingApplicants/MissingApplicants";
 import { CapacityBar, WaitingList } from "./CapacityRoster";
 import type { EventDetail } from "../api/events";
 import { reloadQuery } from "../api/queryClient";
@@ -36,15 +36,8 @@ export function EventParticipation() {
   );
 }
 
-function Applicants({
-  eventId,
-  eventStatus,
-  empty,
-}: {
-  eventId: string;
-  eventStatus: LifecycleStatus;
-  empty: ReactNode;
-}) {
+function Applicants({ event, empty }: { event: EventDetail; empty: ReactNode }) {
+  const { eventId, lifecycleStatus: eventStatus } = event;
   const table = useQuery({
     queryKey: queryKeys.applicationTable(eventId),
     queryFn: ({ signal }) => getApplicationTable(eventId, signal),
@@ -106,6 +99,11 @@ function Applicants({
         table={table.data}
         mayWrite={mayWrite}
         capacityBar={<CapacityBar eventId={eventId} mayWrite={mayWrite} />}
+        missingChip={
+          me.data?.userId && eventStatus !== "ENDED" && eventStatus !== "ARCHIVED" ? (
+            <MissingApplicants key={me.data.userId} event={event} table={table.data} userId={me.data.userId} />
+          ) : null
+        }
         waitingPanel={<WaitingList eventId={eventId} waiting={table.data.waiting} mayWrite={mayWrite} />}
         exportXlsx={effective.includes("DATA_EXPORT")}
         onEdit={mayEdit ? (row: TableRow) => setEditing(row.applicationId) : undefined}
@@ -192,8 +190,7 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
         {/* Only while nobody has applied (#497). With applicants the table toolbar carries 신청서 설정 and 주소·QR.
             The "참가자를 받는 방법" cards are gone (#656): they all led to the same 신청서 설정. */}
         <Applicants
-          eventId={eventId}
-          eventStatus={event.lifecycleStatus}
+          event={event}
           empty={
             <>
               <section className="event-home__welcome">
