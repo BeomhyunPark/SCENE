@@ -109,8 +109,8 @@
   }
 }
 
-/* 큐시트 (DEC-177): a 집회 opens its own sheet from here. */
-.schedule-add__cues {
+/* What an item holds (큐시트 DEC-177, 선택 특강 DEC-189) opens from here, on its own screen. */
+.schedule-add__inside {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -122,7 +122,7 @@
   font: var(--scene-label-m);
   text-decoration: none;
 }
-.schedule-add__cues-sub {
+.schedule-add__inside-sub {
   flex: 1;
   color: var(--color-text-secondary);
   font: var(--scene-body-s);

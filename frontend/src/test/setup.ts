@@ -45,6 +45,7 @@ import { resetTaskStore } from "../mocks/taskStore";
 import { resetTeamStore } from "../mocks/teamStore";
 import { resetDesignDraftStore } from "../mocks/designDraftStore";
 import { resetEventDesignStore } from "../mocks/eventDesignStore";
+import { resetScheduleChoiceStore } from "../mocks/scheduleChoiceStore";
 import { resetNameTagTemplateStore } from "../mocks/nameTagTemplateStore";
 import { resetLastActiveStore } from "../mocks/lastActiveStore";
 import { deliveryTiming } from "../components/checkInDelivery";
@@ -79,6 +80,7 @@ afterEach(() => {
   resetTeamStore();
   resetDesignDraftStore();
   resetEventDesignStore();
+  resetScheduleChoiceStore();
   resetNameTagTemplateStore();
   resetLastActiveStore();
   resetRetrospectiveStore();

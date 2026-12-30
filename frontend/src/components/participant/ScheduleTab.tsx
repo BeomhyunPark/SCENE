@@ -13,8 +13,11 @@ import { eventTimeZone } from "../eventTimeZone";
 import { GridClock } from "../KoreaTime";
 import { koreaDays, onLocalGrid, otherClock } from "../koreaClock";
 import { LocalTimeTag } from "../LocalTimeTag";
-import { useParticipantScheduleQuery } from "./scheduleQuery";
-import { previousLines, timeRange } from "./scheduleView";
+import { useFamilySchedules, useParticipantScheduleQuery } from "./scheduleQuery";
+import { pickedView, previousLines, timeRange, type PickedView } from "./scheduleView";
+import { participantPath } from "./participantTabs";
+import { Link } from "react-router";
+import "./ChoiceScreen.css";
 import "./ParticipantSchedule.css";
 import { sentenceLines } from "../sentenceLines";
 import { useSay } from "../eventWordsContext";
@@ -37,6 +40,7 @@ export function ScheduleTab() {
   const feed = useParticipantFeed();
   const { eventId } = feed;
   const query = useParticipantScheduleQuery(eventId);
+  const family = useFamilySchedules(eventId);
   const data = query.data;
   const items = data?.items ?? NO_ITEMS;
   const days = data?.days ?? NO_DAYS;
@@ -191,7 +195,7 @@ export function ScheduleTab() {
                   key: row.item.itemId,
                   className: classes.join(" "),
                   current: isNow,
-                  content: <ItemRow item={row.item} grid={row} days={days} now={isNow} next={row.item.itemId === nextId} other={otherClock(row.item, timeZone, crossing)} />,
+                  content: <ItemRow item={row.item} view={pickedView(row.item, family)} grid={row} days={days} now={isNow} next={row.item.itemId === nextId} other={otherClock(row.item, timeZone, crossing)} />,
                 };
               }}
             />
@@ -218,19 +222,21 @@ export function ScheduleTab() {
   );
 }
 
-function ItemRow({ item, grid, days, now, next, other }: { item: ParticipantScheduleItem; grid: Timed; days: ScheduleDay[]; now: boolean; next: boolean; other: string | null }) {
+function ItemRow({ item, view, grid, days, now, next, other }: { item: ParticipantScheduleItem; view: PickedView; grid: Timed; days: ScheduleDay[]; now: boolean; next: boolean; other: string | null }) {
   const t = useSay();
+  const { eventId } = useParticipantFeed();
   const lines = previousLines(item, days);
+  const under = [view.speaker, view.place].filter(Boolean).join(" · ");
   return (
     // Focusable so a tap opens the whole block (changes and the description) when it is short.
     // The title attribute keeps the whole time when a narrow block draws only part of it.
-    <div className="participant-schedule__block timetable__content" tabIndex={0} title={[[timeRange(item), item.koreaTime ? "한국 시간" : null, other].filter(Boolean).join(" "), item.title, item.place].filter(Boolean).join(" · ")}>
+    <div className="participant-schedule__block timetable__content" tabIndex={0} title={[[timeRange(item), item.koreaTime ? "한국 시간" : null, other].filter(Boolean).join(" "), view.title, view.speaker, view.place, ...view.lines].filter(Boolean).join(" · ")}>
       <span className="participant-schedule__time timetable__when">
         <GridClock item={item} grid={grid} other={other} />
       </span>
       <div className="participant-schedule__main">
         <p className="participant-schedule__title timetable__title">
-          <span className="participant-schedule__title-text">{item.title}</span>
+          <span className="participant-schedule__title-text">{view.title}</span>
           {now ? <span className="participant-schedule__badge participant-schedule__badge--now">지금</span> : null}
           {next ? <span className="participant-schedule__badge participant-schedule__badge--next">다음</span> : null}
           {item.change ? (
@@ -238,7 +244,17 @@ function ItemRow({ item, grid, days, now, next, other }: { item: ParticipantSche
           ) : null}
           {item.leadersOnly ? <span className="participant-schedule__badge">{t`조장`}</span> : null}
         </p>
-        {item.place ? <p className="participant-schedule__place timetable__place">{item.place}</p> : null}
+        {under ? <p className="participant-schedule__place timetable__place">{under}</p> : null}
+        {view.lines.map((line) => (
+          <p key={line} className="participant-schedule__place timetable__place">
+            {line}
+          </p>
+        ))}
+        {view.action ? (
+          <Link className={`participant-schedule__pick${view.action === "고르기" ? " participant-schedule__pick--first" : ""}`} to={participantPath(eventId, "schedule", item.itemId)} aria-label={`${item.title} ${view.action}`}>
+            {view.action}
+          </Link>
+        ) : null}
         {lines.length > 0 ? (
           <ul className="participant-schedule__previous timetable__detail" aria-label="바뀐 내용">
             {lines.map((line) => (

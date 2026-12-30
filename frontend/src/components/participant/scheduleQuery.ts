@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { getParticipantSchedule } from "../../api/participantSchedule";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { getParticipantSchedule, type ParticipantScheduleItem } from "../../api/participantSchedule";
 import { queryKeys } from "../../api/queryKeys";
 import type { ScheduleDay } from "../../api/schedule";
+import type { FamilyMember } from "../../api/participantHome";
+import { useFamily, useMemberId, withMember } from "./familyContext";
 import { serverNow, useParticipantFeed } from "./participantFeed";
 import { nextBoundaryMs, type TimedItem } from "./scheduleNow";
 import { useSessionGuard } from "./sessionGuard";
@@ -14,13 +16,26 @@ import { participantCardQuery } from "./updateTargets";
  * never polls this path itself (200 people on one Wi-Fi).
  */
 export function useParticipantScheduleQuery(eventId: string) {
-  const query = useQuery({
-    queryKey: queryKeys.participantSchedule(eventId),
-    queryFn: ({ signal }) => getParticipantSchedule(signal),
-    ...participantCardQuery,
-  });
+  const memberId = useMemberId();
+  const query = useQuery(scheduleQuery(eventId, memberId));
   useSessionGuard(query.error);
   return query;
+}
+
+const scheduleQuery = (eventId: string, memberId: string | null) => ({
+  queryKey: withMember(queryKeys.participantSchedule(eventId), memberId),
+  queryFn: ({ signal }: { signal: AbortSignal }) => getParticipantSchedule(signal, memberId),
+  ...participantCardQuery,
+});
+
+/** Each child of a family with what they picked (DEC-189), in the family's order; empty with one person. */
+export function useFamilySchedules(eventId: string, enabled = true): { member: FamilyMember; items: ParticipantScheduleItem[] }[] {
+  const family = useFamily();
+  const { participantId } = useParticipantFeed();
+  const queries = useQueries({
+    queries: family.map((member) => ({ ...scheduleQuery(eventId, member.participantId === participantId ? null : member.participantId), enabled })),
+  });
+  return family.map((member, index) => ({ member, items: queries[index].data?.items ?? [] }));
 }
 
 /** Longest sleep between recomputes, so a phone waking from sleep catches up soon. */

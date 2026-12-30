@@ -189,6 +189,20 @@ class EventCopyHttpIT {
     assertThat(copiedCues.get(0).get("title").asString()).isEqualTo("찬양");
     assertThat(copiedCues.get(0).get("minutes").asInt()).isEqualTo(20);
     assertThat(copiedCues.toString()).doesNotContain("김담당");
+    // Its 선택 특강 too, closed, without the speakers or who picked (DEC-189).
+    Map<String, Object> classes =
+        jdbc.queryForMap(
+            "SELECT sc.open, sc.version, sc.choices::text AS choices FROM schedule_choices sc"
+                + " JOIN schedule_items si ON si.id = sc.item_id AND si.event_id = sc.event_id"
+                + " WHERE sc.event_id = ?",
+            eventId);
+    assertThat(classes.get("open")).isEqualTo(false);
+    assertThat(classes.get("version")).isEqualTo(1);
+    JsonNode copiedClasses = json.readTree((String) classes.get("choices"));
+    assertThat(copiedClasses).hasSize(1);
+    assertThat(copiedClasses.get(0).get("title").asString()).isEqualTo("기도의 기초");
+    assertThat(copiedClasses.get(0).get("capacity").asInt()).isEqualTo(30);
+    assertThat(copiedClasses.toString()).doesNotContain("김강사");
 
     // Tasks: title, description, star (#1138) and checklist; dates move by the start-date
     // difference (364
@@ -437,6 +451,16 @@ class EventCopyHttpIT {
             + "\"minutes\":20,\"note\":null},{\"cueId\":\"00000000-0000-4000-8000-0000000000a2\","
             + "\"title\":\"기도\",\"person\":null,\"minutes\":5,\"note\":\"핀 마이크\"}]",
         "{\"00000000-0000-4000-8000-0000000000a1\":\"2027-01-24T01:00:00Z\"}",
+        event.ownerId,
+        now);
+    jdbc.update(
+        "INSERT INTO schedule_choices (item_id, space_id, event_id, open, choices, version,"
+            + " updated_by, updated_at) VALUES (?, ?, ?, true, ?::jsonb, 3, ?, ?)",
+        meetingId,
+        event.spaceId,
+        event.eventId,
+        "[{\"choiceId\":\"00000000-0000-4000-8000-0000000000b1\",\"title\":\"기도의 기초\","
+            + "\"speaker\":\"김강사\",\"place\":\"본당\",\"capacity\":30}]",
         event.ownerId,
         now);
 

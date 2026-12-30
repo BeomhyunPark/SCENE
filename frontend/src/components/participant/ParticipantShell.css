@@ -63,6 +63,11 @@
   margin-top: 8px;
 }
 
+/* A child with no card of their own right now. */
+.participant-member:has(> .participant-member__name:only-child) {
+  display: none;
+}
+
 .participant-member__name {
   margin: 8px 0 0;
   font: var(--scene-heading-s);

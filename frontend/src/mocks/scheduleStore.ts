@@ -9,6 +9,7 @@ import { bumpFeed } from "./participantFeedStore";
 import { notifyParticipants } from "./participantNotificationStore";
 import { permissionsFor, teamOfOperator } from "./taskStore";
 import { teamExists } from "./teamStore";
+import { choiceCountOf, choiceOnItem, type ChoiceItem } from "./scheduleChoiceStore";
 
 /**
  * Shaped like the schedule server (#435, api.md "일정표", DEC-081 and its Follow-up): a working copy of
@@ -217,6 +218,19 @@ function times(eventId: string, content: Pick<Content, "day" | "startTime" | "en
   };
 }
 
+function started(eventId: string, content: Pick<Content, "day" | "startTime" | "endTime" | "koreaTime">, now = new Date()): boolean {
+  const { startsAt } = times(eventId, content);
+  return startsAt !== null && Date.parse(startsAt) <= now.getTime();
+}
+
+/** What 선택 특강 (DEC-189) needs of its item; null when there is no such item. */
+export function choiceItem(eventId: string, itemId: string): (ChoiceItem & { title: string }) | null {
+  const board = boardOf(eventId);
+  const published = board.publications.at(-1)?.items.find((item) => item.itemId === itemId);
+  const item = board.items.find((entry) => entry.itemId === itemId) ?? published;
+  return item ? { title: item.title, started: started(eventId, item), published: published !== undefined } : null;
+}
+
 function ordered<T extends Content & { itemId: string }>(items: T[]): T[] {
   return [...items].sort(
     (a, b) => a.day - b.day || a.startTime.localeCompare(b.startTime) || a.sortOrder - b.sortOrder || a.itemId.localeCompare(b.itemId),
@@ -279,6 +293,7 @@ function operatorItem(eventId: string, board: Board, item: Item) {
     outOfPeriod: outOfPeriod(eventId, item.day),
     autoFilled: item.autoFilled === true,
     cueCount: cueSheets.get(item.itemId)?.cues.length ?? 0,
+    choiceCount: choiceCountOf(item.itemId),
     ...(itemTeams.get(item.itemId)?.length ? { teamIds: itemTeams.get(item.itemId) } : {}),
   };
 }
@@ -396,6 +411,7 @@ export function readParticipantSchedule(eventId: string, participantId: string, 
         ...times(eventId, item),
         leadersOnly: audience === "LEADERS",
         change: change && fresh(change.changedAt) ? change : null,
+        choice: choiceOnItem(item.itemId, participantId, started(eventId, item, now)),
       };
     }),
     removedItems: latest.removedItems

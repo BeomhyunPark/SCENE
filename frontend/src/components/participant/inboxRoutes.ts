@@ -14,6 +14,8 @@ const ROUTES: Record<string, Route> = {
   NOTICE_UPDATED: { feature: "notices", needsId: true, href: (eventId, id) => participantPath(eventId, "notices", id ?? "") },
   SCHEDULE_PUBLISHED: { feature: "schedule", needsId: false, href: (eventId) => participantPath(eventId, "schedule") },
   SCHEDULE_CHANGED: { feature: "schedule", needsId: false, href: (eventId) => participantPath(eventId, "schedule") },
+  // DEC-189: pick a 특강 of this item, or see what was picked.
+  SCHEDULE_CHOICE: { feature: "schedule", needsId: true, href: (eventId, id) => participantPath(eventId, "schedule", id ?? "") },
   // The target is the person's group, or null when they left every group: 내 조 shows either.
   GROUP_PUBLISHED: { feature: "groups", needsId: false, href: (eventId) => participantPath(eventId, "group") },
   // G4's screen (#459) shows the person's room, or that they have none.

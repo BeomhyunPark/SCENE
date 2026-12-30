@@ -694,6 +694,10 @@ class TeamHttpIT {
     assertThat(read(design, session).get("version").asInt()).isZero();
     problem(write(put(design), session, "{}"), 403, "FORBIDDEN");
 
+    // 선택 특강 (DEC-189) is the 준비팀's, on a shared item too.
+    problem(
+        get(schedulePath(w) + "/items/" + worship + "/choices").cookie(session), 403, "FORBIDDEN");
+
     // Taking the team off hides the item again.
     ok(write(put(teams), w.owner, "{\"teamIds\":[\"" + other + "\"]}"));
     problem(get(cues).cookie(session), 404, "RESOURCE_NOT_FOUND");

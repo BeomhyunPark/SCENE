@@ -1,3 +1,4 @@
+import { ChoiceCard } from "./cards/ChoiceCard";
 import { CheckInCard } from "./cards/CheckInCard";
 import { EmergencyCard } from "./cards/EmergencyCard";
 import { FamilyCheckInCard } from "./cards/FamilyCheckInCard";
@@ -14,6 +15,7 @@ import { RoomCard } from "./cards/RoomCard";
 import { SeatGate } from "./cards/SeatCard";
 import { SurveyCard } from "./cards/SurveyCard";
 import { useParticipantFeed } from "./participantFeed";
+import { useFamilySchedules } from "./scheduleQuery";
 
 /**
  * The home cards in the contract's order (§1). An area that is off has no card, and so is 도착 QR when
@@ -24,9 +26,10 @@ import { useParticipantFeed } from "./participantFeed";
  * `features.mealOrder` and `updates.mealOrder` are ignored even if the server sends them.
  */
 export function HomeTab() {
-  const { features, home } = useParticipantFeed();
+  const { eventId, features, home } = useParticipantFeed();
   const waiting = Object.keys(home?.seats ?? {}).length > 0;
   const family = useFamily();
+  const asked = useFamilySchedules(eventId, features?.schedule === true).some(({ items }) => items.some((item) => item.choice?.asked));
   if (family.length > 0) {
     // DEC-130 §5: a guardian's children. Shared cards once, then each child's own cards under the name.
     return (
@@ -38,9 +41,10 @@ export function HomeTab() {
         {features?.notices ? <LatestNoticesCard /> : null}
         {/* DEC-135: one 도착 QR for the whole family; each child's own QR opens from its line. */}
         {features?.checkin === false ? null : <FamilyCheckInCard />}
-        {features?.rides || features?.fees || features?.groups || features?.rooms || waiting ? (
+        {features?.rides || features?.fees || features?.groups || features?.rooms || waiting || asked ? (
           <EachMember>
             <SeatGate>
+              {asked ? <ChoiceCard /> : null}
               {features?.rides ? <RideCard /> : null}
               {features?.fees ? <FeeCard /> : null}
               {features?.groups ? <GroupCard /> : null}
@@ -58,6 +62,7 @@ export function HomeTab() {
       <EventHeadCard />
       {/* DEC-116: after the event, the open survey comes first. */}
       {features?.wrapup === false ? null : <SurveyCard />}
+      {features?.schedule ? <ChoiceCard /> : null}
       {features?.schedule ? <NowNextCard /> : null}
       {features?.notices ? <LatestNoticesCard /> : null}
       {/* DEC-158: a person waiting for a seat sees 내 자리 in place of their own cards. */}

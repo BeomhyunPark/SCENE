@@ -96,6 +96,8 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `PARTICIPANT_LOGIN_FAILED` | 401 | 참가자의 이름·전화번호·생년월일이 맞지 않는다. 무엇이 틀렸는지 구분하지 않는다 (DEC-078, DEC-121) |
 | `PARTICIPANT_LOGIN_LOCKED` | 429 | 그 전화번호의 실패가 5번 쌓여 잠겼다. `retryAfterSeconds` |
 | `APPLICATION_ALREADY_EXISTS` | 409 | 같은 전화번호·같은 이름의 신청이 이미 있고 생년월일이 맞지 않거나, 다른 카카오·생년월일로 낸 신청이다. 이름·전화를 고쳐 같은 행사의 다른 사람(같은 전화·같은 이름)과 겹쳐도 같다 (DEC-121 §4, DEC-130) |
+| `CHOICE_FULL` | 409 | 고른 특강에 남은 자리가 없다 (DEC-189) |
+| `CHOICE_CLOSED` | 409 | 선택 특강 신청을 받지 않는다(닫혔거나 일정이 시작했다) (DEC-189) |
 | `EDITS_CLOSED` | 409 | 신청 수정을 받지 않는다(스위치가 꺼졌거나, 행사가 끝났거나(`ENDED`·`ARCHIVED`), 행사 종료일이 지났다, DEC-109·DEC-111) |
 | `PAGE_SIZE_EXCEEDED` | 400 | `size`가 100을 넘는다 |
 | `RESOURCE_NOT_FOUND` | 404 | 행사가 없거나, 테넌트 밖에 있거나, 그 사람에게 존재를 보여 주지 않는다 |
@@ -108,7 +110,7 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `INVITATION_SUPERSEDED` | 410 | 다시 보낸 초대로 이전 토큰은 쓸 수 없다 |
 | `CONCURRENT_MODIFICATION` | 409 | `expectedLifecycleVersion`·`expectedVersion`이 현재와 다르거나, 조 배정의 `fromGroupId`가 지금 조와 다르다 |
 | `INVALID_STATE_TRANSITION` | 409 | 현재 행사 상태에서 그 전이를 할 수 없다 |
-| `CONFIRMATION_REQUIRED` | 409 | 종료나 보관 전, 미배정자가 있는 조 공개 전, 다른 미공개 변경이 있는 일정 저장하고 바로 공개 전, 체크인이 있는 행사의 날짜 옮기기 전(#916)에 경고 확인이 필요하다 |
+| `CONFIRMATION_REQUIRED` | 409 | 종료나 보관 전, 미배정자가 있는 조 공개 전, 다른 미공개 변경이 있는 일정 저장하고 바로 공개 전, 체크인이 있는 행사의 날짜 옮기기 전(#916), 고른 사람이 있는 선택 특강을 지우기 전(DEC-189)에 경고 확인이 필요하다 |
 | `EVENT_ARCHIVED` | 409 | 보관된 행사에서는 그 변경을 할 수 없다 |
 | `INVITATION_ALREADY_ACCEPTED` | 409 | 다른 사용자가 이미 초대를 수락했다 |
 | `TASK_VERSION_CONFLICT` | 409 | 완료·다시 열기에서 `version`이 현재와 다르다 |
@@ -5452,6 +5454,52 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 - 하루 상한은 `DESIGN_BRIEF`(구상·고치기)·`DESIGN_PICTURE`·`DESIGN_LETTERS`로 따로 센다. 크레딧은 그림도 같은 단위로 깎는다.
 
 판정 순서: 키 없음 `404` → 404/403 → `409 EVENT_ARCHIVED` → `400` → `429 AI_CREDITS_EXHAUSTED`·`AI_DAILY_LIMIT` → `502 AI_FAILED` → `200`.
+
+### 선택 특강
+
+[DEC-189](../../docs/product/PRODUCT_DECISIONS.md), [#1519](https://github.com/BeomhyunPark/SCENE/issues/1519). 일정 하나 안에서 참가자가 고르는 특강과 자리다. 컨트롤러 `event/schedule/ScheduleChoiceController`·`ParticipantScheduleChoiceController`, 표 `schedule_choices`·`schedule_choice_picks`(V102, 일정과 함께 지워진다). 작업본·공개와 별개다: 저장하면 바로 보이고 `boardVersion`·항목 `version`·공개 상태가 바뀌지 않는다. 운영자 일정표 항목의 `choiceCount`가 특강 수다(없으면 0). 시각은 일정의 것이고, 공개된 일정에서만 고를 수 있다.
+
+| 요청 | 권한 |
+| --- | --- |
+| `GET …/schedule/items/{itemId}/choices` | `EVENT_READ` |
+| `PUT …/schedule/items/{itemId}/choices` | `SCHEDULE_WRITE`, 행사 `DRAFT`·`ACTIVE` |
+| `POST …/schedule/items/{itemId}/choices/open` | 위와 같다 |
+| `POST …/schedule/items/{itemId}/choices/remind` | 위와 같다 |
+| `GET …/schedule/items/{itemId}/choices/people` | `PARTICIPANT_READ` |
+| `PUT …/schedule/items/{itemId}/choices/people/{participantId}` | `SCHEDULE_WRITE`, 행사 `DRAFT`·`ACTIVE` |
+| `GET /api/v1/participant/schedule/items/{itemId}/choices` | 참가자 |
+| `PUT /api/v1/participant/schedule/items/{itemId}/choices/mine` | 참가자 |
+
+팀 Staff는 운영자 요청이 모두 `403`이다. `remind`와 `people` 읽기를 뺀 운영자 요청은 같은 본문을 `200`으로 준다. 저장한 적이 없으면 `version: 0`, `choices: []`다.
+
+```json
+{
+  "itemId": "…",
+  "version": 2,
+  "open": true,
+  "started": false,
+  "published": true,
+  "choices": [{ "choiceId": "…", "title": "기도의 기초", "speaker": "김은혜", "place": "본당", "capacity": 30, "picked": 12 }],
+  "unpicked": 41
+}
+```
+
+- `open`은 지금 고를 수 있는지다. 일정이 시작하면(`started`) 열어 두었어도 `false`다. `unpicked`는 일정의 공개 대상이고 그날 오는 사람 가운데 고르지 않은 수다.
+- `PUT` 본문은 `{ "expectedVersion": 2, "choices": [{ "choiceId", "title", "speaker", "place", "capacity" }], "dropPicks": false }`이고 목록 전체를 순서대로 바꾼다. `choiceId`는 화면이 만든 UUID다. 30개까지, `title` 1–60자, `speaker`·`place` 40자(비우면 `null`), `capacity` 1–9999. 틀리면 `400`이고 `index`가 붙는다. 그사이 바뀌었으면 `409 CONCURRENT_MODIFICATION`. 고른 사람이 있는 특강을 빼면 `409 CONFIRMATION_REQUIRED`(`pickedCount`)이고, `dropPicks: true`로 다시 보내면 그 사람들은 고르지 않은 상태가 된다. `capacity`는 이미 고른 수보다 작아도 되고 아무도 빠지지 않는다.
+- `open` 본문은 `{ "open": true, "notify": true }`다. 특강이 없거나 일정이 시작했으면 `409 INVALID_STATE_TRANSITION`(`reason`: `NO_CHOICES`·`ITEM_STARTED`). `notify`는 켤 때만 뜻이 있다. `remind`는 `{ "notifiedCount": 41 }`을 주고, 닫혀 있으면 `409 CHOICE_CLOSED`다. 둘 다 `unpicked`로 센 사람에게 `SCHEDULE_CHOICE` 알림(대상 종류 `SCHEDULE_CHOICE`, id는 `itemId`)을 보내고, 일정이 공개되지 않았으면 아무에게도 보내지 않는다.
+- `people`은 `{ "people": [{ "participantId", "name", "cohort", "choiceId" }] }`다. 고르지 않은 사람은 `choiceId: null`. `PUT …/people/{participantId}` 본문은 `{ "choiceId": "…" }`이고 `null`이면 뺀다. 닫혔거나 일정이 시작한 뒤에도 되지만 자리가 없으면 `409 CHOICE_FULL`이다. 이때는 참가자에게 알림이 가지 않는다.
+
+참가자 요청은 `?participantId=`로 같은 가족의 아이를 볼 수 있다. 두 요청 모두 같은 본문이다.
+
+```json
+{ "itemId": "…", "open": true, "pickedId": null, "choices": [{ "choiceId": "…", "title": "기도의 기초", "speaker": "김은혜", "place": "본당", "left": 18 }] }
+```
+
+- 닫혀 있으면 `choices`에는 그 사람이 고른 것만 있다. 공개되지 않았거나 그 사람에게 보이지 않는 일정이면 `404`.
+- `mine` 본문은 `{ "choiceId": "…" }`다. 다른 특강을 고르면 새 자리를 얻은 다음에 옮기므로 자리가 없으면 전에 고른 것이 그대로다. 자리가 없으면 `409 CHOICE_FULL`, 닫혔으면 `409 CHOICE_CLOSED`, 지워진 특강이거나 신청이 `SUBMITTED`가 아니면(자리를 기다리는 사람, DEC-158) `404`. 이미 고른 것을 다시 보내면 그대로 `200`이다.
+- 자리를 받거나 비우는 요청은 모두 참가자 행, 그다음 일정의 `schedule_choices` 행을 잠그고 센다. 신청 취소도 같은 순서로 자리를 비운다.
+- `GET /api/v1/participant/schedule` 항목의 `choice`는 `{ "open": true, "asked": true, "picked": null }`이고, 고를 것도 고른 것도 없으면 `null`이다. `picked`는 `{ "title", "speaker", "place" }`다. `asked`는 열려 있고, 고르지 않았고, 그날 오는 사람일 때 `true`다.
+- 행사 복사는 특강을 가져오되 `speaker`를 비우고 닫힌 채로 둔다. 개인정보 정리는 특강과 고른 기록을 모두 지운다.
 
 ### 식사·집회 칸
 

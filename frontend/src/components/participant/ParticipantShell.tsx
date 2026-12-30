@@ -16,6 +16,7 @@ import { MeTab } from "./MeTab";
 import { NoticesTab } from "./NoticesTab";
 import { ParticipantTabBar } from "./ParticipantTabBar";
 import { RoomsScreen } from "./RoomsScreen";
+import { ChoiceScreen } from "./ChoiceScreen";
 import { ScheduleTab } from "./ScheduleTab";
 import { SurveyScreen } from "./SurveyScreen";
 import { EmptyNote } from "./HomeCard";
@@ -146,6 +147,7 @@ function Feed({
       <Frame eventId={eventId} features={features} status={status} bell={<InboxBell eventId={eventId} unread={unreadCount} />}>
         <Routes>
           <Route index element={<HomeTab />} />
+          <Route path="schedule/:itemId" element={area("schedule", <ChoiceScreen />)} />
           <Route path="schedule/*" element={area("schedule", <ScheduleTab />)} />
           <Route path="notices/*" element={area("notices", <NoticesTab />)} />
           <Route path="group/*" element={area("groups", <GroupTab />)} />

@@ -13,6 +13,8 @@ public enum ErrorCode {
   PARTICIPANT_LOGIN_LOCKED(429, "Participant login locked", "여러 번 틀려서 잠시 들어올 수 없어요."),
   APPLICATION_ALREADY_EXISTS(409, "Application already exists", "이 전화번호로 이미 신청했어요."),
   EDITS_CLOSED(409, "Edits closed", "지금은 신청을 고칠 수 없어요."),
+  CHOICE_FULL(409, "Choice full", "자리가 없어요."),
+  CHOICE_CLOSED(409, "Choice closed", "신청을 마감했어요."),
   FORBIDDEN(403, "Forbidden", "이 작업은 할 수 없어요."),
   NOT_A_MEMBER(403, "Not a member", "이 조직이나 행사에 들어갈 수 없어요."),
   OVERRIDE_REQUIRED(403, "Override required", "대신 실행하려면 이유를 적어 주세요."),

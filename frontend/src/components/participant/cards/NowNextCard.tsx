@@ -4,9 +4,9 @@ import { EmptyNote, HomeCard } from "../HomeCard";
 import { useParticipantFeed } from "../participantFeed";
 import { participantPath } from "../participantTabs";
 import { scheduleNowNext } from "../scheduleNow";
-import { useParticipantScheduleQuery, useScheduleClock } from "../scheduleQuery";
+import { useFamilySchedules, useParticipantScheduleQuery, useScheduleClock } from "../scheduleQuery";
 import { KoreaTimeTag } from "../../KoreaTime";
-import { timeRange } from "../scheduleView";
+import { pickedView, timeRange, type PickedView } from "../scheduleView";
 import "../ParticipantSchedule.css";
 
 const NO_ITEMS: ParticipantScheduleItem[] = [];
@@ -19,6 +19,7 @@ const NO_ITEMS: ParticipantScheduleItem[] = [];
 export function NowNextCard() {
   const { eventId } = useParticipantFeed();
   const query = useParticipantScheduleQuery(eventId);
+  const family = useFamilySchedules(eventId);
   const data = query.data;
   const items = data?.items ?? NO_ITEMS;
   const now = useScheduleClock(items, data?.days ?? NO_DAYS, data?.timeZone);
@@ -34,13 +35,13 @@ export function NowNextCard() {
     const result = scheduleNowNext(items, now, data.days, data.timeZone);
     if (result.phase === "empty") body = <EmptyNote>아직 일정이 없어요.</EmptyNote>;
     else if (result.phase === "after") body = <EmptyNote>일정이 모두 끝났어요.</EmptyNote>;
-    else if (result.phase === "before") body = <Row label="첫 일정" item={result.next} days={data.days} showDay />;
+    else if (result.phase === "before") body = <Row label="첫 일정" item={result.next} view={pickedView(result.next, family)} days={data.days} showDay />;
     else
       body = (
         <>
-          {result.now ? <Row label="지금" item={result.now} days={data.days} current /> : null}
+          {result.now ? <Row label="지금" item={result.now} view={pickedView(result.now, family)} days={data.days} current /> : null}
           {result.next ? (
-            <Row label="다음" item={result.next} days={data.days} showDay={result.next.day !== (result.now ?? result.next).day || !result.now} />
+            <Row label="다음" item={result.next} view={pickedView(result.next, family)} days={data.days} showDay={result.next.day !== (result.now ?? result.next).day || !result.now} />
           ) : (
             <p className="participant-card__meta">다음 일정은 없어요.</p>
           )}
@@ -67,12 +68,14 @@ const NO_DAYS: [] = [];
 function Row({
   label,
   item,
+  view,
   days,
   current = false,
   showDay = false,
 }: {
   label: string;
   item: ParticipantScheduleItem;
+  view: PickedView;
   days: { day: number; dayLabel: string }[];
   current?: boolean;
   showDay?: boolean;
@@ -88,8 +91,12 @@ function Row({
           <KoreaTimeTag item={item} />
           {item.change ? <span className="participant-schedule__badge participant-schedule__badge--changed">{item.change.kind === "ADDED" ? "새 일정" : "변경됨"}</span> : null}
         </p>
-        <p className="participant-nownext__title">{item.title}</p>
-        {item.place ? <p className="participant-card__meta">{item.place}</p> : null}
+        <p className="participant-nownext__title">{view.title}</p>
+        {[view.place, ...view.lines].filter(Boolean).map((line) => (
+          <p key={line} className="participant-card__meta">
+            {line}
+          </p>
+        ))}
       </div>
     </div>
   );
