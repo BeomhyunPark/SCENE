@@ -27,7 +27,7 @@ function waitForRequest(path: string): Promise<void> {
   });
 }
 
-/** 고정·보관·지우기 sit in the notice's ⋯ menu next to 고치기. */
+/** 고정·보관·지우기 sit in the notice's ⋯ menu next to 수정하기. */
 async function choose(item: string) {
   fireEvent.click(await screen.findByRole("button", { name: "공지 더보기" }, WAIT));
   fireEvent.click(screen.getByRole("menuitem", { name: item }));
@@ -287,7 +287,7 @@ describe("operator notices", () => {
     await open(`/events/${EVENT}/notices/${notice.noticeId}`, 2);
     expect(await screen.findByRole("heading", { name: "읽기만" }, WAIT)).toBeInTheDocument();
     expect(await screen.findByText("공지를 쓸 권한이 없어 읽기만 할 수 있어요.", {}, WAIT)).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "고치기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "수정하기" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "공지 더보기" })).not.toBeInTheDocument();
   });
 
@@ -325,7 +325,7 @@ describe("operator notices", () => {
 
     const staff = seed({ title: "운영진 공지", audience: "STAFF" });
     await open(`/events/${EVENT}/notices/${staff.noticeId}`);
-    expect(await screen.findByRole("link", { name: "고치기" }, WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "수정하기" }, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "문구 복사" })).not.toBeInTheDocument();
   });
 

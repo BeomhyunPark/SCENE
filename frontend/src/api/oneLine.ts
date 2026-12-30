@@ -33,7 +33,7 @@ export type OneLinePerson = {
   name: string;
   cohort: string | null;
   group: string | null;
-  /** They do not come: 신청 취소 instead of 고치기. */
+  /** They do not come: 신청 취소 instead of 수정하기. */
   withdraw: boolean;
   /** With `withdraw`, what they leave besides. */
   note: string | null;

@@ -68,8 +68,8 @@ describe("질문 (DEC-157) operator", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "자주 묻는 질문 1" })).toBeInTheDocument(), WAIT);
     expect(screen.getByText("8시에 출발해요.")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "고치기" }));
-    fireEvent.click(within(screen.getByRole("form", { name: "자주 묻는 질문 고치기" })).getByRole("button", { name: "내리기" }));
+    fireEvent.click(screen.getByRole("button", { name: "수정하기" }));
+    fireEvent.click(within(screen.getByRole("form", { name: "자주 묻는 질문 수정하기" })).getByRole("button", { name: "내리기" }));
     await waitFor(() => expect(faqsOf(RETREAT)).toHaveLength(0), WAIT);
     expect(await screen.findByText("자주 묻는 질문이 없어요.", undefined, WAIT)).toBeInTheDocument();
   });

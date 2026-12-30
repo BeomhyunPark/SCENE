@@ -150,8 +150,8 @@ export function EventBooklet({
                         {item.day}일차 {item.startTime}
                       </small>
                     </span>
-                    <Link to={`${href}/schedule/${item.itemId}`} aria-label={`${item.title} 질문 ${questionsOf(item).length > 0 ? "고치기" : "쓰기"}`}>
-                      {questionsOf(item).length > 0 ? "고치기" : "쓰기"}
+                    <Link to={`${href}/schedule/${item.itemId}`} aria-label={`${item.title} 질문 ${questionsOf(item).length > 0 ? "수정하기" : "쓰기"}`}>
+                      {questionsOf(item).length > 0 ? "수정하기" : "쓰기"}
                     </Link>
                   </li>
                 ))}

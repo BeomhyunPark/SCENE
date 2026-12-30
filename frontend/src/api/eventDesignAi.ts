@@ -59,7 +59,7 @@ export function startDesigns(eventId: string, wish: DesignWish): Promise<DesignD
   return apiRequest<unknown>(base(eventId), { method: "POST", body: wish }).then(parseDrafts);
 }
 
-/** 고치기: `from`을 고친 시안 하나를 더한다. */
+/** 수정하기: `from`을 고친 시안 하나를 더한다. */
 export function fixDesign(eventId: string, from: string, wish: string): Promise<DesignDrafts> {
   return apiRequest<unknown>(base(eventId), { method: "POST", body: { from, wish } }).then(parseDrafts);
 }

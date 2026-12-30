@@ -55,7 +55,7 @@ export function CellField({
       ref={field}
       className={editing ? (colors ? "sheet-editor has-colors" : "sheet-editor") : "sheet-catcher"}
       data-point-end={editing?.point?.end}
-      aria-label={editing ? `${label} 고치기` : `${label} ${text}`.trim()}
+      aria-label={editing ? `${label} 수정하기` : `${label} ${text}`.trim()}
       tabIndex={-1}
       rows={1}
       spellCheck={editing ? undefined : false}

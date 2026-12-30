@@ -208,17 +208,17 @@ describe("a guardian's children together (DEC-130 §5)", () => {
     expect(await within(screen.getByRole("region", { name: "김첫째" })).findByText("1조")).toBeInTheDocument();
   });
 
-  it("shows each child's application with its own 고치기 on 내 정보", async () => {
+  it("shows each child's application with its own 수정하기 on 내 정보", async () => {
     server.use(home(TWO), ...personal([]));
     openApp(`/participate/${EVENT}/me`);
     const second = await screen.findByRole("region", { name: "김둘째" });
     expect(await within(second).findByText("김둘째", { selector: "dd" })).toBeInTheDocument();
-    expect(within(second).getByRole("link", { name: "고치기" })).toHaveAttribute(
+    expect(within(second).getByRole("link", { name: "수정하기" })).toHaveAttribute(
       "href",
       `/participate/${EVENT}/me/edit?for=${SECOND}`,
     );
     const first = screen.getByRole("region", { name: "김첫째" });
-    expect(within(first).getByRole("link", { name: "고치기" })).toHaveAttribute("href", `/participate/${EVENT}/me/edit`);
+    expect(within(first).getByRole("link", { name: "수정하기" })).toHaveAttribute("href", `/participate/${EVENT}/me/edit`);
     expect(screen.queryByText("다른 사람으로 보기")).not.toBeInTheDocument();
   });
 

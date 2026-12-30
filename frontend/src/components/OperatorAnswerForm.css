@@ -1,4 +1,4 @@
-/* 신청 고치기·참가자 직접 추가 (DEC-088). The inputs reuse the participant form's styles. */
+/* 신청 수정하기·참가자 직접 추가 (DEC-088). The inputs reuse the participant form's styles. */
 .operator-answers {
   max-width: 640px;
   display: grid;

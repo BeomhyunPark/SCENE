@@ -4,7 +4,7 @@ import { useParticipantFeed } from "../participantFeed";
 import { surveyPath, useParticipantSurveyQuery } from "../surveyQuery";
 
 /**
- * 설문 (DEC-116): only while the survey is open. Before answering it offers "답하기", after it "고치기"
+ * 설문 (DEC-116): only while the survey is open. Before answering it offers "답하기", after it "수정하기"
  * (answers can change until the survey closes). No survey, or a closed one, has no card.
  */
 export function SurveyCard() {
@@ -17,7 +17,7 @@ export function SurveyCard() {
     <HomeCard title="설문">
       {answered ? <p className="participant-card__meta">답했어요.</p> : null}
       <Link className="scene-button scene-button--primary scene-button--size-40" to={surveyPath(eventId)}>
-        {answered ? "고치기" : "답하기"}
+        {answered ? "수정하기" : "답하기"}
       </Link>
     </HomeCard>
   );

@@ -102,6 +102,6 @@ describe("정원과 대기 (DEC-158)", () => {
     apply(form, "김하나", "010-1111-2222");
     openApp(`/apply/${EVENT}/${form.formId}`);
 
-    expect(await screen.findByText("정원이 찼어요. 지금 신청하면 대기로 받아요.")).toBeInTheDocument();
+    expect(await screen.findByText("정원이 찼어요. 지금 신청하면 대기번호를 받아요.")).toBeInTheDocument();
   });
 });

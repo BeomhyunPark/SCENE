@@ -162,7 +162,7 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
     const pinnedTitles = alert?.pinned
       ? (pinnedList.data?.items ?? []).filter((item) => alert.pinned!.includes(item.noticeId))
       : [];
-    // Managing the notice (고치기, and 고정·보관·지우기 in the ⋯ menu) sits next to the title; the one thing to
+    // Managing the notice (수정하기, and 고정·보관·지우기 in the ⋯ menu) sits next to the title; the one thing to
     // do next with it (문구 복사 once published, 발행 for a draft, 보관 해제 when archived) is the button below.
     const menu: RowMenuItem[] = [];
     if (access.canWrite && current.status === "PUBLISHED") {
@@ -191,7 +191,7 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
                 disabled={pending !== null}
                 to={noticesHref(eventId, current.noticeId, "edit")}
               >
-                고치기
+                수정하기
               </ButtonLink>
               <RowMenu label="공지 더보기" items={menu} disabled={pending !== null} />
             </div>

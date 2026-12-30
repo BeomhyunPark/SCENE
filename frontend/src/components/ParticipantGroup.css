@@ -162,13 +162,23 @@
   white-space: nowrap;
 }
 
-/* Pushed to the right edge, so 성별 lines up down the list whatever marks follow the name. */
-.participant-group__member-gender {
-  flex: 0 0 auto;
-  margin-left: auto;
-  color: var(--color-text-tertiary);
-  font: var(--scene-body-m);
-  white-space: nowrap;
+/* 성별 점: the one on 조 편성. Without a 성별 its place stays empty, so names start on one line. */
+.participant-group__member-name::before {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 50%;
+  vertical-align: middle;
+  content: "";
+}
+
+.participant-group__member-name--male::before {
+  background: var(--color-gender-male-mark);
+}
+
+.participant-group__member-name--female::before {
+  background: var(--color-gender-female-mark);
 }
 
 .participant-group__member-notes {
@@ -286,6 +296,7 @@
 
 /* One width for "도착 10:30", "귀가 13:05" and "미도착", so the 성별 before it lines up too. */
 .participant-group__arrived {
+  margin-left: auto;
   box-sizing: border-box;
   flex: 0 0 auto;
   min-width: 5.5em;
@@ -387,4 +398,13 @@
   flex-direction: column;
   gap: 8px;
   width: 100%;
+}
+
+.participant-group__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

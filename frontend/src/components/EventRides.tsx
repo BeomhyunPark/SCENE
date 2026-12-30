@@ -897,7 +897,7 @@ function RideCard({
           <RideForm
             key={editing.version}
             idPrefix={headingId}
-            label={`${ride.name} 고치기`}
+            label={`${ride.name} 수정하기`}
             initial={editing}
             lane={editing}
             choose={false}
@@ -920,7 +920,7 @@ function RideCard({
                 onEdit();
               }}
             >
-              고치기
+              수정하기
             </Button>
             <Button
               type="button"

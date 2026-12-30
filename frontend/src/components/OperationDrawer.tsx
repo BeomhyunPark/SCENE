@@ -449,7 +449,7 @@ export function OperationDrawer({
         <ConfirmDialog
           title="저장하지 않은 변경이 있어요"
           onClose={() => setAskClose(false)}
-          dismiss="계속 고치기"
+          dismiss="계속 수정하기"
           actions={
             <>
               <DialogAction variant="danger" onClick={onClose}>

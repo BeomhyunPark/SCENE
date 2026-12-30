@@ -53,7 +53,7 @@ export const RoomCard = memo(function RoomCard({
   last: boolean;
   editable: boolean;
   busy: boolean;
-  /** The room as 고치기 opened it, or null when not editing. */
+  /** The room as 수정하기 opened it, or null when not editing. */
   editing: Room | null;
   selected: ReadonlySet<string>;
   chosenCount: number;
@@ -128,7 +128,7 @@ export const RoomCard = memo(function RoomCard({
           <RoomForm
             key={editing.version}
             idPrefix={headingId}
-            label={`${room.name} 고치기`}
+            label={`${room.name} 수정하기`}
             initial={editing}
             genderOptions={genderOptions}
             busy={busy}
@@ -144,13 +144,13 @@ export const RoomCard = memo(function RoomCard({
               variant="tertiary"
               size={32}
               disabled={busy}
-              aria-label={`${room.name} 고치기`}
+              aria-label={`${room.name} 수정하기`}
               onClick={() => {
                 setMenuOpen(false);
                 onEdit(room);
               }}
             >
-              고치기
+              수정하기
             </Button>
             <Button
               type="button"

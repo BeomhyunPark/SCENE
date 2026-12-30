@@ -359,7 +359,7 @@ export function SetupCard({
                       type="button"
                       className="setup-card__column"
                       aria-expanded={editing === column.key}
-                      aria-label={`${columnWord(column, w.meeting)} 칸 고치기`}
+                      aria-label={`${columnWord(column, w.meeting)} 칸 수정하기`}
                       onClick={() => setEditing((current) => (current === column.key ? null : column.key))}
                     >
                       {columnWord(column, w.meeting)}

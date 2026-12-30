@@ -126,7 +126,7 @@ const SCENES: Scene[] = [
     version: "0.3",
     date: "2026년 11월 20일",
     title: "참가자 화면이 생겼어요",
-    items: ["지금 일정과 다음 일정", "공지와 알림", "신청 내용 직접 고치기"],
+    items: ["지금 일정과 다음 일정", "공지와 알림", "신청 내용 직접 수정하기"],
     picture: (
       <div className="history-ui__phone">
         <strong>겨울 수련회</strong>

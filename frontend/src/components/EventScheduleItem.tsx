@@ -152,7 +152,7 @@ function ItemForm({
     event.preventDefault();
   }
 
-  const formTitle = creating ? "일정 추가" : readOnly ? "일정 보기" : "일정 고치기";
+  const formTitle = creating ? "일정 추가" : readOnly ? "일정 보기" : "일정 수정하기";
 
   return (
     <form className="event-schedule__form" onSubmit={onSubmit} aria-label={formTitle} noValidate>

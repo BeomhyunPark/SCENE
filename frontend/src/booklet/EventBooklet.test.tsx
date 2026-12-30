@@ -49,7 +49,7 @@ describe("책자", () => {
     expect(within(day).queryByText("운영진 점검")).not.toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "3쪽 조별 나눔" })).getByText("오늘 남은 한 문장은?")).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: /비상 연락$/ })).getByText("010-0000-0000")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "조별 나눔 질문 고치기" })).toHaveAttribute("href", `/events/${RETREAT}/schedule/${sharing}`);
+    expect(screen.getByRole("link", { name: "조별 나눔 질문 수정하기" })).toHaveAttribute("href", `/events/${RETREAT}/schedule/${sharing}`);
 
     fireEvent.click(screen.getByRole("checkbox", { name: "나눔 질문" }));
     expect(screen.queryByRole("region", { name: /조별 나눔$/ })).not.toBeInTheDocument();

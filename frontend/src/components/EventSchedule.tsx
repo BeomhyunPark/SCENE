@@ -210,7 +210,7 @@ function Board({ eventId, context, board, fetching, team = false }: { eventId: s
   const [notice, setNotice] = useState<ScheduleNotice | null>(arrived);
   // The board stays mounted behind the 옆 창 (#1279): a notice a save brings back is shown on arrival.
   const [arrivedAt, setArrivedAt] = useState(location.key);
-  // 일정 추가·고치기 open a popover on the board (#1113); /schedule/new and /schedule/:itemId stay for
+  // 일정 추가·수정하기 open a popover on the board (#1113); /schedule/new and /schedule/:itemId stay for
   // 자세히 쓰기 and links from elsewhere. Moving there closes the popover, or it would cover the 옆 창.
   const [opened, setOpened] = useState<ItemRequest | null>(null);
   if (location.key !== arrivedAt) {
@@ -225,7 +225,7 @@ function Board({ eventId, context, board, fetching, team = false }: { eventId: s
   const now = useMinuteClock();
   const wideScreen = useWideTimetable();
   // 행사 전체 / 하루 보기 (SCENE 시간표 frame 172:3): every day side by side on wide screens, or one day.
-  // Remembered per event for this tab, so coming back from 일정 추가·고치기 keeps the picked view.
+  // Remembered per event for this tab, so coming back from 일정 추가·수정하기 keeps the picked view.
   const [allDays, setAllDays] = useState(() => readAllDays(eventId));
   const [chosenAudience, setAudience] = useState(() => readAudience(eventId));
   const audience: AudienceView = team ? "all" : chosenAudience;
@@ -670,7 +670,7 @@ function BoardTimetable({
 }
 
 function itemLinkLabel(item: ScheduleItem, editable: boolean): string {
-  return `${item.startTime}${item.koreaTime ? " 한국 시간" : ""} ${item.title} ${editable ? "고치기" : "보기"}`;
+  return `${item.startTime}${item.koreaTime ? " 한국 시간" : ""} ${item.title} ${editable ? "수정하기" : "보기"}`;
 }
 
 function ItemSummary({ item, board, grid, now = false, next = false }: { item: ScheduleItem; board: ScheduleBoard; grid?: ScheduleItem; now?: boolean; next?: boolean }) {

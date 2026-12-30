@@ -221,7 +221,7 @@
   gap: 6px;
 }
 
-/* 방 추가 and 고치기 forms. */
+/* 방 추가 and 수정하기 forms. */
 .event-rooms__add {
   display: flex;
   flex-direction: column;

@@ -366,11 +366,11 @@ describe("room board (G3 #458)", () => {
     });
 
     menu("302호");
-    // The menu's destructive item is red text, not the plain "고치기" look (#577, #715).
+    // The menu's destructive item is red text, not the plain "수정하기" look (#577, #715).
     expect(screen.getByRole("button", { name: "302호 지우기" })).toHaveClass("scene-button--danger-text");
-    expect(screen.getByRole("button", { name: "302호 고치기" })).toHaveClass("scene-button--tertiary");
-    fireEvent.click(screen.getByRole("button", { name: "302호 고치기" }));
-    const edit = screen.getByRole("form", { name: "302호 고치기" });
+    expect(screen.getByRole("button", { name: "302호 수정하기" })).toHaveClass("scene-button--tertiary");
+    fireEvent.click(screen.getByRole("button", { name: "302호 수정하기" }));
+    const edit = screen.getByRole("form", { name: "302호 수정하기" });
     fireEvent.change(within(edit).getByLabelText("방 이름"), { target: { value: "302호 (가족방)" } });
     fireEvent.change(within(edit).getByLabelText("정원"), { target: { value: "" } });
     fireEvent.click(within(edit).getByRole("button", { name: "저장" }));
@@ -385,25 +385,25 @@ describe("room board (G3 #458)", () => {
     expect(await screen.findByText("301호를 지웠어요.", {}, WAIT)).toBeInTheDocument();
   });
 
-  it("keeps the version 고치기 opened with after the board is read again, so a late save does not undo another edit (#732)", async () => {
+  it("keeps the version 수정하기 opened with after the board is read again, so a late save does not undo another edit (#732)", async () => {
     seedRoomRoster(EVENT, 4);
     const [first] = seedRooms(EVENT, 2);
     await open();
     menu("301호");
-    fireEvent.click(screen.getByRole("button", { name: "301호 고치기" }));
-    expect(within(screen.getByRole("form", { name: "301호 고치기" })).getByLabelText("정원")).toHaveValue("6");
+    fireEvent.click(screen.getByRole("button", { name: "301호 수정하기" }));
+    expect(within(screen.getByRole("form", { name: "301호 수정하기" })).getByLabelText("정원")).toHaveValue("6");
 
     // Another operator changes the capacity; this screen reads the board again behind the open form.
     updateRoomAsOther(EVENT, first, OWNER, { capacity: 4, expectedVersion: 0 });
     await refocus("/room-board");
-    const edit = screen.getByRole("form", { name: "301호 고치기" });
+    const edit = screen.getByRole("form", { name: "301호 수정하기" });
     expect(within(edit).getByLabelText("정원")).toHaveValue("6");
     fireEvent.change(within(edit).getByLabelText("방 이름"), { target: { value: "301호 (큰방)" } });
     fireEvent.click(within(edit).getByRole("button", { name: "저장" }));
 
     expect(await screen.findByText(/다른 운영자가 이 방을 먼저 고쳐서 저장하지 않았어요/, {}, WAIT)).toBeInTheDocument();
     // The form now shows the room as it is.
-    const latest = screen.getByRole("form", { name: "301호 고치기" });
+    const latest = screen.getByRole("form", { name: "301호 수정하기" });
     expect(within(latest).getByLabelText("정원")).toHaveValue("4");
     expect(within(latest).getByLabelText("방 이름")).toHaveValue("301호");
 
@@ -412,8 +412,8 @@ describe("room board (G3 #458)", () => {
     expect(await screen.findByText("301호 (큰방)을 고쳤어요.", {}, WAIT)).toBeInTheDocument();
     await idle();
     menu("301호 (큰방)");
-    fireEvent.click(screen.getByRole("button", { name: "301호 (큰방) 고치기" }));
-    expect(within(screen.getByRole("form", { name: "301호 (큰방) 고치기" })).getByLabelText("정원")).toHaveValue("4");
+    fireEvent.click(screen.getByRole("button", { name: "301호 (큰방) 수정하기" }));
+    expect(within(screen.getByRole("form", { name: "301호 (큰방) 수정하기" })).getByLabelText("정원")).toHaveValue("4");
   });
 
   it("makes numbered rooms in one go and fills them with 200 people", async () => {

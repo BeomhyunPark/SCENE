@@ -43,8 +43,8 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
   {
     title: "행사 설정",
     items: [
-      { key: "FORM_WRITE", label: "신청서 고치기", hint: "신청서 질문과 설정을 고쳐요" },
-      { key: "EVENT_UPDATE", label: "행사 정보 고치기", hint: "행사 이름·기간·장소와 회고를 고쳐요" },
+      { key: "FORM_WRITE", label: "신청서 수정", hint: "신청서 질문과 설정을 고쳐요" },
+      { key: "EVENT_UPDATE", label: "행사 정보 수정", hint: "행사 이름·기간·장소와 회고를 고쳐요" },
     ],
   },
 ];

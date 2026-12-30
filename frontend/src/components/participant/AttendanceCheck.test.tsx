@@ -48,13 +48,13 @@ describe("참석 확인 (DEC-180) participant", () => {
     expect(checkStateOf(RETREAT, id)).toBe("SAME");
   });
 
-  it("opens 내 신청 with 고치기 and 취소 on 변경 있음, though edits are closed", async () => {
+  it("opens 내 신청 with 수정하기 and 취소 on 변경 있음, though edits are closed", async () => {
     const id = applied();
     startCheck(RETREAT, "2027-01-18");
     open();
     const card = await screen.findByRole("region", { name: "참석 확인" }, WAIT);
     fireEvent.click(within(card).getByRole("button", { name: "변경 있음" }));
-    expect(await screen.findByRole("link", { name: "신청 고치기" }, WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "신청 수정하기" }, WAIT)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "신청 취소" })).toBeInTheDocument();
     expect(checkStateOf(RETREAT, id)).toBe("CHANGING");
   });

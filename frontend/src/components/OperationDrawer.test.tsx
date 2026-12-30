@@ -291,7 +291,7 @@ describe("현재 운영 정보 수정 drawer (#337)", () => {
     fireEvent.change(within(drawer).getByLabelText("운영 메모"), { target: { value: "메모" } });
     fireEvent.keyDown(document, { key: "Escape" });
     const ask = await screen.findByRole("dialog", { name: "저장하지 않은 변경이 있어요" });
-    fireEvent.click(within(ask).getByRole("button", { name: "계속 고치기" }));
+    fireEvent.click(within(ask).getByRole("button", { name: "계속 수정하기" }));
     expect(within(drawer).getByLabelText("운영 메모")).toHaveValue("메모");
 
     fireEvent.click(within(drawer).getByRole("button", { name: "취소" }));

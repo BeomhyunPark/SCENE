@@ -69,18 +69,18 @@ describe("내 정보 (#427)", () => {
     expect(within(card).getByText("010-2222-3333")).toBeInTheDocument();
     expect(within(card).getByText("94")).toBeInTheDocument();
 
-    fireEvent.click(within(card).getByRole("link", { name: "고치기" }));
-    expect(await screen.findByRole("heading", { name: "신청 고치기" })).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("link", { name: "수정하기" }));
+    expect(await screen.findByRole("heading", { name: "신청 수정하기" })).toBeInTheDocument();
     const phone = screen.getByLabelText("전화");
     expect(phone).toHaveAttribute("readonly");
-    expect(screen.getByText(/전화번호는 고칠 수 없어요/)).toBeInTheDocument();
+    expect(screen.getByText(/전화번호는 수정할 수 없어요/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/^또래/), { target: { value: "9" } });
     fireEvent.click(screen.getByRole("button", { name: "저장하기" }));
     expect(await screen.findByText("출생연도 뒤 두 자리를 적어 주세요. 예: 94")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/^또래/), { target: { value: "95" } });
     fireEvent.click(screen.getByRole("button", { name: "저장하기" }));
 
-    expect(await screen.findByText("신청을 고쳤어요.")).toBeInTheDocument();
+    expect(await screen.findByText("신청을 수정했어요.")).toBeInTheDocument();
     expect(await within(applicationCard()).findByText("95")).toBeInTheDocument();
     expect(readOwnApplication()?.revision).toBe(2);
     expect(sent).toEqual([
@@ -108,10 +108,10 @@ describe("내 정보 (#427)", () => {
 
     fireEvent.click(screen.getByRole("link", { name: /내 정보/ }));
     const card = await screen.findByRole("region", { name: "내 신청" });
-    fireEvent.click(await within(card).findByRole("link", { name: "고치기" }));
+    fireEvent.click(await within(card).findByRole("link", { name: "수정하기" }));
     fireEvent.change(await screen.findByLabelText(/^또래/), { target: { value: "95" } });
     fireEvent.click(screen.getByRole("button", { name: "저장하기" }));
-    expect(await screen.findByText("신청을 고쳤어요.")).toBeInTheDocument();
+    expect(await screen.findByText("신청을 수정했어요.")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("link", { name: /^홈/ }));
     await vi.waitFor(() => expect(roomReads).toBe(2));
@@ -123,7 +123,7 @@ describe("내 정보 (#427)", () => {
     setAccepting(EVENT, formId, OWNER, { acceptingApplications: false, acceptingEdits: false });
     openApp();
     await within(await screen.findByRole("region", { name: "내 신청" })).findByText("김민수");
-    expect(within(applicationCard()).queryByRole("link", { name: "고치기" })).not.toBeInTheDocument();
+    expect(within(applicationCard()).queryByRole("link", { name: "수정하기" })).not.toBeInTheDocument();
     expect(screen.getByText(/지금은 신청을 고치거나 취소할 수 없어요/)).toBeInTheDocument();
     expect(within(applicationCard()).queryByRole("button", { name: "신청 취소" })).not.toBeInTheDocument();
   });
@@ -132,25 +132,25 @@ describe("내 정보 (#427)", () => {
     const { formId } = applied();
     setAccepting(EVENT, formId, OWNER, { acceptingApplications: false });
     openApp();
-    expect(await within(await screen.findByRole("region", { name: "내 신청" })).findByRole("link", { name: "고치기" })).toBeInTheDocument();
+    expect(await within(await screen.findByRole("region", { name: "내 신청" })).findByRole("link", { name: "수정하기" })).toBeInTheDocument();
   });
 
   it("goes back to read-only when edits close while editing", async () => {
     const { formId } = applied();
     openApp(`/participate/${EVENT}/me/edit`);
-    await screen.findByRole("heading", { name: "신청 고치기" });
+    await screen.findByRole("heading", { name: "신청 수정하기" });
     setAccepting(EVENT, formId, OWNER, { acceptingEdits: false });
     fireEvent.change(screen.getByLabelText(/^또래/), { target: { value: "95" } });
     fireEvent.click(screen.getByRole("button", { name: "저장하기" }));
-    expect(await screen.findByText("지금은 신청을 고칠 수 없어서 저장하지 못했어요.")).toBeInTheDocument();
-    expect(within(applicationCard()).queryByRole("link", { name: "고치기" })).not.toBeInTheDocument();
+    expect(await screen.findByText("지금은 신청을 수정할 수 없어서 저장하지 못했어요.")).toBeInTheDocument();
+    expect(within(applicationCard()).queryByRole("link", { name: "수정하기" })).not.toBeInTheDocument();
     expect(readOwnApplication()?.revision).toBe(1);
   });
 
   it("loads the newer answers when someone else saved first", async () => {
     const { ids, participantId } = applied();
     openApp(`/participate/${EVENT}/me/edit`);
-    await screen.findByRole("heading", { name: "신청 고치기" });
+    await screen.findByRole("heading", { name: "신청 수정하기" });
     reviseAsSomeoneElse(participantId, ids.COHORT, { text: "93" });
     fireEvent.change(screen.getByLabelText(/^또래/), { target: { value: "95" } });
     fireEvent.click(screen.getByRole("button", { name: "저장하기" }));
@@ -158,7 +158,7 @@ describe("내 정보 (#427)", () => {
     expect(screen.getByLabelText(/^또래/)).toHaveValue("93");
     fireEvent.change(screen.getByLabelText(/^또래/), { target: { value: "95" } });
     fireEvent.click(screen.getByRole("button", { name: "저장하기" }));
-    expect(await screen.findByText("신청을 고쳤어요.")).toBeInTheDocument();
+    expect(await screen.findByText("신청을 수정했어요.")).toBeInTheDocument();
     expect(readOwnApplication()?.revision).toBe(3);
   });
 
@@ -235,7 +235,7 @@ describe("내 정보 (#427)", () => {
     expect(await within(card).findByText("체크인을 마친 뒤에는 운영진에게 신청 취소를 요청해 주세요.")).toBeInTheDocument();
     expect(within(card).queryByRole("button", { name: "신청 취소" })).not.toBeInTheDocument();
     // Editing stays open.
-    expect(within(card).getByRole("link", { name: "고치기" })).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "수정하기" })).toBeInTheDocument();
   });
 
   it("turns the button into the closed note when edits closed meanwhile", async () => {

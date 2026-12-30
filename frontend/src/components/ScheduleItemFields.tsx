@@ -326,7 +326,7 @@ export function ConflictPanel({ writer }: { writer: ScheduleItemWriter }) {
           {conflict.mode === "publish" ? "내 수정으로 저장하고 공개" : "내 수정으로 저장"}
         </Button>
         <Button type="button" variant="secondary" size={40} onClick={writer.takeCurrent}>
-          지금 값으로 다시 고치기
+          지금 값으로 다시 수정하기
         </Button>
       </div>
     </section>

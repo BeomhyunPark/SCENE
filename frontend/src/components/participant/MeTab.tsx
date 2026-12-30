@@ -41,7 +41,7 @@ import { sentenceLines } from "../sentenceLines";
 type MeNotice = { saved?: boolean; closed?: boolean };
 
 /**
- * 내 정보 tab (#427, DEC-078 §4·§6): the answers as submitted, "고치기" and "신청 취소" while edits are
+ * 내 정보 tab (#427, DEC-078 §4·§6): the answers as submitted, "수정하기" and "신청 취소" while edits are
  * open (`/participate/{eventId}/me/edit`; the withdraw also needs no arrival check-in, #817), the
  * six-digit number and logout. The application reloads when `updates.application` changes, which a
  * save here also causes.
@@ -57,7 +57,7 @@ export function MeTab({ onLeave }: { onLeave: (kind: LeaveKind) => void }) {
   );
 }
 
-/** `?for=`: 고치기 of a family member's application (DEC-130 §5). */
+/** `?for=`: 수정하기 of a family member's application (DEC-130 §5). */
 function EditRoute() {
   const [search] = useSearchParams();
   return (
@@ -93,12 +93,12 @@ function MyInfo({ onLeave }: { onLeave: (kind: LeaveKind) => void }) {
       <h1 className="participant-tab__title">내 정보</h1>
       {notice.saved ? (
         <p className="participant-tab__done" role="status">
-          신청을 고쳤어요.
+          신청을 수정했어요.
         </p>
       ) : null}
       {notice.closed ? (
         <p className="participant-gate__error" role="alert">
-          지금은 신청을 고칠 수 없어서 저장하지 못했어요.
+          지금은 신청을 수정할 수 없어서 저장하지 못했어요.
         </p>
       ) : null}
       <EachMember>
@@ -152,7 +152,7 @@ function MyApplication({ onWithdrawn, onSessionLost }: { onWithdrawn: () => void
       action={
         data.acceptingEdits && !changing ? (
           <Link className="participant-card__link" to={edit}>
-            고치기
+            수정하기
           </Link>
         ) : null
       }
@@ -161,7 +161,7 @@ function MyApplication({ onWithdrawn, onSessionLost }: { onWithdrawn: () => void
       {changing && data.acceptingEdits && !data.checkedIn ? (
         <div className="participant-check__buttons">
           <Link className="scene-button scene-button--primary scene-button--size-48" to={edit}>
-            신청 고치기
+            신청 수정하기
           </Link>
           <WithdrawOwn eventId={eventId} onWithdrawn={onWithdrawn} onSessionLost={onSessionLost} beside />
         </div>
@@ -196,7 +196,7 @@ function WithdrawOwn({
   eventId: string;
   onWithdrawn: () => void;
   onSessionLost: () => void;
-  /** Beside 신청 고치기, as large as it (DEC-180). */
+  /** Beside 신청 수정하기, as large as it (DEC-180). */
   beside?: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -421,7 +421,7 @@ function EditForm({
           const next = await queryClient.fetchQuery({ queryKey: appKey, queryFn: ({ signal }) => getParticipantApplication(signal, memberId) });
           onConflict(next);
         } catch {
-          setFailure("다른 곳에서 신청이 바뀌었어요. 화면을 새로 고친 뒤 다시 고쳐 주세요.");
+          setFailure("다른 곳에서 신청이 바뀌었어요. 화면을 새로 고친 뒤 다시 수정해 주세요.");
         }
         return;
       }
@@ -440,7 +440,7 @@ function EditForm({
         return;
       }
       if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) {
-        setFailure("행사가 끝나서 신청을 고칠 수 없어요.");
+        setFailure("행사가 끝나서 신청을 수정할 수 없어요.");
         return;
       }
       setFailure("저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
@@ -449,13 +449,13 @@ function EditForm({
 
   return (
     <div className="participant-tab">
-      <h1 className="participant-tab__title">신청 고치기</h1>
+      <h1 className="participant-tab__title">신청 수정하기</h1>
       {conflict ? (
         <p className="participant-gate__error" role="alert">
-          {sentenceLines("다른 곳에서 신청이 바뀌었어요. 바뀐 내용을 불러왔으니 확인하고 다시 고쳐 주세요.")}
+          {sentenceLines("다른 곳에서 신청이 바뀌었어요. 바뀐 내용을 불러왔으니 확인하고 다시 수정해 주세요.")}
         </p>
       ) : (
-        <p className="participant-gate__body">{sentenceLines("고칠 답을 바꾸고 저장해 주세요.")}</p>
+        <p className="participant-gate__body">{sentenceLines("수정할 답을 바꾸고 저장해 주세요.")}</p>
       )}
       <form
         className="participant-gate__form participant-tab__form"
@@ -521,7 +521,7 @@ function PhoneLocked({ field, value }: { field: FormField; value: string }) {
       </label>
       <input id={id} className="participant-gate__input" value={value} readOnly aria-describedby={`${id}-locked`} />
       <p id={`${id}-locked`} className="participant-gate__help">
-        {sentenceLines("전화번호는 고칠 수 없어요. 바꿔야 하면 운영진에게 문의해 주세요.")}
+        {sentenceLines("전화번호는 수정할 수 없어요. 바꿔야 하면 운영진에게 문의해 주세요.")}
       </p>
     </div>
   );

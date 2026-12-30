@@ -31,7 +31,7 @@ function field(): HTMLTextAreaElement {
 }
 
 function editor(grid: HTMLElement) {
-  return within(grid).queryByRole("textbox", { name: /고치기$/ });
+  return within(grid).queryByRole("textbox", { name: /수정하기$/ });
 }
 
 /** A free operator column (every cell typed into), its index, and the sheet. */

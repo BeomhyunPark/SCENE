@@ -98,7 +98,7 @@ export function PlanInput({
                 <button
                   type="button"
                   className="event-plan__page scene-press"
-                  aria-label={`${index + 1}쪽 가린 곳 고치기`}
+                  aria-label={`${index + 1}쪽 가린 곳 수정하기`}
                   disabled={busy}
                   onClick={() => void sourceCanvas(page).then((source) => setEditing({ key: page.key, index, source }))}
                 >

@@ -532,7 +532,7 @@
   letter-spacing: 0;
 }
 
-/* 참석 확인 (DEC-180): two equal buttons, also for 신청 고치기·신청 취소 on 내 신청. */
+/* 참석 확인 (DEC-180): two equal buttons, also for 신청 수정하기·신청 취소 on 내 신청. */
 .participant-check__until {
   color: var(--color-text-secondary);
   font: var(--scene-label-m);

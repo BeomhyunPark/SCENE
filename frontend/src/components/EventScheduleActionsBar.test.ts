@@ -11,7 +11,7 @@ function rule(selector: string): string {
   return match![1];
 }
 
-describe("일정 추가·고치기의 저장 버튼 줄 (#766)", () => {
+describe("일정 추가·수정하기의 저장 버튼 줄 (#766)", () => {
   it("휴대폰 하단 메뉴 막대가 차지하는 만큼 띄워 막대 뒤에 가려지지 않는다", () => {
     expect(rule(".event-schedule__actions")).toMatch(/bottom:\s*var\(--operator-bottom-nav-space,\s*0px\)/);
   });

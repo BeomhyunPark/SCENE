@@ -74,7 +74,7 @@ function placeNear(anchor: PopoverAnchor, width: number, height: number): CSSPro
 }
 
 /**
- * 일정 추가·고치기 on the timetable (#1113): a popover beside the picked free time or the tapped block on
+ * 일정 추가·수정하기 on the timetable (#1113): a popover beside the picked free time or the tapped block on
  * wider screens, a sheet from the bottom on phones, so the operator keeps the timetable in view. A new
  * item comes with day and time filled in; an item opens with its values. Only 일차·시각·제목·장소·공개 대상
  * (and an item's 설명) are here, with the editor's own fields, checks, "저장하고 바로 공개" and 지우기
@@ -181,7 +181,7 @@ export function ScheduleItemPopover({
 
   const { draft, readOnly, item } = writer;
   const editing = item !== null;
-  const heading = !editing ? "일정 추가" : readOnly ? "일정 보기" : "일정 고치기";
+  const heading = !editing ? "일정 추가" : readOnly ? "일정 보기" : "일정 수정하기";
   const detailQuery = new URLSearchParams({ day: String(draft.day) });
   if (draft.startTime) detailQuery.set("start", draft.startTime);
   if (draft.endTime) detailQuery.set("end", draft.endTime);

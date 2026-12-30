@@ -297,7 +297,7 @@ export const applicationHandlers = [
     });
   }),
 
-  // 운영자 신청 고치기 (DEC-088 §2), shaped like OperatorApplicationEditController#revise.
+  // 운영자 신청 수정하기 (DEC-088 §2), shaped like OperatorApplicationEditController#revise.
   http.put("/api/v1/operator/events/:eventId/applications/:applicationId/answers", async ({ request, params, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
     const operator = currentOperator();

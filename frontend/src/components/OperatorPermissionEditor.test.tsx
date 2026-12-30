@@ -75,7 +75,7 @@ describe("event owner edits an operator's permissions (DEC-079, #395)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Local manager님의 권한" });
     expect(await within(dialog).findByRole("checkbox", { name: "일정 쓰기" })).toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: "공지 쓰기" })).toBeChecked();
-    for (const name of ["조 편성", "참가자 명단 보기", "연락처 보기", "참가자 정보 수정", "명단 내려받기", "신청서 고치기", "행사 정보 고치기"]) {
+    for (const name of ["조 편성", "참가자 명단 보기", "연락처 보기", "참가자 정보 수정", "명단 내려받기", "신청서 수정", "행사 정보 수정"]) {
       expect(within(dialog).getByRole("checkbox", { name })).toBeChecked();
     }
     expect(dialog).toHaveTextContent("Manager는 기본으로 행사 시작·종료, 운영 멤버 관리, 같은 조 피하기만 빼고 모두 할 수 있어요.");

@@ -367,7 +367,7 @@
   color: var(--color-text-secondary);
 }
 
-/* 항공편 추가·고치기: 출발(공항·날·시각)과 도착을 한 줄씩. */
+/* 항공편 추가·수정하기: 출발(공항·날·시각)과 도착을 한 줄씩. */
 .event-rides__row {
   display: flex;
   flex-wrap: wrap;

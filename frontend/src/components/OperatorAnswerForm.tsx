@@ -11,7 +11,7 @@ import "./OperatorAnswerForm.css";
 export type AnswerDraft = ReturnType<typeof useAnswerDraft>;
 
 /**
- * The answer form of 신청 고치기 and 참가자 직접 추가. Same inputs, conditions and 도착·출발 rule as the
+ * The answer form of 신청 수정하기 and 참가자 직접 추가. Same inputs, conditions and 도착·출발 rule as the
  * participant's form (`useAnswerDraft`); `fields` are already `operatorFields`.
  */
 export function OperatorAnswerForm({

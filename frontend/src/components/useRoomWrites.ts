@@ -34,7 +34,7 @@ import { useBoardNotice } from "./useBoardNotice";
 export const WORDS: BoardWords = { subject: "숙소", board: "배정판" };
 
 /**
- * 숙소 배정판의 쓰기 흐름: 알림 줄·바쁨 상태와, 고치기·지우기·공개·초기화 창의 상태, 그리고 그 창들과 옮기기·확인·
+ * 숙소 배정판의 쓰기 흐름: 알림 줄·바쁨 상태와, 수정하기·지우기·공개·초기화 창의 상태, 그리고 그 창들과 옮기기·확인·
  * 자동 배정·순서가 부르는 쓰기. 쓰기마다 배정판을 다시 읽은 뒤 결과를 알림 줄에 한 줄로 보인다. 옮기기만은 결과를 먼저
  * 보여 주고 저장하며, 다시 읽기를 기다리지 않는다(#1467). EventRooms.tsx의 Board에서 그대로 옮겼다(#1153).
  */
@@ -50,7 +50,7 @@ export function useRoomWrites({
   const queryClient = useQueryClient();
   const [notice, setNotice] = useBoardNotice();
   const [busy, setBusy] = useState(false);
-  // The room as it was when 고치기 opened (#732). The board may be read again meanwhile, but the form still
+  // The room as it was when 수정하기 opened (#732). The board may be read again meanwhile, but the form still
   // holds these values, so saving keeps this version and gets "먼저 고쳐서". A conflict moves it to the latest.
   const [editing, setEditing] = useState<Room | null>(null);
   const [deleting, setDeleting] = useState<Room | null>(null);

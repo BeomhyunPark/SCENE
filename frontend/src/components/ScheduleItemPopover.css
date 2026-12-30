@@ -1,4 +1,4 @@
-/* 일정 추가·고치기 팝오버 (#1113): beside the picked time on wider screens, a sheet from the bottom on phones.
+/* 일정 추가·수정하기 팝오버 (#1113): beside the picked time on wider screens, a sheet from the bottom on phones.
    Above the bottom bar (12), below dialogs (20) so "다른 미공개 변경"·"버릴까요?" open over it. */
 .schedule-add {
   position: fixed;
