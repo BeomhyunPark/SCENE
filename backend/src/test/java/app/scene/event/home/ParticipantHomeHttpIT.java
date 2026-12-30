@@ -230,7 +230,8 @@ class ParticipantHomeHttpIT {
             "place",
             "timeZone",
             "words",
-            "dates");
+            "dates",
+            "posterId");
     assertThat(home.get("event").get("startDate").asString()).isEqualTo("2027-01-22");
     assertThat(home.get("event").get("place").asString()).isEqualTo("양평");
     assertThat(home.get("event").get("timeZone").asString()).isEqualTo("Asia/Seoul");
@@ -241,6 +242,7 @@ class ParticipantHomeHttpIT {
     assertThat(home.get("family").get(0).get("participantId").asString())
         .isEqualTo(a.id().toString());
     assertThat(home.get("family").get(0).get("name").asString()).isEqualTo("가나다");
+    assertThat(home.get("event").get("posterId").isNull()).isTrue();
     assertThat(home.get("completionNotice").isNull()).isTrue();
     JsonNode features = home.get("features");
     assertThat(features.propertyNames())
@@ -295,6 +297,27 @@ class ParticipantHomeHttpIT {
     mvc.perform(get(HOME).cookie(b.session()))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+  }
+
+  /** DEC-184: an ended event's home carries its poster for the picture kept after it. */
+  @Test
+  void homeCarriesThePoster() throws Exception {
+    World w = f.world("RETREAT");
+    Person a = w.participant("가나다", "010-3000-0014");
+    UUID posterId = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO event_posters (space_id, event_id, id, poster, card, updated_by, updated_at)
+        VALUES (?, ?, ?, ?, ?, (SELECT id FROM users LIMIT 1), now())
+        """,
+        w.spaceId,
+        w.eventId,
+        posterId,
+        new byte[] {1},
+        new byte[] {2});
+    mvc.perform(get(HOME).cookie(a.session()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.event.posterId").value(posterId.toString()));
   }
 
   @Test

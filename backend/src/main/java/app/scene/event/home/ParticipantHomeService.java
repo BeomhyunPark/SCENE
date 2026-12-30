@@ -80,7 +80,8 @@ public class ParticipantHomeService {
             row.place(),
             EventZone.of(row.timeZone()).getId(),
             EventWords.of(row.cohortWord(), row.meetingWord(), row.groupWord()),
-            row.days().apartDates()),
+            row.days().apartDates(),
+            row.posterId()),
         new ParticipantHome.HomeParticipant(
             self.name(),
             row.submitted()

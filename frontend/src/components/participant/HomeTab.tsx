@@ -8,6 +8,7 @@ import { useFamily } from "./familyContext";
 import { FeeCard } from "./cards/FeeCard";
 import { GroupCard } from "./cards/GroupCard";
 import { InstallHint } from "./InstallHint";
+import { KeepsakeCard } from "./cards/KeepsakeCard";
 import { LatestNoticesCard } from "./cards/LatestNoticesCard";
 import { NowNextCard } from "./cards/NowNextCard";
 import { RideCard } from "./cards/RideCard";
@@ -30,6 +31,8 @@ export function HomeTab() {
   const waiting = Object.keys(home?.seats ?? {}).length > 0;
   const family = useFamily();
   const asked = useFamilySchedules(eventId, features?.schedule === true).some(({ items }) => items.some((item) => item.choice?.asked));
+  const ended = home?.event.status === "ENDED" || home?.event.status === "ARCHIVED";
+  const seated = family.some((member) => !home?.seats[member.participantId]);
   if (family.length > 0) {
     // DEC-130 §5: a guardian's children. Shared cards once, then each child's own cards under the name.
     return (
@@ -40,13 +43,16 @@ export function HomeTab() {
         {features?.schedule ? <NowNextCard /> : null}
         {features?.notices ? <LatestNoticesCard /> : null}
         {/* DEC-135: one 도착 QR for the whole family; each child's own QR opens from its line. */}
-        {features?.checkin === false ? null : <FamilyCheckInCard />}
+        {ended || features?.checkin === false ? null : <FamilyCheckInCard />}
+        {/* DEC-184: one per child when each has a group on it, else one for the family. */}
+        {ended && !features?.groups && seated ? <KeepsakeCard /> : null}
         {features?.rides || features?.fees || features?.groups || features?.rooms || waiting || asked ? (
           <EachMember>
             <SeatGate>
               {asked ? <ChoiceCard /> : null}
               {features?.rides ? <RideCard /> : null}
               {features?.fees ? <FeeCard /> : null}
+              {ended && features?.groups ? <KeepsakeCard /> : null}
               {features?.groups ? <GroupCard /> : null}
               {features?.rooms ? <RoomCard /> : null}
             </SeatGate>
@@ -69,7 +75,8 @@ export function HomeTab() {
       <SeatGate>
         {features?.rides ? <RideCard /> : null}
         {features?.fees ? <FeeCard /> : null}
-        {features?.checkin === false ? null : <CheckInCard />}
+        {/* DEC-184: after the event the picture to keep takes the QR's place. */}
+        {ended ? <KeepsakeCard /> : features?.checkin === false ? null : <CheckInCard />}
         {features?.groups ? <GroupCard /> : null}
         {features?.rooms ? <RoomCard /> : null}
       </SeatGate>

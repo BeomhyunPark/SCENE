@@ -2313,7 +2313,8 @@ CSRF가 필요하다.
     "endDate": "2027-01-24",
     "place": "양평 ○○수양관",
     "timeZone": "Asia/Seoul",
-    "words": { "cohort": "COHORT", "meeting": "GATHERING", "group": "GROUP" }
+    "words": { "cohort": "COHORT", "meeting": "GATHERING", "group": "GROUP" },
+    "posterId": null
   },
   "participant": { "name": "김", "applicationStatus": "SUBMITTED" },
   "completionNotice": "참가비 계좌: …\n문의: …",
@@ -2325,7 +2326,7 @@ CSRF가 필요하다.
 }
 ```
 
-- `event.status`는 `DRAFT`·`ACTIVE`·`ENDED`·`ARCHIVED`다. `startDate`·`endDate`·`place`는 없으면 `null`이다. `timeZone`은 행사 시간대(기본 `Asia/Seoul`, DEC-131)다. `words`는 행사 낱말(DEC-142)이고 참가자 화면의 조·조장·또래·집회 말이 이를 따른다.
+- `event.status`는 `DRAFT`·`ACTIVE`·`ENDED`·`ARCHIVED`다. `startDate`·`endDate`·`place`는 없으면 `null`이다. `timeZone`은 행사 시간대(기본 `Asia/Seoul`, DEC-131)다. `words`는 행사 낱말(DEC-142)이고 참가자 화면의 조·조장·또래·집회 말이 이를 따른다. `posterId`는 행사 [포스터](#링크-미리보기와-포스터)의 id이고 없으면 `null`이다. 행사가 끝난 뒤 "간직할 추억" 이미지에 쓴다(DEC-184).
 - `participant.name`은 지금 이름이다. `applicationStatus`는 `SUBMITTED` 또는 `NONE`(지금 `SUBMITTED` 신청이 없음)이다. 실제로는 `SUBMITTED` 신청이 없으면 세션 조회가 먼저 `401`이므로(DEC-084 §4) `NONE`은 나오지 않는다.
 - `completionNotice`는 신청서(행사당 하나)의 **지금** 완료 안내 문자열이고 없으면 `null`이다. 모양은 [`PUT …/completion-notice`](#put-apiv1operatoreventseventidformsformidcompletion-notice)와 같고 글자 그대로 그린다.
 - `features`: 행사 유형이 `RETREAT`·`CAMP`면 `schedule`·`notices`·`groups`·`rooms`, 그 밖과 유형 없음은 `schedule`·`notices`만 켠다. `mealOrder`는 유형 기본값으로 켜지 않는다: 식사 순서는 1월 범위 밖이라(DEC-086 보류, 2026-11-20) **1월에는 쓰지 않는다. 키는 응답에 남는다**(늘 `false`). 그와 상관없이 그 영역의 갱신 값(아래 `participant_feed_versions`)이 0보다 크면(무엇이든 공개된 적이 있으면) 켠다. 다만 운영자가 [행사 기능](#행사-기능)에서 `groups`·`rooms`·`rides`를 끄면 그 영역은 위 규칙과 상관없이 꺼진다(DEC-120). #1003 전에 있던 행사는 모든 기능이 켜져 있어 응답이 전과 같다.
