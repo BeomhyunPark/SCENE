@@ -14,9 +14,9 @@ import type { FieldInput, FormField, ShowWhen } from "../../api/forms";
 export type BundleQuestion = FieldInput & {
   /**
    * Asked only after this answer (#1384): 예 or 아니요 to the question with that title, or one of its
-   * options by label. Without that question on the form, it is asked of everyone.
+   * options by label, or any of several. Without that question on the form, it is asked of everyone.
    */
-  after?: { title: string; answer: boolean | string };
+  after?: { title: string; answer: boolean | string | readonly string[] };
 };
 
 export type QuestionBundle = {
@@ -184,9 +184,14 @@ export function participantsOnly(fields: readonly FormField[]): ShowWhen | null 
  */
 export function questionInput({ after, ...input }: BundleQuestion, fields: readonly FormField[], children = forParticipants(input.label ?? "")): FieldInput {
   const opener = after && fields.find((field) => titleKey(field.label) === titleKey(after.title) && !field.hidden);
-  if (opener && typeof after.answer === "boolean") return { ...input, showWhen: { fieldId: opener.fieldId, equals: after.answer } };
-  const option = opener?.config.options?.find((item) => item.label === after?.answer);
-  if (opener && option) return { ...input, showWhen: { fieldId: opener.fieldId, optionIds: [option.optionId] } };
+  if (opener) {
+    const answers = typeof after.answer === "object" ? after.answer : [after.answer];
+    // An imported form names 예 and 아니요 by their words (DEC-175).
+    const yes = typeof answers[0] === "boolean" ? answers[0] : opener.answerType === "YES_NO" ? answers[0] === "예" : null;
+    if (yes !== null) return { ...input, showWhen: { fieldId: opener.fieldId, equals: yes } };
+    const optionIds = (opener.config.options ?? []).filter((item) => answers.includes(item.label)).map((item) => item.optionId);
+    if (optionIds.length > 0) return { ...input, showWhen: { fieldId: opener.fieldId, optionIds } };
+  }
   const when = children ? participantsOnly(fields) : null;
   return when ? { ...input, showWhen: when } : input;
 }

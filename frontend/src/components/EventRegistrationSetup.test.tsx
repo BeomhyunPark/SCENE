@@ -1534,7 +1534,8 @@ describe("신청 기간 (DEC-095, #574)", () => {
     renderSetup(retreat.eventId);
     fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
     const dialog = within(await screen.findByRole("dialog", { name: "신청서 예시" }));
-    expect(within(dialog.getByRole("list", { name: "예시" })).getAllByRole("button")).toHaveLength(5);
+    await dialog.findByRole("button", { name: /^쓰던 구글 폼 옮기기/ });
+    expect(within(dialog.getByRole("list", { name: "예시" })).getAllByRole("button")).toHaveLength(6);
     // The preview answers like the real form and follows the picked example. Nothing is made yet.
     fireEvent.click(dialog.getByRole("button", { name: /^선택 특강과 티셔츠가 있는 수련회/ }));
     expect(dialog.getByRole("region", { name: "선택 특강과 티셔츠가 있는 수련회 미리보기" })).toHaveTextContent("듣고 싶은 특강을 골라 주세요");
@@ -1562,6 +1563,74 @@ describe("신청 기간 (DEC-095, #574)", () => {
     renderSetup(retreat.eventId);
     expect(await screen.findByRole("button", { name: "신청서 설정" }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "신청서 예시 가져오기" })).not.toBeInTheDocument();
+  });
+
+  it("makes the form out of an old Google form, and keeps what was read while asking to replace (DEC-175)", async () => {
+    await login({ userId: localUsers[0].userId });
+    const retreat = await createEvent(localSpace.spaceId, {
+      name: "봄 수련회",
+      startDate: "2027-04-01",
+      endDate: "2027-04-03",
+      eventType: "RETREAT",
+    });
+    renderSetup(retreat.eventId);
+    fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("button", { name: /^쓰던 구글 폼 옮기기/ }));
+    const read = screen.getByRole("button", { name: /AI로 질문 만들기/ });
+    expect(read).toBeDisabled();
+    const text = screen.getByLabelText("복사한 글");
+    fireEvent.change(text, { target: { value: "실패" } });
+    fireEvent.click(read);
+    expect(await screen.findByText("질문을 만들지 못했어요.")).toBeInTheDocument();
+    fireEvent.change(text, { target: { value: "없음" } });
+    fireEvent.click(screen.getByRole("button", { name: /AI로 질문 만들기/ }));
+    expect(await screen.findByText("질문을 찾지 못했어요.")).toBeInTheDocument();
+    fireEvent.change(text, { target: { value: "이름 연락처 티셔츠" } });
+    fireEvent.click(screen.getByRole("button", { name: /AI로 질문 만들기/ }));
+
+    const list = within(await screen.findByRole("list", { name: "가져온 질문" }));
+    const preview = () => screen.getByRole("region", { name: "가져온 신청서 미리보기" });
+    expect(list.getByRole("checkbox", { name: /^이름/ })).toBeDisabled();
+    expect(preview()).toHaveTextContent("티셔츠 사이즈");
+    fireEvent.click(list.getByRole("checkbox", { name: /^티셔츠 사이즈/ }));
+    expect(preview()).not.toHaveTextContent("티셔츠 사이즈");
+    // The question it opens goes and comes back with it.
+    fireEvent.click(list.getByRole("checkbox", { name: /^우리 교회 수련회는 처음/ }));
+    expect(list.getByRole("checkbox", { name: /누구 소개로/ })).not.toBeChecked();
+    fireEvent.click(list.getByRole("checkbox", { name: /^우리 교회 수련회는 처음/ }));
+    expect(list.getByRole("checkbox", { name: /누구 소개로/ })).toBeChecked();
+    // What was put in is still there to change.
+    fireEvent.click(screen.getByRole("button", { name: "다시 넣기" }));
+    expect(screen.getByLabelText("복사한 글")).toHaveValue("이름 연락처 티셔츠");
+    expect((await listForms(retreat.eventId, { page: 0, size: 50 })).items).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: /AI로 질문 만들기/ }));
+    await screen.findByRole("list", { name: "가져온 질문" });
+    fireEvent.click(screen.getByRole("button", { name: "확인" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument(), { timeout: 4000 });
+    const formId = (await listForms(retreat.eventId, { page: 0, size: 50 })).items[0]!.formId;
+    const saved = await getForm(retreat.eventId, formId);
+    expect(saved.startNotice).toBe("회비는 5만 원이에요. 신청은 2월 14일까지 받아요.");
+    expect(saved.fields.map((field) => field.label)).toEqual(expect.arrayContaining(["연락처", "셀", "티셔츠 사이즈", "듣고 싶은 선택 특강"]));
+
+    fireEvent.click(screen.getByRole("button", { name: "신청서 예시 가져오기" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^쓰던 구글 폼 옮기기/ }));
+    fireEvent.change(screen.getByLabelText("복사한 글"), { target: { value: "이름" } });
+    fireEvent.click(screen.getByRole("button", { name: /AI로 질문 만들기/ }));
+    await screen.findByRole("list", { name: "가져온 질문" });
+    fireEvent.click(screen.getByRole("button", { name: "확인" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "이 신청서로 바꿀까요?" })).getByRole("button", { name: "닫기" }));
+    expect(screen.getByRole("list", { name: "가져온 질문" })).toBeInTheDocument();
+  }, 20_000);
+
+  it("offers no import while the server has no AI", async () => {
+    server.use(http.get("/api/v1/operator/form-import", () => Response.json({ available: false })));
+    await login({ userId: localUsers[0].userId });
+    const event = await createEvent(localSpace.spaceId, { name: "모임", startDate: "2027-04-01", endDate: "2027-04-01", eventType: "OTHER" });
+    renderSetup(event.eventId);
+    fireEvent.click(await screen.findByRole("button", { name: "신청서 만들기" }, { timeout: 4000 }));
+    const list = within(await screen.findByRole("list", { name: "예시" }));
+    expect(list.getByRole("button", { name: /^이름과 전화만 받는 모임/ })).toBeInTheDocument();
+    expect(list.queryByRole("button", { name: /구글 폼/ })).not.toBeInTheDocument();
   });
 
   it("asks to make the questions before opening a form that has none (DEC-146)", async () => {

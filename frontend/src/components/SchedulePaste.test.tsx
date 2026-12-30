@@ -11,7 +11,7 @@ import { readScheduleBoard, seedScheduleItem, setSchedulePeriod } from "../mocks
 import { server } from "../mocks/server";
 import { chooseOption } from "../test/select";
 import { existingMatch, rowOf, rowProblems } from "./schedulePasteRows";
-import { contactBoxes, fitLongSide, type OcrWord } from "./schedulePastePhotos";
+import { contactBoxes, fitLongSide, pieces, type OcrWord } from "./schedulePastePhotos";
 
 // jsdom has no canvas and no text reader: a "painted" photo is its file name and box count as data.
 vi.mock("./schedulePastePhotos", async (importOriginal) => {
@@ -259,6 +259,17 @@ describe("붙여넣기 줄 검사", () => {
     expect(fitLongSide(4032, 3024)).toEqual({ width: 1568, height: 1176 });
     expect(fitLongSide(1170, 2532)).toEqual({ width: 725, height: 1568 });
     expect(fitLongSide(800, 600)).toEqual({ width: 800, height: 600 });
+  });
+
+  it("cuts one long scroll into readable pieces that overlap, within the room left (DEC-175)", () => {
+    expect(pieces(1080, 2400, 5)).toEqual([{ top: 0, height: 2400 }]);
+    const cut = pieces(1080, 6000, 5);
+    expect(cut).toHaveLength(3);
+    expect(cut[0]!.top).toBe(0);
+    for (const [index, piece] of cut.slice(1).entries()) expect(piece.top).toBeLessThan(cut[index]!.top + cut[index]!.height);
+    expect(cut[2]!.top + cut[2]!.height).toBeCloseTo(6000);
+    expect(pieces(1080, 30000, 2)).toHaveLength(2);
+    expect(pieces(1080, 30000, 1)).toHaveLength(1);
   });
 
   it("opens a photo large to check its boxes; 완료 repaints the copy that is sent, 취소 keeps it", async () => {

@@ -26,6 +26,7 @@ export const queryKeys = {
   noticePolish: ["notice-polish"] as const,
   retrospectiveDraft: ["retrospective-draft"] as const,
   aiCredits: (eventId: string) => ["events", eventId, "ai-credits"] as const,
+  spaceAiCredits: (spaceId: string) => ["spaces", spaceId, "ai-credits"] as const,
   /** 지금 할 일 (DEC-122): under the event, so a feature change (which invalidates the event) reads it again. */
   nextSteps: (eventId: string) => ["events", eventId, "next-steps"] as const,
   taskSuggest: ["task-suggest"] as const,
@@ -87,6 +88,7 @@ export const queryKeys = {
   scheduleChoicePeople: (eventId: string, itemId: string) => ["events", eventId, "schedule", itemId, "choices", "people"] as const,
   /** AI에게 묻기 (DEC-193). Not under the event: a change to the event does not read the conversation again. */
   ask: (eventId: string) => ["ask", eventId] as const,
+  formImport: ["form-import"] as const,
   forms: (eventId: string, page: number) => ["events", eventId, "forms", page] as const,
   form: (eventId: string, formId: string) => ["events", eventId, "forms", formId] as const,
   applications: (eventId: string, page: number) => ["events", eventId, "applications", page] as const,

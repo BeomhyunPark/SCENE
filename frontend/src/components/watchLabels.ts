@@ -6,6 +6,8 @@ const AI_LABEL: Record<string, string> = {
   TASK_SUGGEST: "할 일 추천",
   TASK_CHECKLIST: "체크리스트 추천",
   SCHEDULE_DRAFT: "일정표 만들기",
+  FORM_IMPORT: "구글 폼 옮기기",
+  EVENT_PLAN: "기획서로 행사 만들기",
   SCHEDULE_PASTE: "일정표 붙여넣기",
   GROUP_AUTO: "조 자동 편성",
   NOTICE_POLISH: "공지 다듬기",

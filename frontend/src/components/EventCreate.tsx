@@ -1,6 +1,5 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { eventKind } from "../api/eventKinds";
-import { DEFAULT_WORD_KEYS, type EventWordKeys } from "../api/eventWords";
+import { eventKind, wordsToSend } from "../api/eventKinds";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import calendar from "../assets/event-create/calendar.svg";
@@ -46,6 +45,7 @@ import { periodOf, rangeDays } from "./eventDays";
 import { startsDaily } from "./fieldState";
 import { DEFAULT_TIME_ZONE } from "./eventTimeZone";
 import { ZonePicker } from "./ZonePicker";
+import { EventPlan, PlanEntry } from "./eventPlan/EventPlan";
 import "./EventCreate.css";
 import { useSay } from "./eventWordsContext";
 
@@ -89,6 +89,8 @@ export function EventCreate() {
   // Step 3 comes after the event exists: the AI reads the stored event (DEC-100), nothing new goes out.
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [createdId, setCreatedId] = useState("");
+  // 기획서로 만들기 (DEC-191): its own screens, in place of the questions.
+  const [planning, setPlanning] = useState(false);
   const [drafts, setDrafts] = useState<TaskSuggestionDraft[]>([]);
   const [aiFailed, setAiFailed] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -217,7 +219,7 @@ export function EventCreate() {
             place: place.trim() || undefined,
             eventType: kind ? (kind as EventType) : undefined,
             checkInDaily: startsDaily(kind as EventType) || undefined,
-            words: kind ? kindWords(kind as EventType) : undefined,
+            words: kind ? wordsToSend(eventKind(kind as EventType).words) : undefined,
             timeZone: asksZone && zone !== DEFAULT_TIME_ZONE ? zone : undefined,
           });
       queryClient.setQueryData(queryKeys.event(created.eventId), created);
@@ -283,8 +285,11 @@ export function EventCreate() {
       leading={<BackLink to="/events" label="행사 목록" />}
     >
       <div className="event-create__body">
+        {planning ? <EventPlan spaceId={space.spaceId} onBack={() => setPlanning(false)} onPlanLimit={setPlanLimit} /> : null}
+        {step === 1 && !planning && aiAvailable.data === true ? <PlanEntry onOpen={() => setPlanning(true)} /> : null}
         <form
           className="event-create__form"
+          hidden={planning}
           onSubmit={(event) => void submit(event)}
         >
           {step === 1 ? (
@@ -704,13 +709,6 @@ export function EventCreate() {
 function planDate(date: string): string {
   const [, month, day] = date.split("-").map(Number);
   return `${month}월 ${day}일`;
-}
-
-/** The kind's first words (#1302), or nothing for 또래·집회·조 so a 수련회 sends what it always sent. */
-function kindWords(type: EventType): EventWordKeys | undefined {
-  const words = eventKind(type).words;
-  const same = (Object.keys(DEFAULT_WORD_KEYS) as (keyof EventWordKeys)[]).every((key) => words[key] === DEFAULT_WORD_KEYS[key]);
-  return same ? undefined : words;
 }
 
 export function DateField({

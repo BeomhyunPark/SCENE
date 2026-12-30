@@ -86,7 +86,7 @@ export const NO_LODGING_OPTION = "opt_no_lodging";
 
 /** Option id of the 새가족 option (DEC-070 Follow-up 2026-11-17). */
 export const NEWCOMER_OPTION = "opt_newcomer";
-const NEWCOMER_LABEL = "새가족";
+export const NEWCOMER_LABEL = "새가족";
 
 /**
  * A listed name's option id. The server hashes with SHA-256; the mock uses FNV-1a, which is enough

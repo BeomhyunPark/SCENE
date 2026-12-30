@@ -237,3 +237,9 @@ export function eventKind(type: EventType | null | undefined): EventKind {
 export function ridesName(type: EventType | null | undefined): "차량" | "차량·항공편" {
   return eventKind(type).abroad ? "차량·항공편" : "차량";
 }
+
+/** The words a create sends (#1302), or nothing for 또래·집회·조 so a 수련회 sends what it always sent. */
+export function wordsToSend(words: EventWordKeys): EventWordKeys | undefined {
+  const same = (Object.keys(DEFAULT_WORD_KEYS) as (keyof EventWordKeys)[]).every((key) => words[key] === DEFAULT_WORD_KEYS[key]);
+  return same ? undefined : words;
+}

@@ -78,6 +78,17 @@ public class AiDailyCalls {
     if (mapper.take(feature, "EVENT", eventId, day, properties.eventDailyLimit() * times) == 0) {
       throw new SceneException(ErrorCode.AI_DAILY_LIMIT, Map.of("scope", "EVENT"));
     }
+    countSpace(feature, spaceId, day, times);
+  }
+
+  /** As above for a call before there is an event (DEC-191): only the space's count. */
+  @Transactional
+  public void take(String feature, UUID spaceId) {
+    credits.ensureLeft(spaceId);
+    countSpace(feature, spaceId, LocalDate.now(clock.withZone(ZONE)), 1);
+  }
+
+  private void countSpace(String feature, UUID spaceId, LocalDate day, int times) {
     if (mapper.take(feature, "SPACE", spaceId, day, properties.spaceDailyLimit() * times) == 0) {
       throw new SceneException(ErrorCode.AI_DAILY_LIMIT, Map.of("scope", "SPACE"));
     }
@@ -86,7 +97,8 @@ public class AiDailyCalls {
   /**
    * Charges an answered call to the space's monthly credits, at the configured model. Called right
    * after the model answers, also when the answer is then not used: the tokens were spent. A
-   * failure to write the charge is logged and does not take the answer from the operator.
+   * failure to write the charge is logged and does not take the answer from the operator. {@code
+   * eventId} is null for a call before there is an event.
    */
   public void used(
       String feature,

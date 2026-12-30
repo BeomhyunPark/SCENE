@@ -24,6 +24,7 @@ import { rosterSheetHandlers } from "./rosterSheet";
 import { roomBoardHandlers } from "./roomBoard";
 import { rideHandlers } from "./rides";
 import { scheduleHandlers } from "./schedule";
+import { formImportHandlers } from "./formImport";
 import { schedulePasteHandlers } from "./schedulePaste";
 import { sheetChatHandlers } from "./sheetChat";
 import { noticeHandlers } from "./notices";
@@ -34,6 +35,7 @@ import { groupTogetherHandlers } from "./groupTogethers";
 import { retrospectiveDraftHandlers } from "./retrospectiveDraft";
 import { taskSuggestHandlers } from "./taskSuggest";
 import { shareCardHandlers } from "./shareCard";
+import { eventPlanHandlers } from "./eventPlan";
 import { eventOverviewHandlers } from "./eventOverview";
 import { nextStepHandlers } from "./nextSteps";
 import { oneLineHandlers } from "./oneLine";
@@ -96,6 +98,7 @@ export const handlers = [
   ...groupTogetherHandlers,
   ...retrospectiveDraftHandlers,
   ...taskSuggestHandlers,
+  ...eventPlanHandlers,
   ...eventOverviewHandlers,
   ...nextStepHandlers,
   ...oneLineHandlers,
@@ -107,6 +110,7 @@ export const handlers = [
   ...rideHandlers,
   ...scheduleHandlers,
   ...schedulePasteHandlers,
+  ...formImportHandlers,
   ...sheetChatHandlers,
   ...notificationHandlers,
   ...historyHandlers,

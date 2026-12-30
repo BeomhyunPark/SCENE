@@ -103,7 +103,8 @@
   width: 100%;
   height: auto;
   border-radius: 8px;
-  touch-action: none;
+  /* One finger draws a box, two make the picture larger. */
+  touch-action: pinch-zoom;
   cursor: crosshair;
 }
 
