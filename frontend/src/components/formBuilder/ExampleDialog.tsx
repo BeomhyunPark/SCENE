@@ -7,6 +7,10 @@ import { AnswerFields } from "../apply/AnswerFields";
 import { SECTION_TITLES, applySections } from "../apply/applySections";
 import { useAnswerDraft } from "../apply/useAnswerDraft";
 import { exampleFields, examplesFor, type FormExample } from "./formExamples";
+import { ImportPanel, ImportResult } from "./FormImport";
+import type { ImportedForm } from "./importedForm";
+import { importedExample, importedFields } from "./importedForm";
+import { SparkleIcon } from "../Icon";
 import "../ParticipantGate.css";
 import "./ExampleDialog.css";
 
@@ -30,9 +34,47 @@ export function ExampleDialog({
   const examples = useMemo(() => examplesFor(event).map((example) => ({ example, fields: exampleFields(example, event) })), [event]);
   const [picked, setPicked] = useState(examples[0]!.example.key);
   const [opened, setOpened] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [imported, setImported] = useState<ImportedForm | null>(null);
+  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const { example, fields } = examples.find((item) => item.example.key === picked) ?? examples[0]!;
+  if (imported) {
+    return (
+      <div className={`form-examples form-import${opened ? " form-examples--opened" : ""}`}>
+        <ConfirmDialog
+          title="가져온 신청서"
+          onClose={onClose}
+          dismiss="닫기"
+          dismissDisabled={pending}
+          scroll
+          actions={
+            <DialogAction variant="primary" loading={pending} onClick={() => onUse(importedExample(imported, off))}>
+              확인
+            </DialogAction>
+          }
+        >
+          <ImportResult
+            form={imported}
+            off={off}
+            onOff={setOff}
+            onBack={() => {
+              setImported(null);
+              setOpened(true);
+            }}
+            onPreview={() => setOpened(true)}
+          />
+          <div className="form-examples__side">
+            <button type="button" className="form-examples__back scene-press scene-press--text" onClick={() => setOpened(false)}>
+              질문 목록
+            </button>
+            <ExamplePreview key={[...off].join()} name="가져온 신청서" fields={importedFields(imported, off, event)} notice={imported.notice} />
+          </div>
+        </ConfirmDialog>
+      </div>
+    );
+  }
   return (
-    <div className={`form-examples${opened ? " form-examples--opened" : ""}`}>
+    <div className={`form-examples${importing ? " form-examples--importing" : ""}${opened ? " form-examples--opened" : ""}`}>
       <ConfirmDialog
         title="신청서 예시"
         onClose={onClose}
@@ -40,7 +82,7 @@ export function ExampleDialog({
         dismissDisabled={pending}
         scroll
         actions={
-          <DialogAction className="form-examples__use" variant="primary" loading={pending} onClick={() => onUse(example)}>
+          importing ? undefined : <DialogAction className="form-examples__use" variant="primary" loading={pending} onClick={() => onUse(example)}>
             확인
           </DialogAction>
         }
@@ -51,13 +93,31 @@ export function ExampleDialog({
           </p>
         ) : null}
         <ul className="form-examples__list" aria-label="예시">
+          <li>
+            <button
+              type="button"
+              className="form-examples__item form-examples__item--import"
+              aria-pressed={importing}
+              onClick={() => {
+                setImporting(true);
+                setOpened(true);
+              }}
+            >
+              <span className="form-examples__name">
+                쓰던 구글 폼 옮기기
+                <SparkleIcon size={16} />
+              </span>
+              <span className="form-examples__summary">캡처나 복사한 글로</span>
+            </button>
+          </li>
           {examples.map((item) => (
             <li key={item.example.key}>
               <button
                 type="button"
                 className="form-examples__item"
-                aria-pressed={item.example.key === example.key}
+                aria-pressed={!importing && item.example.key === example.key}
                 onClick={() => {
+                  setImporting(false);
                   setPicked(item.example.key);
                   setOpened(true);
                 }}
@@ -75,7 +135,18 @@ export function ExampleDialog({
           <button type="button" className="form-examples__back scene-press scene-press--text" onClick={() => setOpened(false)}>
             예시 목록
           </button>
-          <ExamplePreview key={example.key} name={example.name} fields={fields} />
+          {importing ? (
+            <ImportPanel
+              eventId={event.eventId}
+              onRead={(form) => {
+                setImported(form);
+                setOff(new Set());
+                setOpened(false);
+              }}
+            />
+          ) : (
+            <ExamplePreview key={example.key} name={example.name} fields={fields} />
+          )}
         </div>
       </ConfirmDialog>
     </div>
@@ -83,10 +154,11 @@ export function ExampleDialog({
 }
 
 /** The example as a participant fills it in. Nothing typed here is kept. */
-function ExamplePreview({ name, fields }: { name: string; fields: FormField[] }) {
+function ExamplePreview({ name, fields, notice = "" }: { name: string; fields: FormField[]; notice?: string }) {
   const draft = useAnswerDraft(fields);
   return (
     <section className="form-examples__preview apply" aria-label={`${name} 미리보기`}>
+      {notice ? <p className="form-import__notice">{notice}</p> : null}
       {applySections(draft.shown, false).map((section, index) => (
         <ApplyCard key={section.key} number={index + 1} title={SECTION_TITLES[section.key]}>
           <div className="participant-gate__fields">

@@ -1,0 +1,147 @@
+/* 쓰던 구글 폼 옮기기: 신청서 예시 창 안에서, 왼쪽은 읽어 온 질문, 오른쪽은 참가자 화면. */
+.form-examples__item--import .form-examples__name {
+  align-items: center;
+}
+
+.form-import__input {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding-top: 10px;
+}
+
+.form-import__text {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.form-import__text textarea {
+  flex: 1 1 auto;
+  min-height: 160px;
+  resize: none;
+}
+
+.form-import__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 14px;
+}
+
+.form-import__result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.form-import__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.form-import__count {
+  flex: 1 1 auto;
+  color: var(--color-text-primary);
+  font: var(--scene-label-l);
+}
+
+.form-import__link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-brand);
+  font: var(--scene-label-m);
+  cursor: pointer;
+}
+
+.form-import__preview-link {
+  display: none;
+}
+
+.form-import__rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--color-border-default);
+  border-radius: 10px;
+  scrollbar-color: var(--color-border-hover-row) transparent;
+  scrollbar-width: thin;
+  list-style: none;
+}
+
+.form-import__rows li + li {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.form-import__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  word-break: keep-all;
+  cursor: pointer;
+}
+
+.form-import__row input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+}
+
+.form-import__row--follow {
+  padding-left: 40px;
+}
+
+.form-import__words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.form-import__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+}
+
+.form-import__sub {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.form-import__row .registration-setup__chip {
+  flex: none;
+}
+
+.form-import__row--off .form-import__title {
+  color: var(--color-text-secondary);
+}
+
+.form-import__notice {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  white-space: pre-line;
+}
+
+@media (max-width: 767px) {
+  .form-import__preview-link {
+    display: block;
+  }
+
+  .form-import.form-examples--opened .form-import__result {
+    display: none;
+  }
+}
