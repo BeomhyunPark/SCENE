@@ -29,6 +29,8 @@ const EventPrivacyCleanup = lazyScreen(() => import("./components/EventPrivacyCl
 const EventField = lazyScreen(() => import("./components/EventField"), "EventField");
 const EventPrint = lazyScreen(() => import("./components/EventPrint"), "EventPrint");
 const EventMeals = lazyScreen(() => import("./components/EventMeals"), "EventMeals");
+const HallScreenPage = lazyScreen(() => import("./hallScreen/HallScreenPage"), "HallScreenPage");
+const HallScreenDesign = lazyScreen(() => import("./hallScreen/HallScreenDesign"), "HallScreenDesign");
 const EventNameTags = lazyScreen(() => import("./components/EventNameTags"), "EventNameTags");
 const EventHistory = lazyScreen(() => import("./components/EventHistory"), "EventHistory");
 const EventNotifications = lazyScreen(() => import("./components/EventNotifications"), "EventNotifications");
@@ -284,6 +286,11 @@ function appRoutes(prototypes: boolean): RouteObject[] {
         <Route path="/reset-password" element={<PublicResetPassword />} />
         <Route path="/operator/invitations" element={<InvitationAccept />} />
       </Route>
+      <Route element={<RequireOperator hall />}>
+        <Route element={operatorScreens}>
+          <Route path="/events/:eventId/schedule/:itemId/screen" element={<HallScreenPage />} />
+        </Route>
+      </Route>
       <Route element={<RequireOperator />}>
         <Route element={operatorScreens}>
           <Route path="/events" element={<EventList />} />
@@ -322,6 +329,7 @@ function appRoutes(prototypes: boolean): RouteObject[] {
           <Route path="/events/:eventId/expenses" element={<EventExpenses />} />
           <Route path="/events/:eventId/schedule/:itemId?" element={<ScheduleRoute />} />
           <Route path="/events/:eventId/schedule/:itemId/cues" element={<CueSheet />} />
+          <Route path="/events/:eventId/schedule/:itemId/screen/design" element={<HallScreenDesign />} />
           <Route path="/events/:eventId/schedule/paste" element={<SchedulePaste />} />
           <Route path="/events/:eventId/end" element={<EventEnd />} />
           <Route path="/events/:eventId/reopen" element={<EventReopen />} />

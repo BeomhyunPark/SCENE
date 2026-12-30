@@ -67,6 +67,12 @@
   overflow-wrap: anywhere;
 }
 
+.ntc__digit {
+  display: inline-block;
+  min-width: 1ch;
+  text-align: center;
+}
+
 /* 시간표: a plain table — one thin grey line everywhere, items filled light grey, the head row shaded. */
 .ntc-tt {
   --tt-time: 3.4em;

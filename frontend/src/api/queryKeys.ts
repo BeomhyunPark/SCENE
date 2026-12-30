@@ -94,6 +94,9 @@ export const queryKeys = {
   mealCounts: (eventId: string) => ["events", eventId, "meal-counts"] as const,
   nameTags: (eventId: string) => ["events", eventId, "name-tags"] as const,
   /** 명찰 템플릿 (#990). */
+  /** 행사 디자인 저장 (DEC-186), one per kind. */
+  eventDesign: (eventId: string, kind: string) => ["events", eventId, "designs", kind] as const,
+  hallScreen: (eventId: string, itemId: string) => ["events", eventId, "hall-screen", itemId] as const,
   nameTagTemplate: (eventId: string) => ["events", eventId, "name-tag-template"] as const,
   nameTagAi: ["name-tag-ai"] as const,
   application: (eventId: string, applicationId: string) =>

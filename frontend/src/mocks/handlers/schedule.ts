@@ -9,6 +9,7 @@ import {
   moveCurrentCue,
   publishSchedule,
   readCueSheet,
+  readHallScreen,
   readParticipantSchedule,
   readPublishedSchedule,
   readScheduleBoard,
@@ -63,6 +64,11 @@ export const scheduleHandlers = [
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     return reply(readCueSheet(String(params.eventId), String(params.itemId), operator.userId));
+  }),
+  http.get(`${base}/items/:itemId/hall-screen`, ({ params }) => {
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    return reply(readHallScreen(String(params.eventId), String(params.itemId), operator.userId));
   }),
   http.put(`${base}/items/:itemId/cues`, async ({ params, request, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");

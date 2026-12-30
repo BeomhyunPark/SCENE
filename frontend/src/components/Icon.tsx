@@ -237,6 +237,10 @@ export function TimetableIcon(props: IconProps) {
 }
 
 /** 자물쇠: 크기를 바꿀 때 비율 고정. `open`이면 풀린 자물쇠. */
+export function ClockIcon(props: IconProps) {
+  return <Svg {...props} d="M10 3a7 7 0 1 0 0 14a7 7 0 0 0 0-14M10 6.2V10l2.6 1.8" />;
+}
+
 export function LockIcon({ open = false, ...props }: IconProps & { open?: boolean }) {
   return <Svg {...props} d={open ? "M5 9.25H15V16.75H5ZM7.25 9.25V6.5C7.25 4.98 8.48 3.75 10 3.75C11.2 3.75 12.2 4.5 12.6 5.6" : "M5 9.25H15V16.75H5ZM7.25 9.25V6.5C7.25 4.98 8.48 3.75 10 3.75C11.52 3.75 12.75 4.98 12.75 6.5V9.25"} />;
 }
