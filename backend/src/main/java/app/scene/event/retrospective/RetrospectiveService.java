@@ -58,11 +58,17 @@ public class RetrospectiveService {
 
   @Transactional(readOnly = true)
   public Retrospective read(UUID actorId, UUID eventId) {
+    return stored(openToRead(actorId, eventId), eventId);
+  }
+
+  /** The checks of {@link #read}, for 결과 보고서 (DEC-183) too. Returns the space id. */
+  @Transactional(readOnly = true)
+  public UUID openToRead(UUID actorId, UUID eventId) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);
     if (!mayRead(opened, actorId)) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
-    return stored(opened.location().spaceId(), eventId);
+    return opened.location().spaceId();
   }
 
   @Transactional

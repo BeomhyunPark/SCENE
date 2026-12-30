@@ -47,6 +47,7 @@ const EventRooms = lazyScreen(() => import("./components/EventRooms"), "EventRoo
 const EventHome = lazyScreen(() => import("./components/EventHome"), "EventHome");
 const EventRetrospective = lazyScreen(() => import("./components/EventRetrospective"), "EventRetrospective");
 const EventSurvey = lazyScreen(() => import("./components/EventSurvey"), "EventSurvey");
+const EventReport = lazyScreen(() => import("./components/EventReport"), "EventReport");
 const EventSchedule = lazyScreen(() => import("./components/EventSchedule"), "EventSchedule");
 const EventScheduleItem = lazyScreen(() => import("./components/EventScheduleItem"), "EventScheduleItem");
 const EventScheduleItemPanel = lazyScreen(() => import("./components/EventScheduleItem"), "EventScheduleItemPanel");
@@ -341,6 +342,7 @@ function appRoutes(prototypes: boolean): RouteObject[] {
           <Route path="/events/:eventId/privacy" element={<EventPrivacyCleanup />} />
           <Route path="/events/:eventId/retrospective" element={<EventRetrospective />} />
           <Route path="/events/:eventId/survey" element={<EventSurvey />} />
+          <Route path="/events/:eventId/report" element={<EventReport />} />
           <Route path="/events/:eventId/tasks/:taskId" element={<TaskDetail />} />
           <Route path="/events/:eventId/tasks" element={<EventTasks />} />
           <Route path="/events/:eventId/participants/setup" element={<EventRegistrationSetup />} />

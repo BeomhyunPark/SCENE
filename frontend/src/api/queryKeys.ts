@@ -33,6 +33,8 @@ export const queryKeys = {
   /** 행사 개요 (#1208): purpose, audience, budget. */
   eventOverview: (eventId: string) => ["events", eventId, "overview"] as const,
   retrospective: (eventId: string) => ["events", eventId, "retrospective"] as const,
+  /** 결과 보고서 head counts (DEC-183). */
+  eventReport: (eventId: string) => ["events", eventId, "report"] as const,
   /** 개인정보 삭제 state of an ended event (DEC-113). */
   privacyCleanup: (eventId: string) => ["events", eventId, "privacy-cleanup"] as const,
   /** 비상 연락 lines (DEC-160). */

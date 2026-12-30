@@ -165,6 +165,10 @@ class DailyCheckInHttpIT {
     clock.travelTo(morningOf(DAY_1.plusDays(2)));
     assertThat(summary(event).get("checkedIn").asLong()).isZero();
     assertThat(summary(event).get("day").asString()).isEqualTo("2027-07-22");
+    // 결과 보고서 (DEC-183) counts each person once, whichever day they came.
+    JsonNode report = json.readTree(ok(get(base(event) + "/report").cookie(event.owner)));
+    assertThat(report.get("applied").asLong()).isEqualTo(2);
+    assertThat(report.get("attended").asLong()).isEqualTo(2);
 
     // Turned off, the event counts the latest record of each person again, as a 수련회 does.
     daily(event, false);
