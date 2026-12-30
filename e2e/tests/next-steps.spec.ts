@@ -108,6 +108,12 @@ test("할 일만 켠 새 행사를 홈의 지금 할 일만 눌러 회고까지 
     expect(await features()).toContain("meals");
   });
 
+  await test.step("6-1. 참석 확인: 시작 일주일 안이라 신청자에게 다시 묻고, 답변 대기로 보인다", async () => {
+    await press(page, eventId, "참가자 1명의 참석을 다시 확인하세요", "참석 확인");
+    await page.getByRole("dialog", { name: "참석 확인" }).getByRole("button", { name: "1명에게 알리기" }).click();
+    await expect(page.getByRole("region", { name: "참석 확인" }).getByRole("button", { name: "답변 대기 1" })).toBeVisible();
+  });
+
   await test.step("7. 체크인: 참가자에게 보일 것 다음, 시작 일주일 안이라 체크인을 켜고 연다", async () => {
     await press(page, eventId, "신청한 1명의 도착을 QR로 확인하세요", "체크인 시작");
     await expect(page.getByRole("heading", { level: 1, name: "현장 운영" })).toBeVisible();
