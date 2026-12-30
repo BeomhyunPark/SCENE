@@ -16,6 +16,7 @@ import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -40,7 +41,7 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** DEC-097 (#584): someone without an organization makes one and becomes its first OWNER. */
+/** DEC-097 (#584): someone who owns no organization makes one and becomes its first OWNER. */
 @SpringBootTest
 @Import(PostgresTestcontainer.class)
 class SpaceCreateHttpIT {
@@ -141,16 +142,37 @@ class SpaceCreateHttpIT {
   }
 
   @Test
-  void anActiveMemberCannotCreateAnother() throws Exception {
-    UUID userId = user("Member");
-    UUID existing = space("Existing");
-    member(existing, userId, "MEMBER");
-    Cookie session = login(userId, "member@example.com");
+  void aMemberOrAdminElsewhereCreatesOneOfTheirOwn() throws Exception {
+    for (String role : List.of("MEMBER", "ADMIN")) {
+      UUID userId = user(role);
+      UUID existing = space("Existing " + role);
+      member(existing, userId, role);
+      Cookie session = login(userId, role.toLowerCase(Locale.ROOT) + "@example.com");
 
-    problem(write(post(SPACES), session, BODY, "req-member"), 409, "CONFLICT");
-    // Membership is judged before the body.
-    problem(write(post(SPACES), session, "{}", "req-member-empty"), 409, "CONFLICT");
-    assertThat(countOwnedBy(userId)).isZero();
+      write(post(SPACES), session, BODY, "req-own").andExpect(status().isCreated());
+      assertThat(countOwnedBy(userId)).isEqualTo(1);
+      // The membership they already had stays as it was.
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT role || ':' || status FROM members WHERE space_id = ? AND user_id = ?",
+                  String.class,
+                  existing,
+                  userId))
+          .isEqualTo(role + ":ACTIVE");
+      problem(write(post(SPACES), session, BODY, "req-own-2"), 409, "CONFLICT");
+    }
+  }
+
+  @Test
+  void anActiveOwnerCannotCreateAnother() throws Exception {
+    UUID userId = user("Existing owner");
+    member(space("Existing"), userId, "OWNER");
+    Cookie session = login(userId, "existing-owner@example.com");
+
+    problem(write(post(SPACES), session, BODY, "req-owner"), 409, "CONFLICT");
+    // Ownership is judged before the body.
+    problem(write(post(SPACES), session, "{}", "req-owner-empty"), 409, "CONFLICT");
+    assertThat(countOwnedBy(userId)).isEqualTo(1);
   }
 
   @Test

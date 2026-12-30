@@ -1,4 +1,6 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
+import { queryKeys } from "./queryKeys";
 
 /**
  * The organization the operator picked in the menu (#606), kept in this browser so a reload stays in
@@ -25,6 +27,16 @@ export function chooseSpace(spaceId: string): void {
     // In memory only.
   }
   listeners.forEach((listener) => listener());
+}
+
+/**
+ * Moves to another organization. Nothing of the previous one stays on screen: only who is signed in
+ * and the list of organizations are kept.
+ */
+export function moveToSpace(queryClient: QueryClient, spaceId: string): void {
+  chooseSpace(spaceId);
+  const kept = [JSON.stringify(queryKeys.me), JSON.stringify(queryKeys.spaces)];
+  queryClient.removeQueries({ predicate: (query) => !kept.includes(JSON.stringify(query.queryKey)) });
 }
 
 /** Test helper: forget the choice. */

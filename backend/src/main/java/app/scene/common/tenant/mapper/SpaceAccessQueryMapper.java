@@ -15,5 +15,7 @@ public interface SpaceAccessQueryMapper {
 
   long count(@Param("userId") UUID userId);
 
+  long countOwned(@Param("userId") UUID userId);
+
   List<SpaceMembershipListRow> findAll(SpaceMembershipListQuery query);
 }

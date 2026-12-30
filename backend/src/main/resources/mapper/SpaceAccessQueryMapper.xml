@@ -22,6 +22,14 @@
       AND m.status = 'ACTIVE'
   </select>
 
+  <select id="countOwned" resultType="long">
+    SELECT count(*)
+    FROM members m
+    WHERE m.user_id = #{userId}
+      AND m.status = 'ACTIVE'
+      AND m.role = 'OWNER'
+  </select>
+
   <select id="findAll" resultType="app.scene.common.tenant.SpaceMembershipListRow">
     SELECT s.id AS space_id, s.name AS name, m.role AS role
     FROM members m
