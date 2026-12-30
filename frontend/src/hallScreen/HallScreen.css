@@ -1,0 +1,64 @@
+/* 집회장 큰 화면 (DEC-186). The picture runs to every edge; the 16:9 card with the words sits whole in the middle. */
+.hall {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #070d1f;
+  color: #ffffff;
+}
+.hall--still {
+  cursor: none;
+}
+.hall__picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: hall-drift 90s ease-in-out infinite alternate;
+}
+.hall__stage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  animation: hall-in 1.2s ease-out;
+}
+.hall__stage .ntc__text {
+  word-break: keep-all;
+}
+.hall__notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  height: 100%;
+  font: var(--scene-body-l, var(--scene-body-m));
+}
+.hall__controls {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  display: flex;
+  gap: 8px;
+  transition: opacity 200ms ease;
+}
+.hall__controls--away:not(:focus-within) {
+  opacity: 0;
+}
+@keyframes hall-drift {
+  to {
+    transform: scale(1.06);
+  }
+}
+@keyframes hall-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hall__picture,
+  .hall__stage {
+    animation: none;
+  }
+}

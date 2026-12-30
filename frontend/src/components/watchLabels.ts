@@ -15,6 +15,9 @@ const AI_LABEL: Record<string, string> = {
   SHEET_CHAT: "명단 표 도우미",
   RETRO_DRAFT: "회고 초안",
   RECEIPT_READ: "영수증 읽기",
+  DESIGN_BRIEF: "디자인 구상",
+  DESIGN_PICTURE: "디자인 그림",
+  DESIGN_LETTERS: "디자인 글자",
 };
 
 const STEP_LABEL: Record<string, string> = {

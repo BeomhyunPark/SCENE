@@ -6,6 +6,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { QrIcon } from "./Icon";
 import { qrPath } from "./qrPath";
 import { useEntryAddress } from "./useEntryAddress";
+import { ShareCardRow } from "./ShareCardRow";
 import "./ParticipantAddress.css";
 import { RetryButton } from "./RetryButton";
 
@@ -20,8 +21,11 @@ export function AddressButton({
   eventId,
   variant = "secondary",
   size = 40,
+  label,
 }: {
   eventId: string;
+  /** 다른 화면에서 이 창의 한 칸을 가리킬 때의 버튼 이름 (책자의 "포스터 넣기"). */
+  label?: string;
   variant?: "primary" | "secondary" | "tertiary";
   size?: 32 | 40;
 }) {
@@ -29,8 +33,12 @@ export function AddressButton({
   return (
     <>
       <Button type="button" variant={variant} size={size} aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <QrIcon />
-        주소·QR
+        {label ?? (
+          <>
+            <QrIcon />
+            주소·QR
+          </>
+        )}
       </Button>
       {open ? (
         <ConfirmDialog
@@ -41,6 +49,7 @@ export function AddressButton({
         >
           <dl className="address-sheet">
             <EntryAddress eventId={eventId} />
+            <ShareCardRow eventId={eventId} />
           </dl>
         </ConfirmDialog>
       ) : null}

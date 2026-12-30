@@ -15,7 +15,8 @@ import { NameTagPrintSheets, type PrintTag } from "../nameTag/NameTagPrintSheets
 import { gridFor } from "../nameTag/printLayout";
 import { emptyTemplate, sampleTag, valuesOf, type SideKey, type Template } from "../nameTag/template";
 import { timetableFrom } from "../nameTag/timetableLayout";
-import { useTemplateHistory } from "../nameTag/useTemplateHistory";
+import { SaveStatus } from "../nameTag/SaveStatus";
+import { useDesignDraft } from "../nameTag/useDesignDraft";
 import "../nameTag/fonts";
 import { BackLink } from "./BackLink";
 import { Button } from "./Button";
@@ -83,8 +84,6 @@ function useDesktop(): boolean {
   return desktop;
 }
 
-type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { kind: "conflict" } | { kind: "failed"; text: string };
-
 function Workspace({
   event,
   spaceName,
@@ -101,15 +100,21 @@ function Workspace({
   const eventId = event.eventId;
   const queryClient = useQueryClient();
   const desktop = useDesktop();
-  const history = useTemplateHistory(stored.template ?? emptyTemplate());
-  const [version, setVersion] = useState(stored.version);
-  const [savedJson, setSavedJson] = useState(() => JSON.stringify(stored.template ?? emptyTemplate()));
+  const draft = useDesignDraft({
+    stored,
+    first: emptyTemplate,
+    write: async (next, version) => {
+      const saved = await saveNameTagTemplate(eventId, next, version);
+      queryClient.setQueryData(queryKeys.nameTagTemplate(eventId), saved);
+      return saved;
+    },
+    read: () => queryClient.fetchQuery({ queryKey: queryKeys.nameTagTemplate(eventId), queryFn: ({ signal }) => getNameTagTemplate(eventId, signal), staleTime: 0 }),
+  });
+  const { history, dirty, state: save } = draft;
   const [mode, setMode] = useState<"edit" | "print">("edit");
   const [side, setSide] = useState<SideKey>("front");
-  const [save, setSave] = useState<SaveState>({ kind: "idle" });
   const [aiNote, setAiNote] = useState(false);
   const template = history.template;
-  const dirty = JSON.stringify(template) !== savedJson;
 
   const schedule = useQuery({ queryKey: [...queryKeys.scheduleBoard(eventId), "published"], queryFn: ({ signal }) => getPublishedSchedule(eventId, signal), retry: false });
   const timetable = useMemo(() => timetableFrom(schedule.data), [schedule.data]);
@@ -120,37 +125,8 @@ function Workspace({
   const words = useWords();
   const values = valuesOf(current ?? sampleTag(words), event.name, spaceName, words);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
-
   const onSave = async () => {
-    setSave({ kind: "saving" });
-    try {
-      const next = await saveNameTagTemplate(eventId, template, version);
-      setVersion(next.version);
-      setSavedJson(JSON.stringify(template));
-      queryClient.setQueryData(queryKeys.nameTagTemplate(eventId), next);
-      setSave({ kind: "saved" });
-      setAiNote(false);
-    } catch (error) {
-      if (isApiError(error, "CONCURRENT_MODIFICATION")) setSave({ kind: "conflict" });
-      else if (isApiError(error, "EVENT_ARCHIVED")) setSave({ kind: "failed", text: "보관한 행사라 저장할 수 없어요." });
-      else if (isApiError(error, "VALIDATION_FAILED")) setSave({ kind: "failed", text: "저장할 수 없는 값이 있어요. 변수와 이미지 크기를 확인해 주세요." });
-      else setSave({ kind: "failed", text: "저장하지 못했어요." });
-    }
-  };
-
-  const reload = async () => {
-    const fresh = await queryClient.fetchQuery({ queryKey: queryKeys.nameTagTemplate(eventId), queryFn: ({ signal }) => getNameTagTemplate(eventId, signal), staleTime: 0 });
-    const next = fresh.template ?? emptyTemplate();
-    history.reset(next);
-    setVersion(fresh.version);
-    setSavedJson(JSON.stringify(next));
-    setSave({ kind: "idle" });
+    if (await draft.save()) setAiNote(false);
   };
 
   const flipper = (
@@ -180,7 +156,7 @@ function Workspace({
           <p className="name-tags__hint">편집은 큰 화면에서 할 수 있어요.</p>
         )}
         <span className="name-tags__spacer" />
-        {desktop ? <SaveStatus state={save} dirty={dirty} onReload={() => void reload()} /> : null}
+        {desktop ? <SaveStatus draft={draft} /> : null}
         {desktop ? (
           <Button type="button" variant={editing ? "primary" : "secondary"} size={40} disabled={!dirty || save.kind === "saving"} loading={save.kind === "saving"} onClick={() => void onSave()}>
             저장
@@ -220,29 +196,6 @@ function Workspace({
       )}
     </>
   );
-}
-
-function SaveStatus({ state, dirty, onReload }: { state: SaveState; dirty: boolean; onReload: () => void }) {
-  if (state.kind === "conflict") {
-    return (
-      <span className="name-tags__status name-tags__status--error" role="alert">
-        다른 운영자가 먼저 저장했어요.{" "}
-        <button type="button" className="scene-press scene-press--text name-tags__link" onClick={onReload}>
-          다시 불러오기
-        </button>
-      </span>
-    );
-  }
-  if (state.kind === "failed") {
-    return (
-      <span className="name-tags__status name-tags__status--error" role="alert">
-        {sentenceLines(state.text)}
-      </span>
-    );
-  }
-  if (dirty) return <span className="name-tags__status">저장 안 됨</span>;
-  if (state.kind === "saved") return <span className="name-tags__status" role="status">저장했어요</span>;
-  return null;
 }
 
 function PreviewFlipper({ tags, index, onIndex }: { tags: NameTag[]; index: number; onIndex: (index: number) => void }) {

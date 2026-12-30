@@ -632,7 +632,7 @@ class TeamHttpIT {
     UUID leader = w.operator("방송팀장", "STAFF");
     w.move(leader, team);
     UUID worship = w.scheduleItem("저녁 집회", "1부 찬양 20분, 말씀 40분");
-    w.scheduleItem("조장 모임", "조 편성 확인");
+    UUID hidden = w.scheduleItem("조장 모임", "조 편성 확인");
     String teams = schedulePath(w) + "/items/" + worship + "/teams";
 
     JsonNode shared =
@@ -664,8 +664,39 @@ class TeamHttpIT {
     problem(write(put(teams), session, "{\"teamIds\":[]}"), 403, "FORBIDDEN");
     problem(get(schedulePath(w) + "/published").cookie(session), 403, "FORBIDDEN");
 
+    // 큐시트 (DEC-177): the team reads the shared item's, never another item's, and writes none.
+    String cues = schedulePath(w) + "/items/" + worship + "/cues";
+    String sheet =
+        "{\"expectedVersion\":0,\"cues\":[{\"cueId\":\""
+            + UUID.randomUUID()
+            + "\",\"title\":\"찬양\",\"minutes\":20}]}";
+    problem(write(put(cues), session, sheet), 403, "FORBIDDEN");
+    ok(write(put(cues), w.owner, sheet));
+    assertThat(read(cues, session).get("cues")).hasSize(1);
+    assertThat(read(schedulePath(w), session).get("items").get(0).get("cueCount").asInt())
+        .isEqualTo(1);
+    problem(
+        write(post(cues + "/current"), session, "{\"from\":null,\"to\":null}"), 403, "FORBIDDEN");
+    problem(
+        get(schedulePath(w) + "/items/" + hidden + "/cues").cookie(session),
+        404,
+        "RESOURCE_NOT_FOUND");
+
+    // 집회장 큰 화면 (DEC-186): the same items, and the design to read only.
+    String hall = "/hall-screen";
+    assertThat(read(schedulePath(w) + "/items/" + worship + hall, session).get("title").asString())
+        .isEqualTo("저녁 집회");
+    problem(
+        get(schedulePath(w) + "/items/" + hidden + hall).cookie(session),
+        404,
+        "RESOURCE_NOT_FOUND");
+    String design = schedulePath(w).replace("/schedule", "/designs/hall-screen");
+    assertThat(read(design, session).get("version").asInt()).isZero();
+    problem(write(put(design), session, "{}"), 403, "FORBIDDEN");
+
     // Taking the team off hides the item again.
     ok(write(put(teams), w.owner, "{\"teamIds\":[\"" + other + "\"]}"));
+    problem(get(cues).cookie(session), 404, "RESOURCE_NOT_FOUND");
     assertThat(read(schedulePath(w), session).get("items")).isEmpty();
   }
 

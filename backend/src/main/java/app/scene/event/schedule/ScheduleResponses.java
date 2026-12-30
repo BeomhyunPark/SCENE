@@ -21,7 +21,7 @@ public final class ScheduleResponses {
   /**
    * One working-copy item for operators. {@code autoFilled}: the server put it in for a form slot
    * (DEC-090 §1). {@code koreaTime}: the times are Korea's, and {@code startsAt}/{@code endsAt}
-   * follow (#1411).
+   * follow (#1411). {@code cueCount}: how many cues its 큐시트 holds (DEC-177).
    */
   public record OperatorItem(
       UUID itemId,
@@ -47,7 +47,8 @@ public final class ScheduleResponses {
       boolean outOfPeriod,
       boolean autoFilled,
       List<UUID> teamIds,
-      boolean koreaTime) {}
+      boolean koreaTime,
+      int cueCount) {}
 
   /** {@code PUT …/schedule/items/{itemId}/teams} (#1273). */
   public record ItemTeams(UUID itemId, List<UUID> teamIds) {}

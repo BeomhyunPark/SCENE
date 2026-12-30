@@ -20,6 +20,7 @@ export const queryKeys = {
   spaceInvitations: (spaceId: string) => ["spaces", spaceId, "invitations"] as const,
   event: (eventId: string) => ["events", eventId] as const,
   /** The event's short participant address code (#555). */
+  shareCard: (eventId: string) => ["events", eventId, "share-card"] as const,
   eventEntry: (eventId: string) => ["events", eventId, "entry"] as const,
   /** Whether the server has an AI key (DEC-099). Not per event. */
   noticePolish: ["notice-polish"] as const,
@@ -79,6 +80,8 @@ export const queryKeys = {
   participantSettings: (eventId: string) => ["events", eventId, "participant-settings"] as const,
   /** Schedule working copy (C4). The editor reads the same entry for days, slots and the item. */
   scheduleBoard: (eventId: string) => ["events", eventId, "schedule"] as const,
+  /** 큐시트 of one item (DEC-177). */
+  cueSheet: (eventId: string, itemId: string) => ["events", eventId, "cues", itemId] as const,
   schedulePaste: ["schedule-paste"] as const,
   sheetChat: ["sheet-chat"] as const,
   forms: (eventId: string, page: number) => ["events", eventId, "forms", page] as const,
@@ -92,8 +95,14 @@ export const queryKeys = {
   mealCounts: (eventId: string) => ["events", eventId, "meal-counts"] as const,
   nameTags: (eventId: string) => ["events", eventId, "name-tags"] as const,
   /** 명찰 템플릿 (#990). */
+  /** 행사 디자인 저장 (DEC-186), one per kind. */
+  eventDesign: (eventId: string, kind: string) => ["events", eventId, "designs", kind] as const,
+  hallScreen: (eventId: string, itemId: string) => ["events", eventId, "hall-screen", itemId] as const,
   nameTagTemplate: (eventId: string) => ["events", eventId, "name-tag-template"] as const,
   nameTagAi: ["name-tag-ai"] as const,
+  /** Whether the server can make AI designs (DEC-190). Off hides the 디자인 menu. */
+  designAi: ["design-ai"] as const,
+  designDrafts: (eventId: string) => ["events", eventId, "design-drafts"] as const,
   application: (eventId: string, applicationId: string) =>
     ["events", eventId, "applications", "detail", applicationId] as const,
   /** Every notice list and detail of an event: one invalidation after any notice write (D3). */

@@ -13,6 +13,8 @@ import { historyHandlers } from "./history";
 import { invitationHandlers } from "./invitations";
 import { lifecycleHandlers } from "./lifecycle";
 import { mealCountHandlers } from "./mealCounts";
+import { designAiHandlers } from "./designAi";
+import { eventDesignHandlers } from "./eventDesigns";
 import { nameTagHandlers } from "./nameTags";
 import { notificationHandlers } from "./notifications";
 import { retrospectiveHandlers } from "./retrospective";
@@ -31,6 +33,7 @@ import { groupSeparationHandlers } from "./groupSeparations";
 import { groupTogetherHandlers } from "./groupTogethers";
 import { retrospectiveDraftHandlers } from "./retrospectiveDraft";
 import { taskSuggestHandlers } from "./taskSuggest";
+import { shareCardHandlers } from "./shareCard";
 import { eventOverviewHandlers } from "./eventOverview";
 import { nextStepHandlers } from "./nextSteps";
 import { aiCreditHandlers } from "./aiCredits";
@@ -67,6 +70,7 @@ export const handlers = [
   ...teamHandlers,
   ...formHandlers,
   ...entryHandlers,
+  ...shareCardHandlers,
   ...participantHandlers,
   ...participantCheckInHandlers,
   ...participantGroupHandlers,
@@ -75,6 +79,8 @@ export const handlers = [
   ...participantRoomHandlers,
   ...applicationHandlers,
   ...mealCountHandlers,
+  ...designAiHandlers,
+  ...eventDesignHandlers,
   ...nameTagHandlers,
   ...lifecycleHandlers,
   ...retrospectiveHandlers,

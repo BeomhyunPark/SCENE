@@ -43,6 +43,7 @@ public final class NameTagTemplateSchema {
   static final Set<String> ALIGNS = Set.of("left", "center", "right");
   static final Set<String> IMAGE_ROLES = Set.of("background", "logo", "image");
   static final Set<String> IMAGE_FITS = Set.of("cover", "contain");
+  static final Set<String> ARTS = Set.of("sunrise", "night", "leaf", "rainbow", "ridge");
   static final Set<String> TYPES = Set.of("text", "image", "line", "rect", "timetable");
 
   private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
@@ -55,7 +56,7 @@ public final class NameTagTemplateSchema {
   public static final class Invalid extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
-    Invalid(String path) {
+    public Invalid(String path) {
       super(path, null, false, false);
     }
 
@@ -64,10 +65,28 @@ public final class NameTagTemplateSchema {
     }
   }
 
+  /**
+   * What a design may be: the variables its texts hold, the longest side of its card and the
+   * element types it has besides the name tag's.
+   */
+  public record Shape(List<String> variables, double cardMaxMm, Set<String> moreTypes) {}
+
+  private static final Shape NAME_TAG = new Shape(VARIABLES, CARD_MAX_MM, Set.of());
+
   private NameTagTemplateSchema() {}
 
   /** The checked template, or {@link Invalid}. */
   public static ObjectNode check(JsonNode template) {
+    return check(template, NAME_TAG);
+  }
+
+  /** The same shape for another design whose texts hold {@code variables} (큰 화면, DEC-186). */
+  public static ObjectNode check(JsonNode template, List<String> variables) {
+    return check(template, new Shape(variables, CARD_MAX_MM, Set.of()));
+  }
+
+  /** The same shape for another design (안내 표지, DEC-187). */
+  public static ObjectNode check(JsonNode template, Shape shape) {
     ObjectNode root = object(template, "template");
     only(root, "template", "schema", "card", "front", "back");
     if (integer(root.get("schema"), "schema", SCHEMA, SCHEMA) != SCHEMA) {
@@ -75,16 +94,17 @@ public final class NameTagTemplateSchema {
     }
     ObjectNode card = object(root.get("card"), "card");
     only(card, "card", "widthMm", "heightMm");
-    double width = number(card.get("widthMm"), "card.widthMm", CARD_MIN_MM, CARD_MAX_MM);
-    double height = number(card.get("heightMm"), "card.heightMm", CARD_MIN_MM, CARD_MAX_MM);
+    double width = number(card.get("widthMm"), "card.widthMm", CARD_MIN_MM, shape.cardMaxMm());
+    double height = number(card.get("heightMm"), "card.heightMm", CARD_MIN_MM, shape.cardMaxMm());
     ObjectNode out = JsonNodeFactory.instance.objectNode();
     out.put("schema", SCHEMA);
     ObjectNode outCard = out.putObject("card");
     outCard.put("widthMm", round(width));
     outCard.put("heightMm", round(height));
     int[] images = {0};
-    out.set("front", side(root.get("front"), "front", width, height, images));
-    out.set("back", side(root.get("back"), "back", width, height, images));
+    for (String side : List.of("front", "back")) {
+      out.set(side, side(root.get(side), side, width, height, images, shape, false, new int[1]));
+    }
     return out;
   }
 
@@ -92,16 +112,24 @@ public final class NameTagTemplateSchema {
    * One side. With {@code lenient}, an element outside the shape is dropped instead of refusing the
    * side (AI drafts, DEC-119 Follow-up §6); {@code dropped[0]} counts them.
    */
-  static ObjectNode side(JsonNode value, String path, double width, double height, int[] images) {
-    return side(value, path, width, height, images, false, new int[1]);
-  }
-
   public static ObjectNode side(
       JsonNode value,
       String path,
       double width,
       double height,
       int[] images,
+      boolean lenient,
+      int[] dropped) {
+    return side(value, path, width, height, images, NAME_TAG, lenient, dropped);
+  }
+
+  private static ObjectNode side(
+      JsonNode value,
+      String path,
+      double width,
+      double height,
+      int[] images,
+      Shape shape,
       boolean lenient,
       int[] dropped) {
     ObjectNode side = object(value, path);
@@ -117,7 +145,7 @@ public final class NameTagTemplateSchema {
     for (int i = 0; i < elements.size(); i++) {
       String at = path + ".elements[" + i + "]";
       try {
-        ObjectNode element = element(elements.get(i), at, width, height, images);
+        ObjectNode element = element(elements.get(i), at, width, height, images, shape);
         if (!ids.add(element.get("id").asString())) {
           throw new Invalid(at + ".id");
         }
@@ -133,9 +161,12 @@ public final class NameTagTemplateSchema {
   }
 
   private static ObjectNode element(
-      JsonNode value, String path, double width, double height, int[] images) {
+      JsonNode value, String path, double width, double height, int[] images, Shape shape) {
     ObjectNode element = object(value, path);
-    String type = word(element.get("type"), path + ".type", TYPES);
+    String type = text(element.get("type"), path + ".type", 20);
+    if (!TYPES.contains(type) && !shape.moreTypes().contains(type)) {
+      throw new Invalid(path + ".type");
+    }
     Set<String> keys = new HashSet<>(List.of("id", "type", "x", "y", "w", "h"));
     ObjectNode out = JsonNodeFactory.instance.objectNode();
     String id = text(element.get("id"), path + ".id", 40);
@@ -172,7 +203,7 @@ public final class NameTagTemplateSchema {
                 "align",
                 "fit"));
         String text = text(element.get("text"), path + ".text", TEXT_MAX);
-        variables(text, path + ".text");
+        variables(text, path + ".text", shape.variables());
         out.put("text", text);
         out.put("font", word(element.get("font"), path + ".font", FONTS));
         out.put("size", round(number(element.get("size"), path + ".size", 4, 200)));
@@ -247,6 +278,30 @@ public final class NameTagTemplateSchema {
         out.put("startHour", start);
         out.put("endHour", end);
       }
+      // The three of a sign (DEC-187): who is in the room, the way to a place and a drawn
+      // background.
+      case "roster" -> {
+        keys.addAll(List.of("font", "weight", "size", "color", "align", "group"));
+        out.put("font", word(element.get("font"), path + ".font", FONTS));
+        int weight = integer(element.get("weight"), path + ".weight", 100, 900);
+        if (!WEIGHTS.contains(weight)) {
+          throw new Invalid(path + ".weight");
+        }
+        out.put("weight", weight);
+        out.put("size", round(number(element.get("size"), path + ".size", 4, 200)));
+        out.put("color", color(element.get("color"), path + ".color"));
+        out.put("align", word(element.get("align"), path + ".align", ALIGNS));
+        out.put("group", bool(element.get("group"), path + ".group"));
+      }
+      case "arrow" -> {
+        keys.add("color");
+        out.put("color", color(element.get("color"), path + ".color"));
+      }
+      case "art" -> {
+        keys.addAll(List.of("art", "color"));
+        out.put("art", word(element.get("art"), path + ".art", ARTS));
+        out.put("color", color(element.get("color"), path + ".color"));
+      }
       default -> throw new Invalid(path + ".type");
     }
     for (String key : element.propertyNames()) {
@@ -270,9 +325,13 @@ public final class NameTagTemplateSchema {
 
   /** Every {@code {…}} in {@code text} is a known variable. */
   static void variables(String text, String path) {
+    variables(text, path, VARIABLES);
+  }
+
+  private static void variables(String text, String path, List<String> known) {
     Matcher m = VARIABLE.matcher(text);
     while (m.find()) {
-      if (!VARIABLES.contains(m.group(1))) {
+      if (!known.contains(m.group(1))) {
         throw new Invalid(path);
       }
     }
@@ -337,7 +396,7 @@ public final class NameTagTemplateSchema {
     return (ObjectNode) value;
   }
 
-  private static void only(ObjectNode node, String path, String... keys) {
+  public static void only(ObjectNode node, String path, String... keys) {
     Set<String> allowed = Set.of(keys);
     for (String key : node.propertyNames()) {
       if (!allowed.contains(key)) {
@@ -368,14 +427,14 @@ public final class NameTagTemplateSchema {
     return v;
   }
 
-  private static boolean bool(JsonNode value, String path) {
+  public static boolean bool(JsonNode value, String path) {
     if (value == null || !value.isBoolean()) {
       throw new Invalid(path);
     }
     return value.booleanValue();
   }
 
-  private static String text(JsonNode value, String path, int max) {
+  public static String text(JsonNode value, String path, int max) {
     if (value == null || !value.isString()) {
       throw new Invalid(path);
     }
@@ -386,14 +445,14 @@ public final class NameTagTemplateSchema {
     return text;
   }
 
-  private static String word(JsonNode value, String path, Set<String> allowed) {
+  public static String word(JsonNode value, String path, Set<String> allowed) {
     if (value == null || !value.isString() || !allowed.contains(value.asString())) {
       throw new Invalid(path);
     }
     return value.asString();
   }
 
-  private static String color(JsonNode value, String path) {
+  public static String color(JsonNode value, String path) {
     if (value == null || !value.isString() || !COLOR.matcher(value.asString()).matches()) {
       throw new Invalid(path);
     }

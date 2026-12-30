@@ -90,6 +90,16 @@ public class EntryService {
 
   /** 404 {@code RESOURCE_NOT_FOUND} for a code no event has, 429 after too many misses. */
   public PublicEntry resolve(String typed, String address) {
+    EntryRow row = find(typed, address);
+    return new PublicEntry(row.eventId(), applyFormId(row));
+  }
+
+  /** The event of a code, for its link preview (DEC-174). Misses count the same as above. */
+  public UUID eventOf(String typed, String address) {
+    return find(typed, address).eventId();
+  }
+
+  private EntryRow find(String typed, String address) {
     String key = "entry-miss:" + address;
     int misses = limiter.count(key, MISS_WINDOW);
     if (misses >= missLimit) {
@@ -101,8 +111,7 @@ public class EntryService {
       limiter.acquire(key, MISS_WINDOW);
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
-    EntryRow row = found.get();
-    return new PublicEntry(row.eventId(), applyFormId(row));
+    return found.get();
   }
 
   /**

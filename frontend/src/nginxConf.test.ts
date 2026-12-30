@@ -87,6 +87,12 @@ describe("nginx.conf name-tag template", () => {
     expect(Number(m?.[1])).toBeGreaterThanOrEqual(18);
   });
 
+  it("lets a design saved by kind (DEC-186) through with the same size, and nothing under it", () => {
+    const at = new RegExp(loc!.head.slice(1).trim());
+    expect(at.test("/api/v1/operator/events/e1/designs/hall-screen")).toBe(true);
+    expect(at.test("/api/v1/operator/events/e1/designs/hall-screen/x")).toBe(false);
+  });
+
   it("waits longer than the 85 s model call but under Cloudflare's 100 s", () => {
     const m = /proxy_read_timeout (\d+)s;/.exec(loc?.body ?? "");
     expect(Number(m?.[1])).toBeGreaterThan(85);
@@ -125,5 +131,45 @@ describe("nginx.conf AI paths", () => {
     expect(find("/api/v1/operator/events/e1/groups/auto-assign")).toBeUndefined();
     expect(find("/api/v1/operator/events/e1/tasks")).toBeUndefined();
     expect(find("/api/v1/operator/events/e1/roster-sheet")).toBeUndefined();
+  });
+});
+
+// DEC-174: only messengers' link readers get the event's own card; people, KakaoTalk's browser included, get the app.
+describe("nginx.conf link previews", () => {
+  const conf = readFileSync(NGINX_CONF, "utf8");
+  const all = locations(conf);
+  const reader = new RegExp(/"~\*(\([^"]+\))" 1;/.exec(conf)?.[1] ?? "^$", "i");
+
+  it.each([
+    "facebookexternalhit/1.1;kakaotalk-scrap/1.0; +https://devtalk.kakao.com/t/scrap/33984",
+    "facebookexternalhit/1.1;line-poker/1.0",
+    "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)",
+    "TelegramBot (like TwitterBot)",
+  ])("sends %s to the preview page", (agent) => {
+    expect(reader.test(agent)).toBe(true);
+  });
+
+  it.each([
+    "Mozilla/5.0 (Linux; Android 15; SM-S921N) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36;KAKAOTALK 2410900",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 KAKAOTALK 10.9.0",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+  ])("gives %s the app", (agent) => {
+    expect(reader.test(agent)).toBe(false);
+  });
+
+  it("covers the event's addresses and falls back to index.html", () => {
+    const pages = all.find((l) => l.head === "~ ^/(e|apply|participate)/");
+    expect(pages?.body).toContain("rewrite ^ /link-preview$uri last;");
+    expect(pages?.body).toContain("try_files $uri /index.html;");
+    const preview = all.find((l) => l.head === "/link-preview/");
+    expect(preview?.body).toContain("internal;");
+    expect(preview?.body).toContain("proxy_intercept_errors on;");
+    expect(preview?.body).toMatch(/error_page 400 [\d ]*404 [\d ]*429 [\d ]*504 =200 \/index\.html;/);
+  });
+
+  it("allows the poster's size", () => {
+    const save = all.find((l) => l.head.includes("share-card/poster"));
+    // 2.5 MB and 0.8 MB as base64.
+    expect(Number(/client_max_body_size (\d+)m;/.exec(save?.body ?? "")?.[1])).toBeGreaterThanOrEqual(5);
   });
 });

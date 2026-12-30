@@ -16,7 +16,7 @@ final class PrivacyCleanupTables {
    * picked a child up, #1229), group, room and ride placement, fee payments, receipt photos, the
    * pairs kept apart in groups, and the published rosters that name them, survey responses,
    * per-person logs and notifications, sessions and push subscriptions, the roster sheet whose
-   * cells operators typed per person, and the 비상 연락 phone numbers.
+   * cells operators typed per person, the 비상 연락 phone numbers, and the 큐시트.
    */
   static final List<String> CLEARED =
       List.of(
@@ -47,6 +47,8 @@ final class PrivacyCleanupTables {
           "event_expense_photos",
           // 비상 연락 (DEC-160): operators' and hosts' phone numbers go with the participants'.
           "event_emergency_contacts",
+          // 큐시트 (DEC-177): 담당 and 메모 often name who prays or leads.
+          "schedule_cue_sheets",
           "event_survey_responses",
           // 질문 (DEC-157): what a participant asked, which may hold health or family details.
           "participant_questions",
@@ -77,6 +79,8 @@ final class PrivacyCleanupTables {
           "event_participant_settings",
           // 행사 개요(#1208): purpose, audience and budget, never a person.
           "event_overviews",
+          // 포스터 (DEC-174): the event's own notice to everyone, never a participant's answer.
+          "event_posters",
           "event_features",
           // 회비 설정 (DEC-132): amount, 입금 안내 and deadline, never a participant.
           "event_fee_settings",
@@ -84,6 +88,10 @@ final class PrivacyCleanupTables {
           "event_faqs",
           // 정원 (DEC-158): the seats, the method and who drew, never a participant.
           "event_capacities",
+          // 집회장 큰 화면 (DEC-186): the design only, like the name tag's.
+          "event_designs",
+          // AI 디자인 시안 (DEC-190): scenes, pictures and letters of the event's own words.
+          "event_design_drafts",
           // 지출 (DEC-159): the day, shop, amount and who paid first stay for the 정산표.
           "event_expense_settings",
           "event_expenses",

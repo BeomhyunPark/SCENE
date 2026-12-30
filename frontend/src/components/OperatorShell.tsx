@@ -12,6 +12,7 @@ import { useOrgNotifications } from "./useOrgNotifications";
 import { FeatureOff } from "./FeatureOff";
 import { enabledFeatures, featureOfPath } from "../api/eventFeatures";
 import { getEvent } from "../api/events";
+import { getDesignAiAvailable } from "../api/eventDesignAi";
 import { ridesName } from "../api/eventKinds";
 import { queryKeys } from "../api/queryKeys";
 import { IdleCountdown } from "./IdleCountdown";
@@ -97,6 +98,8 @@ export function OperatorShell({
   const showOff = offFeature !== null && features !== undefined && !features.has(offFeature);
   const teamOnly = Boolean(eventId && eventQuery.data?.myTeamId);
   const unassigned = Boolean(eventId && eventQuery.data?.myUnassigned);
+  // The key goes in without a new build (DEC-190), so the menu asks the server.
+  const design = useQuery({ queryKey: queryKeys.designAi, queryFn: ({ signal }) => getDesignAiAvailable(signal), enabled: Boolean(eventId), staleTime: 5 * 60_000, retry: false });
   const menu = {
     eventName,
     eventHref,
@@ -107,6 +110,7 @@ export function OperatorShell({
     teamOnly,
     unassigned,
     ridesName: ridesName(eventQuery.data?.eventType),
+    design: design.data === true,
   };
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const boot = useBootEntrance();

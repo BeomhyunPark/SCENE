@@ -1,0 +1,196 @@
+/* 책자 화면 (DEC-181). Figma 시안 없음: 인쇄본 화면의 토큰과 부품을 그대로 쓴다. */
+.booklet {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.booklet__side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.booklet ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.booklet__choices {
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+  font: var(--scene-body-m);
+}
+
+.booklet__choices > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+}
+
+.booklet__choices > li + li:not(.booklet__sharing) {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.booklet__choice {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--choice-gap);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.booklet__cover {
+  padding-left: calc(var(--choice-size) + var(--choice-gap));
+}
+
+.booklet__count {
+  color: var(--color-text-secondary);
+}
+
+.booklet__choices a {
+  color: var(--color-text-brand);
+}
+
+.booklet__choices > .booklet__sharing {
+  display: block;
+  min-height: 0;
+  padding: 0 16px 8px 44px;
+}
+
+.booklet__sharing li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.booklet__sharing small {
+  margin-left: 8px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.booklet__sharing a {
+  white-space: nowrap;
+}
+
+.booklet__print {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.booklet__print .scene-segmented__item {
+  flex: 1;
+}
+
+.booklet__print p {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+.booklet__preview {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px;
+  border-radius: 12px;
+  background: var(--color-bg-subtle);
+}
+
+/* 한 쪽은 진짜 A5 크기로 그리고 화면 너비에 맞춰 줄인다. 두 쪽이 미리보기 너비를 나눠 갖는다. */
+.booklet__spread {
+  --leaf: min(50cqi, 380px);
+  display: flex;
+  width: max-content;
+  margin: 0 auto;
+  box-shadow: 0 1px 6px rgb(11 26 30 / 18%);
+}
+
+.booklet__leaf {
+  flex: none;
+  width: var(--leaf);
+  aspect-ratio: 148 / 210;
+  overflow: hidden;
+}
+
+.booklet__leaf > .bk-page {
+  transform-origin: 0 0;
+  scale: tan(atan2(var(--leaf), 148mm));
+}
+
+/* 두 쪽을 살짝 겹쳐 표지 가운데에 가는 줄이 비치지 않게 한다. */
+.booklet__leaf + .booklet__leaf {
+  margin-left: -1px;
+}
+
+.booklet-paper {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .booklet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .booklet__preview {
+    padding: 12px;
+  }
+}
+
+@media print {
+  /* 화면은 감추고 종이만 남긴다. 종이는 body 바로 아래에 있다. */
+  body:has(> .booklet-paper) > :not(.booklet-paper) {
+    display: none !important;
+  }
+
+  body:has(> .booklet-paper) {
+    background: #fff;
+  }
+
+  .booklet-paper {
+    display: block;
+  }
+
+  .booklet-paper__sheet {
+    display: flex;
+    overflow: hidden;
+    break-after: page;
+    break-inside: avoid;
+  }
+
+  .booklet-paper__sheet:last-child {
+    break-after: auto;
+  }
+
+  .booklet-paper--fold .booklet-paper__sheet {
+    width: 297mm;
+    height: 210mm;
+    justify-content: space-between;
+  }
+
+  .booklet-paper__sheet .bk-page {
+    flex: none;
+  }
+
+  /* A4 가로는 A5 두 쪽보다 1mm 넓다. 앞뒤 표지 사이에 흰 줄이 남지 않게 나눠 갖는다. */
+  .booklet-paper--fold .bk-page {
+    width: 148.5mm;
+  }
+
+  .booklet-paper--fold .bk-page + .bk-page {
+    width: 148.8mm;
+    margin-left: -0.3mm;
+  }
+}

@@ -29,6 +29,9 @@ const EventPrivacyCleanup = lazyScreen(() => import("./components/EventPrivacyCl
 const EventField = lazyScreen(() => import("./components/EventField"), "EventField");
 const EventPrint = lazyScreen(() => import("./components/EventPrint"), "EventPrint");
 const EventMeals = lazyScreen(() => import("./components/EventMeals"), "EventMeals");
+const HallScreenPage = lazyScreen(() => import("./hallScreen/HallScreenPage"), "HallScreenPage");
+const HallScreenDesign = lazyScreen(() => import("./hallScreen/HallScreenDesign"), "HallScreenDesign");
+const EventDesignPage = lazyScreen(() => import("./design/EventDesignPage"), "EventDesignPage");
 const EventNameTags = lazyScreen(() => import("./components/EventNameTags"), "EventNameTags");
 const EventHistory = lazyScreen(() => import("./components/EventHistory"), "EventHistory");
 const EventNotifications = lazyScreen(() => import("./components/EventNotifications"), "EventNotifications");
@@ -46,6 +49,7 @@ const EventSurvey = lazyScreen(() => import("./components/EventSurvey"), "EventS
 const EventSchedule = lazyScreen(() => import("./components/EventSchedule"), "EventSchedule");
 const EventScheduleItem = lazyScreen(() => import("./components/EventScheduleItem"), "EventScheduleItem");
 const EventScheduleItemPanel = lazyScreen(() => import("./components/EventScheduleItem"), "EventScheduleItemPanel");
+const CueSheet = lazyScreen(() => import("./components/CueSheet"), "CueSheet");
 const SchedulePaste = lazyScreen(() => import("./components/SchedulePaste"), "SchedulePaste");
 const EventSettings = lazyScreen(() => import("./components/EventSettings"), "EventSettings");
 const EventList = lazyScreen(() => import("./components/EventList"), "EventList");
@@ -283,6 +287,11 @@ function appRoutes(prototypes: boolean): RouteObject[] {
         <Route path="/reset-password" element={<PublicResetPassword />} />
         <Route path="/operator/invitations" element={<InvitationAccept />} />
       </Route>
+      <Route element={<RequireOperator hall />}>
+        <Route element={operatorScreens}>
+          <Route path="/events/:eventId/schedule/:itemId/screen" element={<HallScreenPage />} />
+        </Route>
+      </Route>
       <Route element={<RequireOperator />}>
         <Route element={operatorScreens}>
           <Route path="/events" element={<EventList />} />
@@ -320,6 +329,8 @@ function appRoutes(prototypes: boolean): RouteObject[] {
           <Route path="/events/:eventId/questions" element={<EventQuestions />} />
           <Route path="/events/:eventId/expenses" element={<EventExpenses />} />
           <Route path="/events/:eventId/schedule/:itemId?" element={<ScheduleRoute />} />
+          <Route path="/events/:eventId/schedule/:itemId/cues" element={<CueSheet />} />
+          <Route path="/events/:eventId/schedule/:itemId/screen/design" element={<HallScreenDesign />} />
           <Route path="/events/:eventId/schedule/paste" element={<SchedulePaste />} />
           <Route path="/events/:eventId/end" element={<EventEnd />} />
           <Route path="/events/:eventId/reopen" element={<EventReopen />} />
@@ -336,6 +347,7 @@ function appRoutes(prototypes: boolean): RouteObject[] {
           <Route path="/events/:eventId/notices/:noticeId/edit" element={<NoticeEditor />} />
           <Route path="/events/:eventId/notices/:noticeId" element={<NoticeDetail />} />
           <Route path="/events/:eventId/participants/new" element={<EventParticipantAdd />} />
+          <Route path="/events/:eventId/design" element={<EventDesignPage />} />
           <Route path="/events/:eventId/participants/name-tags" element={<EventNameTags />} />
           <Route path="/events/:eventId/participants/:applicationId/edit" element={<EventApplicationEdit />} />
           <Route path="/events/:eventId/participants/:applicationId?" element={<ParticipantsRoute />} />
