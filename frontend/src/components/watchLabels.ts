@@ -22,6 +22,7 @@ const AI_LABEL: Record<string, string> = {
   DESIGN_LETTERS: "디자인 글자",
   ONE_LINE: "참가자 빠른 수정",
   ASK: "AI에게 묻기",
+  ANSWER_DRAFT: "질문 답변 쓰기",
 };
 
 const STEP_LABEL: Record<string, string> = {

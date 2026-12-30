@@ -70,6 +70,11 @@
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{questionId}
   </update>
 
+  <select id="findNames" resultType="string">
+    SELECT DISTINCT name FROM participants
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND name IS NOT NULL
+  </select>
+
   <select id="findFaqs" resultType="app.scene.event.question.FaqRow">
     SELECT id, question, answer, updated_at
     FROM event_faqs

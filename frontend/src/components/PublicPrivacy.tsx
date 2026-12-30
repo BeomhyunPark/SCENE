@@ -124,6 +124,7 @@ const POLICY: Record<Lang, Policy> = {
           "기획서로 행사 만들기: 운영자가 올린 기획서의 쪽 그림이나 붙여 넣은 글을 보내요. PDF와 글 속 이름과 연락처는 보내기 전에 이 기기에서 찾아 \"이름1\", \"연락처1\"로 가려요. 찾지 못한 이름은 그대로 갈 수 있어서, 보내기 전에 운영자가 보고 더 가릴 수 있어요. 사진과 스캔한 쪽은 연락처만 자동으로 가려요.",
           "공지 다듬기: 행사 이름, 받는 사람, 운영자가 쓴 공지 제목과 본문을 보내요. 본문 속 사람 이름은 그대로 가요.",
           "회고 초안: 인원·체크인 같은 숫자, 일정이 바뀐 날짜와 시각, 공지 제목, 마감을 넘긴 할 일 제목, 설문 문항과 고른 답의 수, 예산과 분류별 지출 합계, 자주 묻는 질문을 보내요. 연락처는 가리고, 할 일 제목 등에 적힌 사람 이름은 그대로 가요. 참가자 명단, 신청 답, 설문에 직접 쓴 글, 참가자가 보낸 질문, 일정 제목·장소는 보내지 않아요.",
+          "질문 답변 쓰기: 운영자가 누른 참가자 질문 하나와 행사 이름·날짜·장소, 참가자 모두에게 공개한 공지와 일정표, 자주 묻는 질문을 보내요. 질문한 사람의 이름은 보내지 않고, 질문 속에 있는 참가자 명단의 이름, 전화번호, 이메일, 계좌번호 같은 긴 번호는 가려요. 알레르기나 약처럼 건강에 관한 낱말이 있는 질문은 보내지 않아요. 다른 말로 돌려 쓴 내용은 걸러지지 않을 수 있어요. 공지에 적힌 사람 이름은 그대로 가요.",
           "명찰 만들기: 행사 이름, 교회·단체 이름, 명찰 크기, 운영자가 적은 주제·문구, 따라 만들 명찰 사진을 보내요. 명찰 사진은 가리지 않고 그대로 가요. 참가자 명단은 보내지 않아요.",
           "AI 디자인: 행사 이름·종류·대상·날짜·장소, 교회·단체 이름, 운영자가 적은 느낌·주제·말씀을 Anthropic에 보내 그릴 장면과 글자 자리를 정해요. OpenAI에는 장면 설명만 보내고 행사 이름, 날짜, 장소, 사람 이름은 보내지 않아요.",
           "영수증 읽기: 운영자가 올린 영수증 사진을 가리지 않고 그대로 보내요. 날짜·가게·합계·분류만 읽어서 채워요.",
@@ -132,7 +133,7 @@ const POLICY: Record<Lang, Policy> = {
           '참가자 빠른 수정: 운영자가 적은 한 줄, 지금 날짜와 시각, 행사 날짜와 끼니·집회 시각, 이름이 적힌 참가자가 참석하는 때를 보내요. 참가자 명단에 있는 이름은 "[사람1]"처럼 바꿔서 보내고, 명단에 없는 이름은 적은 그대로 가요. 행사 이름, 조·방·차량 배정, 다른 신청 답은 보내지 않아요.',
           'AI에게 묻기: 운영자가 적은 질문과 바로 앞에 물은 것 3개까지, 지금 날짜와 시각, 행사 날짜와 끼니·집회, 일정과 할 일의 제목, 신청서의 선택형 질문과 보기를 보내요. 참가자와 운영진의 이름은 "[사람1]"처럼 바꿔서 보내고, 명단에 없는 이름은 적은 그대로 가요. AI는 무엇을 물었는지만 읽고 답은 SCENE 서버가 찾아요. 참가자 명단과 신청 답은 보내지 않아요. 여기서 참가자를 고치거나 표를 만들거나 할 일 순서를 물으면 위의 그 기능에 적은 정보도 보내요.',
           "사진을 올릴 때는 이름, 연락처 등 개인정보는 가리고 올려 주세요.",
-          "AI는 제안만 해요. 조 편성, 공지, 일정, 참석 변경은 운영진이 확인하고 고친 뒤 정해요.",
+          "AI는 제안만 해요. 조 편성, 공지, 일정, 참석 변경, 답변은 운영진이 확인하고 고친 뒤 정해요.",
         ],
       },
       {
@@ -288,6 +289,7 @@ const POLICY: Record<Lang, Policy> = {
           "Starting an event from a plan: pictures of the plan's pages, or the text an operator pastes. Names and contacts in PDFs and text are found on the device and covered with labels such as \"name 1\" and \"contact 1\" before sending. A name it does not find may go as it is, so the operator can look and cover more first. In photos and scanned pages only contacts are covered automatically.",
           "Notice polishing: the event's name, who the notice is for, and the title and body the operator wrote. Names in the body go as written.",
           "Retrospective drafts: numbers such as headcounts and check-ins, the days and times of schedule changes, notice titles, titles of tasks that ran late, survey questions with how many chose each answer, the budget and spending totals by category, and frequently asked questions. Contacts are masked; names written in titles such as tasks go as they are. No participant list, registration answers, typed survey answers, questions participants sent, or schedule titles and places.",
+          "Answers to questions: the one participant question the operator presses, the event's name, days and place, notices and the timetable published to every participant, and frequently asked questions. The name of the person who asked is not sent, and names on the participant list, phone numbers, email addresses and long numbers such as bank accounts are masked in the question. A question with a health word such as allergy or medicine is not sent; health described in other words may not be caught. Names written in notices go as they are.",
           "Name tags: the event's name, the organization's name, the tag size, the theme and phrase the operator typed, and photos of a tag to copy. Name tag photos go as they are, unmasked. No participant list.",
           "AI designs: the event's name, kind, audience, dates and place, the organization's name, and the mood, theme and verse the operator typed go to Anthropic, which decides the scene to paint and where the words go. OpenAI gets the description of the scene only, never the event's name, dates, place or anyone's name.",
           "Receipt reading: receipt photos the operator uploads go as they are, unmasked. Only the date, store, total and category are read and filled in.",
@@ -296,7 +298,7 @@ const POLICY: Record<Lang, Policy> = {
           'Quick participant edits: the line the operator typed, the current date and time, the event\'s days with meal and meeting times, and when the participants named in the line attend. Names on the participant list are replaced with "[person1]" and so on; a name that is not on the list goes as typed. No event name, group, room or ride assignments, or other registration answers.',
           'Ask AI: the question the operator typed and up to three asked just before it, the current date and time, the event\'s days with meal and meeting times, the titles of schedule items and tasks, and the choice questions of the registration form with their options. Names of participants and organizers are replaced with "[person1]" and so on; a name that is not on a list goes as typed. AI only reads what was asked, and SCENE\'s server finds the answer. No participant list or registration answers. Changing a participant, making a table or asking for the order of tasks here also sends what is listed for that feature above.',
           "When uploading photos, cover names, contact details and other personal information first.",
-          "AI only makes suggestions. Organizers review and correct groups, notices, timetables and attendance changes before deciding.",
+          "AI only makes suggestions. Organizers review and correct groups, notices, timetables, attendance changes and answers before deciding.",
         ],
       },
       {

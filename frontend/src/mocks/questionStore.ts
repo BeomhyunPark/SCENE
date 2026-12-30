@@ -14,6 +14,9 @@ export type MockQuestion = {
 };
 export type MockFaq = { faqId: string; eventId: string; question: string; answer: string; updatedAt: string };
 
+/** The server keeps questions with these words away from the AI (DEC-188). */
+const HEALTH = ["알레르기", "복용", "약을", "질병", "지병", "임신", "장애", "수술", "병원"];
+
 let questions: MockQuestion[] = [];
 let faqs: MockFaq[] = [];
 
@@ -50,6 +53,7 @@ export function operatorQuestion(row: MockQuestion) {
     answeredAt: row.answeredAt,
     answeredByName: row.answeredByName,
     faqId: row.faqId,
+    mayDraft: !HEALTH.some((word) => row.body.includes(word)),
   };
 }
 
