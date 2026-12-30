@@ -144,6 +144,44 @@ class ScheduleChoiceHttpIT {
     assertThat(onItem(w, late).isNull()).isTrue();
   }
 
+  /** One Kakao account's children (DEC-130): each has their own pick, and nobody else's child does. */
+  @Test
+  void aFamilyPicksForEachChild() throws Exception {
+    World w = world();
+    Person first = w.participant("첫째");
+    Person second = w.participant("둘째");
+    Person stranger = w.participant("이웃");
+    jdbc.update(
+        "UPDATE participants SET kakao_user_id = ? WHERE id IN (?, ?)",
+        "family-" + UUID.randomUUID(),
+        first.id(),
+        second.id());
+    String item = w.create(2, "14:00", "선택특강 1", "ALL").get("itemId").asString();
+    w.publish();
+    Map<String, Object> prayer = choice("기도의 기초", 5);
+    Map<String, Object> world = choice("세계관과 신앙", 5);
+    save(w, item, 0, prayer, world).andExpect(status().isOk());
+    open(w, item, true, false).andExpect(status().isOk());
+
+    pick(first, item, prayer).andExpect(status().isOk());
+    f.mvc
+        .perform(
+            write(put(offer(item) + "/mine"), first.session())
+                .param("participantId", second.id().toString())
+                .content(f.json(Map.of("choiceId", world.get("choiceId")))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.pickedId").value(world.get("choiceId")));
+    f.mvc
+        .perform(
+            write(put(offer(item) + "/mine"), first.session())
+                .param("participantId", stranger.id().toString())
+                .content(f.json(Map.of("choiceId", world.get("choiceId")))))
+        .andExpect(status().isNotFound());
+    assertThat(onItem(w, first).get("picked").get("title").asString()).isEqualTo("기도의 기초");
+    assertThat(onItem(w, second).get("picked").get("title").asString()).isEqualTo("세계관과 신앙");
+    assertThat(onItem(w, stranger).get("picked").isNull()).isTrue();
+  }
+
   /** Forty people press the last three seats at once: three get in, and nobody is counted twice. */
   @Test
   void theLastSeatsNeverGoToMoreThanFit() throws Exception {
