@@ -74,6 +74,8 @@ export const VARIABLES = ["이름", "조", "역할", "조 역할", "또래", "�
 export type Variable = (typeof VARIABLES)[number];
 
 export type TagValues = Record<Variable, string>;
+/** What the variables of any design say: the name tag's, or another one's (큰 화면, DEC-186). */
+export type DesignValues = Readonly<Record<string, string>>;
 
 /** What the variables say for one participant (or a made-up one in the editor). */
 export function valuesOf(
@@ -98,9 +100,9 @@ export function valuesOf(
 const VARIABLE = /\{([^{}]*)\}/g;
 
 /** Fills `{이름}` and the like. An unknown `{…}` stays as typed (the server refuses to save it). */
-export function fill(text: string, values: TagValues | null): string {
+export function fill(text: string, values: DesignValues | null): string {
   if (!values) return text;
-  return text.replace(VARIABLE, (whole, name: string) => (name in values ? values[name as Variable] : whole));
+  return text.replace(VARIABLE, (whole, name: string) => values[name] ?? whole);
 }
 
 export function unknownVariables(text: string): string[] {

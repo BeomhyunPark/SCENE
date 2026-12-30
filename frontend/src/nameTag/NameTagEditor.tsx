@@ -30,8 +30,8 @@ import {
   type Element,
   type FontKey,
   type ImageElement,
+  type DesignValues,
   type SideKey,
-  type TagValues,
   type Template,
   type TextElement,
 } from "./template";
@@ -54,6 +54,42 @@ type Drag = {
 };
 
 /**
+ * What the editor offers for a design that is not a name tag (DEC-186). Left out, it is the name-tag editor.
+ */
+export type EditorProfile = {
+  /** What is being designed ("큰 화면"): the name of the middle column. */
+  name: string;
+  /** The menu that puts a value in, and the values in the order it offers them. */
+  valuesLabel: string;
+  valuesIcon: ReactNode;
+  variables: readonly string[];
+  /** The colour of a new text and line on this design's background. */
+  ink: string;
+  /** A design with one side keeps its elements on the front. */
+  twoSided: boolean;
+  /** Paper: the card's size to choose, millimetres and points in the labels, and the dashed margin for cutting. */
+  sizes: boolean;
+  units: boolean;
+  safeArea: boolean;
+  timetable: boolean;
+  /** More tiles after the usual ones, for elements only this design has. */
+  tools?: (add: (element: Element) => void, card: Template["card"]) => ReactNode;
+};
+
+const NAME_TAG: EditorProfile = {
+  name: "명찰",
+  valuesLabel: "참가자 정보",
+  valuesIcon: <PersonIcon />,
+  variables: VARIABLES,
+  ink: "#111111",
+  twoSided: true,
+  sizes: true,
+  units: true,
+  safeArea: true,
+  timetable: true,
+};
+
+/**
  * 명찰 편집기 (#990): the card in the middle, what to add on the left, the selected element's settings on the right.
  * Drag to move, a corner to resize; edges snap to the card's and the other elements' edges and centres (hold Alt to
  * place freely). Keyboard: arrows move 1 mm (Shift 5 mm), Delete removes, Ctrl+D duplicates, Ctrl+Z / Ctrl+Shift+Z
@@ -67,14 +103,16 @@ export function NameTagEditor({
   timetable,
   aiTools,
   preview,
+  profile = NAME_TAG,
 }: {
   history: TemplateHistory;
   side: SideKey;
   onSide: (side: SideKey) => void;
-  values: TagValues;
+  values: DesignValues;
   timetable: TimetableData;
   aiTools?: ReactNode;
   preview?: ReactNode;
+  profile?: EditorProfile;
 }) {
   const { template } = history;
   const words = useWords();
@@ -266,7 +304,7 @@ export function NameTagEditor({
     }
   }, setNotice);
 
-  const addText = (text: string, extra: Partial<TextElement> = {}) => add(createElement("text", template.card, { text, ...extra } as Partial<TextElement>));
+  const addText = (text: string, extra: Partial<TextElement> = {}) => add(createElement("text", template.card, { text, color: profile.ink, ...extra } as Partial<TextElement>));
 
   return (
     <div className="nte" ref={root} tabIndex={-1} onKeyDown={onKeyDown}>
@@ -274,33 +312,38 @@ export function NameTagEditor({
         <div className="nte__tiles">
           <Tile icon={<TextIcon />} label="텍스트" onClick={() => addText("텍스트")} />
           <RowMenu
-            label="참가자 정보"
-            trigger={{ className: "nte-tile scene-press scene-press--quiet", content: <TileFace icon={<PersonIcon />} label="참가자 정보" /> }}
-            items={VARIABLES.map((name) => ({ label: variableLabel(name, words), onSelect: () => addText(`{${name}}`, name === "이름" ? nameBox(template.card) : {}) }))}
+            label={profile.valuesLabel}
+            trigger={{ className: "nte-tile scene-press scene-press--quiet", content: <TileFace icon={profile.valuesIcon} label={profile.valuesLabel} /> }}
+            items={profile.variables.map((name) => ({ label: variableLabel(name, words), onSelect: () => addText(`{${name}}`, name === "이름" ? nameBox(template.card) : {}) }))}
           />
           <Tile icon={<BackgroundIcon />} label="배경" onClick={() => pickImage("background")} />
           <Tile icon={<ImageIcon />} label="이미지" onClick={() => pickImage("logo")} />
-          <Tile icon={<LineIcon />} label="선" onClick={() => add(createElement("line", template.card))} />
+          <Tile icon={<LineIcon />} label="선" onClick={() => add(createElement("line", template.card, (profile === NAME_TAG ? {} : { color: profile.ink }) as Partial<Element>))} />
           <Tile icon={<RectIcon />} label="사각형" onClick={() => add(createElement("rect", template.card))} />
-          <Tile icon={<TimetableIcon />} label="시간표" onClick={() => add(createElement("timetable", template.card))} />
+          {profile.timetable ? <Tile icon={<TimetableIcon />} label="시간표" onClick={() => add(createElement("timetable", template.card))} /> : null}
+          {profile.tools?.(add, template.card)}
         </div>
         {aiTools ? <div className="nte__ai">{aiTools}</div> : null}
       </aside>
 
-      <section className="nte__center" aria-label="명찰">
+      <section className="nte__center" aria-label={profile.name}>
         <div className="nte__bar">
-          <SegmentedControl<SideKey>
-            label="면"
-            value={side}
-            onChange={(next) => {
-              setSelectedId(null);
-              onSide(next);
-            }}
-            options={[
-              { value: "front", label: "앞면" },
-              { value: "back", label: "뒷면" },
-            ]}
-          />
+          {profile.twoSided ? (
+            <SegmentedControl<SideKey>
+              label="면"
+              value={side}
+              onChange={(next) => {
+                setSelectedId(null);
+                onSide(next);
+              }}
+              options={[
+                { value: "front", label: "앞면" },
+                { value: "back", label: "뒷면" },
+              ]}
+            />
+          ) : (
+            <span />
+          )}
           <div className="nte__history">
             <Button type="button" variant="tertiary" size={32} disabled={!history.canUndo} onClick={history.undo} aria-keyshortcuts="Control+Z">
               되돌리기
@@ -328,7 +371,7 @@ export function NameTagEditor({
                 timetable={timetable}
                 editing
                 className="nte__card"
-                overlay={<Overlay elements={elements} selectedId={selectedId} guides={guides} card={template.card} zoom={zoom} />}
+                overlay={<Overlay elements={elements} selectedId={selectedId} guides={guides} card={template.card} zoom={zoom} safeArea={profile.safeArea} />}
               />
             </div>
           </div>
@@ -352,9 +395,10 @@ export function NameTagEditor({
             onRemove={remove}
             onReorder={reorder}
             card={template.card}
+            profile={profile}
           />
         ) : (
-          <CardPanel template={template} side={side} onChange={history.change} />
+          <CardPanel template={template} side={side} onChange={history.change} profile={profile} />
         )}
       </aside>
     </div>
@@ -362,7 +406,7 @@ export function NameTagEditor({
 }
 
 /** What the 참가자 정보 menu calls each value, in the event's words; the text it puts in is still `{조}` and the like. */
-function variableLabel(name: (typeof VARIABLES)[number], words: Pick<EventWords, "group" | "cohort">): string {
+function variableLabel(name: string, words: Pick<EventWords, "group" | "cohort">): string {
   if (name === "조") return words.group;
   if (name === "조 역할") return `${josa(words.group, "와")} 역할`;
   if (name === "또래") return words.cohort;
@@ -428,16 +472,18 @@ function useFitZoom(stage: RefObject<HTMLDivElement | null>, widthMm: number, he
   return zoom;
 }
 
-function Overlay({ elements, selectedId, guides, card, zoom }: { elements: Element[]; selectedId: string | null; guides: Guides; card: Template["card"]; zoom: number }) {
+function Overlay({ elements, selectedId, guides, card, zoom, safeArea }: { elements: Element[]; selectedId: string | null; guides: Guides; card: Template["card"]; zoom: number; safeArea: boolean }) {
   const selected = elements.find((e) => e.id === selectedId);
   const handle = `${10 / zoom}px`;
   return (
     <div className="nte-overlay">
-      <div
-        className="nte-overlay__safe"
-        aria-hidden="true"
-        style={{ left: `${SAFE_MM}mm`, top: `${SAFE_MM}mm`, width: `${card.widthMm - 2 * SAFE_MM}mm`, height: `${card.heightMm - 2 * SAFE_MM}mm`, borderWidth: `${1 / zoom}px` }}
-      />
+      {safeArea ? (
+        <div
+          className="nte-overlay__safe"
+          aria-hidden="true"
+          style={{ left: `${SAFE_MM}mm`, top: `${SAFE_MM}mm`, width: `${card.widthMm - 2 * SAFE_MM}mm`, height: `${card.heightMm - 2 * SAFE_MM}mm`, borderWidth: `${1 / zoom}px` }}
+        />
+      ) : null}
       {elements.map((element) => (
         <div
           key={element.id}
@@ -522,6 +568,7 @@ function ElementPanel({
   onRemove,
   onReorder,
   card,
+  profile,
 }: {
   element: Element;
   update: (patch: Partial<Element>, merge?: string) => void;
@@ -530,7 +577,9 @@ function ElementPanel({
   onRemove: () => void;
   onReorder: (to: "front" | "forward" | "backward" | "back") => void;
   card: Template["card"];
+  profile: EditorProfile;
 }) {
+  const unit = (label: string, name: string) => (profile.units ? `${label}(${name})` : label);
   const text = useRef<HTMLTextAreaElement | null>(null);
   const locked = ratioLocked(element);
   const insert = (name: string) => {
@@ -556,8 +605,8 @@ function ElementPanel({
               onChange={(event) => update({ text: event.target.value } as Partial<TextElement>, `text-${element.id}`)}
             />
           </label>
-          <div className="nte-chips" aria-label="참가자 정보 넣기">
-            {VARIABLES.map((name) => (
+          <div className="nte-chips" aria-label={`${profile.valuesLabel} 넣기`}>
+            {profile.variables.map((name) => (
               <button key={name} type="button" className="nte-chip" onClick={() => insert(name)}>
                 {`{${name}}`}
               </button>
@@ -572,12 +621,12 @@ function ElementPanel({
               onChange={(value) => update({ font: value as FontKey } as Partial<TextElement>)}
             />
           </Field>
-          <NumberField label="크기(pt)" value={element.size} min={4} max={200} step={1} disabled={element.fit} onChange={(size) => update({ size } as Partial<TextElement>, `size-${element.id}`)} />
+          <NumberField label={unit("크기", "pt")} value={element.size} min={4} max={200} step={1} disabled={element.fit} onChange={(size) => update({ size } as Partial<TextElement>, `size-${element.id}`)} />
           <Field label="굵기">
             <Select aria-label="굵기" className="nte__select" value={String(element.weight)} options={WEIGHT_OPTIONS} onChange={(value) => update({ weight: Number(value) as TextElement["weight"] } as Partial<TextElement>)} />
           </Field>
           <ColorField label="색" value={element.color} onChange={(color) => update({ color } as Partial<TextElement>, `color-${element.id}`)} />
-          <NumberField label="자간(em)" value={element.letterSpacing} min={-0.2} max={2} step={0.05} onChange={(letterSpacing) => update({ letterSpacing } as Partial<TextElement>, `ls-${element.id}`)} />
+          <NumberField label={unit("자간", "em")} value={element.letterSpacing} min={-0.2} max={2} step={0.05} onChange={(letterSpacing) => update({ letterSpacing } as Partial<TextElement>, `ls-${element.id}`)} />
           <Field label="정렬">
             <Select aria-label="정렬" className="nte__select" value={element.align} options={ALIGN_OPTIONS} onChange={(value) => update({ align: value as TextElement["align"] } as Partial<TextElement>)} />
           </Field>
@@ -626,20 +675,20 @@ function ElementPanel({
       {element.type === "line" ? (
         <>
           <ColorField label="색" value={element.color} onChange={(color) => update({ color } as never, `color-${element.id}`)} />
-          <NumberField label="두께(mm)" value={element.thickness} min={0.1} max={5} step={0.1} onChange={(thickness) => update({ thickness } as never, `th-${element.id}`)} />
+          <NumberField label={unit("두께", "mm")} value={element.thickness} min={0.1} max={5} step={0.1} onChange={(thickness) => update({ thickness } as never, `th-${element.id}`)} />
         </>
       ) : null}
       {element.type === "rect" ? (
         <>
           <ColorField label="채우기" value={element.fill} none onChange={(fill) => update({ fill } as never, `fill-${element.id}`)} />
           <ColorField label="테두리" value={element.stroke} none onChange={(stroke) => update({ stroke, strokeWidth: stroke === "none" ? 0 : element.strokeWidth || 0.3 } as never, `stroke-${element.id}`)} />
-          <NumberField label="테두리(mm)" value={element.strokeWidth} min={0} max={5} step={0.1} onChange={(strokeWidth) => update({ strokeWidth } as never, `sw-${element.id}`)} />
-          <NumberField label="모서리(mm)" value={element.radius} min={0} max={50} step={0.5} onChange={(radius) => update({ radius } as never, `r-${element.id}`)} />
+          <NumberField label={unit("테두리", "mm")} value={element.strokeWidth} min={0} max={5} step={0.1} onChange={(strokeWidth) => update({ strokeWidth } as never, `sw-${element.id}`)} />
+          <NumberField label={unit("모서리", "mm")} value={element.radius} min={0} max={50} step={0.5} onChange={(radius) => update({ radius } as never, `r-${element.id}`)} />
         </>
       ) : null}
       {element.type === "timetable" ? (
         <>
-          <NumberField label="크기(pt)" value={element.size} min={4} max={20} step={0.5} onChange={(size) => update({ size } as never, `size-${element.id}`)} />
+          <NumberField label={unit("크기", "pt")} value={element.size} min={4} max={20} step={0.5} onChange={(size) => update({ size } as never, `size-${element.id}`)} />
           <ColorField label="글자색" value={element.color} onChange={(color) => update({ color } as never, `color-${element.id}`)} />
           <ColorField label="칸 색" value={element.fill} onChange={(fill) => update({ fill } as never, `fill-${element.id}`)} />
           <ColorField label="날짜 줄 색" value={element.headFill} onChange={(headFill) => update({ headFill } as never, `head-${element.id}`)} />
@@ -650,7 +699,7 @@ function ElementPanel({
         </>
       ) : null}
       <div className="nte-panel__size-head">
-        <p className="nte__heading">위치·크기(mm)</p>
+        <p className="nte__heading">{unit("위치·크기", "mm")}</p>
         {canLockRatio(element) ? (
           <IconButton
             label="비율 고정"
@@ -698,7 +747,7 @@ function ElementPanel({
   );
 }
 
-function CardPanel({ template, side, onChange }: { template: Template; side: SideKey; onChange: (next: Template, merge?: string) => void }) {
+function CardPanel({ template, side, onChange, profile }: { template: Template; side: SideKey; onChange: (next: Template, merge?: string) => void; profile: EditorProfile }) {
   const preset = CARD_PRESETS.find((p) => p.widthMm === template.card.widthMm && p.heightMm === template.card.heightMm)?.key ?? "custom";
   // While a size is being typed ("1" → "12" → "120"), every step scales from the card as it was before typing,
   // so a passing small value does not squeeze the elements for good.
@@ -712,23 +761,27 @@ function CardPanel({ template, side, onChange }: { template: Template; side: Sid
   };
   return (
     <div className="nte-panel">
-      <p className="nte__heading">카드</p>
-      <Field label="크기" full>
-        <Select
-          aria-label="카드 크기"
-          className="nte__select"
-          value={preset}
-          options={[...CARD_PRESETS.map((p) => ({ value: p.key, label: p.label })), { value: "custom", label: "직접 입력" }]}
-          onChange={(key) => {
-            const p = CARD_PRESETS.find((item) => item.key === key);
-            if (p) onChange(resizeCard(template, p.widthMm, p.heightMm));
-          }}
-        />
-      </Field>
-      <NumberField label="폭(mm)" value={template.card.widthMm} min={CARD_MIN} max={CARD_MAX} step={1} onBlur={stopTyping} onChange={(w) => onChange(typed(w, null), "card-w")} />
-      <NumberField label="높이(mm)" value={template.card.heightMm} min={CARD_MIN} max={CARD_MAX} step={1} onBlur={stopTyping} onChange={(h) => onChange(typed(null, h), "card-h")} />
+      <p className="nte__heading">{profile.sizes ? "카드" : profile.name}</p>
+      {profile.sizes ? (
+        <>
+          <Field label="크기" full>
+            <Select
+              aria-label="카드 크기"
+              className="nte__select"
+              value={preset}
+              options={[...CARD_PRESETS.map((p) => ({ value: p.key, label: p.label })), { value: "custom", label: "직접 입력" }]}
+              onChange={(key) => {
+                const p = CARD_PRESETS.find((item) => item.key === key);
+                if (p) onChange(resizeCard(template, p.widthMm, p.heightMm));
+              }}
+            />
+          </Field>
+          <NumberField label="폭(mm)" value={template.card.widthMm} min={CARD_MIN} max={CARD_MAX} step={1} onBlur={stopTyping} onChange={(w) => onChange(typed(w, null), "card-w")} />
+          <NumberField label="높이(mm)" value={template.card.heightMm} min={CARD_MIN} max={CARD_MAX} step={1} onBlur={stopTyping} onChange={(h) => onChange(typed(null, h), "card-h")} />
+        </>
+      ) : null}
       <ColorField
-        label={side === "front" ? "앞면 바탕" : "뒷면 바탕"}
+        label={!profile.twoSided ? "바탕색" : side === "front" ? "앞면 바탕" : "뒷면 바탕"}
         value={template[side].background}
         onChange={(background) => onChange({ ...template, [side]: { ...template[side], background } }, `bg-${side}`)}
       />
