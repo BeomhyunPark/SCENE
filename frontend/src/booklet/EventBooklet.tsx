@@ -13,6 +13,7 @@ import { AddressButton } from "../components/ParticipantAddress";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { BookletPageView, type BookletCover } from "./BookletPageView";
 import { buildPages, foldSides, questionsOf, sharingItems, type BookletPage, type BookletSection } from "./bookletPages";
+import { coverArt } from "./coverArt";
 import "./EventBooklet.css";
 
 type Fold = "fold" | "single";
@@ -35,6 +36,13 @@ export function EventBooklet({
   const href = `/events/${eventId}`;
   const contacts = useQuery({ queryKey: queryKeys.emergencyContacts(eventId), queryFn: ({ signal }) => getEmergencyContacts(eventId, signal) });
   const card = useQuery({ queryKey: queryKeys.shareCard(eventId), queryFn: ({ signal }) => getShareCard(eventId, signal) });
+  const posterId = card.data?.posterId ?? null;
+  const art = useQuery({
+    queryKey: [...queryKeys.shareCard(eventId), "booklet-cover", posterId],
+    queryFn: () => coverArt(posterUrl(posterId!)),
+    enabled: posterId !== null,
+    staleTime: Infinity,
+  });
   const [off, setOff] = useState<ReadonlySet<BookletSection>>(new Set());
   const [fold, setFold] = useState<Fold>("fold");
 
@@ -51,7 +59,7 @@ export function EventBooklet({
     period: eventPeriod(event.startDate ?? null, event.endDate ?? null, event.dates),
     place: event.place ?? null,
     spaceName,
-    posterUrl: card.data?.posterId ? posterUrl(card.data.posterId) : null,
+    art: art.data ?? null,
   };
   const view = (index: number) => <BookletPageView page={pages[index]} number={index + 1} cover={cover} />;
 
@@ -84,7 +92,7 @@ export function EventBooklet({
         <ul className="booklet__choices" aria-label="책자에 넣을 것">
           <li>
             <span className="booklet__cover">표지</span>
-            {cover.posterUrl ? <span className="booklet__count">포스터</span> : <AddressButton eventId={eventId} size={32} variant="tertiary" label="포스터 넣기" />}
+            {posterId ? <span className="booklet__count">포스터</span> : <AddressButton eventId={eventId} size={32} variant="tertiary" label="포스터 넣기" />}
           </li>
           {row("schedule", "일정표", <Link to={`${href}/schedule`}>공개 전</Link>)}
           {sharing.length > 0 ? row("sharing", "나눔 질문", null) : null}
@@ -157,7 +165,6 @@ export function EventBooklet({
 }
 
 function pageCount(pages: BookletPage[], section: BookletSection): string {
-  if (section === "contacts") return "뒤표지";
   const kind = section === "schedule" ? "day" : section;
   return `${pages.filter((page) => page.kind === kind).length}쪽`;
 }

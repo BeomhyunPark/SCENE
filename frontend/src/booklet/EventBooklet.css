@@ -113,7 +113,9 @@
 .booklet__spread {
   --leaf: min(50cqi, 380px);
   display: flex;
-  justify-content: center;
+  width: max-content;
+  margin: 0 auto;
+  box-shadow: 0 1px 6px rgb(11 26 30 / 18%);
 }
 
 .booklet__leaf {
@@ -126,10 +128,6 @@
 .booklet__leaf > .bk-page {
   transform-origin: 0 0;
   scale: tan(atan2(var(--leaf), 148mm));
-}
-
-.booklet__leaf {
-  box-shadow: 0 1px 6px rgb(11 26 30 / 18%);
 }
 
 .booklet-paper {
@@ -179,5 +177,10 @@
 
   .booklet-paper__sheet .bk-page {
     flex: none;
+  }
+
+  /* A4 가로는 A5 두 쪽보다 1mm 넓다. 앞뒤 표지 사이에 흰 줄이 남지 않게 나눠 갖는다. */
+  .booklet-paper--fold .bk-page {
+    width: 148.5mm;
   }
 }

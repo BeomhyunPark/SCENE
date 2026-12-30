@@ -13,7 +13,8 @@ export type BookletPage =
   | { kind: "day"; day: number; label: string; items: PublishedScheduleItem[] }
   | ({ kind: "sharing" } & SharingPage)
   | { kind: "memo" }
-  | { kind: "back"; contacts: EmergencyContact[] };
+  | { kind: "contacts"; contacts: EmergencyContact[] }
+  | { kind: "back" };
 
 const BODY_MM = 167;
 const ROW_MM = 9.4;
@@ -28,10 +29,15 @@ export function buildPages(
   if (sections.has("schedule")) inner.push(...dayPages(input.schedule));
   if (sections.has("sharing")) inner.push(...sharingPages(input.schedule));
 
+  // 비상 연락은 찾기 쉽게 안쪽 맨 끝에 둔다.
+  const contacts = sections.has("contacts")
+    ? chunk(input.contacts, (contact) => (contact.address ? 16.5 : 11.5)).map((page): BookletPage => ({ kind: "contacts", contacts: page }))
+    : [];
+
   const pages: BookletPage[] = [{ kind: "cover" }, ...inner];
   // 접어 묶으려면 쪽 수가 4의 배수여야 한다. 남는 쪽은 메모로 쓴다.
-  while ((pages.length + 1) % 4 !== 0) pages.push({ kind: "memo" });
-  pages.push({ kind: "back", contacts: sections.has("contacts") ? input.contacts : [] });
+  while ((pages.length + contacts.length + 1) % 4 !== 0) pages.push({ kind: "memo" });
+  pages.push(...contacts, { kind: "back" });
   return pages;
 }
 

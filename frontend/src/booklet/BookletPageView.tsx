@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
+import type { CoverArt } from "./coverArt";
 import type { BookletPage } from "./bookletPages";
 import "./bookletPage.css";
 
-export type BookletCover = { eventName: string; period: string | null; place: string | null; spaceName?: string; posterUrl: string | null };
+export type BookletCover = { eventName: string; period: string | null; place: string | null; spaceName?: string; /** 포스터가 없으면 null: 한 가지 색 표지에 행사 이름을 쓴다. */
+  art: CoverArt | null };
 
 /** 책자 한 쪽 (DEC-181), real A5 in millimetres. 흑백으로 복사해도 읽히게 표지 말고는 검정과 회색만 쓴다. */
 export function BookletPageView({
@@ -56,43 +58,46 @@ export function BookletPageView({
           <Lines />
         </Page>
       );
+    case "contacts":
+      return (
+        <Page number={number} title="비상 연락">
+          <dl className="bk-contacts">
+            {page.contacts.map((contact, index) => (
+              <div key={index}>
+                <dt>{contact.name}</dt>
+                {contact.phone ? <dd className="bk-contacts__phone">{contact.phone}</dd> : null}
+                {contact.address ? <dd>{contact.address}</dd> : null}
+              </div>
+            ))}
+          </dl>
+        </Page>
+      );
     case "back":
       return (
-        <section className="bk-page bk-back" aria-label="뒤표지">
-          {page.contacts.length > 0 ? (
-            <div className="bk-back__contacts">
-              <h3>비상 연락</h3>
-              <dl>
-                {page.contacts.map((contact, index) => (
-                  <div key={index}>
-                    <dt>{contact.name}</dt>
-                    {contact.phone ? <dd className="bk-back__phone">{contact.phone}</dd> : null}
-                    {contact.address ? <dd>{contact.address}</dd> : null}
-                  </div>
-                ))}
-              </dl>
-            </div>
-          ) : null}
-          <p className="bk-back__name">{cover.spaceName}</p>
+        <section className={`bk-page bk-cover bk-cover--back${cover.art && !cover.art.darkBack ? " bk-cover--light" : ""}`} aria-label="뒤표지">
+          {cover.art ? <img src={cover.art.back} alt="" /> : null}
+          <p className="bk-cover__foot">{cover.spaceName}</p>
         </section>
       );
   }
 }
 
+/** 앞뒤 표지는 한 디자인이다: 같은 바탕이 등을 지나 이어진다. */
 function CoverPage({ cover }: { cover: BookletCover }) {
-  if (cover.posterUrl) {
+  if (cover.art) {
     return (
-      <section className="bk-page bk-cover bk-cover--poster" aria-label="표지">
-        <img src={cover.posterUrl} alt={`${cover.eventName} 포스터`} />
+      <section className="bk-page bk-cover" aria-label="표지">
+        <img src={cover.art.front} alt={`${cover.eventName} 포스터`} />
       </section>
     );
   }
   return (
     <section className="bk-page bk-cover" aria-label="표지">
-      <p className="bk-cover__space">{cover.spaceName}</p>
       <h3>{cover.eventName}</h3>
-      <p className="bk-cover__when">{cover.period}</p>
-      <p className="bk-cover__when">{cover.place}</p>
+      <p className="bk-cover__foot">
+        <b>{cover.period}</b>
+        {cover.place}
+      </p>
     </section>
   );
 }
