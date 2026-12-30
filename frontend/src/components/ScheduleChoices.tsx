@@ -1,4 +1,4 @@
-import { useState, type FocusEvent } from "react";
+import { useState, type CSSProperties, type FocusEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { isApiError } from "../api/errors";
@@ -174,6 +174,7 @@ function Choices({ eventId, board, item }: { eventId: string; board: ScheduleBoa
                           className="choices__cell"
                           aria-label={`${name} 정원`}
                           inputMode="numeric"
+                          style={{ "--digits": Math.max(2, String(choice.capacity || "").length) } as CSSProperties}
                           value={choice.capacity || ""}
                           onChange={(event) => patch(choice.choiceId, { capacity: Math.min(CHOICE_CAPACITY_MAX, Number(event.target.value.replace(/\D/g, ""))) })}
                         />
