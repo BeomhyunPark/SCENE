@@ -55,6 +55,58 @@
   opacity: 0.85;
 }
 
+/* With a poster (DEC-174) the band takes the poster's own colours: a blurred, darkened copy behind it. */
+.apply-hero--poster {
+  background: #14252a;
+}
+
+.apply-hero__backdrop {
+  position: absolute;
+  inset: -80px;
+  background-position: center;
+  background-size: cover;
+  filter: blur(48px) brightness(0.42);
+}
+
+.apply-hero--poster .apply-hero__inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.apply-hero__text {
+  min-width: 0;
+}
+
+.apply-hero__poster {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.apply-hero__poster img {
+  display: block;
+  max-width: 220px;
+  max-height: 311px;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
+}
+
+.apply-hero__poster:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+
+.apply-poster-full {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+
 .apply__main {
   position: relative;
   box-sizing: border-box;
@@ -192,6 +244,22 @@
 @media (max-width: 560px) {
   .apply-hero__inner {
     padding: 32px 32px 68px;
+  }
+
+  .apply-hero--poster .apply-hero__inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 22px;
+    padding-top: 24px;
+  }
+
+  .apply-hero__poster {
+    align-self: center;
+  }
+
+  .apply-hero__poster img {
+    max-width: min(100%, 300px);
+    max-height: 340px;
   }
 
   .apply-hero__title {

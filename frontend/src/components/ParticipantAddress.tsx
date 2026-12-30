@@ -6,6 +6,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { QrIcon } from "./Icon";
 import { qrPath } from "./qrPath";
 import { useEntryAddress } from "./useEntryAddress";
+import { ShareCardRow } from "./ShareCardRow";
 import "./ParticipantAddress.css";
 import { RetryButton } from "./RetryButton";
 
@@ -41,6 +42,7 @@ export function AddressButton({
         >
           <dl className="address-sheet">
             <EntryAddress eventId={eventId} />
+            <ShareCardRow eventId={eventId} />
           </dl>
         </ConfirmDialog>
       ) : null}

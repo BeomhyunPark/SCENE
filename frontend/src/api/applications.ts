@@ -27,6 +27,8 @@ export type PublicFormEvent = {
   place: string | null;
   /** 띄엄띄엄 날짜 (#1324): every event date when a day is left out; else null or absent. */
   dates?: string[] | null;
+  /** 포스터 (DEC-174): the picture on top of the page, or null. */
+  posterId?: string | null;
 };
 
 /** Request items for `POST …/applications`. Text questions may use the `text` shortcut. */
@@ -586,7 +588,14 @@ function parseForm(value: unknown): PublicForm {
 function parseFormEvent(value: unknown): PublicFormEvent | null {
   if (!isRecord(value) || typeof value.name !== "string") return null;
   const text = (key: string) => (typeof value[key] === "string" && value[key] !== "" ? (value[key] as string) : null);
-  return { name: value.name, startDate: text("startDate"), endDate: text("endDate"), place: text("place") };
+  return {
+    name: value.name,
+    startDate: text("startDate"),
+    endDate: text("endDate"),
+    place: text("place"),
+    dates: Array.isArray(value.dates) ? value.dates.filter((date): date is string => typeof date === "string") : null,
+    posterId: text("posterId"),
+  };
 }
 
 /** Public form fields, also used by the participant's own application (#427). */

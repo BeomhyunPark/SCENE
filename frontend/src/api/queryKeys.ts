@@ -20,6 +20,7 @@ export const queryKeys = {
   spaceInvitations: (spaceId: string) => ["spaces", spaceId, "invitations"] as const,
   event: (eventId: string) => ["events", eventId] as const,
   /** The event's short participant address code (#555). */
+  shareCard: (eventId: string) => ["events", eventId, "share-card"] as const,
   eventEntry: (eventId: string) => ["events", eventId, "entry"] as const,
   /** Whether the server has an AI key (DEC-099). Not per event. */
   noticePolish: ["notice-polish"] as const,

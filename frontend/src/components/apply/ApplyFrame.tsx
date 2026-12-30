@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { PublicFormEvent } from "../../api/applications";
+import { posterUrl } from "../../api/shareCard";
+import { ConfirmDialog } from "../ConfirmDialog";
 import symbol from "../../assets/scene-symbol-header.svg";
 import { eventPeriod } from "./eventPeriod";
 import "../ParticipantGate.css";
@@ -11,14 +13,18 @@ export function ApplyFrame({
   event,
   notice,
   full = false,
+  poster = false,
   children,
 }: {
   event: PublicFormEvent | null;
   notice: string | null;
   /** 정원이 찼어요 (DEC-158): a new applicant would wait for a seat. */
   full?: boolean;
+  /** The first screen shows the poster (DEC-174); while answering, the questions start higher. */
+  poster?: boolean;
   children: ReactNode;
 }) {
+  const posterId = poster ? (event?.posterId ?? null) : null;
   const period = event ? eventPeriod(event.startDate, event.endDate, event.dates) : null;
   return (
     <div className="participant-gate apply">
@@ -28,8 +34,11 @@ export function ApplyFrame({
           <span className="scene-wordmark">SCENE</span>
         </Link>
       </header>
-      <section className="apply-hero">
+      <section className={`apply-hero${posterId ? " apply-hero--poster" : ""}`}>
+        {posterId ? <span className="apply-hero__backdrop" style={{ backgroundImage: `url(${posterUrl(posterId)})` }} /> : null}
         <div className="apply-hero__inner">
+          {posterId ? <Poster posterId={posterId} name={event?.name ?? ""} /> : null}
+          <div className="apply-hero__text">
           <p className="apply-hero__kicker">참가 신청</p>
           <h1 className="apply-hero__title">{event?.name ?? "참가 신청"}</h1>
           {period || event?.place ? (
@@ -48,6 +57,7 @@ export function ApplyFrame({
               ) : null}
             </ul>
           ) : null}
+          </div>
         </div>
       </section>
       <main className="apply__main">
@@ -69,6 +79,24 @@ export function ApplyFrame({
         </Link>
       </footer>
     </div>
+  );
+}
+
+/** The poster in the band; a tap shows it as large as the screen allows, for the small print. */
+function Poster({ posterId, name }: { posterId: string; name: string }) {
+  const [open, setOpen] = useState(false);
+  const alt = `${name} 포스터`;
+  return (
+    <>
+      <button type="button" className="apply-hero__poster" aria-label={`${alt} 크게 보기`} onClick={() => setOpen(true)}>
+        <img src={posterUrl(posterId)} alt="" />
+      </button>
+      {open ? (
+        <ConfirmDialog title="포스터" dismiss="닫기" touch scroll onClose={() => setOpen(false)}>
+          <img className="apply-poster-full" src={posterUrl(posterId)} alt={alt} />
+        </ConfirmDialog>
+      ) : null}
+    </>
   );
 }
 
