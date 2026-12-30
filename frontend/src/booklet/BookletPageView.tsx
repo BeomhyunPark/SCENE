@@ -78,7 +78,7 @@ export function BookletPageView({
     case "back":
       return (
         <section className={`bk-page bk-cover bk-cover--back${cover.art && !cover.art.darkBack ? " bk-cover--light" : ""}`} aria-label="뒤표지">
-          {cover.art ? <img src={cover.art.back} alt="" /> : null}
+          {cover.art ? <img src={cover.art.back} alt="" data-photo /> : null}
           <p className="bk-cover__foot">{cover.spaceName}</p>
         </section>
       );

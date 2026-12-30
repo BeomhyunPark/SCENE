@@ -71,6 +71,8 @@ describe("책자", () => {
     await openBooklet();
     const cover = await screen.findByRole("region", { name: "표지" });
     expect(within(cover).getByRole("img")).toHaveAttribute("src", "data:front");
+    // 다크 테마가 alt=""인 그림의 색을 뒤집지 않게 한다 (global.css).
+    expect(screen.getByRole("region", { name: "뒤표지" }).querySelector("img")).toHaveAttribute("data-photo");
     expect(screen.queryByRole("button", { name: "포스터 넣기" })).not.toBeInTheDocument();
   });
 

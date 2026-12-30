@@ -105,8 +105,10 @@ function chunk<T>(items: readonly T[], height: (item: T) => number): T[][] {
   return pages;
 }
 
+/** 몇 줄이 될지 어림한다. `perLine`은 한글 글자 수이고 영문·숫자·빈칸은 그보다 좁다. */
 function lines(text: string, perLine: number): number {
-  return Math.max(1, Math.ceil(text.length / perLine));
+  const width = Array.from(text).reduce((sum, char) => sum + (char < "\u2e80" ? 0.6 : 1), 0);
+  return Math.max(1, Math.ceil(width / perLine));
 }
 
 /**
