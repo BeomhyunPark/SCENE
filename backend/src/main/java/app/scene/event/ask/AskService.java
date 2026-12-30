@@ -2,8 +2,9 @@ package app.scene.event.ask;
 
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
-import app.scene.common.web.PageRequest;
 import app.scene.common.web.RequestBodies;
+import app.scene.event.aicontext.HiddenNames;
+import app.scene.event.aicontext.HiddenNamesReader;
 import app.scene.event.ask.AskModel.Before;
 import app.scene.event.ask.AskModel.Filter;
 import app.scene.event.ask.AskModel.Item;
@@ -17,12 +18,9 @@ import app.scene.event.nextstep.NextStepAsk.AskedStep;
 import app.scene.event.nextstep.NextSteps;
 import app.scene.event.notice.polish.AiDailyCalls;
 import app.scene.event.notice.polish.AiProperties;
-import app.scene.event.oneline.OneLineNames.Person;
 import app.scene.event.oneline.OneLineReader;
 import app.scene.event.oneline.OneLineViews.Preview;
-import app.scene.event.room.PersonRow;
 import app.scene.identity.access.PersonalDataLog;
-import app.scene.space.ListedEventOperator;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -71,7 +69,6 @@ public class AskService {
   private static final Duration SAME_TALK = Duration.ofHours(6);
   private static final int READ_AS_MAX = 500;
   private static final int STARTS_MAX = 4;
-  private static final int OPERATOR_PAGES = 5;
 
   private static final String LATE_PEOPLE = "아직 안 온 사람 누구야?";
   private static final String OPEN_TASKS = "아직 안 끝난 할 일 뭐야?";
@@ -86,6 +83,7 @@ public class AskService {
   private final AiProperties ai;
   private final AskAccesses accesses;
   private final AskReads reads;
+  private final HiddenNamesReader hidden;
   private final AskModel model;
   private final AskTurns turns;
   private final AiDailyCalls daily;
@@ -99,6 +97,7 @@ public class AskService {
       AiProperties ai,
       AskAccesses accesses,
       AskReads reads,
+      HiddenNamesReader hidden,
       AskModel model,
       AskTurns turns,
       AiDailyCalls daily,
@@ -110,6 +109,7 @@ public class AskService {
     this.ai = ai;
     this.accesses = accesses;
     this.reads = reads;
+    this.hidden = hidden;
     this.model = model;
     this.turns = turns;
     this.daily = daily;
@@ -138,7 +138,7 @@ public class AskService {
         RequestBodies.flag(RequestBodies.field(body, "sheetOpen"), "sheetOpen", false);
 
     AskScene scene = new AskScene(access, reads);
-    AskNames names = names(access);
+    HiddenNames names = hidden.read(access.spaceId(), access.eventId());
     Plan plan = fixed(access, text);
     if (plan == null) {
       plan = readBy(access, scene, names, text, sheetOpen);
@@ -213,29 +213,6 @@ public class AskService {
     return text;
   }
 
-  private AskNames names(AskAccess access) {
-    List<Person> people = new ArrayList<>();
-    for (PersonRow row : reads.roster().people(access.spaceId(), access.eventId())) {
-      people.add(new Person(row.participantId(), row.name(), row.cohort(), null));
-    }
-    Map<UUID, String> operators = new LinkedHashMap<>();
-    for (int page = 0; page < OPERATOR_PAGES; page++) {
-      List<ListedEventOperator> read =
-          reads
-              .operators()
-              .findOperators(
-                  access.spaceId(),
-                  access.eventId(),
-                  PageRequest.of(page, PageRequest.MAX_SIZE),
-                  "eu.user_id ASC");
-      read.forEach(operator -> operators.put(operator.userId(), operator.displayName()));
-      if (read.size() < PageRequest.MAX_SIZE) {
-        break;
-      }
-    }
-    return new AskNames(people, operators);
-  }
-
   // ---- asks the start screen offers ----
 
   /** What fits the event now, most useful first. Read without the model. */
@@ -299,7 +276,7 @@ public class AskService {
   // ---- the model ----
 
   private Plan readBy(
-      AskAccess access, AskScene scene, AskNames names, String text, boolean sheetOpen) {
+      AskAccess access, AskScene scene, HiddenNames names, String text, boolean sheetOpen) {
     AskModel.Request request = request(access, scene, names, text, sheetOpen);
     daily.takeOften(FEATURE, access.spaceId(), access.eventId(), TIMES);
     long started = System.nanoTime();
@@ -342,7 +319,7 @@ public class AskService {
 
   /** What goes out: the names of the roster and of the operators are tokens in all of it. */
   AskModel.Request request(
-      AskAccess access, AskScene scene, AskNames names, String text, boolean sheetOpen) {
+      AskAccess access, AskScene scene, HiddenNames names, String text, boolean sheetOpen) {
     List<String> titles = new ArrayList<>();
     scene.schedule.forEach(item -> titles.add(item.text()));
     scene.tasks.forEach(item -> titles.add(item.text()));
@@ -379,13 +356,13 @@ public class AskService {
         sheetOpen);
   }
 
-  private static List<Item> plain(AskNames names, List<Item> items) {
+  private static List<Item> plain(HiddenNames names, List<Item> items) {
     return items.stream().map(item -> new Item(item.id(), names.plain(item.text()))).toList();
   }
 
   // ---- the answer ----
 
-  private AskFound find(AskScene scene, AskNames names, Plan plan, String text) {
+  private AskFound find(AskScene scene, HiddenNames names, Plan plan, String text) {
     try {
       return switch (plan.kind() == null ? "" : plan.kind()) {
         case "FIND" ->
@@ -466,7 +443,7 @@ public class AskService {
   }
 
   /** How the ask was read, in words that still hold for the next ask of the conversation. */
-  static String readAs(AskScene scene, AskNames names, Plan plan) {
+  static String readAs(AskScene scene, HiddenNames names, Plan plan) {
     if (!"FIND".equals(plan.kind())) {
       return plan.kind();
     }

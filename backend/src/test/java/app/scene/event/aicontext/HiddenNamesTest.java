@@ -1,4 +1,4 @@
-package app.scene.event.ask;
+package app.scene.event.aicontext;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -9,14 +9,14 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /** Names out, tokens back (DEC-193). */
-class AskNamesTest {
+class HiddenNamesTest {
 
   private static final UUID SKY = UUID.randomUUID();
   private static final UUID GRACE = UUID.randomUUID();
   private static final UUID SUMIN = UUID.randomUUID();
 
-  private final AskNames names =
-      new AskNames(
+  private final HiddenNames names =
+      new HiddenNames(
           List.of(new Person(SKY, "김하늘", "88", null), new Person(GRACE, "김은혜", "90", null)),
           Map.of(SUMIN, "이수민"));
 

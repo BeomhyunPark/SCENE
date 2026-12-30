@@ -1,5 +1,6 @@
 package app.scene.event.ask;
 
+import app.scene.event.aicontext.HiddenNames;
 import app.scene.event.application.ApplicationTable;
 import app.scene.event.ask.AskFacet.Place;
 import app.scene.event.ask.AskModel.Filter;
@@ -46,10 +47,10 @@ final class AskPeople {
       List.of(AskFacets.GROUP, AskFacets.ROOM, AskFacets.RIDE_OUT, AskFacets.RIDE_BACK);
 
   private final AskScene scene;
-  private final AskNames names;
+  private final HiddenNames names;
   private final AskFacets facets;
 
-  AskPeople(AskScene scene, AskNames names) {
+  AskPeople(AskScene scene, HiddenNames names) {
     this.scene = scene;
     this.names = names;
     this.facets = new AskFacets(scene);
@@ -260,7 +261,7 @@ final class AskPeople {
     Set<UUID> wanted = new LinkedHashSet<>();
     List<String> words = new ArrayList<>();
     for (Filter filter : who) {
-      AskNames.Named named = names.named(filter.value());
+      HiddenNames.Named named = names.named(filter.value());
       if (named == null) {
         throw new AskTold(notOnRoster(names.unmask(filter.value() == null ? "" : filter.value())));
       }

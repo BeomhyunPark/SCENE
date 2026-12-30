@@ -1,6 +1,7 @@
 package app.scene.event.ask;
 
 import app.scene.common.web.ItemPage;
+import app.scene.event.aicontext.HiddenNames;
 import app.scene.event.ask.AskFacet.Place;
 import app.scene.event.ask.AskFacet.State;
 import app.scene.event.ask.AskModel.Plan;
@@ -42,9 +43,9 @@ final class AskThings {
   private static final int LINE_MAX = 60;
 
   private final AskScene scene;
-  private final AskNames names;
+  private final HiddenNames names;
 
-  AskThings(AskScene scene, AskNames names) {
+  AskThings(AskScene scene, HiddenNames names) {
     this.scene = scene;
     this.names = names;
   }
@@ -201,7 +202,7 @@ final class AskThings {
       people.add(scene.access.actorId());
       what.append("내가 맡은 ");
     } else {
-      AskNames.Named named = names.named(who);
+      HiddenNames.Named named = names.named(who);
       if (named == null || named.operators().isEmpty()) {
         String word = named == null ? names.unmask(who) : named.word();
         throw new AskTold(AskWords.quoted(word, "은") + " 운영진에서 찾지 못했어요.");

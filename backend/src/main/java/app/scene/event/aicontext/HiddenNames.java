@@ -1,4 +1,4 @@
-package app.scene.event.ask;
+package app.scene.event.aicontext;
 
 import app.scene.event.notice.polish.ContactMask;
 import app.scene.event.oneline.OneLineNames;
@@ -18,10 +18,10 @@ import java.util.regex.Pattern;
 
 /**
  * Takes the names of the roster and of the operators out of everything that goes to the model
- * (DEC-193) and knows whom a token means when the reply comes back. The same word is the same token
- * in the whole request. Phone numbers and emails go too.
+ * (DEC-163 §4, DEC-193) and knows whom a token means when the reply comes back. The same word is
+ * the same token in the whole request. Phone numbers and emails go too.
  */
-final class AskNames {
+public final class HiddenNames {
 
   /** A title at least this long keeps its words in an ask that quotes it. */
   private static final int TITLE_MIN = 4;
@@ -29,7 +29,7 @@ final class AskNames {
   private static final Pattern TOKEN = Pattern.compile("\\[사람[0-9]+\\]");
 
   /** What a token stands for: the word as written and everyone it may mean. */
-  record Named(String word, List<UUID> participants, List<UUID> operators) {}
+  public record Named(String word, List<UUID> participants, List<UUID> operators) {}
 
   private final List<Person> everyone = new ArrayList<>();
   private final Set<UUID> operators = new LinkedHashSet<>();
@@ -37,7 +37,7 @@ final class AskNames {
   private final Map<String, Named> byToken = new HashMap<>();
   private final ContactMask contacts = new ContactMask();
 
-  AskNames(Collection<Person> participants, Map<UUID, String> operatorNames) {
+  public HiddenNames(Collection<Person> participants, Map<UUID, String> operatorNames) {
     everyone.addAll(participants);
     operatorNames.forEach(
         (id, name) -> {
@@ -50,7 +50,7 @@ final class AskNames {
    * What an operator wrote, without names. A title of the event it quotes stays as it is, so "은혜의
    * 시간" is still the item of the schedule when someone is called 김은혜.
    */
-  String mask(String text, Collection<String> titles) {
+  public String mask(String text, Collection<String> titles) {
     Map<String, String> kept = new LinkedHashMap<>();
     String out = text;
     for (String title : titles) {
@@ -68,17 +68,17 @@ final class AskNames {
   }
 
   /** A line of the event without the full names it holds. */
-  String plain(String line) {
+  public String plain(String line) {
     return contacts.mask(replace(line, OneLineNames.find(line, everyone, false)));
   }
 
   /** {@code token} as the reply gives it back, or null. */
-  Named named(String token) {
+  public Named named(String token) {
     return token == null ? null : byToken.get(token.strip());
   }
 
   /** Puts the words back in what the reply says. */
-  String unmask(String text) {
+  public String unmask(String text) {
     Matcher matcher = TOKEN.matcher(text);
     StringBuilder out = new StringBuilder();
     while (matcher.find()) {
@@ -91,7 +91,7 @@ final class AskNames {
   }
 
   /** Every participant {@code text} may name. */
-  Set<UUID> participantsIn(String text) {
+  public Set<UUID> participantsIn(String text) {
     Set<UUID> out = new LinkedHashSet<>();
     for (Found found : OneLineNames.find(text, everyone).names()) {
       for (Person person : found.people()) {
