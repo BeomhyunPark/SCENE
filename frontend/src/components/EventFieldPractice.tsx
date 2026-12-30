@@ -70,11 +70,8 @@ function PracticeBody({ event, spaceName }: { event: EventDetail; spaceName?: st
   const shows: PracticeShows = { groups: features.has("groups"), rooms: features.has("rooms") };
 
   return (
-    <OperatorShell title="접수 연습" spaceName={spaceName} eventName={event.name} eventHref={eventHref} framed>
+    <OperatorShell title="접수 연습" spaceName={spaceName} eventName={event.name} eventHref={eventHref} framed leading={<BackLink to={`${eventHref}/field`} label="현장 운영" />}>
       <div className="event-field">
-        <header className="event-field__head">
-          <BackLink to={`${eventHref}/field`} label="현장 운영" />
-        </header>
         <div className="field-practice__band">
           <span className="field-practice__chip">연습 중</span>
           <span className="field-practice__note">실제 기록에는 남지 않아요</span>

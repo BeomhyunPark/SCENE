@@ -31,7 +31,7 @@ import type { TaskStatus } from "../api/tasks";
 import { TaskCreateDrawer } from "./TaskCreateDrawer";
 import { TaskDrawer } from "./TaskDetail";
 import { TaskMonth } from "./TaskMonth";
-import { byDateTime, leadTime, myTaskGroups, periodText, type MyTaskGroupKey } from "./taskMonth";
+import { byDateTime, leadTime, myTaskGroups, overdue, periodText, type MyTaskGroupKey } from "./taskMonth";
 import { localDate } from "./participant/scheduleNow";
 import { eventTimeZone } from "./eventTimeZone";
 import "./EventTasks.css";
@@ -236,7 +236,7 @@ function TaskList({
           <TeamLines
             eventId={eventId}
             teams={teamList}
-            renderTasks={(items) => <TaskRows tasks={starredFirst(byDateTime(items))} eventId={eventId} back={location.search} />}
+            renderTasks={(items) => <TaskRows tasks={starredFirst(byDateTime(items))} eventId={eventId} back={location.search} today={today} />}
           />
         ) : null}
         {needle && tasks.data && tasks.data.page.totalItems > 0 && shown.length === 0 ? <p>찾는 할 일이 없어요.</p> : null}
@@ -269,13 +269,14 @@ function TaskList({
                   eventId={eventId}
                   back={location.search}
                   star={star}
+                  today={today}
                 />
               </section>
             ) : null}
           </>
         ) : null}
         {tasks.data && view === "list" && shown.length > 0 ? (
-          <StatusGroups tasks={shown} eventId={eventId} back={location.search} star={star} />
+          <StatusGroups today={today} tasks={shown} eventId={eventId} back={location.search} star={star} />
         ) : null}
         {/* 업무를 만들 권한이 없으면 추천 목록도 보이지 않는다: 체크해도 추가할 수 없기 때문이다 (#667). */}
         {!canWrite || inTeam ? null : open ? (
@@ -334,7 +335,7 @@ function MyTasks({
       {groups.map((group) => (
         <section key={group.key} className="event-tasks__undated" aria-label={MY_GROUP_TITLE[group.key]}>
           <h3>{MY_GROUP_TITLE[group.key]}</h3>
-          <TaskRows tasks={starredFirst(group.tasks)} eventId={eventId} back={back} star={star} />
+          <TaskRows tasks={starredFirst(group.tasks)} eventId={eventId} back={back} star={star} today={today} />
         </section>
       ))}
     </>
@@ -347,11 +348,13 @@ function StatusGroups({
   eventId,
   back,
   star,
+  today,
 }: {
   tasks: readonly TaskListItem[];
   eventId: string;
   back: string;
   star?: StarControl;
+  today: string;
 }) {
   return (
     <>
@@ -365,7 +368,7 @@ function StatusGroups({
               {title}
               <span className="event-tasks__group-count">{items.length}개</span>
             </h3>
-            <TaskRows tasks={starredFirst(byDateTime(items))} eventId={eventId} back={back} star={star} grouped />
+            <TaskRows tasks={starredFirst(byDateTime(items))} eventId={eventId} back={back} star={star} today={today} grouped />
           </section>
         );
       })}
@@ -384,12 +387,14 @@ function TaskRows({
   eventId,
   back,
   star,
+  today,
   grouped = false,
 }: {
   tasks: readonly TaskListItem[];
   eventId: string;
   back: string;
   star?: StarControl;
+  today: string;
   /** 상태 묶음 안: 상태는 묶음 머리가 말하니 배지를 뺀다. */
   grouped?: boolean;
 }) {
@@ -423,11 +428,12 @@ function TaskRows({
                 </span>
               </span>
             )}
-            <span className="event-tasks__meta event-tasks__period">
+            <span className={`event-tasks__meta event-tasks__period${overdue(task, today) ? " event-tasks__period--late" : ""}`}>
               {task.dueDate ? (
                 <>
                   <CalendarGlyph />
                   {periodText(task)}
+                  {overdue(task, today) ? " 지남" : null}
                 </>
               ) : null}
             </span>

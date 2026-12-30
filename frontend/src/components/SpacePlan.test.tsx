@@ -35,16 +35,16 @@ describe("조직 › 플랜·결제 (#889)", () => {
     const cards = within(screen.getByRole("region", { name: "플랜 비교" })).getByRole("list", { name: "플랜" });
     const items = within(cards).getAllByRole("listitem");
     expect(items.map((item) => item.querySelector(".space-plan__price")?.textContent)).toEqual([
-      "₩0",
-      "₩19,000/월",
-      "₩49,000/월",
+      "0원",
+      "19,000원/월",
+      "49,000원/월",
     ]);
     expect(within(items[0]).getByText("지금 플랜")).toBeInTheDocument();
     expect(within(items[0]).getByRole("button", { name: "지금 쓰는 플랜" })).toBeDisabled();
     expect(within(items[2]).getByText("진행 중인 행사 제한 없음")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "연 결제 · 17% 할인" }));
-    expect(items[1].querySelector(".space-plan__price")?.textContent).toBe("₩190,000/년");
+    expect(items[1].querySelector(".space-plan__price")?.textContent).toBe("190,000원/년");
 
     fireEvent.click(within(items[1]).getByRole("button", { name: "스탠다드로 바꾸기" }));
     expect(screen.getByRole("status")).toHaveTextContent("결제는 준비 중이에요.");

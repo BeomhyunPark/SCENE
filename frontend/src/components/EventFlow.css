@@ -95,12 +95,13 @@
 /* 회고 "AI로 초안 생성" (DEC-101): one button and one line, like the notice "AI로 다듬기" (DEC-099). */
 .retro-draft {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
 }
 
 .retro-draft__line {
+  flex-basis: 100%;
   margin: 0;
   color: var(--color-text-secondary);
   font: var(--scene-body-s);
@@ -121,4 +122,9 @@
   .event-flow__text {
     font-size: 16px;
   }
+}
+
+/* 회고는 길게 쓰는 글이라 처음부터 넉넉하게 연다. */
+#retrospective-text {
+  min-height: 320px;
 }

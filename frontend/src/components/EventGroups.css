@@ -25,7 +25,7 @@
 .event-groups__head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 12px 16px;
 }
@@ -37,7 +37,7 @@
 }
 
 .event-groups__context {
-  margin: 4px 0 0;
+  margin: 0;
   color: var(--color-text-secondary);
   font: var(--scene-body-s);
 }
@@ -449,7 +449,7 @@
   align-items: end;
   margin: 0 0 4px;
   color: var(--color-text-tertiary);
-  font: 500 9px/13px "Noto Sans KR", sans-serif;
+  font: 500 11px/14px "Noto Sans KR", sans-serif;
 }
 
 .event-groups__slot-axis-lead {

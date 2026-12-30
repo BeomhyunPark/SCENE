@@ -26,7 +26,7 @@ export function publicationHint(board: {
   const { lastPublishedAt, lastPublishedByDisplayName } = board.publication;
   if (showsUnpublished(board.eventStatus, board.publication)) return "참가자에게 아직 공개하지 않은 변경이 있어요.";
   if (!lastPublishedAt) return null;
-  return `마지막 공개 ${formatPublishedAt(lastPublishedAt)}${lastPublishedByDisplayName ? ` · ${lastPublishedByDisplayName}` : ""}.`;
+  return `마지막 공개 ${formatPublishedAt(lastPublishedAt)}${lastPublishedByDisplayName ? ` · ${lastPublishedByDisplayName}` : ""}`;
 }
 
 export function blockedReason(words: BoardWords, status: LifecycleStatus, mayWrite: boolean, permissionsPending: boolean): string | null {

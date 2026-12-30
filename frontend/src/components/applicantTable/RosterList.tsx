@@ -32,9 +32,9 @@ export function RosterList({
   onOpen: (row: TableRow) => void;
 }) {
   // Every line and the header share one template, so each column sits at the same x on every line.
-  const template = columns.map((column, index) => (index === columns.length - 1 ? `minmax(${listWidth(column)}px, 1fr)` : `${listWidth(column)}px`)).join(" ");
+  const template = columns.map((column, index) => (index === columns.length - 1 ? `minmax(${listWidth(column)}, 1fr)` : listWidth(column))).join(" ");
   // Lines out of view are not laid out (content-visibility), so their width is given rather than measured.
-  const style = { "--roster-list-columns": template, "--roster-list-width": `${columns.reduce((sum, column) => sum + listWidth(column), 0)}px` } as CSSProperties;
+  const style = { "--roster-list-columns": template, "--roster-list-width": `calc(${columns.map(listWidth).join(" + ")})` } as CSSProperties;
   return (
     <div className="roster-list" role="table" aria-label="신청자 목록" aria-rowcount={rows.length + 1} style={style}>
       <div className="roster-list__head" role="row">
@@ -79,18 +79,18 @@ export function RosterList({
 const CHECK_TONE: Record<CheckState, StatusTone> = { SAME: "success", EDITED: "info", CHANGING: "warning", NONE: "neutral" };
 
 /** Fixed list widths: wide enough for one line of the usual value, the rest ends in "…". */
-function listWidth(column: ColumnDef): number {
-  if (column.type === "person") return 240;
-  if (column.phone) return 168;
-  if (column.affiliation) return 128;
-  if (column.type === "status") return 128;
-  if (column.type === "group") return 112;
-  if (column.type === "room") return 160;
-  if (column.type === "ride") return 120;
-  if (column.type === "choice") return 140;
-  if (column.type === "multi" || column.type === "memo") return 220;
-  if (column.type === "date") return 200;
-  return 160;
+function listWidth(column: ColumnDef): string {
+  if (column.type === "person") return "var(--roster-list-person, 240px)";
+  if (column.phone) return "168px";
+  if (column.affiliation) return "128px";
+  if (column.type === "status") return "128px";
+  if (column.type === "group") return "112px";
+  if (column.type === "room") return "160px";
+  if (column.type === "ride") return "120px";
+  if (column.type === "choice") return "140px";
+  if (column.type === "multi" || column.type === "memo") return "220px";
+  if (column.type === "date") return "200px";
+  return "160px";
 }
 
 function cell(column: ColumnDef, row: TableRow, eventId: string): ReactNode {
@@ -115,7 +115,7 @@ function cell(column: ColumnDef, row: TableRow, eventId: string): ReactNode {
           </span>
         ) : null}
         {isAdded(row) ? (
-          <span className="roster__tag roster__tag--edited" title="운영자가 직접 추가한 참가자">
+          <span className="roster__tag roster__tag--edited roster__tag--added" title="운영자가 직접 추가한 참가자">
             직접 추가
           </span>
         ) : null}

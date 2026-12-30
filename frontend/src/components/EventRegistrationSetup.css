@@ -1101,10 +1101,27 @@ span.registration-setup__open {
     min-height: 28px;
   }
 
+  /* 질문은 자르지 않고 두 줄로 보인다. */
+  .registration-setup__list .registration-setup__label {
+    overflow: visible;
+    line-height: 22px;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .registration-setup__chip--required {
+    padding-left: 0;
+  }
+
   .registration-setup__list .registration-setup__chips {
     grid-area: chips;
+    display: flex;
     justify-self: start;
-    grid-template-columns: 2rem 4.5rem 2.5rem;
+    gap: 4px;
+  }
+
+  .registration-setup__list .registration-setup__cell:empty {
+    display: none;
   }
 
   .registration-setup__list .registration-setup__chips:not(:has(.registration-setup__chip)) {
