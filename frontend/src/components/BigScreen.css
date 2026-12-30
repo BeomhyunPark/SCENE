@@ -1,0 +1,109 @@
+/* 집회장 큰 화면 (DEC-186). Read from the back row, so everything is sized by the screen: `--u` is 1% of its width,
+   held back on a screen flatter than 16:9. The light on the horizon comes up as the start gets near (`--near`, 0 to 1). */
+.big-screen {
+  --u: min(1vw, 1.7778vh);
+  --near: 0;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  padding: calc(3.2 * var(--u)) calc(4 * var(--u));
+  background: var(--color-bg-canvas);
+  color: var(--color-text-primary);
+  font-family: "Noto Sans KR", sans-serif;
+  word-break: keep-all;
+}
+.big-screen::before {
+  position: absolute;
+  inset: auto -10% 0;
+  height: 62%;
+  background: radial-gradient(60% 100% at 50% 100%, var(--color-accent), transparent 72%);
+  opacity: calc(0.12 + 0.3 * var(--near));
+  content: "";
+}
+.big-screen > * {
+  position: relative;
+}
+.big-screen__top {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-text-secondary);
+  font-size: calc(1.9 * var(--u));
+  font-weight: 500;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.big-screen__main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.big-screen__title {
+  margin: 0;
+  font-size: calc(5 * var(--u));
+  font-weight: 700;
+  line-height: 1.25;
+}
+.big-screen__count {
+  margin: calc(-0.6 * var(--u)) 0 calc(0.4 * var(--u));
+  font-size: calc(23 * var(--u));
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.big-screen__when {
+  margin: 0;
+  color: var(--color-text-brand);
+  font-size: calc(3.4 * var(--u));
+  font-weight: 500;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.big-screen__now {
+  margin: 0;
+  font-size: calc(13 * var(--u));
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.big-screen__now--long {
+  font-size: calc(8 * var(--u));
+}
+.big-screen__label {
+  margin: 0 0 calc(0.6 * var(--u));
+  color: var(--color-text-brand);
+  font-size: calc(3 * var(--u));
+  font-weight: 500;
+  line-height: 1.4;
+}
+.big-screen__facts {
+  display: flex;
+  gap: calc(2.4 * var(--u));
+  margin: calc(1.4 * var(--u)) 0 0;
+  font-size: calc(4.2 * var(--u));
+  font-weight: 500;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.big-screen__facts > :last-child:not(:first-child) {
+  color: var(--color-text-secondary);
+}
+.big-screen__foot {
+  min-height: calc(4.4 * var(--u));
+  color: var(--color-text-secondary);
+  font-size: calc(3 * var(--u));
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: center;
+}
+.big-screen__foot strong {
+  margin-left: calc(1.2 * var(--u));
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
