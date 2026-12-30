@@ -36,6 +36,6 @@ class OneLineQuestionsTest {
   }
 
   private static List<String> match(String written, List<String> names) {
-    return OneLineQuestions.match(written, names, Function.identity());
+    return WrittenNames.match(written, names, Function.identity());
   }
 }

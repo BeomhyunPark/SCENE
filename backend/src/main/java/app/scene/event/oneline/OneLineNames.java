@@ -11,20 +11,20 @@ import java.util.regex.Pattern;
 
 /**
  * Finds the people a line names from the roster and takes their names out of the text before it
- * goes to the model (DEC-179). "김하늘" and "하늘이" both name 김하늘; a word counts only when nothing but a
- * title ("하늘 자매") and particles ("하늘이랑") follows it, so "은혜관" does not name 김은혜. What stands right
- * before the name ("88 하늘", "3조 하늘") picks among people of the same name.
+ * goes to the model (DEC-179, DEC-193). "김하늘" and "하늘이" both name 김하늘; a word counts only when
+ * nothing but a title ("하늘 자매") and particles ("하늘이랑") follows it, so "은혜관" does not name 김은혜. What
+ * stands right before the name ("88 하늘", "3조 하늘") picks among people of the same name.
  */
-final class OneLineNames {
+public final class OneLineNames {
 
   /** One roster person as far as finding them goes. {@code group} is null without a group. */
-  record Person(UUID participantId, String name, String cohort, String group) {}
+  public record Person(UUID participantId, String name, String cohort, String group) {}
 
   /** One name of the line and everyone it may mean, in roster order; never empty. */
-  record Found(String word, List<Person> people) {}
+  public record Found(String word, List<Person> people) {}
 
   /** The names in the order they are written, each word once. */
-  record Result(List<Found> names, Pattern pattern) {}
+  public record Result(List<Found> names, Pattern pattern) {}
 
   private static final Pattern HANGUL = Pattern.compile("[가-힣]+");
 
@@ -42,10 +42,16 @@ final class OneLineNames {
   private OneLineNames() {}
 
   /** The names {@code text} has. A full name wins over a given name at the same place. */
-  static Result find(String text, Collection<Person> roster) {
+  public static Result find(String text, Collection<Person> roster) {
+    return find(text, roster, true);
+  }
+
+  /** {@code given} false finds full names only, for a title that may use a given name as a word. */
+  public static Result find(String text, Collection<Person> roster, boolean given) {
     Map<String, List<Person>> byWord = new LinkedHashMap<>();
     for (Person person : roster) {
-      for (String word : words(person.name())) {
+      List<String> words = words(person.name());
+      for (String word : given ? words : words.stream().limit(1).toList()) {
         byWord.computeIfAbsent(word, w -> new ArrayList<>()).add(person);
       }
     }
@@ -77,7 +83,7 @@ final class OneLineNames {
   }
 
   /** {@code text} with each found name replaced by {@code token} of its word. */
-  static String replace(String text, Result result, Map<String, String> tokens) {
+  public static String replace(String text, Result result, Map<String, String> tokens) {
     if (result.pattern() == null) {
       return text;
     }

@@ -13,10 +13,8 @@ import app.scene.event.ride.RideRow;
 import app.scene.event.room.RoomRow;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 import java.util.function.Function;
-import java.util.regex.Pattern;
 
 /**
  * Settles what a line leaves open (DEC-179): a day without its slot, a way not said, a vehicle or
@@ -187,7 +185,7 @@ final class OneLineQuestions {
       }
       return;
     }
-    List<RideRow> found = match(ride.name(), scene.rides(), RideRow::name);
+    List<RideRow> found = WrittenNames.match(ride.name(), scene.rides(), RideRow::name);
     if (ride.leg() != null) {
       found = found.stream().filter(row -> ride.leg().equals(row.leg())).toList();
     }
@@ -294,7 +292,7 @@ final class OneLineQuestions {
       wants.set(at, withRoom(want, null));
       return;
     }
-    List<RoomRow> found = match(room.name(), scene.rooms(), RoomRow::name);
+    List<RoomRow> found = WrittenNames.match(room.name(), scene.rooms(), RoomRow::name);
     if (found.isEmpty()) {
       found = scene.rooms();
       if (found.isEmpty() || found.size() > CHOICES_MAX) {
@@ -305,7 +303,7 @@ final class OneLineQuestions {
     }
     Function<RoomRow, Want> answer =
         row -> withRoom(want, new RoomWant(false, room.name(), row.roomId()));
-    if (found.size() == 1 && matches(room.name(), found.getFirst().name())) {
+    if (found.size() == 1 && WrittenNames.matches(room.name(), found.getFirst().name())) {
       wants.set(at, answer.apply(found.getFirst()));
     } else if (found.size() > CHOICES_MAX) {
       tell("‘" + room.name() + "’에 맞는 방이 많아요. 방 이름을 더 적어 주세요.");
@@ -316,30 +314,6 @@ final class OneLineQuestions {
   }
 
   // ---- shared ----
-
-  /** The rows with exactly the written name, or else the ones it is part of. */
-  static <T> List<T> match(String written, List<T> rows, Function<T, String> name) {
-    List<T> exact =
-        rows.stream().filter(row -> compact(name.apply(row)).equals(compact(written))).toList();
-    return exact.isEmpty()
-        ? rows.stream().filter(row -> matches(written, name.apply(row))).toList()
-        : exact;
-  }
-
-  /** "205호" is part of "은혜관 205호", but "3호차" is not part of "13호차". */
-  static boolean matches(String written, String name) {
-    String word = compact(written);
-    if (word.isEmpty()) {
-      return false;
-    }
-    String before = Character.isDigit(word.charAt(0)) ? "(?<![0-9])" : "";
-    String after = Character.isDigit(word.charAt(word.length() - 1)) ? "(?![0-9])" : "";
-    return Pattern.compile(before + Pattern.quote(word) + after).matcher(compact(name)).find();
-  }
-
-  private static String compact(String text) {
-    return text == null ? "" : text.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
-  }
 
   private <T> void ask(
       int at, String text, List<T> options, Function<T, String> label, Function<T, Want> answer) {

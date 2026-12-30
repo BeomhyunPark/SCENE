@@ -394,7 +394,7 @@ class OneLineHttpIT {
     assertThat(w.preview("철수 내일 온대").get("message").asString()).isEqualTo("명단에서 이름을 찾지 못했어요.");
     w.send("/one-line", json.createObjectNode().put("text", " "))
         .andExpect(status().isBadRequest());
-    w.send("/one-line", json.createObjectNode().put("text", "가".repeat(301)))
+    w.send("/one-line", json.createObjectNode().put("text", "가".repeat(501)))
         .andExpect(status().isBadRequest());
     w.send("/one-line/apply", json.createObjectNode()).andExpect(status().isBadRequest());
 

@@ -55,7 +55,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class OneLineReader {
 
   static final String FEATURE = "ONE_LINE";
-  static final int TEXT_MAX = 300;
+  static final int TEXT_MAX = 500;
   static final int PEOPLE_MAX = 10;
   static final int RIDES_MAX = 4;
   static final int NAME_MAX = 60;
@@ -97,7 +97,7 @@ public class OneLineReader {
   }
 
   /** Off without the AI key or with its own switch ({@link OneLineProperties}). */
-  boolean on() {
+  public boolean on() {
     return ai.enabled() && properties.enabled();
   }
 
