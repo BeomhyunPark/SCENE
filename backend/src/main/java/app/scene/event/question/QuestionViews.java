@@ -26,7 +26,7 @@ public final class QuestionViews {
       UUID faqId,
       boolean mayDraft) {
 
-    static Question of(QuestionRow row, boolean ai) {
+    static Question of(QuestionRow row, boolean drafts) {
       return new Question(
           row.id(),
           row.participantId(),
@@ -38,7 +38,7 @@ public final class QuestionViews {
           row.answeredAt(),
           row.answeredByName(),
           row.faqId(),
-          ai && !QuestionPrivacy.aboutHealth(row.body()));
+          drafts && !QuestionPrivacy.aboutHealth(row.body()));
     }
   }
 
