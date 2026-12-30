@@ -25,6 +25,9 @@ export function ApplyFrame({
   children: ReactNode;
 }) {
   const posterId = poster ? (event?.posterId ?? null) : null;
+  const posterName = `${event?.name ?? ""} 포스터`;
+  // A tap shows the poster as large as the screen allows, for the small print.
+  const [large, setLarge] = useState(false);
   const period = event ? eventPeriod(event.startDate, event.endDate, event.dates) : null;
   return (
     <div className="participant-gate apply">
@@ -37,26 +40,30 @@ export function ApplyFrame({
       <section className={`apply-hero${posterId ? " apply-hero--poster" : ""}`}>
         {posterId ? <span className="apply-hero__backdrop" style={{ backgroundImage: `url(${posterUrl(posterId)})` }} /> : null}
         <div className="apply-hero__inner">
-          {posterId ? <Poster posterId={posterId} name={event?.name ?? ""} /> : null}
-          <div className="apply-hero__text">
-          <p className="apply-hero__kicker">참가 신청</p>
-          <h1 className="apply-hero__title">{event?.name ?? "참가 신청"}</h1>
-          {period || event?.place ? (
-            <ul className="apply-hero__meta">
-              {period ? (
-                <li>
-                  <CalendarIcon />
-                  {period}
-                </li>
-              ) : null}
-              {event?.place ? (
-                <li>
-                  <PlaceIcon />
-                  {event.place}
-                </li>
-              ) : null}
-            </ul>
+          {posterId ? (
+            <button type="button" className="apply-hero__poster" aria-label={`${posterName} 크게 보기`} onClick={() => setLarge(true)}>
+              <img src={posterUrl(posterId)} alt="" />
+            </button>
           ) : null}
+          <div className="apply-hero__text">
+            <p className="apply-hero__kicker">참가 신청</p>
+            <h1 className="apply-hero__title">{event?.name ?? "참가 신청"}</h1>
+            {period || event?.place ? (
+              <ul className="apply-hero__meta">
+                {period ? (
+                  <li>
+                    <CalendarIcon />
+                    {period}
+                  </li>
+                ) : null}
+                {event?.place ? (
+                  <li>
+                    <PlaceIcon />
+                    {event.place}
+                  </li>
+                ) : null}
+              </ul>
+            ) : null}
           </div>
         </div>
       </section>
@@ -73,30 +80,17 @@ export function ApplyFrame({
         ) : null}
         {children}
       </main>
+      {posterId && large ? (
+        <ConfirmDialog title="포스터" dismiss="닫기" touch scroll onClose={() => setLarge(false)}>
+          <img className="apply-poster-full" src={posterUrl(posterId)} alt={posterName} />
+        </ConfirmDialog>
+      ) : null}
       <footer className="apply-footer">
         <Link className="apply-footer__link" to="/privacy">
           개인정보처리방침
         </Link>
       </footer>
     </div>
-  );
-}
-
-/** The poster in the band; a tap shows it as large as the screen allows, for the small print. */
-function Poster({ posterId, name }: { posterId: string; name: string }) {
-  const [open, setOpen] = useState(false);
-  const alt = `${name} 포스터`;
-  return (
-    <>
-      <button type="button" className="apply-hero__poster" aria-label={`${alt} 크게 보기`} onClick={() => setOpen(true)}>
-        <img src={posterUrl(posterId)} alt="" />
-      </button>
-      {open ? (
-        <ConfirmDialog title="포스터" dismiss="닫기" touch scroll onClose={() => setOpen(false)}>
-          <img className="apply-poster-full" src={posterUrl(posterId)} alt={alt} />
-        </ConfirmDialog>
-      ) : null}
-    </>
   );
 }
 
