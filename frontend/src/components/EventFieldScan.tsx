@@ -16,6 +16,7 @@ import { PickupInput } from "./FieldPickup";
 import { participantLabel } from "./participantLabel";
 import { CameraError, startQrCamera, type CameraFailure } from "./qrCamera";
 import { isEventBlocked, type ActionDelivery, type CheckInAction } from "./useCheckInQueue";
+import { NOT_PRACTICE } from "./fieldPractice";
 import type { DeskMode } from "./fieldState";
 import { RetryButton } from "./RetryButton";
 import { sentenceLines } from "./sentenceLines";
@@ -40,7 +41,7 @@ type Outcome =
   /** DEC-135: a family QR, one line per person; it waits for "다음 스캔" so the names can be matched. */
   | { kind: "family"; mode: DeskMode; items: (BatchCheckInItem | BatchDepartureItem)[] }
   | { kind: "offline"; code: string; pickedUpBy?: string }
-  | { kind: "not-scene" | "not-event" | "withdrawn" | "not-arrived" | "forbidden" | "unconfirmed" | "failed" };
+  | { kind: "not-scene" | "not-event" | "withdrawn" | "not-arrived" | "not-practice" | "forbidden" | "unconfirmed" | "failed" };
 
 type CameraState = "starting" | "live" | CameraFailure;
 
@@ -437,6 +438,8 @@ function outcomeCopy(outcome: Outcome, t: Say = plain): { tone: "success" | "inf
         label: "이 행사의 QR이 아니에요",
         detail: "다른 행사의 QR일 수 있어요. 이름이나 전화 끝 4자리로 찾아 주세요.",
       };
+    case "not-practice":
+      return { tone: "error", label: "연습용 QR이 아니에요" };
     case "withdrawn":
       return { tone: "error", label: "취소한 신청이에요", detail: "신청을 취소한 참가자라 체크인할 수 없어요." };
     case "forbidden":
@@ -491,6 +494,7 @@ function failureKind(
     return "withdrawn";
   }
   if (isApiError(error, "INVALID_STATE_TRANSITION") && error.extensions.reason === "NOT_CHECKED_IN") return "not-arrived";
+  if (isApiError(error, "INVALID_STATE_TRANSITION") && error.extensions.reason === NOT_PRACTICE) return "not-practice";
   if (isApiError(error, "FORBIDDEN")) return "forbidden";
   return "failed";
 }

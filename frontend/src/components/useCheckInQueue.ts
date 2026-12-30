@@ -183,7 +183,7 @@ export function targetOf(action: CheckInAction): string {
   return action.mode === "QR" ? `${prefix}qr:${action.code}` : `${prefix}participant:${action.participantId}`;
 }
 
-const PERSON_REASONS = ["APPLICATION_NOT_SUBMITTED", "NOT_CHECKED_IN", "DEPARTED"];
+const PERSON_REASONS = ["APPLICATION_NOT_SUBMITTED", "NOT_CHECKED_IN", "DEPARTED", "NOT_PRACTICE"];
 
 export function isEventBlocked(error: unknown): boolean {
   if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) return true;
