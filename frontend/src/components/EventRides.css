@@ -233,6 +233,72 @@
   margin: 0 0 8px;
 }
 
+/* 담당과 인원 확인 (DEC-176): 카드 머리 아래 한 줄. */
+.event-rides__headcount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+.event-rides__lead {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.event-rides__lead b,
+.event-rides__count b {
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
+
+.event-rides__lead .event-rides__lead-select {
+  min-height: 36px;
+  margin-left: -6px;
+  padding: 0 4px 0 6px;
+  gap: 2px;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 700;
+}
+
+.event-rides__lead .event-rides__lead-select.scene-select__trigger--empty {
+  color: var(--color-text-brand);
+}
+
+.event-rides__count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 42px;
+  margin-left: auto;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.event-rides__count:hover b {
+  text-decoration: underline;
+}
+
+.event-rides__count--all b {
+  color: var(--color-success-fg);
+}
+
 .event-rides__fold {
   display: flex;
   align-items: center;

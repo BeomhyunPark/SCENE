@@ -67,6 +67,9 @@ export const queryKeys = {
   /** 숙소 배정판 (G3 #458). */
   roomBoard: (eventId: string) => ["events", eventId, "room-board"] as const,
   /** Without a lane: every lane's board (DEC-134), for invalidation. */
+  /** 인원 확인 numbers of every vehicle, and one vehicle's list (DEC-176). */
+  rideHeadcounts: (eventId: string) => ["events", eventId, "ride-headcounts"] as const,
+  rideHeadcount: (eventId: string, rideId: string) => ["events", eventId, "ride-headcount", rideId] as const,
   rideBoard: (eventId: string, lane?: { leg: string; kind: string }) =>
     lane ? (["events", eventId, "ride-board", lane.leg, lane.kind] as const) : (["events", eventId, "ride-board"] as const),
   /** 회비 (DEC-132): settings and the 입금 확인 list. */
@@ -138,6 +141,9 @@ export const queryKeys = {
   participantNotices: (eventId: string) => ["participant", "notices", eventId] as const,
   participantRooms: (eventId: string) => ["participant", "rooms", eventId] as const,
   participantRides: (eventId: string) => ["participant", "rides", eventId] as const,
+  /** 인원 확인 list (DEC-176): `target` is a ride id or "group". Not under the ride or group key: it reads by itself. */
+  participantHeadcount: (eventId: string, target: string, memberId: string | null) =>
+    ["participant", "headcount", eventId, target, memberId] as const,
   /** 회비 card (DEC-132): reloaded when `updates.fee` changes. */
   participantFee: (eventId: string) => ["participant", "fee", eventId] as const,
   participantQuestions: (eventId: string) => ["participant", "questions", eventId] as const,

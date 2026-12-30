@@ -147,6 +147,12 @@ export function setChosenSlots(eventId: string, participantId: string, slotIds: 
   if (person) person.chosenSlots = slotIds;
 }
 
+/** Test seam: the phone of someone who applied through the mock form (인원 확인 전화, DEC-176). */
+export function setPersonPhone(eventId: string, participantId: string, phone: string): void {
+  const person = peopleOf(eventId).find((item) => item.participantId === participantId);
+  if (person) person.phone = phone;
+}
+
 /** Mock-click seam: rename one person (e.g. a long foreign name for the 조 카드 name-fit capture). */
 export function setPersonName(eventId: string, participantId: string, name: string): void {
   const person = peopleOf(eventId).find((item) => item.participantId === participantId);

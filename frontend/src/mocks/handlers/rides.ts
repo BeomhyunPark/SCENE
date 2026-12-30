@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { csrfMatches } from "../csrf";
+import { countOf, participantScope } from "../headcountStore";
 import { problem } from "../problem";
 import { currentParticipant } from "../participantStore";
 import {
@@ -111,8 +112,18 @@ export const rideHandlers = [
     const participant = currentParticipant();
     if (!participant)
       return problem(401, "AUTHENTICATION_REQUIRED", { detail: "hidden" });
+    const { eventId, participantId } = participant;
+    const body = readParticipantRides(eventId, participantId);
+    // 인원 확인 (DEC-176): the numbers of the people this reader counts.
+    const rides = (body.myRides ?? []).map(({ rideId, ...ride }) => {
+      const scope = participantScope(eventId, participantId, rideId);
+      return {
+        ...ride,
+        headcount: scope ? { rideId, ...countOf(scope) } : null,
+      };
+    });
     return HttpResponse.json(
-      readParticipantRides(participant.eventId, participant.participantId),
+      body.myRides ? { ...body, myRide: rides[0], myRides: rides } : body,
       { headers: { "Cache-Control": "no-store" } },
     );
   }),

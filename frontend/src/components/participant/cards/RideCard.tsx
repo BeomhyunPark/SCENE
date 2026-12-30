@@ -1,6 +1,8 @@
 import { dateTimeText, departureText, type MyRide } from "../../../api/participantRides";
+import { HeadcountLink } from "../HeadcountLink";
 import { EmptyNote, HomeCard } from "../HomeCard";
 import { useParticipantFeed } from "../participantFeed";
+import { participantPath } from "../participantTabs";
 import { useParticipantRidesQuery } from "../rideQuery";
 
 /**
@@ -11,6 +13,8 @@ import { useParticipantRidesQuery } from "../rideQuery";
  * Flights (DEC-134) are in the same card, one block per ride in trip order: 편명, 출발 공항과 시각, 도착 공항과 시각 as
  * written on the ticket (each airport's own time). With rides both ways each block says 갈 때 or 올 때. The title
  * follows what the person has: 내 차량, 내 항공편, or 내 차량·항공편.
+ *
+ * The 담당 of the vehicle and a 조장 in it also get 인원 확인 with the numbers (DEC-176).
  */
 export function RideCard() {
   const { eventId } = useParticipantFeed();
@@ -26,7 +30,7 @@ export function RideCard() {
     body = <EmptyNote>{data.status === "UNASSIGNED" ? "배정된 차량이 없어요." : "차량이 정해지면 여기에 보여요."}</EmptyNote>;
   } else {
     const bothWays = rides.some((ride) => ride.leg === "OUTBOUND") && rides.some((ride) => ride.leg === "RETURN");
-    body = rides.map((ride, index) => <RideBlock key={`${ride.leg}-${ride.kind}-${index}`} ride={ride} leg={bothWays} />);
+    body = rides.map((ride, index) => <RideBlock key={`${ride.leg}-${ride.kind}-${index}`} eventId={eventId} ride={ride} leg={bothWays} />);
   }
   return (
     <HomeCard title={title(rides)} failed={query.isError && Boolean(data)}>
@@ -41,7 +45,7 @@ function title(rides: MyRide[]): string {
   return flight && vehicle ? "내 차량·항공편" : flight ? "내 항공편" : "내 차량";
 }
 
-function RideBlock({ ride, leg }: { ride: MyRide; leg: boolean }) {
+function RideBlock({ eventId, ride, leg }: { eventId: string; ride: MyRide; leg: boolean }) {
   const flight = ride.kind === "FLIGHT";
   const departure = departureText(ride);
   const arrival = dateTimeText(ride.arrivalDate, ride.arrivalTime);
@@ -70,6 +74,9 @@ function RideBlock({ ride, leg }: { ride: MyRide; leg: boolean }) {
             </div>
           ))}
       </dl>
+      {ride.headcount ? (
+        <HeadcountLink to={participantPath(eventId, "home", "rides", ride.headcount.rideId, "headcount")} count={ride.headcount} name={ride.name} />
+      ) : null}
     </div>
   );
 }

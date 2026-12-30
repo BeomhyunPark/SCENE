@@ -1,9 +1,10 @@
 import { useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
 import { eventKind, ridesName } from "../api/eventKinds";
+import { getRideHeadcounts, setRideLead, type HeadcountNumbers } from "../api/headcounts";
 import { getMyPermissions } from "../api/operators";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
@@ -90,6 +91,9 @@ import { nameSearchExample } from "../api/eventWords";
 
 type Publishing = { unassigned: number | null; stale: boolean; notify: boolean };
 
+/** The 인원 확인 numbers on the cards, while the vehicles fill up (DEC-176). */
+const HEADCOUNTS_REFRESH_MS = 15_000;
+
 const WORDS: BoardWords = { subject: "차량", board: "배정판" };
 
 /**
@@ -106,6 +110,9 @@ const WORDS: BoardWords = { subject: "차량", board: "배정판" };
  *
  * 카풀 (DEC-170): people who chose 카풀 wait in their own group at the top of 미배정 with the 동네 they want to be picked
  * up in; drivers who offer seats are cars under 카풀 가능 차량, with their 동네 and seats. Seating is the same as on a bus.
+ *
+ * 인원 확인 (DEC-176): each vehicle names one of its riders as 담당 (saved at once, no publishing), and once published its
+ * card shows how many are here and opens the list.
  */
 export function EventRides() {
   const { eventId = "" } = useParams();
@@ -243,6 +250,14 @@ function Board({
   const subject = kinds.has("FLIGHT") ? (kinds.has("VEHICLE") ? "차량·항공편" : "항공편") : "차량";
 
   const hereKey = queryKeys.rideBoard(eventId, here);
+  const headcounts = useQuery({
+    queryKey: queryKeys.rideHeadcounts(eventId),
+    queryFn: ({ signal }) => getRideHeadcounts(eventId, signal),
+    enabled: board.publication.lastPublishedAt !== null,
+    refetchInterval: HEADCOUNTS_REFRESH_MS,
+    refetchIntervalInBackground: false,
+    retry: false,
+  });
 
   function reload() {
     return queryClient.invalidateQueries({ queryKey: queryKeys.rideBoard(eventId) });
@@ -372,6 +387,17 @@ function Board({
         return `${what}을 저장하지 못했어요.`;
       },
     ).then(() => ok);
+  }
+
+  function chooseLead(ride: Ride, participantId: string | null) {
+    void write(
+      async () => {
+        await setRideLead(eventId, ride.rideId, participantId);
+        const lead = participantId === null ? null : byId.get(participantId);
+        return lead ? `${ride.name} 담당을 ${withJosa(participantLabel(lead), "으로/로")} 정했어요.` : `${ride.name} 담당을 없앴어요.`;
+      },
+      (error) => (isApiError(error, "CONFLICT", "RESOURCE_NOT_FOUND") ? `그사이 ${ride.name}에서 내린 사람이라 정하지 않았어요.` : "담당을 저장하지 못했어요."),
+    );
   }
 
   function remove(ride: Ride) {
@@ -566,6 +592,10 @@ function Board({
                     ride={ride}
                     board={board}
                     members={people.filter((person) => person.rideId === ride.rideId && matchesName(person, filters.q))}
+                    riders={people.filter((person) => person.rideId === ride.rideId)}
+                    headcount={headcounts.data?.find((item) => item.rideId === ride.rideId) ?? null}
+                    eventId={eventId}
+                    onLead={(participantId) => chooseLead(ride, participantId)}
                     groups={groups}
                     searching={filters.q.trim() !== ""}
                     first={index === 0}
@@ -765,9 +795,13 @@ function Board({
 }
 
 function RideCard({
+  eventId,
   ride,
   board,
   members,
+  riders,
+  headcount,
+  onLead,
   groups,
   searching,
   first,
@@ -789,8 +823,14 @@ function RideCard({
 }: {
   ride: Ride;
   board: RideBoard;
+  eventId: string;
   /** The people on it that match the name search. */
   members: RideParticipant[];
+  /** Everyone on it: the 담당 is one of them. */
+  riders: RideParticipant[];
+  /** Null until the vehicle is published with people in it. */
+  headcount: HeadcountNumbers | null;
+  onLead: (participantId: string | null) => void;
   groups: RideGroups;
   searching: boolean;
   first: boolean;
@@ -902,6 +942,15 @@ function RideCard({
           </div>
         ) : null}
       </header>
+      <HeadcountRow
+        to={`/events/${eventId}/rides/${ride.rideId}/headcount`}
+        ride={ride}
+        riders={riders}
+        headcount={headcount}
+        editable={editable}
+        busy={busy}
+        onLead={onLead}
+      />
       {members.length > 0 ? (
         <>
           <PeopleGroups
@@ -928,6 +977,73 @@ function RideCard({
     </article>
   );
 }
+
+/** 담당 and 인원 확인 of one vehicle (DEC-176). Nothing while it has neither people nor a published count. */
+function HeadcountRow({
+  to,
+  ride,
+  riders,
+  headcount,
+  editable,
+  busy,
+  onLead,
+}: {
+  to: string;
+  ride: Ride;
+  riders: RideParticipant[];
+  headcount: HeadcountNumbers | null;
+  editable: boolean;
+  busy: boolean;
+  onLead: (participantId: string | null) => void;
+}) {
+  const lead = riders.find((person) => person.participantId === ride.leadParticipantId) ?? null;
+  const choose = editable && riders.length > 0;
+  const count = headcount && headcount.total > 0 ? headcount : null;
+  if (!choose && !lead && !count) return null;
+  return (
+    <div className="event-rides__headcount">
+      {choose ? (
+        <span className="event-rides__lead">
+          <span aria-hidden="true">담당</span>
+          <Select
+            className="event-rides__lead-select"
+            aria-label={`${ride.name} 담당`}
+            value={lead?.participantId ?? NOBODY}
+            placeholder="정하기"
+            disabled={busy}
+            options={[
+              ...(lead ? [{ value: "", label: "담당 없음" }] : []),
+              ...riders.map((person) => ({ value: person.participantId, label: participantLabel(person) })),
+            ]}
+            onChange={(value) => {
+              if (value !== (lead?.participantId ?? NOBODY)) onLead(value || null);
+            }}
+          />
+        </span>
+      ) : lead ? (
+        <span className="event-rides__lead">
+          담당 <b>{participantLabel(lead)}</b>
+        </span>
+      ) : null}
+      {count ? (
+        <Link
+          className={`event-rides__count${count.present === count.total ? " event-rides__count--all" : ""}`}
+          to={to}
+          aria-label={`${ride.name} 인원 확인, ${count.total}명 중 ${count.present}명`}
+        >
+          인원 확인{" "}
+          <b>
+            {count.present}/{count.total}
+          </b>
+          <ChevronRightIcon />
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+/** Not in the option list, so the select shows its placeholder. */
+const NOBODY = "nobody";
 
 /** A driver's car (DEC-170). The driver's answers decide its 동네 and seats, so there is nothing to edit here. */
 function CarpoolCard({

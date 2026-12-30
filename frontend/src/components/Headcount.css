@@ -1,0 +1,213 @@
+/* 인원 확인 (DEC-176). 버스 안에서 한 손으로 쓰는 화면이라 줄은 52px, 숫자와 거르기는 위에 붙어 있다. */
+.headcount {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.headcount__top {
+  position: sticky;
+  top: var(--headcount-top, 0px);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0;
+  background: var(--color-bg-canvas);
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.headcount__sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.headcount__count {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-heading-s);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.headcount__count strong {
+  color: var(--color-text-primary);
+  font-size: 36px;
+  line-height: 44px;
+}
+
+.headcount__count--all strong {
+  color: var(--color-success-fg);
+}
+
+.headcount__filter .scene-segmented__item {
+  min-height: 40px;
+  font-variant-numeric: tabular-nums;
+}
+
+.headcount__restart {
+  flex: none;
+  height: 44px;
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-text-brand);
+  font: var(--scene-label-m);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.headcount__restart:disabled {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.headcount__restart:focus-visible,
+.headcount__call:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.headcount__note,
+.headcount__stale {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+.headcount__note {
+  padding: 24px 0;
+  text-align: center;
+}
+
+.headcount__note > p {
+  margin: 0 0 12px;
+}
+
+.headcount__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.headcount__group-title {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+  font-variant-numeric: tabular-nums;
+}
+
+.headcount__list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: 10px;
+  list-style: none;
+}
+
+.headcount__row {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+}
+
+.headcount__row + .headcount__row {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.headcount__row--here {
+  background: var(--color-bg-brand-subtle);
+}
+
+.headcount__row label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 16px;
+  color: var(--color-text-primary);
+  font: var(--scene-body-l);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.headcount__row input {
+  --choice-size: 24px;
+
+  flex: none;
+}
+
+.headcount__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.headcount__tag {
+  flex: none;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.headcount__call {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  margin-right: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-button);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-brand);
+  font: var(--scene-label-m);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* 참가자 화면: 56px 머리 아래에 붙고, 화면 끝까지 이어진다. */
+.participant-tab .headcount__top {
+  --headcount-top: 56px;
+
+  margin: -16px -16px 0;
+  padding: 12px 16px;
+}
+
+.participant-tab .headcount .event-groups__toast-dock {
+  bottom: calc(var(--participant-tabs-height) + 12px + env(safe-area-inset-bottom, 0px));
+}
+
+/* 운영자 화면: 제목은 머리에 있고, 넓은 화면에서도 한 줄이 너무 길지 않게 한다. */
+@media (max-width: 1023px) {
+  .headcount-page {
+    padding: 0 16px 24px;
+  }
+}
+
+.headcount-page .headcount {
+  max-width: 640px;
+}
+
+.headcount__head {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.headcount__title {
+  margin: 0;
+  min-width: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-heading-m);
+  overflow-wrap: anywhere;
+}
