@@ -413,3 +413,10 @@ input.task-detail__title:focus-visible {
     padding: 16px 16px 24px;
   }
 }
+
+/* 16px on phones: iOS zooms the page into any field under 16px. */
+@media (max-width: 639px) {
+  .task-detail__description {
+    font-size: 16px;
+  }
+}

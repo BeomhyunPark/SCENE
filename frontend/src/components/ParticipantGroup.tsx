@@ -8,7 +8,7 @@ import { formatPublishedAt } from "./eventFormat";
 import { participantLabel } from "./participantLabel";
 import { HeadcountLink } from "./participant/HeadcountLink";
 import { useParticipantGroupQuery } from "./participant/groupQuery";
-import { koreaDate, slotCounts, spanText, todayMovements, type Movement } from "./participant/groupStatusView";
+import { beforeEvent, koreaDate, slotCounts, spanText, todayMovements, type Movement } from "./participant/groupStatusView";
 import { participantPath } from "./participant/participantTabs";
 import { BEFORE_CHECK_IN_GROUP } from "./participant/roomText";
 import "./ParticipantGroup.css";
@@ -25,7 +25,8 @@ import { plain, type Say } from "../api/eventWords";
  *
  * - A member sees the roster (또래 이름, 성별, 조장·나 marks) while `rosterVisible`; otherwise only the group
  *   and leader names. The rows are plain text: members never open each other (DEC-083 §1).
- * - A leader sees 조원 현황 instead: 미도착 first so it fits one phone screen, then 오늘 오는·가는 사람,
+ * - A leader sees 조원 현황 instead: 미도착 first so it fits one phone screen (nobody is 미도착 before the
+ *   event's first day), then 오늘 오는·가는 사람,
  *   every member (each opens the member detail), and 끼니별 인원 counted on the phone from `leaderView`.
  *   While this tab is on screen the read repeats every 60 s.
  *
@@ -185,6 +186,7 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
   const absent = view.members.filter((member) => !member.checkIn.checkedIn);
   const movements = todayMovements(view, today);
   const counts = slotCounts(view);
+  const early = beforeEvent(view, today);
   const memberId = useMemberId();
   const href = (member: LeaderViewMember) =>
     participantPath(eventId, "group", "members", member.participantId) + (memberId ? `?for=${encodeURIComponent(memberId)}` : "");
@@ -197,33 +199,37 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
         <h3 id="participant-group-status-title" className="participant-group__roster-title">
           {t`조원 현황`}
         </h3>
-        <p className="participant-group__arrival" aria-label={`도착 ${view.checkedInCount}명, 전체 ${view.activeCount}명`}>
-          도착 <strong>{view.checkedInCount}</strong> / {view.activeCount}명
-        </p>
-      </div>
-
-      <div className="participant-group__block">
-        <h4 className="participant-group__block-title">미도착 {absent.length}명</h4>
-        {absent.length === 0 ? (
-          <p className="participant-group__muted">모두 도착했어요.</p>
-        ) : (
-          <ul className="participant-group__members" aria-label={t`미도착 조원`}>
-            {absent.map((member) => (
-              <li key={member.participantId} className="participant-group__member participant-group__member--link">
-                <Link className="participant-group__member-link" to={href(member)}>
-                  <span className="participant-group__member-body">
-                    <span className="participant-group__member-line">
-                      <span className="participant-group__member-name">{participantLabel(member)}</span>
-                      <Marks leader={member.leader} deputy={member.deputy} me={isMe(member)} />
-                    </span>
-                    <MemberNote text={spanText(member.attendance, view.slots)} />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+        {early ? null : (
+          <p className="participant-group__arrival" aria-label={`도착 ${view.checkedInCount}명, 전체 ${view.activeCount}명`}>
+            도착 <strong>{view.checkedInCount}</strong> / {view.activeCount}명
+          </p>
         )}
       </div>
+
+      {early ? null : (
+        <div className="participant-group__block">
+          <h4 className="participant-group__block-title">미도착 {absent.length}명</h4>
+          {absent.length === 0 ? (
+            <p className="participant-group__muted">모두 도착했어요.</p>
+          ) : (
+            <ul className="participant-group__members" aria-label={t`미도착 조원`}>
+              {absent.map((member) => (
+                <li key={member.participantId} className="participant-group__member participant-group__member--link">
+                  <Link className="participant-group__member-link" to={href(member)}>
+                    <span className="participant-group__member-body">
+                      <span className="participant-group__member-line">
+                        <span className="participant-group__member-name">{participantLabel(member)}</span>
+                        <Marks leader={member.leader} deputy={member.deputy} me={isMe(member)} />
+                      </span>
+                      <MemberNote text={spanText(member.attendance, view.slots)} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {movements.inEvent ? (
         <div className="participant-group__block">
@@ -247,24 +253,26 @@ function LeaderStatus({ eventId, view, today }: { eventId: string; view: LeaderV
                     <span className="participant-group__member-name">{participantLabel(member)}</span>
                     <Marks leader={member.leader} deputy={member.deputy} me={isMe(member)} />
                     <span className="participant-group__member-gender">{member.gender ?? ""}</span>
-                    <span
-                      className={`participant-group__arrived${
-                        member.checkIn.departedAt
-                          ? " participant-group__arrived--departed"
+                    {early ? null : (
+                      <span
+                        className={`participant-group__arrived${
+                          member.checkIn.departedAt
+                            ? " participant-group__arrived--departed"
+                            : member.checkIn.checkedIn
+                              ? ""
+                              : " participant-group__arrived--absent"
+                        }`}
+                      >
+                        {member.checkIn.departedAt
+                          ? timeText("귀가", member.checkIn.departedAt)
                           : member.checkIn.checkedIn
-                            ? ""
-                            : " participant-group__arrived--absent"
-                      }`}
-                    >
-                      {member.checkIn.departedAt
-                        ? timeText("귀가", member.checkIn.departedAt)
-                        : member.checkIn.checkedIn
-                          ? arrivedText(member.checkIn.checkedInAt)
-                          : "미도착"}
-                    </span>
+                            ? arrivedText(member.checkIn.checkedInAt)
+                            : "미도착"}
+                      </span>
+                    )}
                   </span>
                   <MemberNote
-                    text={member.room ? `방 ${member.room.name}` : null}
+                    text={[early ? spanText(member.attendance, view.slots) : null, member.room ? `방 ${member.room.name}` : null].filter(Boolean).join(" · ") || null}
                     revised={member.applicationRevisedAt !== null}
                   />
                 </span>

@@ -217,6 +217,11 @@ a.operator-shell__item {
   min-width: 0;
 }
 
+/* 흰 화면은 아래 메뉴나 AI 아이콘 몫으로 비운 자리까지 흰색으로 이어진다. */
+.operator-shell__main:has(> .event-home, > .event-features, > .task-detail) {
+  background: var(--color-bg-surface);
+}
+
 /*
  * Framed screens on a desktop: the header and the page body share one column. Up to a 1440 window it
  * follows Figma, 32px on each side (SCENE 02 행사 홈 v2.0 46:18286; Venture 2yztLB533ohOebuAKuwZr0 28:217,
@@ -326,8 +331,13 @@ a.operator-shell__item {
   .operator-shell__titles {
     display: flex;
     flex: 1 1 auto;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: 6px;
+    /* 행사 이름이 들어갈 자리가 없으면 다음 줄로 밀려 가려진다. 점 두 개로 눌린 이름은 남기지 않는다. */
+    align-content: flex-start;
+    height: 25px;
+    overflow: hidden;
   }
 
   .operator-shell__title {
@@ -338,7 +348,7 @@ a.operator-shell__item {
 
   .operator-shell__event {
     display: block;
-    flex: 0 1 auto;
+    flex: 1 1 72px;
     min-width: 0;
   }
 
@@ -648,7 +658,7 @@ a.operator-shell__item {
   box-sizing: border-box;
   border-radius: 9px;
   background: var(--color-danger-fg, #d92d20);
-  color: #fff;
+  color: var(--color-text-on-danger);
   font: var(--scene-label-s);
   font-weight: 600;
   line-height: 18px;

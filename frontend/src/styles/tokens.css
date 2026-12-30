@@ -134,6 +134,7 @@
   --color-task-owner-none-fg: #52646a;
 
   --color-overlay-scrim: rgb(11 26 30 / 48%);
+  --color-overlay-dim: rgb(11 26 30 / 32%);
   --color-shadow-raised-sm: rgb(11 26 30 / 8%);
   --color-shadow-popover: rgb(11 26 30 / 14%);
   --color-shadow-dialog: rgb(11 26 30 / 18%);
@@ -299,6 +300,7 @@
   --color-task-owner-none-fg: #a9b8bb;
 
   --color-overlay-scrim: rgb(0 0 0 / 60%);
+  --color-overlay-dim: rgb(0 0 0 / 60%);
   --color-shadow-raised-sm: rgb(0 0 0 / 30%);
   --color-shadow-popover: rgb(0 0 0 / 45%);
   --color-shadow-dialog: rgb(0 0 0 / 60%);

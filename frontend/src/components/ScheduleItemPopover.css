@@ -81,7 +81,7 @@
 
 /* Phones: dim the page and raise a sheet from the bottom. */
 .schedule-add--sheet .schedule-add__backdrop {
-  background: color-mix(in srgb, var(--color-text-primary) 32%, transparent);
+  background: var(--color-overlay-dim);
 }
 
 .schedule-add--sheet .schedule-add__panel {

@@ -316,9 +316,17 @@
   color: var(--color-text-secondary);
 }
 
-/* 정원이 찼어요 (DEC-158): one line over the cards, before anyone starts. */
+/* 정원이 찼어요 (DEC-158): one line over the cards, before anyone starts. It sits on the hero, whole. */
+.apply-hero:has(+ .apply__main > .apply-full) .apply-hero__inner {
+  padding-bottom: 112px;
+}
+
+.apply__main:has(> .apply-full) {
+  margin-top: -88px;
+}
+
 .apply-full {
-  margin: 0 0 12px;
+  margin: 0;
   padding: 14px 16px;
   border-radius: 12px;
   background: var(--color-warning-bg);

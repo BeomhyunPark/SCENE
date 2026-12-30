@@ -84,7 +84,8 @@ function minuteIn(axis: Axis, column: Element, clientY: number): number {
  * picture. `scrollKey` brings the current-time line into view once each time it changes (opening the
  * screen, picking another day); the minute ticks do not scroll.
  *
- * Every day shows at least 07:00–24:00, so an empty day is still a timetable. With `onPick`, free time
+ * A day to add to shows at least 07:00–24:00, so an empty day is still a timetable; one that is only read
+ * starts at its first item. With `onPick`, free time
  * works like a calendar app: a tap picks 30 minutes there, a mouse drag picks the span dragged over
  * (15-minute steps), with a draft block showing the span while dragging. On touch screens a drag scrolls
  * the page, so a tap is the way in.
@@ -109,15 +110,17 @@ export function Timetable<T extends TimedRow>({
   /** A block dragged to a new place, once on drop and only when it changed. */
   onMove?: (row: T, to: TimetableMove<T>) => void;
 }) {
+  const editable = onPick !== undefined;
   const layouts = useMemo(() => columns.map((column) => placeDay(column.rows)), [columns]);
   const axis = useMemo(() => {
     const stretches: [number, number][] = layouts.flat().map((entry) => [entry.start, Math.max(entry.end, entry.start + MIN_BLOCK_MINUTES)]);
-    stretches.push(BASE_RANGE);
+    // Someone who only reads the day starts at its first item; the empty morning is there to add to.
+    if (editable || stretches.length === 0) stretches.push(BASE_RANGE);
     for (const column of columns) {
       if (column.nowMinute !== null) stretches.push([column.nowMinute, column.nowMinute + 1]);
     }
     return buildAxis(stretches);
-  }, [layouts, columns]);
+  }, [layouts, columns, editable]);
   const lineRef = useRef<HTMLDivElement>(null);
   const scrolled = useRef<string | undefined>(undefined);
   const nowMinute = columns.find((column) => column.nowMinute !== null)?.nowMinute ?? null;

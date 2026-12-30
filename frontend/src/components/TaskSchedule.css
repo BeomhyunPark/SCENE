@@ -1,6 +1,7 @@
 /* 업무 기간·시각 한 줄 (#833): [시작일] [시작 시각] – [마감 시각] [마감일]. */
 /* A size container has no intrinsic width, so it always takes its column's full width. */
 .task-schedule {
+  --task-schedule-height: var(--scene-control-height);
   container-type: inline-size;
   align-self: stretch;
   width: 100%;
@@ -160,6 +161,6 @@
   height: 18px;
   margin: 0;
   padding: 0;
-  accent-color: var(--color-bg-brand, currentColor);
+  border-radius: 4px;
   cursor: pointer;
 }

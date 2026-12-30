@@ -291,10 +291,6 @@
     align-content: center;
   }
 
-  .event-list__row-main {
-    grid-column: 1;
-  }
-
   .event-list__row-facts {
     display: flex;
     grid-column: 1;
@@ -326,9 +322,15 @@
     margin: 0 4px;
   }
 
+  /* 이름이 상태 칸 위까지 한 줄을 쓰고, 상태는 날짜 옆에 온다. */
+  .event-list__row-main {
+    grid-column: 1 / span 2;
+  }
+
   .event-list__status {
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 2;
+    padding-block: 0;
   }
 
   .event-list__row > .scene-chevron {

@@ -14,7 +14,7 @@ import { LatestNoticesCard } from "./cards/LatestNoticesCard";
 import { NowNextCard } from "./cards/NowNextCard";
 import { RideCard } from "./cards/RideCard";
 import { RoomCard } from "./cards/RoomCard";
-import { SeatGate } from "./cards/SeatCard";
+import { SeatCard, SeatGate, useSeat } from "./cards/SeatCard";
 import { SurveyCard } from "./cards/SurveyCard";
 import { useParticipantFeed } from "./participantFeed";
 import { useFamilySchedules } from "./scheduleQuery";
@@ -30,6 +30,7 @@ import { useFamilySchedules } from "./scheduleQuery";
 export function HomeTab() {
   const { eventId, features, home, participantId } = useParticipantFeed();
   const waiting = Object.keys(home?.seats ?? {}).length > 0;
+  const seat = useSeat();
   const family = useFamily();
   const asked = useFamilySchedules(eventId, features?.schedule === true).some(({ items }) => items.some((item) => item.choice?.asked));
   const ended = home?.event.status === "ENDED" || home?.event.status === "ARCHIVED";
@@ -47,7 +48,7 @@ export function HomeTab() {
           </ForMember>
         ))}
         {features?.wrapup === false ? null : <SurveyCard />}
-        {features?.schedule ? <NowNextCard /> : null}
+        {features?.schedule && !ended ? <NowNextCard /> : null}
         {features?.notices ? <LatestNoticesCard /> : null}
         {/* DEC-135: one 도착 QR for the whole family; each child's own QR opens from its line. */}
         {ended || features?.checkin === false ? null : <FamilyCheckInCard />}
@@ -73,21 +74,24 @@ export function HomeTab() {
     <div className="participant-home">
       <InstallHint />
       <EventHeadCard />
+      {/* DEC-158: a person waiting for a seat sees 내 자리 first, in place of their own cards. */}
+      <SeatCard />
       <AttendanceCheckCard />
       {/* DEC-116: after the event, the open survey comes first. */}
       {features?.wrapup === false ? null : <SurveyCard />}
       {features?.schedule ? <ChoiceCard /> : null}
-      {features?.schedule ? <NowNextCard /> : null}
+      {features?.schedule && !ended ? <NowNextCard /> : null}
       {features?.notices ? <LatestNoticesCard /> : null}
-      {/* DEC-158: a person waiting for a seat sees 내 자리 in place of their own cards. */}
-      <SeatGate>
-        {features?.rides ? <RideCard /> : null}
-        {features?.fees ? <FeeCard /> : null}
-        {/* DEC-184: after the event the picture to keep takes the QR's place. */}
-        {ended ? <KeepsakeCard /> : features?.checkin === false ? null : <CheckInCard />}
-        {features?.groups ? <GroupCard /> : null}
-        {features?.rooms ? <RoomCard /> : null}
-      </SeatGate>
+      {seat ? null : (
+        <>
+          {features?.rides ? <RideCard /> : null}
+          {features?.fees ? <FeeCard /> : null}
+          {/* DEC-184: after the event the picture to keep takes the QR's place. */}
+          {ended ? <KeepsakeCard /> : features?.checkin === false ? null : <CheckInCard />}
+          {features?.groups ? <GroupCard /> : null}
+          {features?.rooms ? <RoomCard /> : null}
+        </>
+      )}
       {/* DEC-160: last, shown only when the operator saved a line. */}
       <EmergencyCard />
     </div>

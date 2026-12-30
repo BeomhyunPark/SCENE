@@ -5,7 +5,7 @@
   z-index: 14;
   display: flex;
   justify-content: flex-end;
-  background: color-mix(in srgb, var(--color-text-primary) 32%, transparent);
+  background: var(--color-overlay-dim);
 }
 
 .side-panel__panel {
@@ -51,4 +51,11 @@
   padding-right: 48px;
   font: var(--scene-heading-m);
   letter-spacing: 0;
+}
+
+/* 폼의 버튼 줄은 창 맨 아래에 딱 붙는다: 본문 안쪽 여백(24)만큼 밖으로 뺀다. */
+.side-panel__body .event-schedule__actions {
+  bottom: -24px;
+  margin: 0 -24px -24px;
+  padding: 12px 24px calc(12px + env(safe-area-inset-bottom, 0px));
 }

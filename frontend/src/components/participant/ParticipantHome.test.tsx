@@ -71,7 +71,7 @@ describe("participant home (#425)", () => {
     expect(screen.getByRole("link", { name: "홈", current: "page" })).toBeInTheDocument();
     expect(cardTitles()).toEqual(["행사", "지금·다음 일정", "최신 공지", "도착 QR", "내 조", "숙소"]);
     expect(screen.queryByText(/식사/)).not.toBeInTheDocument();
-    expect(screen.getByText("2027년 1월 22일 – 2027년 1월 24일 · 양평 수양관")).toBeInTheDocument();
+    expect(screen.getByText("2027년 1월 22일 – 24일 · 양평 수양관")).toBeInTheDocument();
     expect(await screen.findByText("일정이 올라오면 여기에 보여요.")).toBeInTheDocument();
     expect(await screen.findByText("공지가 올라오면 여기에 보여요.")).toBeInTheDocument();
     expect(screen.queryByText("행사가 끝났어요")).not.toBeInTheDocument();
@@ -225,6 +225,7 @@ describe("participant home (#425)", () => {
     );
     openApp();
     expect(await screen.findByText("행사가 끝났어요")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "지금·다음 일정" })).not.toBeInTheDocument();
     const summary = screen.getByText("신청 안내 보기");
     const details = summary.closest("details")!;
     expect(details.open).toBe(false);

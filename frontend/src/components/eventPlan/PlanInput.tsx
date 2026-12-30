@@ -102,7 +102,7 @@ export function PlanInput({
                   disabled={busy}
                   onClick={() => void sourceCanvas(page).then((source) => setEditing({ key: page.key, index, source }))}
                 >
-                  <img src={page.maskedUrl} alt="" width={page.width} height={page.height} />
+                  <img data-photo src={page.maskedUrl} alt="" width={page.width} height={page.height} />
                 </button>
                 <button type="button" className="event-plan__page-off scene-press" aria-label={`${index + 1}쪽 빼기`} disabled={busy} onClick={() => files.remove(page.key)}>
                   ×

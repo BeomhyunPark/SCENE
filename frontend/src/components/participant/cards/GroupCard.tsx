@@ -1,7 +1,8 @@
 import { Link } from "react-router";
 import { useParticipantGroupQuery } from "../groupQuery";
 import { EmptyNote, HomeCard } from "../HomeCard";
-import { useParticipantFeed } from "../participantFeed";
+import { beforeEvent, koreaDate } from "../groupStatusView";
+import { serverNow, useParticipantFeed } from "../participantFeed";
 import { participantPath } from "../participantTabs";
 import { BEFORE_CHECK_IN_BOTH, BEFORE_CHECK_IN_GROUP } from "../roomText";
 import { useSay } from "../../eventWordsContext";
@@ -14,7 +15,7 @@ import { useSay } from "../../eventWordsContext";
  */
 export function GroupCard() {
   const t = useSay();
-  const { eventId, features } = useParticipantFeed();
+  const { eventId, features, poll } = useParticipantFeed();
   const query = useParticipantGroupQuery(eventId);
   const to = participantPath(eventId, "group");
   const data = query.data;
@@ -47,7 +48,7 @@ export function GroupCard() {
         </p>
         {data.leaderView ? (
           <Link className="participant-card__link" to={to}>
-            {t`조원 현황`}{data.leaderView ? ` · 미도착 ${data.leaderView.activeCount - data.leaderView.checkedInCount}명` : ""}
+            {t`조원 현황`}{!beforeEvent(data.leaderView, koreaDate(serverNow({ poll }, query.dataUpdatedAt))) ? ` · 미도착 ${data.leaderView.activeCount - data.leaderView.checkedInCount}명` : ""}
           </Link>
         ) : null}
       </>

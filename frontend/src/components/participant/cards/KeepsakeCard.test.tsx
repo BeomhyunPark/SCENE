@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../../App";
@@ -24,15 +24,18 @@ const FAMILY = [
 function openHome(overrides: Parameters<typeof homeBody>[0]) {
   server.use(
     http.get("/api/v1/participant/home", () => HttpResponse.json(homeBody(overrides))),
-    http.get("/api/v1/participant/group", ({ request }) =>
-      HttpResponse.json({
+    http.get("/api/v1/participant/group", async ({ request }) => {
+      const second = new URL(request.url).searchParams.get("participantId") === SECOND;
+      // Two cards ready in one tick import the drawing at once, and vi.mock then hands one of them the real module.
+      if (second) await delay(50);
+      return HttpResponse.json({
         status: "ASSIGNED",
         publishedAt: null,
-        group: { name: new URL(request.url).searchParams.get("participantId") === SECOND ? "2조" : "1조", leaders: [{ name: "이조장" }] },
+        group: { name: second ? "2조" : "1조", leaders: [{ name: "이조장" }] },
         leader: false,
         members: null,
-      }),
-    ),
+      });
+    }),
     ...participantCardHandlers(),
     http.get("/api/v1/participant/me", () => HttpResponse.json({ participantId: FIRST, eventId: EVENT, spaceId: "space-1", name: "김첫째" })),
   );

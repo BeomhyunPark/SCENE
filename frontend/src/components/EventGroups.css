@@ -1707,3 +1707,10 @@ body.event-groups--dragging {
     padding: 8px;
   }
 }
+
+/* 16px on phones: iOS zooms the page into any field under 16px. */
+@media (max-width: 639px) {
+  .event-groups__input {
+    font-size: 16px;
+  }
+}

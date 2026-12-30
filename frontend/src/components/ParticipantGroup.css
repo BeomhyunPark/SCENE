@@ -219,9 +219,17 @@
 }
 
 .participant-group__member-link::after {
+  /* .scene-chevron과 같은 꺾쇠 */
+  box-sizing: border-box;
   flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 0 2px;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
   color: var(--color-text-tertiary);
-  content: "›";
+  content: "";
+  transform: rotate(45deg);
 }
 
 .participant-group__member-link:focus-visible {

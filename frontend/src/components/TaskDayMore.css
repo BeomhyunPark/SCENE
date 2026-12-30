@@ -51,7 +51,7 @@
   z-index: 15;
   display: flex;
   align-items: flex-end;
-  background: color-mix(in srgb, var(--color-text-primary) 32%, transparent);
+  background: var(--color-overlay-dim);
 }
 
 .task-day-more--sheet {

@@ -121,7 +121,8 @@ export function ZonePicker({ id, value, onChange, atMs, disabled = false, ...ari
     }
   }
 
-  const gap = koreaGapLabel(value, atMs);
+  // "한국" already says it: no "한국과 같음" beside it.
+  const gap = value === "Asia/Seoul" ? "" : koreaGapLabel(value, atMs);
 
   return (
     <span className="zone-picker">

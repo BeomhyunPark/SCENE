@@ -214,3 +214,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 16px on phones: iOS zooms the page into any field under 16px. */
+@media (max-width: 639px) {
+  .event-questions__textarea,
+  .event-questions__input {
+    font-size: 16px;
+  }
+}

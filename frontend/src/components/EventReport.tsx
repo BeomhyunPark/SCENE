@@ -16,7 +16,7 @@ import { getMe } from "../api/session";
 import { getSurveyResults, type SurveyQuestionResult, type SurveyResults } from "../api/survey";
 import { BackLink } from "./BackLink";
 import { Button } from "./Button";
-import { eventContext, formatKoreanDate, formatSceneDate } from "./eventFormat";
+import { eventContext, formatSceneDate } from "./eventFormat";
 import { moneySides, type Side, type Sides } from "./eventReportMoney";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
@@ -36,17 +36,6 @@ const PART_LABEL: Record<Part, string> = { people: "참가 인원", money: "수�
 export function EventReport() {
   const { eventId = "" } = useParams();
   return <EventScreen eventId={eventId}>{(event, spaceName) => <ReportBody event={event} spaceName={spaceName} />}</EventScreen>;
-}
-
-/** "2026년 12월 18일 – 20일"; days apart are listed as the app lists them elsewhere. */
-function period(event: EventDetail): string {
-  const { startDate, endDate } = event;
-  if (event.dates?.length || !startDate || !endDate || startDate === endDate) return eventContext({ ...event, place: null });
-  const start = startDate.split("-").map(Number);
-  const end = endDate.split("-").map(Number);
-  const till = `${end[2]}일`;
-  if (start[0] !== end[0]) return `${formatKoreanDate(startDate)} – ${formatKoreanDate(endDate)}`;
-  return `${formatKoreanDate(startDate)} – ${start[1] === end[1] ? till : `${end[1]}월 ${till}`}`;
 }
 
 function ReportBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
@@ -141,7 +130,7 @@ function Report({ event }: { event: EventDetail }) {
   }
 
   const facts: [string, string | null | undefined][] = [
-    ["일시", period(event)],
+    ["일시", eventContext({ ...event, place: null })],
     ["장소", event.place],
     ["주관", event.spaceName],
     ["대상", overview.data!.audience],

@@ -376,3 +376,10 @@
   color: var(--color-danger-fg);
   font: var(--scene-body-s);
 }
+
+/* 16px on phones: iOS zooms the page into any field under 16px. */
+@media (max-width: 639px) {
+  .event-tasks__search input {
+    font-size: 16px;
+  }
+}

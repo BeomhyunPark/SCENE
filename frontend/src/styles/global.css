@@ -22,6 +22,21 @@ body {
   background: var(--color-bg-canvas);
 }
 
+/* 없는 주소 */
+.not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 96px 24px;
+  text-align: center;
+}
+
+.not-found__text {
+  margin: 0;
+  font: var(--scene-heading-s);
+}
+
 /* Tailwind's reset leaves a bare link looking like the text around it. A link set inside a sentence,
    with no class of its own, reads as a link: brand colour and an underline. */
 a:not([class]) {

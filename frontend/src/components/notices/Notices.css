@@ -552,3 +552,11 @@
   color: var(--color-text-primary);
   font: var(--scene-label-m);
 }
+
+/* 16px on phones: iOS zooms the page into any field under 16px. */
+@media (max-width: 639px) {
+  .notice-form__field input:not([type]),
+  .notice-form__field textarea {
+    font-size: 16px;
+  }
+}

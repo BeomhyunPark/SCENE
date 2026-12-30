@@ -18,3 +18,16 @@
 .scene-back-link svg {
   display: block;
 }
+
+/* 손가락으로 누르는 자리는 화살표보다 넓게. 보이는 크기는 그대로다. */
+@media (pointer: coarse) {
+  .scene-back-link {
+    position: relative;
+  }
+
+  .scene-back-link::before {
+    position: absolute;
+    inset: -12px;
+    content: "";
+  }
+}

@@ -910,3 +910,10 @@ th[aria-sort="descending"] .roster__arrow {
   gap: 8px 16px;
   padding: 8px 0;
 }
+
+/* 16px on phones: iOS zooms the page into any field under 16px. */
+@media (max-width: 639px) {
+  .roster__search {
+    font-size: 16px;
+  }
+}

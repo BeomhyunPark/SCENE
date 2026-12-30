@@ -9,8 +9,15 @@
   background: var(--color-bg-subtle);
 }
 
+/* 세로로 쌓은 줄 안에서도 칸들만큼만 넓다. 폭을 다 쓰는 화면은 제 클래스로 정하고, 그때는 칸들이 나눠 가진다. */
+:where(.scene-segmented) {
+  width: fit-content;
+  max-width: 100%;
+}
+
 .scene-segmented__item {
   box-sizing: border-box;
+  flex: 1 1 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;

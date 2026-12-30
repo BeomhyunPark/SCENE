@@ -229,3 +229,10 @@
     width: calc(var(--digits) * 1ch + 11px);
   }
 }
+
+/* 16px on phones: iOS zooms the page into any field under 16px. */
+@media (max-width: 639px) {
+  .choices__cell {
+    font-size: 16px;
+  }
+}

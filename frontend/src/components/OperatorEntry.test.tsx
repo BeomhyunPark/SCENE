@@ -54,7 +54,7 @@ describe("operator entry", () => {
     // The event home is titled 홈; the event name is in the event switcher (#656).
     expect(await screen.findByRole("heading", { level: 1, name: "홈" })).toBeInTheDocument();
     expect(screen.getAllByText("가을 수련회").length).toBeGreaterThan(0);
-    expect(screen.getByText("2026년 10월 24일 – 2026년 10월 25일 · 드림홀")).toBeInTheDocument();
+    expect(screen.getByText("2026년 10월 24일 – 25일 · 드림홀")).toBeInTheDocument();
     const created = operatorRequests.find((request) => request.method === "POST");
     expect(created?.body).toEqual({
       name: "가을 수련회",
