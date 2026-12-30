@@ -6,6 +6,7 @@ import { EachMember } from "./family";
 import { useFamily } from "./familyContext";
 import { FeeCard } from "./cards/FeeCard";
 import { GroupCard } from "./cards/GroupCard";
+import { KeepsakeCard } from "./cards/KeepsakeCard";
 import { InstallHint } from "./InstallHint";
 import { LatestNoticesCard } from "./cards/LatestNoticesCard";
 import { NowNextCard } from "./cards/NowNextCard";
@@ -27,6 +28,7 @@ export function HomeTab() {
   const { features, home } = useParticipantFeed();
   const waiting = Object.keys(home?.seats ?? {}).length > 0;
   const family = useFamily();
+  const ended = home?.event.status === "ENDED" || home?.event.status === "ARCHIVED";
   if (family.length > 0) {
     // DEC-130 §5: a guardian's children. Shared cards once, then each child's own cards under the name.
     return (
@@ -64,7 +66,7 @@ export function HomeTab() {
       <SeatGate>
         {features?.rides ? <RideCard /> : null}
         {features?.fees ? <FeeCard /> : null}
-        {features?.checkin === false ? null : <CheckInCard />}
+        {ended ? <KeepsakeCard /> : features?.checkin === false ? null : <CheckInCard />}
         {features?.groups ? <GroupCard /> : null}
         {features?.rooms ? <RoomCard /> : null}
       </SeatGate>

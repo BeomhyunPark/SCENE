@@ -1,0 +1,17 @@
+.keepsake__picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
+.keepsake__save {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.keepsake__save .scene-button {
+  width: 100%;
+}
