@@ -9,6 +9,7 @@ import { getMe } from "../api/session";
 import { clearSignedIn, markSignedIn } from "../api/signedInHint";
 import { useApplyOperatorTheme } from "../operatorTheme";
 import { addOperatorManifest } from "../pwa/operatorPwa";
+import { AskProvider } from "./AskProvider";
 import { OperatorIdleGate } from "./OperatorIdleGate";
 import { OperatorShell } from "./OperatorShell";
 import { loadingTitle } from "./operatorMenu";
@@ -34,11 +35,7 @@ export function RequireOperator() {
     if (signedIn) markSignedIn();
     else if (signedOut) clearSignedIn();
   }, [signedIn, signedOut]);
-  // DEC-162: AI conversations another operator left on this device, or old ones, go.
-  const userId = me.data?.userId;
-  useEffect(() => {
-    if (userId) dropKeptChats(userId);
-  }, [userId]);
+  useEffect(dropKeptChats, []);
 
   if (me.isPending) {
     return <OperatorStatus busy message="불러오는 중이에요." />;
@@ -62,7 +59,9 @@ export function RequireOperator() {
   }
   return (
     <OperatorIdleGate>
-      <Outlet />
+      <AskProvider>
+        <Outlet />
+      </AskProvider>
     </OperatorIdleGate>
   );
 }

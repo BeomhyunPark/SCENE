@@ -9,7 +9,6 @@ import { createEvent, getEvent } from "../api/events";
 import { NEXT_STEP_ACTIONS } from "../api/nextSteps";
 import { login } from "../api/session";
 import { localEvent, localSpace, localUsers } from "../mocks/fixtures/seed";
-import { MOCK_REASONS } from "../mocks/handlers/nextSteps";
 import { problem } from "../mocks/problem";
 import { server } from "../mocks/server";
 import { NEXT_STEP_COPY, OFF_TEXT } from "./nextStepCopy";
@@ -25,8 +24,8 @@ function open(eventId: string) {
   );
 }
 
-function answer(steps: unknown[], askAvailable = true, askAllowed: boolean | undefined = true) {
-  server.use(http.get(PATH, () => HttpResponse.json({ eventStatus: "DRAFT", askAvailable, askAllowed, steps })));
+function answer(steps: unknown[]) {
+  server.use(http.get(PATH, () => HttpResponse.json({ eventStatus: "DRAFT", steps })));
 }
 
 const card = () => screen.findByRole("region", { name: "지금 할 일" }, WAIT);
@@ -172,93 +171,5 @@ describe("지금 할 일 on the event home (#1077)", () => {
     open(localEvent.eventId);
     await screen.findByRole("region", { name: "운영 요약" }, WAIT);
     await waitFor(() => expect(screen.queryByRole("region", { name: "지금 할 일" })).not.toBeInTheDocument());
-  });
-});
-
-describe("AI에게 물어보기 (DEC-122 §4)", () => {
-  it("asks only on the press and shows the AI's order and reasons in the same card", async () => {
-    await login({ userId: localUsers[0].userId });
-    let asked = 0;
-    answer([
-      { action: "EVENT_INFO", count: null, feature: null },
-      { action: "ADD_SCHEDULE", count: null, feature: null },
-    ]);
-    server.use(
-      http.post(`${PATH}/ask`, () => {
-        asked += 1;
-        return HttpResponse.json({
-          steps: [
-            { action: "ADD_SCHEDULE", count: null, feature: null, reason: MOCK_REASONS[0] },
-            { action: "EVENT_INFO", count: null, feature: null, reason: MOCK_REASONS[1] },
-          ],
-        });
-      }),
-    );
-    open(localEvent.eventId);
-    const region = await card();
-    expect(asked).toBe(0);
-    fireEvent.click(within(region).getByRole("button", { name: "AI에게 물어보기" }));
-    await waitFor(() => expect(rows(region)[0]).toHaveTextContent("일정표에 일정을 넣으세요"));
-    expect(rows(region)[0]).toHaveTextContent(MOCK_REASONS[0]);
-    expect(rows(region)[1]).toHaveTextContent("행사 장소를 정하세요");
-    expect(rows(region)[1]).toHaveTextContent(MOCK_REASONS[1]);
-    expect(asked).toBe(1);
-  });
-
-  it("keeps the rules' list when the AI fails", async () => {
-    await login({ userId: localUsers[0].userId });
-    answer([{ action: "EVENT_INFO", count: null, feature: null }]);
-    server.use(http.post(`${PATH}/ask`, () => problem(502, "AI_FAILED")));
-    open(localEvent.eventId);
-    const region = await card();
-    fireEvent.click(within(region).getByRole("button", { name: "AI에게 물어보기" }));
-    expect(await within(region).findByRole("alert")).toHaveTextContent("AI 답을 받지 못했어요.");
-    expect(rows(region)).toHaveLength(1);
-    expect(rows(region)[0]).toHaveTextContent("행사 장소를 정하세요");
-  });
-
-  it("says the credits are used up", async () => {
-    await login({ userId: localUsers[0].userId });
-    answer([{ action: "EVENT_INFO", count: null, feature: null }]);
-    server.use(http.post(`${PATH}/ask`, () => problem(429, "AI_CREDITS_EXHAUSTED")));
-    open(localEvent.eventId);
-    const region = await card();
-    fireEvent.click(within(region).getByRole("button", { name: "AI에게 물어보기" }));
-    expect(await within(region).findByRole("alert")).toHaveTextContent("이번 달 AI 크레딧을 다 썼어요.");
-  });
-
-  it("has no AI button without a key on the server", async () => {
-    await login({ userId: localUsers[0].userId });
-    answer([{ action: "EVENT_INFO", count: null, feature: null }], false);
-    open(localEvent.eventId);
-    const region = await card();
-    expect(within(region).queryByRole("button", { name: "AI에게 물어보기" })).not.toBeInTheDocument();
-  });
-
-  it("shows other operators the button disabled, with who may ask (사용자 결정 2026-12-11)", async () => {
-    await login({ userId: localUsers[1].userId });
-    let asked = 0;
-    answer([{ action: "PUBLISH_SCHEDULE", count: 2, feature: null }], true, false);
-    server.use(
-      http.post(`${PATH}/ask`, () => {
-        asked += 1;
-        return problem(403, "FORBIDDEN");
-      }),
-    );
-    open(localEvent.eventId);
-    const region = await card();
-    const button = within(region).getByRole("button", { name: "AI에게 물어보기" });
-    expect(button).toBeDisabled();
-    expect(button).toHaveAccessibleDescription("행사 Owner만 물어볼 수 있어요.");
-    fireEvent.click(button);
-    expect(asked).toBe(0);
-    expect(within(region).queryByText(/AI 크레딧/)).not.toBeInTheDocument();
-  });
-
-  it("follows the server, not the operator list: an Owner sent askAllowed false cannot ask", async () => {
-    await login({ userId: localUsers[0].userId });
-    answer([{ action: "EVENT_INFO", count: null, feature: null }], true, false);
-    open(localEvent.eventId);
-    expect(within(await card()).getByRole("button", { name: "AI에게 물어보기" })).toBeDisabled();
   });
 });

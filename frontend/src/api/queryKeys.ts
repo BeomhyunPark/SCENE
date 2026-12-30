@@ -27,8 +27,6 @@ export const queryKeys = {
   aiCredits: (eventId: string) => ["events", eventId, "ai-credits"] as const,
   /** 지금 할 일 (DEC-122): under the event, so a feature change (which invalidates the event) reads it again. */
   nextSteps: (eventId: string) => ["events", eventId, "next-steps"] as const,
-  /** 참가자 빠른 수정 (DEC-179): whether the home shows the card. Under the event, like 지금 할 일. */
-  oneLine: (eventId: string) => ["events", eventId, "one-line"] as const,
   taskSuggest: ["task-suggest"] as const,
   /** 행사 개요 (#1208): purpose, audience, budget. */
   eventOverview: (eventId: string) => ["events", eventId, "overview"] as const,
@@ -82,7 +80,8 @@ export const queryKeys = {
   /** Schedule working copy (C4). The editor reads the same entry for days, slots and the item. */
   scheduleBoard: (eventId: string) => ["events", eventId, "schedule"] as const,
   schedulePaste: ["schedule-paste"] as const,
-  sheetChat: ["sheet-chat"] as const,
+  /** AI에게 묻기 (DEC-193). Not under the event: a change to the event does not read the conversation again. */
+  ask: (eventId: string) => ["ask", eventId] as const,
   forms: (eventId: string, page: number) => ["events", eventId, "forms", page] as const,
   form: (eventId: string, formId: string) => ["events", eventId, "forms", formId] as const,
   applications: (eventId: string, page: number) => ["events", eventId, "applications", page] as const,

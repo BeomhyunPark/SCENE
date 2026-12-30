@@ -20,7 +20,6 @@ import { OperatorShell } from "./OperatorShell";
 import { eventContext, lifecycleLabel } from "./eventFormat";
 import { StaffNoticesCard } from "./notices/StaffNoticesCard";
 import { NextSteps } from "./NextSteps";
-import { OneLineFix } from "./OneLineFix";
 import { fieldCounts } from "./fieldState";
 import { predictActivationBlock } from "./eventStart";
 import { localDate } from "./participant/scheduleNow";
@@ -95,7 +94,6 @@ function EventHomeCards({ event, team, closed }: { event: EventDetail; team: boo
     <>
         {/* 바로가기 (#1118): each operator's own way to the screens they open most, kept in this browser. */}
         {team ? null : <HomeShortcuts event={event} />}
-        {team || closed ? null : <OneLineFix eventId={eventId} />}
         {/* An ended event's 회고 is a 지금 할 일 line now (#1077), so this band only says where the event stands;
             an archived one, with no steps, keeps its way into 회고. */}
         {closed && features.has("wrapup") && !team ? (
@@ -115,10 +113,9 @@ function EventHomeCards({ event, team, closed }: { event: EventDetail; team: boo
         {/* 팀 (#1273): a team STAFF reads their team's work, not the event's counts. */}
         {team ? null : <SummaryCards event={event} />}
         {/* Figma 46:18315 Home Columns: 지금 할 일 wide on the left, 다가오는 일정 on the right. With nothing to do
-            the card is not there and 다가오는 일정 takes the row (EventHome.css :only-child). Keyed by the status
-            so an AI answer never outlives it. */}
+            the card is not there and 다가오는 일정 takes the row (EventHome.css :only-child). */}
         <div className="event-home__lead">
-          <NextSteps key={status} event={event} />
+          <NextSteps event={event} />
           {closed ? null : <UpcomingSchedule eventId={eventId} />}
         </div>
         <div className={`event-home__columns event-home__columns--${!closed && features.has("tasks") ? 2 : 1}`}>

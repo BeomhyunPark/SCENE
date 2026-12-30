@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { withdrawApplication } from "../api/applications";
+import type { AskTurn, ChangeOutcome } from "../api/ask";
 import { isApiError } from "../api/errors";
 import {
   applyOneLine,
-  getOneLineAvailable,
   previewOneLine,
   type OneLineApplied,
   type OneLineChange,
@@ -14,58 +14,50 @@ import {
   type OneLineRow,
 } from "../api/oneLine";
 import { queryKeys } from "../api/queryKeys";
-import { AiButton } from "./AiButton";
-import { AiCreditLine } from "./AiCreditLine";
 import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
+import type { Ask } from "./askContext";
+import { AskWait } from "./AskWait";
 import { Button } from "./Button";
 import { ButtonLink } from "./ButtonLink";
 import { ChoiceChips } from "./ChoiceChips";
 import { sentenceLines } from "./sentenceLines";
-import "./OneLineFix.css";
 
 /**
- * 참가자 빠른 수정 (DEC-179, #1494): the operator writes what they heard ("하늘이 내일 저녁에 온대"), sees what it
- * changes in 참석, 차량 and 방, and applies the rows they keep at once. The server reads the line and works
- * out the rows; a name or a word that could mean two things comes back as chips. Someone who does not come
- * gets 신청 취소 instead. Nothing here publishes: a published board that now differs gets a link to itself.
+ * 참가자 빠른 수정 (DEC-179, #1494) in AI에게 묻기 (DEC-193): what the operator heard ("하늘이 내일 저녁에 온대") as the rows it
+ * changes in 참석, 차량 and 방, applied at once with the rows they keep. A name or a word that could mean two things
+ * comes back as chips. Someone who does not come gets 신청 취소 instead. Nothing here publishes: a published board
+ * that now differs gets a link to itself. What was done stays with the turn, so it can be put back later too.
  */
-const TEXT_MAX = 300;
-
 type Busy = "read" | "apply" | "undo" | `withdraw:${string}` | null;
-type Done = { text: string; undo: OneLineChange[]; rides: boolean; rooms: boolean };
 
-export function OneLineFix({ eventId }: { eventId: string }) {
-  const available = useQuery({
-    queryKey: queryKeys.oneLine(eventId),
-    queryFn: ({ signal }) => getOneLineAvailable(eventId, signal),
-    retry: false,
-  });
-  return available.data ? <OneLineCard eventId={eventId} /> : null;
-}
+const NO_PREVIEW: OneLinePreview = { message: null, question: null, people: [] };
 
-function OneLineCard({ eventId }: { eventId: string }) {
+export function AskChange({
+  ask,
+  eventId,
+  turn,
+  answered,
+  mayChange,
+  onGo,
+}: {
+  ask: Ask;
+  eventId: string;
+  turn: AskTurn;
+  answered: OneLinePreview;
+  mayChange: boolean;
+  onGo?: () => void;
+}) {
   const queryClient = useQueryClient();
   const refreshCredits = useRefreshAiCredits(eventId);
-  const [text, setText] = useState("");
-  const [preview, setPreview] = useState<OneLinePreview | null>(null);
-  const [picked, setPicked] = useState<number | null>(null);
+  const outcome: ChangeOutcome = turn.outcome?.change ?? {};
+  const preview = outcome.preview === undefined ? answered : (outcome.preview ?? NO_PREVIEW);
+  const done = outcome.done ?? null;
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
-  const [done, setDone] = useState<Done | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
-  const answer = useRef<HTMLDivElement>(null);
 
-  // The answer takes the focus: a phone puts its keyboard away, a screen reader starts there.
-  useEffect(() => {
-    if (preview || done) answer.current?.focus({ preventScroll: true });
-  }, [preview, done]);
-
-  function clear() {
-    setPreview(null);
-    setPicked(null);
-    setSkipped(new Set());
-    setDone(null);
-    setFailure(null);
+  function keep(change: ChangeOutcome) {
+    ask.keep(turn.turnId, { change });
   }
 
   /** Everything read of this event may show the change: the home's counts, the boards, the table. */
@@ -73,33 +65,23 @@ function OneLineCard({ eventId }: { eventId: string }) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.event(eventId) });
   }
 
-  async function read(body: OneLineNext, choice: number | null = null) {
+  async function choose(next: OneLineNext) {
     if (busy) return;
-    if (choice === null) clear();
-    setPicked(choice);
     setFailure(null);
     setBusy("read");
     try {
-      const next = await previewOneLine(eventId, body);
-      setPreview(next);
+      keep({ preview: await previewOneLine(eventId, next) });
       setSkipped(new Set());
     } catch (error) {
       setFailure(readFailure(error));
     } finally {
       setBusy(null);
-      setPicked(null);
       // Only a body with the line calls the model; what was already read costs nothing.
-      if (!body.wants) refreshCredits();
+      if (!next.wants) refreshCredits();
     }
   }
 
-  function send(event: FormEvent) {
-    event.preventDefault();
-    const line = text.trim();
-    if (line) void read({ text: line });
-  }
-
-  const people = preview?.people ?? [];
+  const { people } = preview;
   const staying = people.filter((person) => !person.withdraw);
   const kept = staying
     .map((person) => ({ person, rows: person.rows.filter((row, index) => applicable(row) && !skipped.has(rowKey(person, index))) }))
@@ -123,13 +105,11 @@ function OneLineCard({ eventId }: { eventId: string }) {
     refresh();
   }
 
-  function finish(message: string, applied: OneLineApplied, rest: OneLinePerson[]) {
-    setDone({ text: message, undo: applied.undo, rides: applied.ridesUnpublished, rooms: applied.roomsUnpublished });
-    if (rest.length > 0) setPreview({ message: null, question: null, people: rest });
-    else {
-      setPreview(null);
-      setText("");
-    }
+  function finish(text: string, applied: OneLineApplied, rest: OneLinePerson[]) {
+    keep({
+      preview: rest.length > 0 ? { ...NO_PREVIEW, people: rest } : null,
+      done: { text, undo: applied.undo, rides: applied.ridesUnpublished, rooms: applied.roomsUnpublished },
+    });
   }
 
   async function withdraw(person: OneLinePerson) {
@@ -155,7 +135,7 @@ function OneLineCard({ eventId }: { eventId: string }) {
     setBusy("undo");
     try {
       await applyOneLine(eventId, changes);
-      setDone({ text: "되돌렸어요.", undo: [], rides: false, rooms: false });
+      keep({ ...outcome, done: { text: "되돌렸어요.", undo: [], rides: false, rooms: false } });
     } catch (error) {
       setFailure(isApiError(error, "NETWORK_ERROR") ? "되돌리지 못했어요. 다시 시도해 주세요." : "그사이 다시 바뀌어서 되돌리지 못했어요.");
     } finally {
@@ -167,85 +147,62 @@ function OneLineCard({ eventId }: { eventId: string }) {
   const withdrawing = people.filter((person) => person.withdraw);
   // One person who does not come: their button is the card's own. With more, each has one.
   const only = people.length === 1 && withdrawing.length === 1 ? withdrawing[0] : null;
-  const open = Boolean(preview || done);
   return (
-    <section className="one-line" aria-labelledby="one-line-title">
-      <h2 id="one-line-title" className="one-line__title">
-        참가자 빠른 수정
-      </h2>
-      <form className="one-line__form" onSubmit={send}>
-        <input
-          className="one-line__input"
-          aria-label="바뀐 내용"
-          placeholder="예: 하늘이 내일 저녁에 온대"
-          value={text}
-          maxLength={TEXT_MAX}
-          enterKeyHint="send"
-          autoComplete="off"
-          readOnly={busy !== null}
-          onChange={(event) => {
-            setText(event.target.value);
-            clear();
-          }}
-        />
-        <AiButton type="submit" variant="secondary" size={40} loading={busy === "read" && picked === null} disabled={busy !== null || text.trim() === ""}>
-          보내기
-        </AiButton>
-      </form>
-      {open ? null : <AiCreditLine eventId={eventId} />}
-      {open ? (
-        <div ref={answer} className="one-line__answer" tabIndex={-1} aria-label="답" role="group">
-          {done ? (
-            <div className="one-line__done" role="status">
-              <p>{sentenceLines(done.text)}</p>
-              {done.undo.length > 0 || done.rides || done.rooms ? (
-                <span className="one-line__done-tools">
-                  {done.undo.length > 0 ? (
-                    <Button type="button" variant="tertiary" size={32} loading={busy === "undo"} disabled={busy !== null} onClick={() => void undo(done.undo)}>
-                      되돌리기
-                    </Button>
-                  ) : null}
-                  {done.rides ? (
-                    <ButtonLink variant="secondary" size={32} to={`/events/${eventId}/rides`}>
-                      차량 공개
-                    </ButtonLink>
-                  ) : null}
-                  {done.rooms ? (
-                    <ButtonLink variant="secondary" size={32} to={`/events/${eventId}/rooms`}>
-                      숙소 공개
-                    </ButtonLink>
-                  ) : null}
-                </span>
+    <>
+      {done ? (
+        <div className="ask-change__done" role="status">
+          <p className="ask-turn__say">{sentenceLines(done.text)}</p>
+          {done.undo.length > 0 || done.rides || done.rooms ? (
+            <div className="ask-change__done-tools">
+              {done.undo.length > 0 && mayChange ? (
+                <Button type="button" variant="secondary" size={32} loading={busy === "undo"} disabled={busy !== null} onClick={() => void undo(done.undo)}>
+                  되돌리기
+                </Button>
+              ) : null}
+              {done.rides ? (
+                <ButtonLink variant="secondary" size={32} to={`/events/${eventId}/rides`} onClick={onGo}>
+                  차량 공개
+                </ButtonLink>
+              ) : null}
+              {done.rooms ? (
+                <ButtonLink variant="secondary" size={32} to={`/events/${eventId}/rooms`} onClick={onGo}>
+                  숙소 공개
+                </ButtonLink>
               ) : null}
             </div>
           ) : null}
-          {preview?.message ? <p className="one-line__message">{sentenceLines(preview.message)}</p> : null}
-          {preview?.question ? (
-            <div className="one-line__ask">
-              <p id="one-line-question" className="one-line__question">
-                {preview.question.text}
-              </p>
-              <ChoiceChips
-                aria-labelledby="one-line-question"
-                options={preview.question.choices.map((choice, index) => ({ value: String(index), label: choice.label }))}
-                value={picked === null ? null : String(picked)}
-                onChange={(value) => void read(preview.question!.choices[Number(value)].next, Number(value))}
-              />
-            </div>
-          ) : null}
+        </div>
+      ) : null}
+      {preview.message ? <p className="ask-turn__say">{sentenceLines(preview.message)}</p> : null}
+      {preview.question && busy !== "read" ? (
+        <>
+          <p id={`ask-${turn.turnId}`} className="ask-turn__say">
+            {preview.question.text}
+          </p>
+          <ChoiceChips
+            aria-labelledby={`ask-${turn.turnId}`}
+            options={preview.question.choices.map((choice, index) => ({ value: String(index), label: choice.label }))}
+            value={null}
+            onChange={(value) => void choose(preview.question!.choices[Number(value)].next)}
+          />
+        </>
+      ) : null}
+      {busy === "read" ? <AskWait /> : null}
+      {people.length > 0 ? (
+        <div className="ask-turn__card ask-change">
           {people.map((person) => (
-            <div key={person.participantId} className="one-line__person">
-              <p className="one-line__name">
+            <div key={person.participantId} className="ask-change__person">
+              <p className="ask-change__name">
                 {[person.cohort, person.name].filter(Boolean).join(" ")}
                 {person.group ? <span>{person.group}</span> : null}
               </p>
-              <ul className="one-line__rows">
+              <ul className="ask-change__rows">
                 {person.rows.map((row, index) => (
                   <Row
                     key={index}
                     row={row}
                     fixed={person.withdraw}
-                    disabled={busy !== null}
+                    disabled={busy !== null || !mayChange}
                     checked={applicable(row) && !skipped.has(rowKey(person, index))}
                     onChange={(checked) =>
                       setSkipped((before) => {
@@ -258,29 +215,22 @@ function OneLineCard({ eventId }: { eventId: string }) {
                   />
                 ))}
               </ul>
-              {person.withdraw && person.note ? <p className="one-line__note">{person.note}</p> : null}
-              {person.withdraw && !only ? (
-                <div className="one-line__actions">
+              {person.withdraw && person.note ? <p className="ask-change__note">{person.note}</p> : null}
+              {person.withdraw && !only && mayChange ? (
+                <div className="ask-turn__actions">
                   <WithdrawButton person={person} busy={busy} onPress={withdraw} />
                 </div>
               ) : null}
             </div>
           ))}
-          {people.length > 0 ? (
-            <div className="one-line__actions">
-              <Button type="button" variant="secondary" size={40} disabled={busy !== null} onClick={clear}>
-                {anyRow ? "취소" : "닫기"}
+          {(only || anyRow) && mayChange ? (
+            <div className="ask-turn__actions">
+              <Button type="button" variant="secondary" size={32} disabled={busy !== null} onClick={() => keep({ ...outcome, preview: { ...NO_PREVIEW, message: "취소했어요." } })}>
+                취소
               </Button>
               {only ? <WithdrawButton person={only} busy={busy} onPress={withdraw} /> : null}
               {anyRow ? (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size={40}
-                  loading={busy === "apply"}
-                  disabled={busy !== null || kept.length === 0}
-                  onClick={() => void apply()}
-                >
+                <Button type="button" variant="primary" size={32} loading={busy === "apply"} disabled={busy !== null || kept.length === 0} onClick={() => void apply()}>
                   고치기
                 </Button>
               ) : null}
@@ -289,11 +239,11 @@ function OneLineCard({ eventId }: { eventId: string }) {
         </div>
       ) : null}
       {failure ? (
-        <p className="one-line__failure" role="alert">
+        <p className="ask-turn__failure" role="alert">
           {sentenceLines(failure)}
         </p>
       ) : null}
-    </section>
+    </>
   );
 }
 
@@ -302,7 +252,7 @@ function WithdrawButton({ person, busy, onPress }: { person: OneLinePerson; busy
     <Button
       type="button"
       variant="danger"
-      size={40}
+      size={32}
       loading={busy === `withdraw:${person.participantId}`}
       disabled={busy !== null}
       onClick={() => void onPress(person)}
@@ -328,7 +278,7 @@ function Row({
 }) {
   const same = row.after === null && row.blocked === null;
   let value: ReactNode;
-  if (same) value = <span className="one-line__same">{row.before} 그대로</span>;
+  if (same) value = <span className="ask-change__same">{row.before} 그대로</span>;
   else
     value = (
       <>
@@ -336,29 +286,29 @@ function Row({
           <span>{row.before}</span>
         ) : (
           <>
-            <s className="one-line__before">{row.before}</s>
-            <span className="one-line__to">
-              <span className="one-line__arrow" aria-hidden="true">
+            <s className="ask-change__before">{row.before}</s>
+            <span className="ask-change__to">
+              <span className="ask-change__arrow" aria-hidden="true">
                 →
               </span>
-              <strong className="one-line__after">{row.after}</strong>
+              <strong>{row.after}</strong>
             </span>
           </>
         )}
-        {row.blocked ? <span className="one-line__blocked">{row.blocked}</span> : null}
-        {row.warning ? <span className="one-line__warning">{row.warning}</span> : null}
+        {row.blocked ? <span className="ask-change__blocked">{row.blocked}</span> : null}
+        {row.warning ? <span className="ask-change__warning">{row.warning}</span> : null}
       </>
     );
   return (
-    <li className={same ? "one-line__row one-line__row--same" : "one-line__row"}>
+    <li className="ask-change__row">
       <label>
-        <span className="one-line__check">
+        <span className="ask-change__check">
           {same || fixed ? null : (
             <input type="checkbox" checked={checked} disabled={disabled || !applicable(row)} onChange={(event) => onChange(event.target.checked)} />
           )}
         </span>
-        <span className="one-line__label">{row.label}</span>
-        <span className="one-line__value">{value}</span>
+        <span className="ask-change__label">{row.label}</span>
+        <span className="ask-change__value">{value}</span>
       </label>
     </li>
   );
@@ -390,7 +340,7 @@ function readFailure(error: unknown): string {
   if (isApiError(error, "AI_CREDITS_EXHAUSTED")) return AI_CREDITS_EXHAUSTED_TEXT;
   if (isApiError(error, "AI_DAILY_LIMIT")) return "오늘은 더 보낼 수 없어요.";
   if (isApiError(error, "EVENT_ENDED", "EVENT_ARCHIVED")) return "종료한 행사는 고칠 수 없어요.";
-  return "읽지 못했어요. 다시 보내 주세요.";
+  return "읽지 못했어요. 다시 골라 주세요.";
 }
 
 function applyFailure(error: unknown): string {

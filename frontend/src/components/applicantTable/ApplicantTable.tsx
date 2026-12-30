@@ -1,11 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import type { ApplicationTable, TableRow } from "../../api/applications";
-import { queryKeys } from "../../api/queryKeys";
-import { getMe } from "../../api/session";
-import { getSheetChatAvailable } from "../../api/sheetChat";
-import { AiButton } from "../AiButton";
 import { Select } from "../Select";
 import {
   EDITED,
@@ -31,7 +26,6 @@ import {
 } from "./model";
 import { SheetGrid } from "./SheetGrid";
 import { RulesPanel } from "./RulesPanel";
-import { SheetChatPanel } from "./SheetChatPanel";
 import { RosterList } from "./RosterList";
 import { ListIcon, RowsComfortableIcon, RowsCompactIcon, TableIcon } from "../Icon";
 import { readLayout, writeLayout, type RosterLayout } from "./rosterLayout";
@@ -45,7 +39,7 @@ import { applyTabView, dataRegion, EMPTY_TAB_VIEW, readTabView, tabFilterModel, 
 import type { Freeze } from "./SheetGrid";
 import { isPointing, type FormulaDraft, type Pointing } from "./pointing";
 import { useRosterSheet } from "./useRosterSheet";
-import { useSheetChat } from "./useSheetChat";
+import { useAskSheet } from "./useAskSheet";
 import { XlsxExportButton } from "./XlsxExportButton";
 import { ButtonGroup } from "../ButtonGroup";
 import { sentenceLines } from "../sentenceLines";
@@ -56,7 +50,7 @@ import { useSay } from "../eventWordsContext";
 /** A text column offers value checkboxes when it has at most this many distinct answers (또래, 셀). */
 const VALUE_LIST_MAX = 40;
 
-type Panel = "filter" | "withdrawn" | "waiting" | "rules" | "chat" | null;
+type Panel = "filter" | "withdrawn" | "waiting" | "rules" | null;
 
 const NO_ROWS: TableRow[] = [];
 const NO_ROWS_REF: SheetRowRef[] = [];
@@ -127,17 +121,6 @@ export function ApplicantTable({
     [table.rows],
   );
   const editor = useRosterSheet({ eventId, table, mayWrite, findRow });
-  // 시트 AI 채팅 (#856): only with a server key and for an operator who may change the sheet.
-  const chatAvailable = useQuery({
-    queryKey: queryKeys.sheetChat,
-    queryFn: ({ signal }) => getSheetChatAvailable(signal),
-    staleTime: 5 * 60_000,
-    retry: false,
-    enabled: mayWrite,
-  });
-  const mayChat = mayWrite && chatAvailable.data === true;
-  const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
-  const chat = useSheetChat(eventId, me.data?.userId ?? null);
   const doc = editor.doc;
   // The sheet (#509): operator columns read their values from the workbook, and the workbook reads
   // every column, so both are made together. Letters follow the reader's columns; row numbers are fixed.
@@ -257,6 +240,25 @@ export function ApplicantTable({
   function update(next: Partial<ViewState>) {
     setParams(writeView({ ...view, ...next }), { replace: true });
   }
+
+  // AI에게 묻기 (DEC-193) asks and writes on this sheet.
+  const showSheet = useCallback(() => {
+    setLayout("sheet");
+    writeLayout("sheet");
+    if (view.tab !== "list") setParams(writeView({ ...view, tab: "list" }), { replace: true });
+  }, [setParams, view]);
+  useAskSheet({
+    eventId,
+    table,
+    book,
+    columns,
+    lastShown: shownIds[shownIds.length - 1] ?? null,
+    editor,
+    showing: view.tab === "list" && layout === "sheet",
+    able: editor.mayWrite && !phone,
+    onShow: showSheet,
+    onOpenTab: setSheetTab,
+  });
 
   /** A text search stays in memory (it may be personal); every other condition goes to the address. */
   function setFilter(id: string, filter: Filter | null) {
@@ -448,34 +450,10 @@ export function ApplicantTable({
                     </button>
                   ))}
                 </div>
-                {mayChat ? (
-                  <AiButton
-                    type="button"
-                    variant="secondary"
-                    size={40}
-                    aria-expanded={panel === "chat"}
-                    onClick={() => setPanel(panel === "chat" ? null : "chat")}
-                  >
-                    AI에게 부탁하기
-                  </AiButton>
-                ) : null}
               </div>
             ) : null}
           </div>
           )}
-          {panel === "chat" && mayChat && layout === "sheet" ? (
-            <SheetChatPanel
-              eventId={eventId}
-              chat={chat}
-              table={table}
-              book={book}
-              columns={columns}
-              lastShown={shownIds[shownIds.length - 1] ?? null}
-              editor={editor}
-              onOpenTab={setSheetTab}
-              onClose={() => setPanel(null)}
-            />
-          ) : null}
           {layout === "list" ? (
             <RosterList
               eventId={eventId}

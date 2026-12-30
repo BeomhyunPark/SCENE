@@ -16,6 +16,7 @@ const AI_LABEL: Record<string, string> = {
   RETRO_DRAFT: "회고 초안",
   RECEIPT_READ: "영수증 읽기",
   ONE_LINE: "참가자 빠른 수정",
+  ASK: "AI에게 묻기",
 };
 
 const STEP_LABEL: Record<string, string> = {

@@ -1,4 +1,3 @@
-import type { MadeCells } from "../../api/keptSheetChat";
 import type { ApplicationTable } from "../../api/applications";
 import {
   applyOps,
@@ -27,8 +26,8 @@ import { layoutOf, operatorKey, ROSTER_TAB, tabWorkbook, toStored, type Layout, 
 import { FILL_COLORS, TEXT_COLORS } from "./sheetPalette";
 
 /**
- * 시트 AI 채팅 (#856): what goes to the model, the check of what comes back, and the operations
- * "적용" sends. The model sees letters, labels, types, a value summary per column and a few
+ * 시트 AI (#856): what goes to the model, the check of what comes back, and the operations
+ * "시트에 넣기" sends. The model sees letters, labels, types, a value summary per column and a few
  * pseudonymous rows; formulas are computed here on the real data. The server applies the same rules
  * again (SheetContext.java), so keep the two lists together.
  */
@@ -590,6 +589,9 @@ export const HISTORY_SENT = 20;
 export const MADE_TABS_SENT = 5;
 
 /** A turn of the panel as the history reads it. */
+/** The cells the model last wrote in a tab, and the sheet's columns their formulas were written for. */
+export type MadeCells = { cells: string[][]; cols: string[] };
+
 export type AskedTurn = { message: string; state: string; proposal?: ChatProposal; tabName?: string };
 
 /**

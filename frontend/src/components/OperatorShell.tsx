@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { Link, useLocation } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import caret from "../assets/event-nav/caret.svg";
+import { AskOrb, AskPanel } from "./AskAi";
 import { OperatorBrand } from "./OperatorBrand";
 import { OperatorBottomNav } from "./OperatorBottomNav";
 import { OperatorMenuDrawer } from "./OperatorMenuDrawer";
@@ -201,6 +202,9 @@ export function OperatorShell({
           {showOff && eventId && offFeature ? <FeatureOff eventId={eventId} feature={offFeature} eventType={eventQuery.data?.eventType} /> : children}
         </main>
         <OperatorBottomNav menu={menu} drawerId={drawerId} menuOpen={menuOpen} onOpenMenu={openMenu} />
+        {/* AI에게 묻기 (DEC-193): inside an event only. The window goes on from screen to screen (AskProvider). */}
+        <AskOrb place="corner" />
+        <AskPanel />
         <OperatorMenuDrawer id={drawerId} open={menuOpen} onClose={() => setMenuOpen(false)} menu={menu} />
         {settingsOpen ? <SettingsDialog eventId={eventId} onClose={() => setSettingsOpen(false)} /> : null}
         <TermsAgreementGate />

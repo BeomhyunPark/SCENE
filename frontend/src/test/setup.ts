@@ -14,6 +14,7 @@ import { resetMailOutbox } from "../mocks/mailOutbox";
 import { resetSpaceInvitationStore } from "../mocks/spaceInvitationStore";
 import { resetOperatorStore } from "../mocks/operatorStore";
 import { resetEventFeatures } from "../mocks/handlers/events";
+import { resetAskStore } from "../mocks/askStore";
 import { resetFeeStore } from "../mocks/feeStore";
 import { resetQuestionStore } from "../mocks/questionStore";
 import { resetCapacityStore } from "../mocks/capacityStore";
@@ -57,9 +58,9 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
-  // Answers kept on the device by the public form (#1420) and AI conversations (DEC-162) must not reach the next test.
+  // Answers kept on the device by the public form (#1420) must not reach the next test.
   for (const key of Object.keys(window.localStorage)) {
-    if (key.startsWith("scene.applyDraft.") || key.startsWith("scene.sheetChat.")) window.localStorage.removeItem(key);
+    if (key.startsWith("scene.applyDraft.")) window.localStorage.removeItem(key);
   }
   server.resetHandlers();
   resetOperatorSession();
@@ -102,6 +103,7 @@ afterEach(() => {
   resetParticipantCheckInStore();
   resetFormStore();
   resetInvitationStore();
+  resetAskStore();
   resetMailOutbox();
   resetSpaceInvitationStore();
   deliveryTiming.retryDelaysMs = TEST_RETRY_DELAYS_MS;

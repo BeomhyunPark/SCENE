@@ -1,5 +1,4 @@
 import { apiRequest } from "./client";
-import { ApiError } from "./errors";
 import { EVENT_FEATURES, type EventFeature } from "./eventFeatures";
 
 /**
@@ -40,39 +39,24 @@ export type NextStep = {
   action: NextStepAction;
   count: number | null;
   feature: EventFeature | null;
-  /** Only in an AI answer: one line on why this comes now. */
+  /** Only in the AI's order, an answer of AI에게 묻기 (DEC-193): one line on why this comes now. */
   reason?: string;
 };
 
-/**
- * `askAvailable`: the server has an AI key (no key, no button). `askAllowed`: this operator may press it
- * (the event Owner, 사용자 결정 2026-12-11).
- */
-export type NextSteps = { eventStatus: string; askAvailable: boolean; askAllowed: boolean; steps: NextStep[] };
+export type NextSteps = { eventStatus: string; steps: NextStep[] };
 
 export function getNextSteps(eventId: string, signal?: AbortSignal): Promise<NextSteps> {
   return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/next-steps`, { signal }).then((value) => {
-    const body = (value ?? {}) as { eventStatus?: unknown; askAvailable?: unknown; askAllowed?: unknown; steps?: unknown };
+    const body = (value ?? {}) as { eventStatus?: unknown; steps?: unknown };
     return {
       eventStatus: typeof body.eventStatus === "string" ? body.eventStatus : "",
-      askAvailable: body.askAvailable === true,
-      askAllowed: body.askAllowed === true,
-      steps: readSteps(body.steps, false),
+      steps: readSteps(body.steps),
     };
   });
 }
 
-/** "AI에게 물어보기": the same candidates in the model's order, each with a reason. Never stored. */
-export function askNextSteps(eventId: string): Promise<NextStep[]> {
-  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/next-steps/ask`, { method: "POST" }).then((value) => {
-    const steps = readSteps((value as { steps?: unknown } | null)?.steps, true);
-    if (steps.length === 0) throw new ApiError({ status: 200, code: "UNEXPECTED" });
-    return steps;
-  });
-}
-
 /** An action key this screen has no words for is left out, so a newer server never shows a blank line. */
-function readSteps(raw: unknown, withReason: boolean): NextStep[] {
+export function readSteps(raw: unknown): NextStep[] {
   if (!Array.isArray(raw)) return [];
   const steps: NextStep[] = [];
   for (const item of raw) {
@@ -81,10 +65,7 @@ function readSteps(raw: unknown, withReason: boolean): NextStep[] {
     const feature = (EVENT_FEATURES as readonly unknown[]).includes(step.feature) ? (step.feature as EventFeature) : null;
     const count = typeof step.count === "number" && Number.isFinite(step.count) ? step.count : null;
     const next: NextStep = { action: step.action as NextStepAction, count, feature };
-    if (withReason) {
-      if (typeof step.reason !== "string" || step.reason.trim().length === 0) continue;
-      next.reason = step.reason.trim();
-    }
+    if (typeof step.reason === "string" && step.reason.trim().length > 0) next.reason = step.reason.trim();
     steps.push(next);
   }
   return steps;

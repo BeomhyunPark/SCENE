@@ -2,8 +2,9 @@ import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
 /**
- * 참가자 빠른 수정 (DEC-179, #1494, api.md "참가자 빠른 수정"). A line like "하늘이 내일 저녁에 온대" comes back as what it
- * would change, person by person; nothing is saved until the kept rows go back with `applyOneLine`.
+ * 참가자 빠른 수정 (DEC-179, #1494, api.md "참가자 빠른 수정"). A line like "하늘이 내일 저녁에 온대", told to AI에게 묻기
+ * (DEC-193), comes back as what it would change, person by person; nothing is saved until the kept rows go
+ * back with `applyOneLine`.
  */
 
 /** What a choice sends next. Built by the server and sent back as it is. */
@@ -51,20 +52,19 @@ export type OneLineApplied = {
 
 const base = (eventId: string) => `/api/v1/operator/events/${eventId}/one-line`;
 
-export function getOneLineAvailable(eventId: string, signal?: AbortSignal): Promise<boolean> {
-  return apiRequest<unknown>(base(eventId), { signal }).then((value) => isRecord(value) && value.available === true);
+/** What a choice of a question changes. Calls the model only when the line has to be read again. */
+export function previewOneLine(eventId: string, body: OneLineNext): Promise<OneLinePreview> {
+  return apiRequest<unknown>(base(eventId), { method: "POST", body }).then(readPreview);
 }
 
-/** Calls the model, unless `body` is a choice about what was already read. */
-export function previewOneLine(eventId: string, body: OneLineNext): Promise<OneLinePreview> {
-  return apiRequest<unknown>(base(eventId), { method: "POST", body }).then((value) => {
-    if (!isRecord(value) || !Array.isArray(value.people)) throw unexpected();
-    return {
-      message: text(value.message),
-      question: readQuestion(value.question),
-      people: value.people.map(readPerson),
-    };
-  });
+/** Also what a CHANGE answer of AI에게 묻기 holds. */
+export function readPreview(value: unknown): OneLinePreview {
+  if (!isRecord(value) || !Array.isArray(value.people)) throw unexpected();
+  return {
+    message: text(value.message),
+    question: readQuestion(value.question),
+    people: value.people.map(readPerson),
+  };
 }
 
 export function applyOneLine(eventId: string, changes: OneLineChange[]): Promise<OneLineApplied> {

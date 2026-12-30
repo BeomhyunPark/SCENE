@@ -6,7 +6,7 @@ import { currentOperator } from "./session";
 
 /**
  * Shaped like SheetChatController (#856). The mock calls no AI: it reads the ask for a few words
- * and writes a proposal from the sheet shape it was sent, so the panel can be seen and tested.
+ * and writes a proposal from the sheet shape it was sent, so AI에게 묻기 can be seen and tested on the sheet.
  * "실패" answers 502 AI_FAILED, "크레딧" 429 AI_CREDITS_EXHAUSTED. The last request is kept for tests that check what goes out.
  * The conversation of #869 plays through it: "추천" makes a 참가 현황 요약 tab (UNIQUE 방 list), "자동 …
  * 맞지?" answers in words, "바꿔줘" rewrites the tab the conversation made, "예쁘게" styles it.
@@ -14,10 +14,6 @@ import { currentOperator } from "./session";
 export let lastSheetChatRequest: { message: string; sheet: ChatSheet; retry?: string; history?: ChatTurn[]; tabs?: ChatMadeTab[] } | null = null;
 
 export const sheetChatHandlers = [
-  http.get("/api/v1/operator/sheet-chat", () => {
-    if (!currentOperator()) return problem(401, "AUTHENTICATION_REQUIRED");
-    return HttpResponse.json({ available: true }, { headers: { "Cache-Control": "no-store" } });
-  }),
   http.post("/api/v1/operator/events/:eventId/roster-sheet/chat", async ({ request, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
     if (!currentOperator()) return problem(401, "AUTHENTICATION_REQUIRED");
