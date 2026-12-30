@@ -4178,6 +4178,7 @@ CSRF와 `Idempotency-Key`가 필요하다. 본문은 `{ "reason": "…" }`이고
   - `cohort`는 `COHORT` 답(앞뒤 공백 자름)이고, 또래 질문이 꺼졌거나 답이 없으면 `null`이다.
   - `gender`는 `GENDER` 답의 지금 보기 문구다. 성별 질문이 없거나 꺼진 행사, 답이 없는 사람, 고른 보기가 숨겨진 경우(DEC-073 §6)는 `null`이다. 화면은 빈칸으로 둔다.
 - `leaderView`는 공개본에서 그 조의 조장이나 부조장(DEC-143)일 때만 있고 그 밖에는 `null`이다.
+  - `headcount`: 조 [인원 확인](#인원-확인-dec-176)의 `{ "present", "total" }`(DEC-176).
   - `activeCount`·`checkedInCount`: 조의 활성 조원 수(조장 포함)와 그중 지금 `CHECKED_IN`인 수.
   - `slots`: 편성판 `slots`와 같은 칸 정의(`MealSlots`). 신청서 설정이 없으면 `null`이고 그때 `attendance.slotIds`도 `null`이다.
   - `members[]`: 공개본의 운영자 순서. `deputy`는 부조장 표시다(DEC-112). 부조장도 `leaderView`·조원 상세를 받는다(DEC-143). `me`는 이 응답을 읽는 사람(조장 또는 부조장)이다. `checkIn`은 [체크인](#get-apiv1participantcheck-in)의 `checkedIn`·`checkedInAt`과 같은 뜻이다(취소된 체크인은 `false`·`null`).
@@ -4739,7 +4740,8 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
       "arrivalPoint": null, "arrivalDay": null, "arrivalTime": null,
       "capacity": 45, "driverNote": "기사 김○○",
       "sortOrder": 0, "version": 1, "carpool": false, "memberCount": 46,
-      "warnings": [{ "code": "OVER_CAPACITY", "count": 46, "capacity": 45 }]
+      "warnings": [{ "code": "OVER_CAPACITY", "count": 46, "capacity": 45 }],
+      "leadParticipantId": "…"
     }
   ],
   "participants": [
@@ -4842,13 +4844,15 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
     {
       "leg": "OUTBOUND", "kind": "VEHICLE", "name": "1호차", "meetingPoint": "교회 앞 주차장",
       "departureDay": 1, "departureDate": "2027-01-22", "departureTime": "07:30",
-      "arrivalPoint": null, "arrivalDay": null, "arrivalDate": null, "arrivalTime": null
+      "arrivalPoint": null, "arrivalDay": null, "arrivalDate": null, "arrivalTime": null,
+      "headcount": { "rideId": "…", "present": 38, "total": 40 }
     }
   ]
 }
 ```
 
 - `status`: `NOT_ELIGIBLE`(활성 신청 없음), `NOT_PUBLISHED`, `UNASSIGNED`, `ASSIGNED`. `myRides`는 공개본에서 내가 탄 차량을 구간 순서로(`ASSIGNED`가 아니면 빈 목록), `myRide`는 그 첫 항목이고 `ASSIGNED`일 때만 있다. `arrivalDate`도 같은 규칙이다. `departureDate`는 행사 시작일 + (`departureDay` − 1)이고 시작일이나 일차가 없으면 `null`.
+- `headcount`는 [인원 확인](#인원-확인-dec-176)을 할 수 있는 담당·조장·부조장에게만 있고 그 밖에는 `null`이다. 수는 읽는 사람이 세는 범위다.
 - 같은 차 사람, 정원, 운행 메모, 다른 차량, 참가자 id는 없다.
 
 ### 갱신 값
@@ -4871,6 +4875,30 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 - 고치기·지우기는 `404`, 순서에는 넣지 않는다. 100대 제한에도 세지 않는다.
 - 운전자가 답을 바꾸거나 취소하면 차가 목록에서 빠지고 탄 사람의 `rideId`는 `null`이 된다. 배정 행은 남아 있어 운전자가 되돌리면 그사이 다른 차에 타지 않은 사람은 다시 그 차에 있다.
 - 공개본에는 탄 사람이 있는 차만 있고, 이름은 저장하지 않고 읽을 때 붙인다. 알림에는 "카풀"로 쓴다. 참가자를 삭제하면 그 차와 배정 행도 지운다(V95).
+
+### 인원 확인 (DEC-176)
+
+버스 출발 전과 이동 전에 센다. 도착 체크인과 무관하다. 대상은 가장 최근 공개본이고 카풀 차는 없다.
+
+| 경로 | 누가 | 세는 사람 |
+| --- | --- | --- |
+| `/api/v1/participant/headcounts/rides/{rideId}` | 그 차에 탄 담당 | 그 차 모두 |
+| 〃 | 그 차에 탄 조장·부조장 | 그 차에 탄 자기 조원 |
+| `/api/v1/participant/headcounts/group` | 조장·부조장 | 조원 모두(귀가한 사람 제외) |
+| `/api/v1/operator/events/{eventId}/headcounts/rides/{rideId}` | 배정판을 볼 수 있는 운영자. 쓰기는 `RIDE_WRITE` | 그 차 모두 |
+
+네 경로가 같은 모양이다. 참가자 경로는 가족 구성원 `?participantId=`를 받는다(DEC-130). 담당·조장·부조장이 아니거나, 공개본에 없는 차이거나, 세는 범위 밖의 사람이면 모두 같은 `404 RESOURCE_NOT_FOUND`다.
+
+- `GET` → `200 { "name": "1호차", "present": 38, "total": 40, "sections": [{ "name": "1조", "members": [{ "participantId": "…", "name": "이수진", "cohort": "95", "present": true, "notArrived": false }] }] }`. `sections`는 공개한 조 순서이고 조가 없는 사람은 `name: null`로 맨 뒤다. `notArrived`는 조를 셀 때만, 조원 중 도착 체크인한 사람이 있는데 이 사람은 아직일 때 참이다. 전화번호는 없다.
+- `PUT …/members/{participantId}` `{ "present": true }` → 같은 모양. 여러 번 보내도 같다. `present`가 참·거짓이 아니면 `400`.
+- `DELETE …/members` → 다시 세기. 읽는 사람이 세는 범위의 표시만 지운다.
+- `GET …/members/{participantId}/contact` → `{ "phone": "010-…" }`(없으면 `null`). 온 것으로 표시한 사람은 `404`. 참가자가 읽으면 `privacy_logs`에 `CONTACT_VIEW`·`PARTICIPANT_HEADCOUNT`, 운영자는 `PARTICIPANT_CONTACT_READ`가 필요하고 audit `APPLICANT_CONTACTS_VIEWED`를 남긴다. 번호가 `null`이면 기록하지 않는다.
+- `GET /api/v1/operator/events/{eventId}/headcounts/rides` → 공개한 차마다 `[{ "rideId": "…", "present": 38, "total": 40 }]`.
+- `PUT /api/v1/operator/events/{eventId}/rides/{rideId}/lead` `{ "participantId": "…" }` 또는 `null` → `{ "rideId", "participantId" }`. `RIDE_WRITE`. 지금 그 차에 배정된 사람이 아니면 `409 CONFLICT`. 배정판 버전을 올리지 않고 공개도 필요 없다. 배정판의 `leadParticipantId`는 담당이 그 차에 있는 동안만 값이 있다.
+- 마지막 표시에서 6시간이 지나면 비어 있는 것으로 읽고, 다음 표시부터 새로 센다.
+- 종료·보관한 행사에서 쓰기는 `409 EVENT_ENDED`·`EVENT_ARCHIVED`다.
+
+시험은 `HeadcountHttpIT`에 있다.
 
 ### 신청을 자차로 고칠 때 (DEC-169)
 
