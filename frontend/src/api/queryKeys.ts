@@ -100,6 +100,7 @@ export const queryKeys = {
   notices: (eventId: string) => ["events", eventId, "notices"] as const,
   noticeList: (eventId: string, filter: string) => ["events", eventId, "notices", "list", filter] as const,
   notice: (eventId: string, noticeId: string) => ["events", eventId, "notices", "detail", noticeId] as const,
+  noticeAudience: (eventId: string) => ["events", eventId, "notices", "audience-options"] as const,
   /** The 운영진 공지 card on the operator event home (STAFF audience, published, 3). */
   staffNotices: (eventId: string) => ["events", eventId, "notices", "staff"] as const,
   /** Operator refresh check of one event (#436); the badge reads it. */

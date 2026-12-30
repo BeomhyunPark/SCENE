@@ -12,7 +12,7 @@ import { EventScreen } from "../EventScreen";
 import { PinIcon, PlusIcon } from "../Icon";
 import { IconButton } from "../IconButton";
 import { OperatorShell } from "../OperatorShell";
-import { AUDIENCE_LABEL, noticesHref, noticeStamp, PIN_LIMIT_COPY, readsCopy } from "./noticeCopy";
+import { audienceLabel, noticesHref, noticeStamp, PIN_LIMIT_COPY, readsCopy } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
 import "./Notices.css";
 import { RetryButton } from "../RetryButton";
@@ -182,7 +182,7 @@ export function NoticeBadges({
   notice,
   pinShown = false,
 }: {
-  notice: Pick<OperatorNotice, "pinned" | "important" | "audience" | "status">;
+  notice: Pick<OperatorNotice, "pinned" | "important" | "audience" | "picks" | "status">;
   /** The row already shows the pin button, so the 고정 badge would say it twice. */
   pinShown?: boolean;
 }) {
@@ -192,7 +192,7 @@ export function NoticeBadges({
       {notice.pinned && notice.status === "PUBLISHED" && !pinShown ? <span className="notice-badge notice-badge--pin">고정</span> : null}
       {notice.important ? <span className="notice-badge notice-badge--important">중요</span> : null}
       {/* 기본 대상(전체)은 붙이지 않는다: 제목 앞 "전체"가 "전체 첫째 날 …"처럼 읽혔다(#483). */}
-      {notice.audience !== "EVERYONE" ? <span className="notice-badge notice-badge--audience">{t(AUDIENCE_LABEL[notice.audience])}</span> : null}
+      {notice.audience !== "EVERYONE" && audienceLabel(notice) ? <span className="notice-badge notice-badge--audience">{t(audienceLabel(notice))}</span> : null}
       {notice.status === "DRAFT" ? <span className="notice-badge">초안</span> : null}
       {notice.status === "ARCHIVED" ? <span className="notice-badge">보관</span> : null}
     </span>

@@ -9,7 +9,10 @@ import app.scene.event.notification.NotificationRecipient;
 import app.scene.event.notification.Notifications;
 import app.scene.event.participant.ParticipantSelf;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -71,6 +74,7 @@ public class ParticipantNoticeService {
     Set<UUID> unread =
         notifications.unreadTargets(
             NotificationRecipient.participant(self), NoticeService.TARGET_TYPE, ids);
+    Set<UUID> familyUnread = familyUnread(self, viewer, page);
     List<ParticipantNoticeItem> items = new ArrayList<>();
     for (NoticeRow row : page) {
       items.add(
@@ -83,7 +87,7 @@ public class ParticipantNoticeService {
               Audience.read(json, row.audience()).leadersOnly(),
               row.publishedAt(),
               row.editedAt(),
-              unread.contains(row.id())));
+              unread.contains(row.id()) || familyUnread.contains(row.id())));
     }
     String next = more ? key(page.get(page.size() - 1)).encode() : null;
     return new ParticipantNoticePage(items, next);
@@ -95,12 +99,14 @@ public class ParticipantNoticeService {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     Audience stored = Audience.read(json, row.audience());
-    if (!audience.viewer(self).sees(stored)) {
+    ParticipantAudience.Viewer viewer = audience.viewer(self);
+    if (!viewer.sees(stored)) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     boolean unread =
         notifications.hasUnread(
-            NotificationRecipient.participant(self), NoticeService.TARGET_TYPE, row.id());
+                NotificationRecipient.participant(self), NoticeService.TARGET_TYPE, row.id())
+            || !familyUnread(self, viewer, List.of(row)).isEmpty();
     return new ParticipantNoticeDetail(
         row.id(),
         row.title(),
@@ -112,6 +118,26 @@ public class ParticipantNoticeService {
         row.publishedAt(),
         row.editedAt(),
         unread);
+  }
+
+  /** Notices that reached another person of the family (DEC-178) and are unread for them. */
+  private Set<UUID> familyUnread(
+      ParticipantSelf self, ParticipantAudience.Viewer viewer, List<NoticeRow> rows) {
+    Map<UUID, List<UUID>> byPerson = new LinkedHashMap<>();
+    for (NoticeRow row : rows) {
+      for (UUID person : viewer.throughFamily(Audience.read(json, row.audience()))) {
+        byPerson.computeIfAbsent(person, id -> new ArrayList<>()).add(row.id());
+      }
+    }
+    Set<UUID> out = new HashSet<>();
+    byPerson.forEach(
+        (person, ids) ->
+            out.addAll(
+                notifications.unreadTargets(
+                    NotificationRecipient.participant(self.spaceId(), self.eventId(), person),
+                    NoticeService.TARGET_TYPE,
+                    ids)));
+    return out;
   }
 
   private static NoticeCursor key(NoticeRow row) {

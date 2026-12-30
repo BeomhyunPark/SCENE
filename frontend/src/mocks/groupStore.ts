@@ -275,6 +275,15 @@ export function publishedGroupList(eventId: string): { groupId: string; name: st
   return (latest?.groups ?? []).map((group) => ({ groupId: group.groupId, name: group.name, sortOrder: group.sortOrder }));
 }
 
+/** The same groups with their people, for the notice mock's targets (DEC-178). */
+export function publishedGroupMembers(eventId: string): { id: string; name: string; memberIds: string[] }[] {
+  return (boardOf(eventId).publications.at(-1)?.groups ?? []).map((group) => ({
+    id: group.groupId,
+    name: group.name,
+    memberIds: group.members.map((member) => member.participantId),
+  }));
+}
+
 /** The groups of the group working copy, for the ride board mock's `draftGroups` (DEC-168). */
 export function draftGroupList(eventId: string): { groupId: string; name: string; sortOrder: number }[] {
   return boardOf(eventId).groups.map((group) => ({ groupId: group.groupId, name: group.name, sortOrder: group.sortOrder }));

@@ -43,6 +43,11 @@ public class NoticeController {
     return ResponseEntity.status(HttpStatus.CREATED).body(notices.create(actor(), eventId, body));
   }
 
+  @GetMapping(BASE + "/audience-options")
+  NoticeAudienceOptions audienceOptions(@PathVariable UUID eventId) {
+    return notices.audienceOptions(actor(), eventId);
+  }
+
   @GetMapping(BASE + "/{noticeId}")
   Notice detail(@PathVariable UUID eventId, @PathVariable UUID noticeId) {
     return notices.detail(actor(), eventId, noticeId);
@@ -71,6 +76,11 @@ public class NoticeController {
       @PathVariable UUID noticeId,
       @RequestBody(required = false) JsonNode body) {
     return notices.publish(actor(), eventId, noticeId, body);
+  }
+
+  @PostMapping(BASE + "/{noticeId}/remind")
+  NoticeWritten remind(@PathVariable UUID eventId, @PathVariable UUID noticeId) {
+    return notices.remind(actor(), eventId, noticeId);
   }
 
   @PostMapping(BASE + "/{noticeId}/archive")

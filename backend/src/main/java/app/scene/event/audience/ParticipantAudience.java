@@ -2,12 +2,12 @@ package app.scene.event.audience;
 
 import app.scene.event.audience.mapper.AudienceQueryMapper;
 import app.scene.event.group.GroupRepository;
+import app.scene.event.participant.ParticipantFamily;
+import app.scene.event.participant.ParticipantIdentity;
 import app.scene.event.participant.ParticipantSelf;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 
 /**
@@ -22,6 +22,9 @@ import org.springframework.stereotype.Component;
  *       {@link GroupRepository#publishedLeaderIds} reads it. None before the first publication. A
  *       leader cleared by a later publication stops seeing them, and a leader withdrawn after the
  *       publication is not one again when restored or reapplied (DEC-084 §3).
+ *   <li>{@code GROUP}, {@code RIDE}, {@code ROOM}, {@code UNPAID} (notices, DEC-178): active
+ *       participants {@link AudienceTargets} finds now. Someone moved out by a later publication,
+ *       or confirmed as paid, stops seeing them.
  *   <li>{@code STAFF} and unknown types: nobody.
  * </ul>
  *
@@ -34,21 +37,52 @@ public class ParticipantAudience {
 
   private final AudienceQueryMapper queries;
   private final GroupRepository groups;
+  private final AudienceTargets targets;
+  private final ParticipantFamily family;
 
-  public ParticipantAudience(AudienceQueryMapper queries, GroupRepository groups) {
+  public ParticipantAudience(
+      AudienceQueryMapper queries,
+      GroupRepository groups,
+      AudienceTargets targets,
+      ParticipantFamily family) {
     this.queries = queries;
     this.groups = groups;
+    this.targets = targets;
+    this.family = family;
   }
 
-  /** What one participant can see. Read once per request. */
+  /** What one participant can see, and for picked types their family too. Read once per request. */
   public Viewer viewer(ParticipantSelf self) {
-    return viewer(self.spaceId(), self.eventId(), self.participantId());
+    return viewer(
+        self.spaceId(),
+        self.eventId(),
+        self.participantId(),
+        () ->
+            family.members(self).stream()
+                .filter(person -> person.applicationId() != null && !person.waiting())
+                .map(ParticipantIdentity::id)
+                .filter(id -> !id.equals(self.participantId()))
+                .toList());
   }
 
   public Viewer viewer(UUID spaceId, UUID eventId, UUID participantId) {
+    return viewer(spaceId, eventId, participantId, List::of);
+  }
+
+  private Viewer viewer(
+      UUID spaceId, UUID eventId, UUID participantId, Supplier<List<UUID>> others) {
     boolean active = queries.isActive(spaceId, eventId, participantId);
     return new Viewer(
-        active, active && groups.publishedLeaderIds(spaceId, eventId).contains(participantId));
+        participantId,
+        active,
+        active && groups.publishedLeaderIds(spaceId, eventId).contains(participantId),
+        targets.lookup(spaceId, eventId),
+        others);
+  }
+
+  /** The event's groups, rides, rooms and unpaid people for one request (DEC-178). */
+  public AudienceTargets.Lookup lookup(UUID spaceId, UUID eventId) {
+    return targets.lookup(spaceId, eventId);
   }
 
   /**
@@ -56,24 +90,39 @@ public class ParticipantAudience {
    * recipients. {@code STAFF} and unknown types add nobody.
    */
   public List<UUID> participantIds(UUID spaceId, UUID eventId, Audience audience) {
-    Set<UUID> out = new LinkedHashSet<>();
-    if (audience.has(AudienceType.ALL)) {
-      out.addAll(queries.findActiveIds(spaceId, eventId));
-    } else if (audience.has(AudienceType.LEADERS)) {
-      Set<UUID> leaders = groups.publishedLeaderIds(spaceId, eventId);
-      if (!leaders.isEmpty()) {
-        for (UUID id : queries.findActiveIds(spaceId, eventId)) {
-          if (leaders.contains(id)) {
-            out.add(id);
-          }
-        }
-      }
-    }
-    return new ArrayList<>(out);
+    return targets.lookup(spaceId, eventId).participantIds(audience);
   }
 
-  /** One participant's view: whether they are active and a published leader. */
-  public record Viewer(boolean active, boolean leader) {
+  /** One participant's view: whether they are active and a published leader. For one request. */
+  public static final class Viewer {
+
+    private final UUID participantId;
+    private final boolean active;
+    private final boolean leader;
+    private final AudienceTargets.Lookup lookup;
+    private final Supplier<List<UUID>> others;
+    private List<UUID> family;
+
+    private Viewer(
+        UUID participantId,
+        boolean active,
+        boolean leader,
+        AudienceTargets.Lookup lookup,
+        Supplier<List<UUID>> others) {
+      this.participantId = participantId;
+      this.active = active;
+      this.leader = leader;
+      this.lookup = lookup;
+      this.others = others;
+    }
+
+    public boolean active() {
+      return active;
+    }
+
+    public boolean leader() {
+      return leader;
+    }
 
     /** Whether this participant may see an item with {@code audience}. */
     public boolean sees(Audience audience) {
@@ -85,8 +134,34 @@ public class ParticipantAudience {
         if (type == AudienceType.LEADERS && leader) {
           return true;
         }
+        if (type != null && type.picked() && active && lookup.picks(entry, participantId)) {
+          return true;
+        }
       }
-      return false;
+      return active && !throughFamily(audience).isEmpty();
+    }
+
+    /**
+     * The other people of the family this session covers (DEC-130) who are picked by {@code
+     * audience}: a guardian sees the notice of a child's bus or group on the one home they have.
+     */
+    public List<UUID> throughFamily(Audience audience) {
+      if (!audience.picked()) {
+        return List.of();
+      }
+      if (family == null) {
+        family = others.get();
+      }
+      return family.stream()
+          .filter(
+              id ->
+                  audience.entries().stream()
+                      .anyMatch(
+                          entry ->
+                              entry.known() != null
+                                  && entry.known().picked()
+                                  && lookup.picks(entry, id)))
+          .toList();
     }
   }
 }
