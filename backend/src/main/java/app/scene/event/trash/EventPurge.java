@@ -77,6 +77,7 @@ final class EventPurge {
           "participant_push_subscriptions",
           "participant_sessions",
           "participant_access",
+          "schedule_choice_picks",
           "participants",
           // Everything else that hangs off the event.
           "app_errors",
@@ -94,6 +95,7 @@ final class EventPurge {
           "operator_notices",
           "participant_feed_versions",
           "schedule_boards",
+          "schedule_choices",
           "schedule_cue_sheets",
           "schedule_items",
           "schedule_publications",

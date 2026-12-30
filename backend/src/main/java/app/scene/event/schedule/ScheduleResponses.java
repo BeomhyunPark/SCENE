@@ -21,7 +21,8 @@ public final class ScheduleResponses {
   /**
    * One working-copy item for operators. {@code autoFilled}: the server put it in for a form slot
    * (DEC-090 §1). {@code koreaTime}: the times are Korea's, and {@code startsAt}/{@code endsAt}
-   * follow (#1411). {@code cueCount}: how many cues its 큐시트 holds (DEC-177).
+   * follow (#1411). {@code cueCount}: how many cues its 큐시트 holds (DEC-177). {@code choiceCount}:
+   * how many 선택 특강 it holds (DEC-189).
    */
   public record OperatorItem(
       UUID itemId,
@@ -48,7 +49,8 @@ public final class ScheduleResponses {
       boolean autoFilled,
       List<UUID> teamIds,
       boolean koreaTime,
-      int cueCount) {}
+      int cueCount,
+      int choiceCount) {}
 
   /** {@code PUT …/schedule/items/{itemId}/teams} (#1273). */
   public record ItemTeams(UUID itemId, List<UUID> teamIds) {}
@@ -138,7 +140,8 @@ public final class ScheduleResponses {
       int sortOrder,
       boolean leadersOnly,
       Change change,
-      boolean koreaTime) {}
+      boolean koreaTime,
+      ScheduleChoiceViews.OnItem choice) {}
 
   /** Change mark shown for 24 hours. */
   public record Change(
