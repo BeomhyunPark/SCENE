@@ -151,8 +151,51 @@
 
 .event-questions__actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.event-questions__draft {
+  margin-right: auto;
+}
+
+.event-questions__sources {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-questions__sources details,
+.event-questions__sources li > p {
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+}
+
+.event-questions__sources summary,
+.event-questions__sources li > p {
+  padding: 8px 12px;
+  color: var(--color-text-primary);
+  font: var(--scene-body-s);
+}
+
+.event-questions__sources summary {
+  cursor: pointer;
+}
+
+.event-questions__source-kind {
+  margin-right: 8px;
+  color: var(--color-text-brand);
+  font: var(--scene-label-m);
+}
+
+.event-questions .event-questions__source-text {
+  margin: 0;
+  padding: 0 12px 12px;
+  color: var(--color-text-secondary);
 }
 
 .event-questions__faqs {

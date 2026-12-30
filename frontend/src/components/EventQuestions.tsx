@@ -7,16 +7,20 @@ import {
   addFaq,
   answerQuestion,
   deleteFaq,
+  draftAnswer,
   FAQ_QUESTION_MAX,
   getQuestionBoard,
   QUESTION_BODY_MAX,
   saveFaq,
+  type DraftSource,
   type Faq,
   type OperatorQuestion,
   type QuestionBoard,
 } from "../api/questions";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
+import { AiButton } from "./AiButton";
+import { AI_CREDITS_EXHAUSTED_TEXT, useRefreshAiCredits } from "./aiCredits";
 import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
@@ -25,6 +29,7 @@ import { SegmentedControl } from "./SegmentedControl";
 import { sentenceLines } from "./sentenceLines";
 import { noticeStamp } from "./notices/noticeCopy";
 import { NoticeText } from "./notices/NoticeText";
+import "./notices/Notices.css";
 import "./EventCreate.css";
 import "./EventQuestions.css";
 
@@ -33,7 +38,8 @@ type View = "waiting" | "answered" | "faqs";
 /**
  * 질문 (DEC-157, api.md "질문"): what participants asked, newest first, split into 답변 대기 and 답변 완료, and
  * 자주 묻는 질문. Picking a question opens it beside the list (below it on a phone) with the answer box and
- * "자주 묻는 질문에도 올리기". Needs PARTICIPANT_READ, the roster's key. New questions reach operators as
+ * "자주 묻는 질문에도 올리기". "AI로 초안 쓰기" fills an empty answer box from what every participant already
+ * reads and shows those sources (DEC-188). Needs PARTICIPANT_READ, the roster's key. New questions reach operators as
  * one 알림 row with a count and a phone push, so the menu has no count of its own.
  */
 export function EventQuestions() {
@@ -150,6 +156,17 @@ function AnswerPane({ eventId, question, faqs, mayWrite }: { eventId: string; qu
       void queryClient.invalidateQueries({ queryKey: queryKeys.questionBoard(eventId) });
     },
   });
+  const refreshCredits = useRefreshAiCredits(eventId);
+  const draft = useMutation({
+    mutationFn: () => draftAnswer(eventId, question.questionId),
+    onSuccess: (made) => {
+      if (made.answer) setAnswer(made.answer);
+    },
+    onSettled: refreshCredits,
+  });
+  // Only into an empty box, so a draft never replaces what the operator wrote.
+  const mayDraft = mayWrite && question.mayDraft && question.answer === null && answerLength === 0;
+  const sources = answerLength > 0 ? (draft.data?.sources ?? []) : [];
   return (
     <form
       className="event-questions__pane"
@@ -170,9 +187,24 @@ function AnswerPane({ eventId, question, faqs, mayWrite }: { eventId: string; qu
         rows={5}
         value={answer}
         maxLength={QUESTION_BODY_MAX + 20}
-        disabled={!mayWrite}
+        disabled={!mayWrite || draft.isPending}
         onChange={(change) => setAnswer(change.target.value)}
       />
+      {sources.length > 0 ? <Sources sources={sources} /> : null}
+      {mayDraft && draft.data?.answer === null ? (
+        <p className="event-questions__meta" role="status">
+          공지와 일정에 없는 내용이에요.
+        </p>
+      ) : null}
+      {draft.isError ? (
+        <p className="event-questions__error" role="alert">
+          {isApiError(draft.error, "AI_CREDITS_EXHAUSTED")
+            ? AI_CREDITS_EXHAUSTED_TEXT
+            : isApiError(draft.error, "AI_DAILY_LIMIT")
+              ? "오늘은 더 쓸 수 없어요."
+              : "초안을 쓰지 못했어요."}
+        </p>
+      ) : null}
       <label className="event-create__check">
         <input type="checkbox" checked={toFaq} disabled={!mayWrite} onChange={(change) => setToFaq(change.target.checked)} />
         자주 묻는 질문에도 올리기
@@ -204,12 +236,52 @@ function AnswerPane({ eventId, question, faqs, mayWrite }: { eventId: string; qu
       ) : null}
       {mayWrite ? (
         <div className="event-questions__actions">
+          {mayDraft && draft.data?.answer !== null ? (
+            <AiButton type="button" variant="secondary" size={40} className="event-questions__draft" loading={draft.isPending} onClick={() => draft.mutate()}>
+              AI로 초안 쓰기
+            </AiButton>
+          ) : null}
           <Button type="submit" loading={send.isPending} disabled={!ready}>
             {question.answer ? "답변 수정" : "답변 등록"}
           </Button>
         </div>
       ) : null}
     </form>
+  );
+}
+
+const SOURCE_KIND = { EVENT: "행사", NOTICE: "공지", SCHEDULE: "일정표", FAQ: "자주 묻는 질문" } as const;
+
+/** What the draft was written from. Pressing one opens its text here, so the answer box stays. */
+function Sources({ sources }: { sources: DraftSource[] }) {
+  return (
+    <ul className="event-questions__sources" aria-label="근거">
+      {sources.map((source) => (
+        <li key={`${source.type}-${source.title}`}>
+          {source.text ? (
+            <details>
+              <summary>
+                <SourceTitle source={source} />
+              </summary>
+              <NoticeText text={source.text} className="notice-text event-questions__source-text" />
+            </details>
+          ) : (
+            <p>
+              <SourceTitle source={source} />
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SourceTitle({ source }: { source: DraftSource }) {
+  return (
+    <>
+      <span className="event-questions__source-kind">{SOURCE_KIND[source.type]}</span>
+      {source.title}
+    </>
   );
 }
 

@@ -22,7 +22,14 @@ export type OperatorQuestion = {
   answeredAt: string | null;
   answeredByName: string | null;
   faqId: string | null;
+  /** Whether "AI로 초안 쓰기" is offered (DEC-188): the server has a key and the question has no health words. */
+  mayDraft: boolean;
 };
+
+/** What a draft was written from, all of it open to every participant. */
+export type DraftSource = { type: "EVENT" | "NOTICE" | "SCHEDULE" | "FAQ"; title: string; text: string };
+/** `answer` is null when nothing open to every participant answers the question. */
+export type AnswerDraft = { answer: string | null; sources: DraftSource[] };
 
 export type QuestionBoard = { questions: OperatorQuestion[]; faqs: Faq[] };
 
@@ -48,6 +55,14 @@ export function answerQuestion(
   }).then((value) => {
     if (!isRecord(value)) unexpected();
     return { question: parseQuestion(value.question), faq: value.faq ? parseFaq(value.faq) : null };
+  });
+}
+
+/** "AI로 초안 쓰기" (DEC-188). Nothing is saved: the operator reads it and presses 답변 등록. */
+export function draftAnswer(eventId: string, questionId: string): Promise<AnswerDraft> {
+  return apiRequest<unknown>(`${base(eventId)}/questions/${questionId}/answer-draft`, { method: "POST" }).then((value) => {
+    if (!isRecord(value) || !Array.isArray(value.sources)) unexpected();
+    return { answer: text(value.answer), sources: value.sources.map(parseSource) };
   });
 }
 
@@ -94,7 +109,14 @@ function parseQuestion(value: unknown): OperatorQuestion {
     answeredAt: text(value.answeredAt),
     answeredByName: text(value.answeredByName),
     faqId: text(value.faqId),
+    mayDraft: value.mayDraft === true,
   };
+}
+
+function parseSource(value: unknown): DraftSource {
+  if (!isRecord(value) || typeof value.title !== "string") unexpected();
+  const type = value.type === "NOTICE" || value.type === "SCHEDULE" || value.type === "FAQ" ? value.type : "EVENT";
+  return { type, title: value.title, text: text(value.text) ?? "" };
 }
 
 function parseMine(value: unknown): MyQuestion {
