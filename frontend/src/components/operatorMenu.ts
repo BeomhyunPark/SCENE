@@ -19,6 +19,7 @@ import bus from "../assets/event-nav/bus.svg";
 import clockCounter from "../assets/event-nav/clock-counter.svg";
 import wallet from "../assets/event-nav/wallet.svg";
 import chatCircle from "../assets/event-nav/chat-circle.svg";
+import palette from "../assets/event-nav/palette.svg";
 import receipt from "../assets/event-nav/receipt.svg";
 // 명찰 (#1118) is not a menu, so its own icon: a tag on a lanyard, apart from 참가 현황.
 import nameTag from "../assets/event-nav/name-tag.svg";
@@ -93,6 +94,8 @@ export type OperatorMenu = {
   teamOnly?: boolean;
   /** 미배정 (#1273): the reader is not placed yet, so the event shows 홈 and 알림 only. */
   unassigned?: boolean;
+  /** AI 디자인 (DEC-190): the server has the keys it needs. Absent hides 디자인. */
+  design?: boolean;
   /** 차량's menu name: 차량·항공편 on a trip abroad (#1343). Absent is 차량. */
   ridesName?: string;
 };
@@ -120,6 +123,7 @@ export type MenuKey =
   | "expenses"
   | "notices"
   | "questions"
+  | "design"
   | "areas";
 
 export type MenuItem = {
@@ -196,6 +200,8 @@ export function operatorMenuSections(menu: OperatorMenu, pathname: string, t: Sa
         ...optional("fees", item("fees", "회비", wallet, `${eventHref}/fees`)),
         // 지출 (DEC-159): receipts and the 정산표, next to 회비.
         ...optional("expenses", item("expenses", "지출", receipt, `${eventHref}/expenses`)),
+        // 디자인 (DEC-190): only where the server has the picture AI's key.
+        ...(menu.design ? [item("design", "디자인", palette, `${eventHref}/design`)] : []),
         item("operators", "운영 멤버", userGear, `${eventHref}/operators`),
       ],
     });

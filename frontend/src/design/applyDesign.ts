@@ -1,0 +1,80 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { isApiError } from "../api/errors";
+import { getEventDesign, saveEventDesign } from "../api/eventDesigns";
+import { chooseDesign } from "../api/eventDesignAi";
+import { getNameTagTemplate, saveNameTagTemplate } from "../api/nameTagTemplate";
+import { queryKeys } from "../api/queryKeys";
+import { putPoster } from "../api/shareCard";
+import { HALL_KIND } from "../hallScreen/hallDesign";
+import { parseTemplate, type Template } from "../nameTag/template";
+import { SETTINGS_KIND, readSettings, type SignSettings } from "../signs/signSettings";
+import { base64Of } from "./compose";
+import { hallOf, nameTagOf, untouched } from "./pieceTemplates";
+
+/** 바꿀 그림들. 모두 화면이 그린 JPEG data URL이다. */
+export type MadePieces = { poster: string; card: string; nameTag: Template; hall: Template };
+/** 운영자가 직접 꾸며 둔 것. 묻고 바꾼다. */
+export type OwnPiece = "nameTag" | "hall" | "signs";
+export const OWN_LABEL: Record<OwnPiece, string> = { nameTag: "명찰", hall: "큰 화면", signs: "안내 표지" };
+
+type Saved = { nameTag: { template: Template | null; version: number }; hall: { document: Template | null; version: number }; signs: { document: SignSettings | null; version: number } };
+
+/** 볼 권한이 없는 것은 비어 있는 것으로 본다. 저장할 때 막히면 그 이름을 알린다. */
+const orEmpty = <T>(empty: T) => (error: unknown) => {
+  if (isApiError(error, "FORBIDDEN")) return empty;
+  throw error;
+};
+
+export async function readSaved(eventId: string): Promise<Saved> {
+  const [nameTag, hall, signs] = await Promise.all([
+    getNameTagTemplate(eventId).catch(orEmpty({ template: null, version: 0 })),
+    getEventDesign(eventId, HALL_KIND, parseTemplate).catch(orEmpty({ document: null, version: 0 })),
+    getEventDesign(eventId, SETTINGS_KIND, readSettings).catch(orEmpty({ document: null, version: 0 })),
+  ]);
+  return { nameTag, hall, signs };
+}
+
+const PLAIN = { paper: "#ffffff", ink: "#111111", color: "#111111", onArt: "#ffffff" };
+
+export function ownPieces(saved: Saved): OwnPiece[] {
+  const own: OwnPiece[] = [];
+  const { nameTag, hall, signs } = saved;
+  if (nameTag.template && !untouched(nameTag.template, (art) => nameTagOf(art, PLAIN))) own.push("nameTag");
+  if (hall.document && !untouched(hall.document, (art) => hallOf(art, "#ffffff", "#111111"))) own.push("hall");
+  if (signs.document && !signsFollow(signs.document)) own.push("signs");
+  return own;
+}
+
+/** 안내 표지는 고른 것이 없으면 이 행사의 포스터와 그 색을 스스로 따라간다 (DEC-187). */
+function signsFollow(settings: SignSettings): boolean {
+  return (settings.design === null || settings.design === "photo") && settings.color === null && !Object.values(settings.kinds).some((kind) => kind.custom);
+}
+
+/**
+ * 이 디자인으로 바꾸기. 포스터가 가장 먼저다: 책자, 신청 화면, 카톡 카드가 그것을 읽는다. 하나가 안 되어도 나머지는 바꾸고, 안 된 것의
+ * 이름을 돌려준다.
+ */
+export async function applyDesign(queryClient: QueryClient, eventId: string, draftId: string, pieces: MadePieces, saved: Saved, keep: readonly OwnPiece[]): Promise<string[]> {
+  queryClient.setQueryData(queryKeys.shareCard(eventId), await putPoster(eventId, { poster: base64Of(pieces.poster), card: base64Of(pieces.card) }));
+  const failed: string[] = [];
+  const save = async (piece: OwnPiece, write: () => Promise<unknown>) => {
+    if (keep.includes(piece)) return;
+    try {
+      await write();
+    } catch {
+      failed.push(OWN_LABEL[piece]);
+    }
+  };
+  await Promise.all([
+    save("nameTag", async () => queryClient.setQueryData(queryKeys.nameTagTemplate(eventId), await saveNameTagTemplate(eventId, pieces.nameTag, saved.nameTag.version))),
+    save("hall", async () => queryClient.setQueryData(queryKeys.eventDesign(eventId, HALL_KIND), await saveEventDesign(eventId, HALL_KIND, pieces.hall, saved.hall.version, parseTemplate))),
+    save("signs", async () => {
+      const { document, version } = saved.signs;
+      if (!document || signsFollow(document)) return;
+      const kinds = Object.fromEntries(Object.entries(document.kinds).map(([kind, one]) => [kind, { ...one, custom: false }])) as SignSettings["kinds"];
+      queryClient.setQueryData(queryKeys.eventDesign(eventId, SETTINGS_KIND), await saveEventDesign(eventId, SETTINGS_KIND, { ...document, design: null, color: null, kinds }, version, readSettings));
+    }),
+  ]);
+  queryClient.setQueryData(queryKeys.designDrafts(eventId), await chooseDesign(eventId, draftId));
+  return failed;
+}

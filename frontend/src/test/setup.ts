@@ -43,6 +43,7 @@ import { resetNoticeStore } from "../mocks/noticeStore";
 import { resetParticipantNotificationStore } from "../mocks/participantNotificationStore";
 import { resetTaskStore } from "../mocks/taskStore";
 import { resetTeamStore } from "../mocks/teamStore";
+import { resetDesignDraftStore } from "../mocks/designDraftStore";
 import { resetEventDesignStore } from "../mocks/eventDesignStore";
 import { resetNameTagTemplateStore } from "../mocks/nameTagTemplateStore";
 import { resetLastActiveStore } from "../mocks/lastActiveStore";
@@ -76,6 +77,7 @@ afterEach(() => {
   resetEmergencyContactStore();
   resetTaskStore();
   resetTeamStore();
+  resetDesignDraftStore();
   resetEventDesignStore();
   resetNameTagTemplateStore();
   resetLastActiveStore();

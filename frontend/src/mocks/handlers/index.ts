@@ -13,6 +13,7 @@ import { historyHandlers } from "./history";
 import { invitationHandlers } from "./invitations";
 import { lifecycleHandlers } from "./lifecycle";
 import { mealCountHandlers } from "./mealCounts";
+import { designAiHandlers } from "./designAi";
 import { eventDesignHandlers } from "./eventDesigns";
 import { nameTagHandlers } from "./nameTags";
 import { notificationHandlers } from "./notifications";
@@ -78,6 +79,7 @@ export const handlers = [
   ...participantRoomHandlers,
   ...applicationHandlers,
   ...mealCountHandlers,
+  ...designAiHandlers,
   ...eventDesignHandlers,
   ...nameTagHandlers,
   ...lifecycleHandlers,

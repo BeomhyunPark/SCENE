@@ -100,6 +100,9 @@ export const queryKeys = {
   hallScreen: (eventId: string, itemId: string) => ["events", eventId, "hall-screen", itemId] as const,
   nameTagTemplate: (eventId: string) => ["events", eventId, "name-tag-template"] as const,
   nameTagAi: ["name-tag-ai"] as const,
+  /** Whether the server can make AI designs (DEC-190). Off hides the 디자인 menu. */
+  designAi: ["design-ai"] as const,
+  designDrafts: (eventId: string) => ["events", eventId, "design-drafts"] as const,
   application: (eventId: string, applicationId: string) =>
     ["events", eventId, "applications", "detail", applicationId] as const,
   /** Every notice list and detail of an event: one invalidation after any notice write (D3). */

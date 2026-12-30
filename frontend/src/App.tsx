@@ -31,6 +31,7 @@ const EventPrint = lazyScreen(() => import("./components/EventPrint"), "EventPri
 const EventMeals = lazyScreen(() => import("./components/EventMeals"), "EventMeals");
 const HallScreenPage = lazyScreen(() => import("./hallScreen/HallScreenPage"), "HallScreenPage");
 const HallScreenDesign = lazyScreen(() => import("./hallScreen/HallScreenDesign"), "HallScreenDesign");
+const EventDesignPage = lazyScreen(() => import("./design/EventDesignPage"), "EventDesignPage");
 const EventNameTags = lazyScreen(() => import("./components/EventNameTags"), "EventNameTags");
 const EventHistory = lazyScreen(() => import("./components/EventHistory"), "EventHistory");
 const EventNotifications = lazyScreen(() => import("./components/EventNotifications"), "EventNotifications");
@@ -346,6 +347,7 @@ function appRoutes(prototypes: boolean): RouteObject[] {
           <Route path="/events/:eventId/notices/:noticeId/edit" element={<NoticeEditor />} />
           <Route path="/events/:eventId/notices/:noticeId" element={<NoticeDetail />} />
           <Route path="/events/:eventId/participants/new" element={<EventParticipantAdd />} />
+          <Route path="/events/:eventId/design" element={<EventDesignPage />} />
           <Route path="/events/:eventId/participants/name-tags" element={<EventNameTags />} />
           <Route path="/events/:eventId/participants/:applicationId/edit" element={<EventApplicationEdit />} />
           <Route path="/events/:eventId/participants/:applicationId?" element={<ParticipantsRoute />} />

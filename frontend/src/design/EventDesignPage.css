@@ -1,0 +1,446 @@
+/* 디자인 화면 (DEC-190). Figma 시안 없음: SCENE 토큰과 부품을 그대로 쓴다. */
+
+.ed {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.ed ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ed__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.ed__field input,
+.ed__field textarea {
+  width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+}
+
+.ed__draft:hover {
+  box-shadow: 0 6px 22px rgb(11 26 30 / 30%);
+}
+
+.ed__draft:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 3px;
+}
+
+.ed--board {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+}
+
+.ed__side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ed--notice {
+  align-items: flex-start;
+}
+
+.ed__sheet {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1000 / 1414;
+  object-fit: cover;
+}
+
+.ed__poster,
+.ed__sheets > * {
+  box-shadow: 0 1px 6px rgb(11 26 30 / 20%);
+}
+
+/* 아직 오지 않은 그림의 자리. 만드는 동안에만 빛이 지나간다. */
+.ed__blank {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-bg-subtle);
+}
+
+.ed__blank > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ed__blank[data-live]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 45%) 50%, transparent 70%) 0 0 / 220% 100%;
+  animation: ed-shine 1.8s linear infinite;
+}
+
+@keyframes ed-shine {
+  from {
+    background-position: 160% 0;
+  }
+
+  to {
+    background-position: -60% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ed__blank[data-live]::after {
+    animation: none;
+  }
+}
+
+.ed__board .ed__blank {
+  background: var(--color-bg-surface);
+}
+
+.ed__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ed__board {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px;
+  border-radius: 12px;
+  background: var(--color-bg-subtle);
+}
+
+.ed__pieces {
+  display: flex;
+  gap: 20px;
+}
+
+.ed__piece {
+  flex-basis: 0;
+  min-width: 0;
+}
+
+.ed__caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  margin-bottom: 6px;
+}
+
+.ed__caption h3 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-label-m, 600 15px/1.4 "Noto Sans KR", sans-serif);
+}
+
+.ed__caption > .scene-button {
+  margin-right: -12px;
+}
+
+.ed__sheets {
+  display: flex;
+  gap: 10px;
+}
+
+.ed__sheets > * {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ed__sheets > img {
+  width: 100%;
+  height: auto;
+}
+
+.ed__card {
+  overflow: hidden;
+}
+
+.ed__cover {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  aspect-ratio: 297 / 210;
+}
+
+.ed__cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ed__cover-back {
+  position: relative;
+  min-width: 0;
+}
+
+.ed__cover-back > span {
+  position: absolute;
+  right: 8%;
+  bottom: 6%;
+  left: 8%;
+  color: #ffffff;
+  font: var(--scene-body-s);
+  text-align: center;
+}
+
+.ed__cover-back--light > span {
+  color: #14181d;
+}
+
+.ed__ask {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: min(100%, 560px);
+  margin: 24px auto 0;
+}
+
+.ed__field textarea {
+  resize: vertical;
+}
+
+.ed__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.ed__go {
+  display: flex;
+  gap: 12px;
+}
+
+.ed__go > :first-child {
+  flex: 1;
+}
+
+.ed__ask .ai-credit-line {
+  margin: 0;
+}
+
+.ed__own {
+  width: 34px;
+  height: 48px;
+  object-fit: cover;
+}
+
+.ed__error {
+  margin: 0;
+  color: var(--color-text-danger);
+  font: var(--scene-body-s);
+}
+
+.ed__done {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.ed--pick {
+  align-items: center;
+}
+
+.ed__trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  width: min(100%, 1080px);
+}
+
+.ed__trio > li {
+  min-width: 0;
+}
+
+.ed__trio > li > .ed__blank {
+  aspect-ratio: 1000 / 1414;
+}
+
+.ed__draft {
+  position: relative;
+}
+
+.ed__draft--making {
+  cursor: default;
+}
+
+.ed__stopped {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  background: rgb(255 255 255 / 82%);
+  color: #14181d;
+  font: var(--scene-body-s);
+  text-align: center;
+}
+
+.ed__stopped p {
+  margin: 0;
+}
+
+.ed__drafts .ed__stopped {
+  padding: 2px;
+}
+
+.ed__chosen {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgb(11 26 30 / 78%);
+  color: #ffffff;
+  font: var(--scene-caption-m, 500 12px/1.4 "Noto Sans KR", sans-serif);
+}
+
+.ed__making {
+  text-align: center;
+}
+
+.ed__making ol {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+}
+
+.ed__making li[data-state="done"]::before {
+  content: "✓ ";
+}
+
+.ed__making li[data-state="now"] {
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
+
+.ed__left {
+  margin: 8px 0 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.ed__drafts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ed__draft,
+.ed__more {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: none;
+  cursor: pointer;
+}
+
+.ed__draft[aria-pressed="true"] {
+  outline: 2px solid var(--color-border-selected);
+  outline-offset: 2px;
+}
+
+.ed__more {
+  aspect-ratio: 210 / 297;
+  border: 1px dashed var(--color-border-field);
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.ed__draft:focus-visible,
+.ed__more:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 3px;
+}
+
+.ed__fix {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.ed__fix .ed__field {
+  flex: 1;
+}
+
+@media (max-width: 1023px) {
+  .ed--board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ed__poster {
+    width: 72%;
+    margin: 0 auto;
+  }
+
+  .ed__trio {
+    gap: 12px;
+  }
+
+  .ed__board {
+    padding: 16px;
+  }
+
+  .ed__pieces {
+    flex-wrap: wrap;
+  }
+
+  .ed__piece {
+    flex: 1 1 100%;
+  }
+
+  .ed__pieces > .ed__piece:nth-last-child(-n + 2):not(:only-child) {
+    flex: 1 1 calc(50% - 10px);
+  }
+}
+
+@media (max-width: 599px) {
+  .ed__trio {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ed__go {
+    flex-wrap: wrap;
+  }
+
+  .ed__go > * {
+    flex: 1 1 100%;
+  }
+
+  .ed__go > .ed__own {
+    flex: none;
+  }
+}
