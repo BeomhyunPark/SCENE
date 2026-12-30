@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import type { FormDetail } from "../api/forms";
 import { Button } from "./Button";
+import { DateTimeField } from "./DateTimeField";
 import { fromLocalInput, periodSummary, toLocalInput } from "./registrationPeriod";
 import { DEFAULT_TIME_ZONE } from "./eventTimeZone";
 import { LocalTimeTag } from "./LocalTimeTag";
@@ -87,14 +88,8 @@ export function RegistrationPeriod({
           }}
         >
           <div className="registration-period__times">
-            <label htmlFor={`${id}-opens`}>
-              여는 시각
-              <input id={`${id}-opens`} type="datetime-local" value={opens} onChange={(change) => setOpens(change.target.value)} />
-            </label>
-            <label htmlFor={`${id}-closes`}>
-              닫는 시각
-              <input id={`${id}-closes`} type="datetime-local" value={closes} onChange={(change) => setCloses(change.target.value)} />
-            </label>
+            <DateTimeField name="여는" value={opens} onChange={setOpens} />
+            <DateTimeField name="닫는" value={closes} onChange={setCloses} />
           </div>
           {problem ? (
             <p className="registration-setup__alert" role="alert">

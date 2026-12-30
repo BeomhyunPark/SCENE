@@ -20,6 +20,7 @@ import { problem } from "../mocks/problem";
 import { server } from "../mocks/server";
 import { EventRegistrationSetup } from "./EventRegistrationSetup";
 import { chooseOption, chooseOptionByLabel, optionLabels } from "../test/select";
+import { fillDateTime } from "../test/dateTime";
 
 function renderSetup(eventId: string = localEvent.eventId) {
   return render(
@@ -1178,8 +1179,8 @@ describe("신청 기간 (DEC-095, #574)", () => {
 
   async function fillPeriod(opens: string, closes: string) {
     fireEvent.click(await within(periodPanel()).findByRole("button", { name: "기간 정하기" }));
-    fireEvent.change(within(periodPanel()).getByLabelText("여는 시각"), { target: { value: opens } });
-    fireEvent.change(within(periodPanel()).getByLabelText("닫는 시각"), { target: { value: closes } });
+    fillDateTime(periodPanel(), "여는", opens);
+    fillDateTime(periodPanel(), "닫는", closes);
     fireEvent.click(within(periodPanel()).getByRole("button", { name: "저장" }));
   }
 

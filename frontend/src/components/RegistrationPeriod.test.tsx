@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { FormDetail } from "../api/forms";
+import { fillDateTime } from "../test/dateTime";
 import { RegistrationPeriod } from "./RegistrationPeriod";
 
 const HINT = "마감 시각이 없으면 행사 종료일까지 받아요";
@@ -46,7 +47,7 @@ describe("RegistrationPeriod end date line", () => {
     show(null, "2027-01-24");
     fireEvent.click(screen.getByRole("button", { name: "기간 정하기" }));
     expect(screen.getByText(HINT)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("닫는 시각"), { target: { value: "2027-01-20T18:00" } });
+    fillDateTime(document.body, "닫는", "2027-01-20T18:00");
     expect(screen.queryByText(HINT)).toBeNull();
   });
 });
