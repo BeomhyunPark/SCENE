@@ -46,6 +46,7 @@ import { periodOf, rangeDays } from "./eventDays";
 import { startsDaily } from "./fieldState";
 import { DEFAULT_TIME_ZONE } from "./eventTimeZone";
 import { ZonePicker } from "./ZonePicker";
+import { EventPlan, PlanEntry } from "./eventPlan/EventPlan";
 import "./EventCreate.css";
 import { useSay } from "./eventWordsContext";
 
@@ -89,6 +90,8 @@ export function EventCreate() {
   // Step 3 comes after the event exists: the AI reads the stored event (DEC-100), nothing new goes out.
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [createdId, setCreatedId] = useState("");
+  // 기획서로 만들기 (DEC-191): its own screens, in place of the questions.
+  const [planning, setPlanning] = useState(false);
   const [drafts, setDrafts] = useState<TaskSuggestionDraft[]>([]);
   const [aiFailed, setAiFailed] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -283,8 +286,11 @@ export function EventCreate() {
       leading={<BackLink to="/events" label="행사 목록" />}
     >
       <div className="event-create__body">
+        {planning ? <EventPlan onBack={() => setPlanning(false)} /> : null}
+        {step === 1 && !planning && aiAvailable.data === true ? <PlanEntry onOpen={() => setPlanning(true)} /> : null}
         <form
           className="event-create__form"
+          hidden={planning}
           onSubmit={(event) => void submit(event)}
         >
           {step === 1 ? (
