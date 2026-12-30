@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from "react";
 import { Link } from "react-router";
 import type { ScheduleBoard, ScheduleItem } from "../api/schedule";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
@@ -40,6 +40,17 @@ export type ItemRequest = ({ kind: "add"; day: number; startTime: string; endTim
 
 const GAP = 8;
 const MARGIN = 16;
+
+/** 큐시트 (DEC-177) and 선택 특강 (DEC-189): what the item holds, on its own screen. */
+function InsideLink({ to, label, sub, onClick }: { to: string; label: string; sub: string; onClick: (event: MouseEvent) => void }) {
+  return (
+    <Link className="schedule-add__inside scene-press scene-press--row" to={to} onClick={onClick}>
+      <span>{label}</span>
+      <span className="schedule-add__inside-sub">{sub}</span>
+      <ChevronRightIcon size={16} />
+    </Link>
+  );
+}
 
 function focusableIn(root: HTMLElement) {
   return [...root.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea")].filter(
@@ -178,6 +189,12 @@ export function ScheduleItemPopover({
   const { title, place: placeText, audience, description, day, startTime, endTime } = draft;
   const seed = readOnly ? undefined : { title, place: placeText, audience, description, day, startTime, endTime };
   const sheet = !wide;
+  /** Unsaved words are asked about before another screen opens. */
+  function leaveClean(event: MouseEvent) {
+    if (!writer.dirty) return;
+    event.preventDefault();
+    setDiscarding(true);
+  }
   return (
     <div className={`schedule-add${sheet ? " schedule-add--sheet" : ""}`}>
       <div className="schedule-add__backdrop" aria-hidden="true" onPointerDown={() => requestClose()} />
@@ -198,17 +215,10 @@ export function ScheduleItemPopover({
         </div>
         <form className="schedule-add__form" onSubmit={onSubmit} aria-label={heading} noValidate>
           {item && (item.cueCount > 0 || (item.category === "WORSHIP" && !readOnly)) ? (
-            <Link className="schedule-add__cues scene-press scene-press--row" to={`/events/${eventId}/schedule/${item.itemId}/cues`}
-              onClick={(event) => {
-                if (!writer.dirty) return;
-                event.preventDefault();
-                setDiscarding(true);
-              }}
-            >
-              <span>큐시트</span>
-              <span className="schedule-add__cues-sub">{item.cueCount > 0 ? `순서 ${item.cueCount}개` : "만들기"}</span>
-              <ChevronRightIcon size={16} />
-            </Link>
+            <InsideLink to={`/events/${eventId}/schedule/${item.itemId}/cues`} label="큐시트" sub={item.cueCount > 0 ? `순서 ${item.cueCount}개` : "만들기"} onClick={leaveClean} />
+          ) : null}
+          {item && (item.choiceCount > 0 || (item.category === "PROGRAM" && !readOnly)) ? (
+            <InsideLink to={`/events/${eventId}/schedule/${item.itemId}/choices`} label="선택 특강" sub={item.choiceCount > 0 ? `${item.choiceCount}개` : "만들기"} onClick={leaveClean} />
           ) : null}
           <WriterError writer={writer} />
           <ConflictPanel writer={writer} />

@@ -62,6 +62,8 @@ export type ScheduleItem = {
   koreaTime: boolean;
   /** How many cues its 큐시트 holds (DEC-177). */
   cueCount: number;
+  /** 선택 특강 (DEC-189): how many the participant can pick from; 0 for an ordinary item. */
+  choiceCount: number;
 };
 
 export type ScheduleSlot = {
@@ -371,6 +373,7 @@ function parseItem(value: unknown): ScheduleItem | null {
     outOfPeriod: value.outOfPeriod === true,
     koreaTime: value.koreaTime === true,
     cueCount: isCount(value.cueCount) ? value.cueCount : 0,
+    choiceCount: isCount(value.choiceCount) ? value.choiceCount : 0,
     ...(Array.isArray(value.teamIds) && value.teamIds.length > 0
       ? { teamIds: value.teamIds.filter((one): one is string => typeof one === "string") }
       : {}),

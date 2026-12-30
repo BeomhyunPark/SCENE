@@ -82,6 +82,8 @@ export const queryKeys = {
   /** 큐시트 of one item (DEC-177). */
   cueSheet: (eventId: string, itemId: string) => ["events", eventId, "cues", itemId] as const,
   schedulePaste: ["schedule-paste"] as const,
+  scheduleChoices: (eventId: string, itemId: string) => ["events", eventId, "schedule", itemId, "choices"] as const,
+  scheduleChoicePeople: (eventId: string, itemId: string) => ["events", eventId, "schedule", itemId, "choices", "people"] as const,
   sheetChat: ["sheet-chat"] as const,
   forms: (eventId: string, page: number) => ["events", eventId, "forms", page] as const,
   form: (eventId: string, formId: string) => ["events", eventId, "forms", formId] as const,
@@ -137,6 +139,7 @@ export const queryKeys = {
   /** DEC-116: under `participantHome`, so `updates.home` (open/close) reloads it. */
   participantSurvey: (eventId: string) => ["participant", "home", eventId, "survey"] as const,
   participantSchedule: (eventId: string) => ["participant", "schedule", eventId] as const,
+  participantChoices: (eventId: string, itemId: string) => ["participant", "schedule", eventId, itemId, "choices"] as const,
   participantNotices: (eventId: string) => ["participant", "notices", eventId] as const,
   participantRooms: (eventId: string) => ["participant", "rooms", eventId] as const,
   participantRides: (eventId: string) => ["participant", "rides", eventId] as const,

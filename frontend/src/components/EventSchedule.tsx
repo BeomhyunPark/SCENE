@@ -73,7 +73,7 @@ export function ScheduleShell({
   back?: string;
   /** The timetable itself, which may use the full width on desktop. */
   board?: boolean;
-  /** 큐시트 (DEC-177) has its own name in the frame. */
+  /** A screen inside the timetable (큐시트, 선택 특강) has its own name in the frame. */
   title?: string;
   children: ReactNode;
 }) {

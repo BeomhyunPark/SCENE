@@ -1,5 +1,6 @@
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
+import { memberQuery } from "./participant";
 import { parseDays, type ScheduleCategory, type ScheduleDay } from "./schedule";
 
 /**
@@ -29,6 +30,8 @@ export type ParticipantScheduleItem = {
   leadersOnly: boolean;
   /** #1411: the times are Korea's. */
   koreaTime: boolean;
+  /** 선택 특강 (DEC-189): null when there is nothing to pick. `asked`: 홈 asks for a pick. */
+  choice: { open: boolean; asked: boolean; picked: { title: string; speaker: string | null; place: string | null } | null } | null;
   change: {
     kind: "ADDED" | "CHANGED";
     changedAt: string | null;
@@ -57,8 +60,8 @@ export type ParticipantSchedule = {
   removedItems: ParticipantRemovedItem[];
 };
 
-export function getParticipantSchedule(signal?: AbortSignal): Promise<ParticipantSchedule> {
-  return apiRequest<unknown>("/api/v1/participant/schedule", { signal }).then(parseParticipantSchedule);
+export function getParticipantSchedule(signal?: AbortSignal, memberId?: string | null): Promise<ParticipantSchedule> {
+  return apiRequest<unknown>(`/api/v1/participant/schedule${memberQuery(memberId)}`, { signal }).then(parseParticipantSchedule);
 }
 
 /** Marks this person's schedule notifications read (api.md `POST /participant/notifications/read`). Needs CSRF. */
@@ -108,7 +111,18 @@ function parseItem(value: unknown): ParticipantScheduleItem | null {
     sortOrder: isCount(value.sortOrder) ? value.sortOrder : 0,
     leadersOnly: value.leadersOnly === true,
     koreaTime: value.koreaTime === true,
+    choice: parseChoice(value.choice),
     change: parseChange(value.change),
+  };
+}
+
+function parseChoice(value: unknown): ParticipantScheduleItem["choice"] {
+  if (!isRecord(value)) return null;
+  const picked = isRecord(value.picked) && typeof value.picked.title === "string" ? value.picked : null;
+  return {
+    open: value.open === true,
+    asked: value.asked === true,
+    picked: picked ? { title: picked.title as string, speaker: stringOrNull(picked.speaker), place: stringOrNull(picked.place) } : null,
   };
 }
 

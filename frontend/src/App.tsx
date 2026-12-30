@@ -47,6 +47,7 @@ const EventSchedule = lazyScreen(() => import("./components/EventSchedule"), "Ev
 const EventScheduleItem = lazyScreen(() => import("./components/EventScheduleItem"), "EventScheduleItem");
 const EventScheduleItemPanel = lazyScreen(() => import("./components/EventScheduleItem"), "EventScheduleItemPanel");
 const CueSheet = lazyScreen(() => import("./components/CueSheet"), "CueSheet");
+const ScheduleChoices = lazyScreen(() => import("./components/ScheduleChoices"), "ScheduleChoicesScreen");
 const SchedulePaste = lazyScreen(() => import("./components/SchedulePaste"), "SchedulePaste");
 const EventSettings = lazyScreen(() => import("./components/EventSettings"), "EventSettings");
 const EventList = lazyScreen(() => import("./components/EventList"), "EventList");
@@ -322,6 +323,7 @@ function appRoutes(prototypes: boolean): RouteObject[] {
           <Route path="/events/:eventId/expenses" element={<EventExpenses />} />
           <Route path="/events/:eventId/schedule/:itemId?" element={<ScheduleRoute />} />
           <Route path="/events/:eventId/schedule/:itemId/cues" element={<CueSheet />} />
+          <Route path="/events/:eventId/schedule/:itemId/choices" element={<ScheduleChoices />} />
           <Route path="/events/:eventId/schedule/paste" element={<SchedulePaste />} />
           <Route path="/events/:eventId/end" element={<EventEnd />} />
           <Route path="/events/:eventId/reopen" element={<EventReopen />} />
