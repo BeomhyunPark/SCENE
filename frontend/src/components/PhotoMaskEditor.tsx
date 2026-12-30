@@ -13,12 +13,17 @@ export function PhotoMaskEditor({
   photo,
   index,
   word = "사진",
+  title = `${word} ${index + 1}`,
+  large = false,
   onDone,
   onClose,
 }: {
-  photo: PastePhoto;
+  photo: Pick<PastePhoto, "source" | "boxes">;
   index: number;
   word?: string;
+  title?: string;
+  /** A written page, whose names have to be read. */
+  large?: boolean;
   onDone: (boxes: MaskBox[]) => void;
   onClose: () => void;
 }) {
@@ -55,11 +60,12 @@ export function PhotoMaskEditor({
 
   return (
     <ConfirmDialog
-      title={`${word} ${index + 1}`}
+      title={title}
       dismiss="취소"
       onClose={onClose}
       touch
       scroll
+      portrait={large}
       actions={
         <DialogAction variant="primary" onClick={() => onDone(boxes)}>
           완료
@@ -70,7 +76,7 @@ export function PhotoMaskEditor({
         ref={canvas}
         className="schedule-paste__mask"
         role="img"
-        aria-label={`${word} ${index + 1}, 가린 곳 ${boxes.length}군데`}
+        aria-label={`${title}, 가린 곳 ${boxes.length}군데`}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture?.(event.pointerId);
           const at = point(event);

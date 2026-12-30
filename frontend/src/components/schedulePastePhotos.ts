@@ -14,7 +14,8 @@ const JPEG_QUALITY = 0.9;
 /** Pixels added around a word box, so the edges of the digits do not show. */
 const BOX_PAD = 4;
 
-export type MaskBox = { x: number; y: number; w: number; h: number };
+/** `label` is written on the box, so the AI can say whom it covers (DEC-191). */
+export type MaskBox = { x: number; y: number; w: number; h: number; label?: string };
 
 export type PastePhoto = {
   key: string;
@@ -41,6 +42,9 @@ export function fitLongSide(width: number, height: number, longSide = PHOTO_LONG
 const CONTACT =
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+|(?<![0-9])(?:\+82[- .]?)?0?1[016789][- .]?[0-9]{3,4}[- .]?[0-9]{4}(?![0-9])|(?<![0-9])0[2-6][0-9]?[- .)]?[0-9]{3,4}[- .]?[0-9]{4}(?![0-9])|(?<![0-9])1[5-9][0-9]{2}[- .]?[0-9]{4}(?![0-9])|(?<![0-9])[0-9](?:[- .]?[0-9]){8,}(?![0-9])/g;
 
+/** "2026.08.06-08.08" is a run of digits too, and no number to call. */
+const DATE = /^(?:19|20)[0-9]{2}([-. ])(?:0?[1-9]|1[0-2])\1(?:0?[1-9]|[12][0-9]|3[01])(?![0-9])/;
+
 /**
  * Letters text readers mistake for digits, and dashes they read as other marks, one character for one
  * so positions stay put. Used only to decide what to paint, never to change what is sent.
@@ -62,6 +66,7 @@ export function contactBoxes(lines: OcrWord[][], width: number, height: number):
       return { word, start, end: start + word.text.length };
     });
     for (const match of forMatching(text).matchAll(CONTACT)) {
+      if (DATE.test(match[0])) continue;
       const from = match.index;
       const to = from + match[0].length;
       const hit = spans.filter((span) => span.start < to && span.end > from);
@@ -82,13 +87,15 @@ let reader: Promise<Reader> | null = null;
 /** One reader for the page, made on first use. A failed start is forgotten so the next photo tries again. */
 function textReader(): Promise<Reader> {
   reader ??= (async () => {
-    const { createWorker } = await import("tesseract.js");
+    const { createWorker, PSM } = await import("tesseract.js");
     const worker = await createWorker("eng", 1, {
       workerPath: `${OCR_BASE}/worker.min.js`,
       corePath: `${OCR_BASE}/core`,
       langPath: `${OCR_BASE}/lang`,
       gzip: true,
     });
+    // Text wherever it stands: a table or a poster is no block of lines.
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
     return {
       async recognize(image: HTMLCanvasElement) {
         const result = await worker.recognize(image, {}, { blocks: true });
@@ -153,9 +160,13 @@ export async function preparePhoto(file: File, key: string): Promise<PastePhoto>
   }
 }
 
+/** The boxes over the contacts read on `source`. */
+export async function readContacts(source: HTMLCanvasElement): Promise<MaskBox[]> {
+  return contactBoxes(await (await textReader()).recognize(source), source.width, source.height);
+}
+
 async function painted(source: HTMLCanvasElement, key: string): Promise<PastePhoto> {
-  const lines = await (await textReader()).recognize(source);
-  const boxes = contactBoxes(lines, source.width, source.height);
+  const boxes = await readContacts(source);
   return { key, source, boxes, mediaType: "image/jpeg", ...(await paint(source, boxes)) };
 }
 
@@ -173,13 +184,28 @@ export function drawMasked(canvas: HTMLCanvasElement, source: HTMLCanvasElement,
   context.drawImage(source, 0, 0);
   context.fillStyle = "#000";
   for (const box of boxes) context.fillRect(box.x, box.y, box.w, box.h);
+  context.fillStyle = "#fff";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  for (const { x, y, w, h, label } of boxes) {
+    if (!label) continue;
+    // As large as fits: the letters are as wide as they are high, the number about half.
+    const size = Math.min(h * 0.86, (w * 0.96) / (label.replace(/\d/g, "").length + label.replace(/\D/g, "").length * 0.58));
+    context.font = `700 ${size}px "Noto Sans KR", sans-serif`;
+    context.fillText(label, x + w / 2, y + h / 2);
+  }
+}
+
+export async function toJpeg(canvas: HTMLCanvasElement): Promise<Blob> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY));
+  if (!blob) throw new Error("no jpeg");
+  return blob;
 }
 
 async function paint(source: HTMLCanvasElement, boxes: MaskBox[]): Promise<{ data: string; url: string }> {
   const canvas = document.createElement("canvas");
   drawMasked(canvas, source, boxes);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY));
-  if (!blob) throw new Error("no jpeg");
+  const blob = await toJpeg(canvas);
   return { data: await base64(blob), url: URL.createObjectURL(blob) };
 }
 
@@ -220,7 +246,7 @@ async function draw(file: File): Promise<Drawn> {
   }
 }
 
-function base64(blob: Blob): Promise<string> {
+export function base64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));

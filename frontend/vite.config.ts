@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
-import { OCR_BASE } from "./src/ocrBase";
+import { OCR_BASE, PDF_BASE } from "./src/ocrBase";
 import { participantBundles, type BuiltFile } from "./src/pwa/participantPrecache";
 
 /** Files the participant service worker keeps for the offline shell besides the bundles (B6 #549). */
@@ -50,15 +50,29 @@ function ocrFiles(): Record<string, string> {
   const core = dirname(createRequire(join(tesseract, "package.json")).resolve("tesseract.js-core/package.json"));
   const eng = dirname(require.resolve("@tesseract.js-data/eng/package.json"));
   return {
-    "worker.min.js": join(tesseract, "dist/worker.min.js"),
-    "core/tesseract-core-lstm.wasm.js": join(core, "tesseract-core-lstm.wasm.js"),
-    "core/tesseract-core-simd-lstm.wasm.js": join(core, "tesseract-core-simd-lstm.wasm.js"),
-    "lang/eng.traineddata.gz": join(eng, "4.0.0_best_int/eng.traineddata.gz"),
+    [`${OCR_BASE}/worker.min.js`]: join(tesseract, "dist/worker.min.js"),
+    [`${OCR_BASE}/core/tesseract-core-lstm.wasm.js`]: join(core, "tesseract-core-lstm.wasm.js"),
+    [`${OCR_BASE}/core/tesseract-core-simd-lstm.wasm.js`]: join(core, "tesseract-core-simd-lstm.wasm.js"),
+    [`${OCR_BASE}/lang/eng.traineddata.gz`]: join(eng, "4.0.0_best_int/eng.traineddata.gz"),
   };
 }
 
+/**
+ * The PDF reader of 기획서로 행사 만들기 (DEC-191), from our own origin too. The worker is served as `.js`, a
+ * type nginx knows. Of the CMaps only the Korean ones: other PDFs bring their own.
+ */
+function pdfFiles(): Record<string, string> {
+  const pdf = dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"));
+  const korean = readdirSync(join(pdf, "cmaps")).filter((name) => /^(?:Adobe-Korea1|KSC|UniKS)/.test(name));
+  return Object.fromEntries([
+    [`${PDF_BASE}/worker.min.js`, join(pdf, "legacy/build/pdf.worker.min.mjs")],
+    ...korean.map((name) => [`${PDF_BASE}/cmaps/${name}`, join(pdf, "cmaps", name)]),
+    ...["jbig2.wasm", "openjpeg.wasm", "qcms_bg.wasm"].map((name) => [`${PDF_BASE}/wasm/${name}`, join(pdf, "wasm", name)]),
+  ]);
+}
+
 function ocrAssets(): Plugin {
-  const files = ocrFiles();
+  const files = { ...ocrFiles(), ...pdfFiles() };
   let outDir = "dist";
   return {
     name: "scene-ocr-assets",
@@ -68,7 +82,7 @@ function ocrAssets(): Plugin {
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
         const path = request.url?.split("?")[0] ?? "";
-        const source = path.startsWith(`${OCR_BASE}/`) ? files[path.slice(OCR_BASE.length + 1)] : undefined;
+        const source = files[path];
         if (!source) return next();
         response.setHeader("Content-Type", path.endsWith(".js") ? "text/javascript" : "application/octet-stream");
         response.end(readFileSync(source));
@@ -76,7 +90,7 @@ function ocrAssets(): Plugin {
     },
     writeBundle() {
       for (const [name, source] of Object.entries(files)) {
-        const target = join(outDir, OCR_BASE, name);
+        const target = join(outDir, name);
         mkdirSync(dirname(target), { recursive: true });
         copyFileSync(source, target);
       }
