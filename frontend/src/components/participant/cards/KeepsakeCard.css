@@ -1,17 +1,15 @@
+/* The picture is 1080 × 1350; the empty box keeps the card's height while it is drawn. */
 .keepsake__picture {
   display: block;
+  box-sizing: border-box;
   width: 100%;
-  height: auto;
+  aspect-ratio: 4 / 5;
+  background: var(--color-bg-canvas);
   border: 1px solid var(--color-border-default);
   border-radius: 8px;
-  box-sizing: border-box;
 }
 
 .keepsake__save {
   width: 100%;
   margin-top: 4px;
-}
-
-.keepsake__save .scene-button {
-  width: 100%;
 }

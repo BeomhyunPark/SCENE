@@ -1,3 +1,4 @@
+import { posterIdOf } from "./shareCardStore";
 import { featuresOf } from "./handlers/events";
 import { seatOf } from "./capacityStore";
 import { parseWordKeys } from "../api/eventWords";
@@ -114,6 +115,7 @@ export function readHome(eventId: string, participant: { participantId: string; 
       place: event.place,
       timeZone: event.timeZone || "Asia/Seoul",
       words: parseWordKeys(event.words),
+      posterId: posterIdOf(eventId),
     },
     participant: {
       name: participant.name,
