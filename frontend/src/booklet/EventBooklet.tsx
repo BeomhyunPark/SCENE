@@ -4,42 +4,35 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { getEmergencyContacts } from "../api/emergencyContacts";
 import type { EventDetail } from "../api/events";
-import type { Printout } from "../api/printout";
 import { queryKeys } from "../api/queryKeys";
 import type { PublishedSchedule } from "../api/schedule";
 import { getShareCard, posterUrl } from "../api/shareCard";
 import { eventPeriod } from "../components/apply/eventPeriod";
 import { Button } from "../components/Button";
-import { useSay } from "../components/eventWordsContext";
 import { AddressButton } from "../components/ParticipantAddress";
 import { SegmentedControl } from "../components/SegmentedControl";
-import { useEventFeatures } from "../components/useEventFeatures";
 import { BookletPageView, type BookletCover } from "./BookletPageView";
 import { buildPages, foldSides, questionsOf, sharingItems, type BookletPage, type BookletSection } from "./bookletPages";
 import "./EventBooklet.css";
 
 type Fold = "fold" | "single";
-const ALL: readonly BookletSection[] = ["schedule", "groups", "rooms", "sharing", "contacts"];
+const ALL: readonly BookletSection[] = ["schedule", "sharing", "contacts"];
 
 /**
- * 책자 (DEC-181): 참가자에게 나눠 주는 A5 책자. 공개한 일정·조·숙소와 비상 연락을 그대로 옮기고, 표지는 주소·QR
- * 창의 포스터다. 전화번호·또래·성별은 넣지 않는다. 나눔 질문은 조 모임 일정의 설명이라 따로 적는 칸이 없다.
+ * 책자 (DEC-181): 참가자에게 나눠 주는 A5 책자. 공개한 일정과 비상 연락을 그대로 옮기고, 표지는 주소·QR 창의
+ * 포스터다. 조와 숙소는 넣지 않는다(사용자 결정 2026-12-30: 휴대폰에 나오고 막판에 바뀐다). 나눔 질문은 조 모임 일정의 설명이라 따로 적는 칸이 없다.
  */
 export function EventBooklet({
   event,
   spaceName,
-  printout,
   schedule,
 }: {
   event: EventDetail;
   spaceName?: string;
-  printout: Printout;
   schedule: PublishedSchedule;
 }) {
-  const t = useSay();
   const eventId = event.eventId;
   const href = `/events/${eventId}`;
-  const features = useEventFeatures(eventId);
   const contacts = useQuery({ queryKey: queryKeys.emergencyContacts(eventId), queryFn: ({ signal }) => getEmergencyContacts(eventId, signal) });
   const card = useQuery({ queryKey: queryKeys.shareCard(eventId), queryFn: ({ signal }) => getShareCard(eventId, signal) });
   const [off, setOff] = useState<ReadonlySet<BookletSection>>(new Set());
@@ -48,13 +41,11 @@ export function EventBooklet({
   const sharing = sharingItems(schedule);
   const ready: Record<BookletSection, boolean> = {
     schedule: schedule.status === "PUBLISHED",
-    groups: printout.groups.groups.length > 0,
-    rooms: printout.rooms.rooms.length > 0,
     sharing: sharing.some((item) => questionsOf(item).length > 0),
     contacts: (contacts.data?.length ?? 0) > 0,
   };
   const chosen = new Set(ALL.filter((section) => ready[section] && !off.has(section)));
-  const pages = buildPages({ printout, schedule, contacts: contacts.data ?? [], leaderWord: t`조장` }, chosen);
+  const pages = buildPages({ schedule, contacts: contacts.data ?? [] }, chosen);
   const cover: BookletCover = {
     eventName: event.name,
     period: eventPeriod(event.startDate ?? null, event.endDate ?? null, event.dates),
@@ -62,8 +53,7 @@ export function EventBooklet({
     spaceName,
     posterUrl: card.data?.posterId ? posterUrl(card.data.posterId) : null,
   };
-  const groupTitle = t`조 편성`;
-  const view = (index: number) => <BookletPageView page={pages[index]} number={index + 1} cover={cover} groupTitle={groupTitle} />;
+  const view = (index: number) => <BookletPageView page={pages[index]} number={index + 1} cover={cover} />;
 
   function row(section: BookletSection, label: string, missing: ReactNode) {
     return (
@@ -97,8 +87,6 @@ export function EventBooklet({
             {cover.posterUrl ? <span className="booklet__count">포스터</span> : <AddressButton eventId={eventId} size={32} variant="tertiary" label="포스터 넣기" />}
           </li>
           {row("schedule", "일정표", <Link to={`${href}/schedule`}>공개 전</Link>)}
-          {features.has("groups") ? row("groups", t`조 편성`, <Link to={`${href}/groups`}>공개 전</Link>) : null}
-          {features.has("rooms") ? row("rooms", "숙소", <Link to={`${href}/rooms`}>공개 전</Link>) : null}
           {sharing.length > 0 ? row("sharing", "나눔 질문", null) : null}
           {sharing.length > 0 ? (
             <li className="booklet__sharing">

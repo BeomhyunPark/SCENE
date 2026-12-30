@@ -1,57 +1,31 @@
 import type { EmergencyContact } from "../api/emergencyContacts";
-import type { Printout } from "../api/printout";
 import type { PublishedSchedule, PublishedScheduleItem } from "../api/schedule";
 
 /**
  * 책자 (DEC-181): what goes on each A5 page. Pure, so the page count and the folding order can be tested
  * without a browser. Heights are millimetres of the page body; a block never breaks across pages.
  */
-export type BookletSection = "schedule" | "groups" | "rooms" | "sharing" | "contacts";
+export type BookletSection = "schedule" | "sharing" | "contacts";
 
-export type NameBlock = { key: string; title: string; note: string | null; names: string[] };
 export type SharingPage = { itemId: string; title: string; when: string; questions: string[]; firstNumber: number };
 export type BookletPage =
   | { kind: "cover" }
   | { kind: "day"; day: number; label: string; items: PublishedScheduleItem[] }
-  | { kind: "groups" | "rooms"; blocks: NameBlock[] }
   | ({ kind: "sharing" } & SharingPage)
   | { kind: "memo" }
   | { kind: "back"; contacts: EmergencyContact[] };
 
-export const NAMES_PER_ROW = 5;
 const BODY_MM = 167;
 const ROW_MM = 9.4;
 const LINE_MM = 5.4;
-const NAME_ROW_MM = 5.8;
-const BLOCK_HEAD_MM = 10.2;
 const QUESTIONS_PER_PAGE = 3;
-/** 조·방 이름 줄에서 긴 이름은 두 칸을 쓴다. */
-const NAME_CELL_CHARS = 6;
 
 export function buildPages(
-  input: { printout: Printout; schedule: PublishedSchedule; contacts: EmergencyContact[]; leaderWord: string },
+  input: { schedule: PublishedSchedule; contacts: EmergencyContact[] },
   sections: ReadonlySet<BookletSection>,
 ): BookletPage[] {
   const inner: BookletPage[] = [];
   if (sections.has("schedule")) inner.push(...dayPages(input.schedule));
-  if (sections.has("groups")) {
-    const blocks = input.printout.groups.groups.map((group): NameBlock => {
-      const leaders = group.members.filter((member) => member.leader).map((member) => member.name);
-      return {
-        key: group.groupId,
-        title: group.name,
-        note: leaders.length > 0 ? `${input.leaderWord} ${leaders.join(", ")}` : null,
-        names: group.members.filter((member) => !member.leader).map((member) => member.name),
-      };
-    });
-    inner.push(...chunk(withPeople(blocks), blockHeight).map((page): BookletPage => ({ kind: "groups", blocks: page })));
-  }
-  if (sections.has("rooms")) {
-    const blocks = input.printout.rooms.rooms.map(
-      (room): NameBlock => ({ key: room.roomId, title: room.name, note: room.locationNote, names: room.members.map((member) => member.name) }),
-    );
-    inner.push(...chunk(withPeople(blocks), blockHeight).map((page): BookletPage => ({ kind: "rooms", blocks: page })));
-  }
   if (sections.has("sharing")) inner.push(...sharingPages(input.schedule));
 
   const pages: BookletPage[] = [{ kind: "cover" }, ...inner];
@@ -105,16 +79,6 @@ function sharingPages(schedule: PublishedSchedule): BookletPage[] {
     }
     return pages;
   });
-}
-
-/** 아무도 없는 조·방은 책자에 싣지 않는다. */
-function withPeople(blocks: NameBlock[]): NameBlock[] {
-  return blocks.filter((block) => block.names.length > 0 || block.note !== null);
-}
-
-function blockHeight(block: NameBlock): number {
-  const cells = block.names.reduce((sum, name) => sum + (name.length > NAME_CELL_CHARS ? 2 : 1), 0);
-  return BLOCK_HEAD_MM + Math.max(1, Math.ceil(cells / NAMES_PER_ROW)) * NAME_ROW_MM;
 }
 
 function chunk<T>(items: readonly T[], height: (item: T) => number): T[][] {

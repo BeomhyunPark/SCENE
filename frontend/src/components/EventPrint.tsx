@@ -43,7 +43,7 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     queryKey: queryKeys.publishedSchedulePrint(eventId),
     queryFn: ({ signal }) => getPublishedSchedule(eventId, signal),
   });
-  const current = sheet === "schedule" ? schedule : printout;
+  const current = sheet === "schedule" || sheet === "booklet" ? schedule : printout;
 
   return (
     <OperatorShell
@@ -98,8 +98,8 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             <RoomSheets rooms={printout.data.rooms.rooms} />
           )
         ) : null}
-        {sheet === "booklet" && printout.data && schedule.data ? (
-          <EventBooklet event={event} spaceName={spaceName} printout={printout.data} schedule={schedule.data} />
+        {sheet === "booklet" && schedule.data ? (
+          <EventBooklet event={event} spaceName={spaceName} schedule={schedule.data} />
         ) : null}
         {sheet === "schedule" && schedule.data ? <ScheduleSheets schedule={schedule.data} /> : null}
       </div>

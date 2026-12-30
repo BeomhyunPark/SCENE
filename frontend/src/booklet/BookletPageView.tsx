@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { BookletPage, NameBlock } from "./bookletPages";
+import type { BookletPage } from "./bookletPages";
 import "./bookletPage.css";
 
 export type BookletCover = { eventName: string; period: string | null; place: string | null; spaceName?: string; posterUrl: string | null };
@@ -9,12 +9,10 @@ export function BookletPageView({
   page,
   number,
   cover,
-  groupTitle,
 }: {
   page: BookletPage;
   number: number;
   cover: BookletCover;
-  groupTitle: string;
 }) {
   switch (page.kind) {
     case "cover":
@@ -34,18 +32,6 @@ export function BookletPageView({
               </li>
             ))}
           </ol>
-        </Page>
-      );
-    case "groups":
-      return (
-        <Page number={number} title={groupTitle}>
-          <Blocks blocks={page.blocks} />
-        </Page>
-      );
-    case "rooms":
-      return (
-        <Page number={number} title="숙소">
-          <Blocks blocks={page.blocks} />
         </Page>
       );
     case "sharing":
@@ -121,28 +107,6 @@ function Page({ number, title, sub, children }: { number: number; title: string;
       <div className="bk-body">{children}</div>
       <footer className={number % 2 === 0 ? "bk-folio bk-folio--left" : "bk-folio"}>{number}</footer>
     </section>
-  );
-}
-
-function Blocks({ blocks }: { blocks: NameBlock[] }) {
-  return (
-    <div className="bk-blocks">
-      {blocks.map((block) => (
-        <section key={block.key}>
-          <h4>
-            {block.title}
-            {block.note ? <span>{block.note}</span> : null}
-          </h4>
-          <ul>
-            {block.names.map((name, index) => (
-              <li key={index} className={name.length > 6 ? "bk-wide" : undefined}>
-                {name}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
   );
 }
 

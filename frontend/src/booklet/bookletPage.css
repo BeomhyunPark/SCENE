@@ -130,37 +130,6 @@
   text-align: right;
 }
 
-/* 조·숙소 */
-.bk-blocks section {
-  padding: 2mm 0 2.2mm;
-  border-top: 0.2mm solid #ccc;
-}
-
-.bk-blocks h4 {
-  display: flex;
-  align-items: baseline;
-  gap: 3mm;
-  margin-bottom: 1mm;
-  font-size: 11pt;
-  font-weight: 700;
-}
-
-.bk-blocks h4 span {
-  color: #555;
-  font-size: 9.5pt;
-  font-weight: 400;
-}
-
-.bk-blocks ul {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 0.9mm 2mm;
-}
-
-.bk-blocks .bk-wide {
-  grid-column: span 2;
-}
-
 /* 나눔 질문·메모 */
 .bk-sharing {
   display: flex;
