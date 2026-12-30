@@ -731,6 +731,26 @@ public class RoomService {
   }
 
   /**
+   * The people among {@code participantIds} who are in a room without a "다시 볼 것" mark now. A caller
+   * that changes their attendance while showing the room next to it (DEC-179) clears the mark that
+   * change alone would make with {@link #confirmReview}, and leaves the older ones.
+   */
+  @Transactional(readOnly = true)
+  public Set<UUID> withoutReview(UUID spaceId, UUID eventId, List<UUID> participantIds) {
+    Set<UUID> out = new HashSet<>();
+    if (participantIds.isEmpty()) {
+      return out;
+    }
+    Context context = roomFacts.context(spaceId, eventId);
+    for (Facts person : roomFacts.facts(rooms.people(spaceId, eventId, participantIds), context)) {
+      if (person.row().submitted() && person.row().roomId() != null && review(person) == null) {
+        out.add(person.row().participantId());
+      }
+    }
+    return out;
+  }
+
+  /**
    * The "다시 볼 것" mark of an active, assigned participant (DEC-085 §8, A11): the reasons their
    * current values differ from the stored basis, in the order {@code NOT_LODGING} (no night now) or
    * {@code LODGING_CHANGED} (other nights), {@code ATTENDANCE_CHANGED} (other 참석 칸), {@code

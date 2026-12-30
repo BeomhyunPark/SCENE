@@ -82,6 +82,9 @@ scene:
     # Rates (credits per million tokens) per model id default to input 1000 / output 5000.
     credits:
       monthly-limit: ${SCENE_AI_CREDITS_MONTHLYLIMIT:3000}
+  # 한 줄로 고치기 (DEC-179): false turns this one AI feature off; the home shows no card.
+  one-line:
+    enabled: ${SCENE_ONELINE_ENABLED:true}
   # Plans (#889). false (default): the plan tab shows plans and usage and creating an event is never
   # refused for the plan. true: an organization at its plan's limit of events in progress gets 409.
   plans:
