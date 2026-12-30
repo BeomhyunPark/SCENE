@@ -55,7 +55,9 @@ final class PrivacyCleanupTables {
           "participant_access",
           "applications",
           "participants",
-          "event_roster_sheets");
+          "event_roster_sheets",
+          // AI에게 묻기 (DEC-193): an operator's conversation holds names and what was asked of them.
+          "event_ask_turns");
 
   /**
    * Left as they are: the event, its form questions, groups, rooms and rides without members, the

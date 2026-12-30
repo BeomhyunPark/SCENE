@@ -34,6 +34,9 @@
           SELECT id FROM applications
           WHERE space_id = #{spaceId} AND event_id = #{eventId} AND participant_id = #{participantId})
       </when>
+      <when test="column == 'participant_ids'">
+        AND ${column} @> ARRAY[#{participantId}]::uuid[]
+      </when>
       <otherwise>
         AND ${column} = #{participantId}
       </otherwise>

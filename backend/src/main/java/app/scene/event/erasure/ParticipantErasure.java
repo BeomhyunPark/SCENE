@@ -61,6 +61,8 @@ public class ParticipantErasure {
           Step.of("rides", "driver_participant_id"),
           Step.of("event_fee_payments", "participant_id"),
           Step.of("event_survey_responses", "participant_id"),
+          // AI에게 묻기 (DEC-193): every turn of any operator that names or shows the person.
+          Step.of("event_ask_turns", "participant_ids"),
           // 질문 (DEC-157). 자주 묻는 질문 made from them is operator text without a name and stays.
           Step.of("participant_questions", "participant_id"),
           Step.of("participant_push_subscriptions", "participant_id"),

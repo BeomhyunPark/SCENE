@@ -159,6 +159,7 @@ public class MembershipLeaveService {
         throw new IllegalStateException("accepted handover was not completed");
       }
     }
+    eventUsers.deleteAskTurns(spaceId, userId);
     if (members.updateLeft(spaceId, userId) != 1) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }

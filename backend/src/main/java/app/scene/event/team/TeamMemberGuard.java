@@ -42,7 +42,11 @@ class TeamMemberGuard implements HandlerInterceptor, WebMvcConfigurer {
       List.of(Pattern.compile("^$"), Pattern.compile("^/updates$"));
 
   /** A team's own work, any method: each route still checks its own permission. */
-  private static final List<Pattern> TEAM = List.of(Pattern.compile("^/tasks(/.*)?$"));
+  private static final List<Pattern> TEAM =
+      List.of(
+          Pattern.compile("^/tasks(/.*)?$"),
+          // AI에게 묻기 (DEC-193): it reads for a team STAFF only what the rest of this list opens.
+          Pattern.compile("^/ask(/.*)?$"));
 
   /** A team's reading. */
   private static final List<Pattern> TEAM_READ =

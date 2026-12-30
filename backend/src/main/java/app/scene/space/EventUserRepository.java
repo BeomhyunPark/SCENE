@@ -116,7 +116,14 @@ public class EventUserRepository {
 
   @Transactional
   public int delete(UUID spaceId, UUID eventId, UUID userId) {
+    users.deleteAskTurns(spaceId, eventId, userId);
     return users.delete(key(spaceId, eventId, userId));
+  }
+
+  /** What the person asked the AI about any event of the space (DEC-193). */
+  @Transactional
+  public void deleteAskTurns(UUID spaceId, UUID userId) {
+    users.deleteAskTurns(spaceId, null, userId);
   }
 
   private static EventOperatorKey key(UUID spaceId, UUID eventId, UUID userId) {
