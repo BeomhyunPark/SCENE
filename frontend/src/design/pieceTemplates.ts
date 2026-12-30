@@ -38,7 +38,7 @@ export function nameTagOf(art: string, palette: Palette): Template {
       elements: [
         {
           id: `${PREFIX}timetable`, type: "timetable", x: 5, y: 5, w: widthMm - 10, h: heightMm - 10, size: 7, color: palette.ink, startHour: 7, endHour: 24,
-          fill: mix(palette.color, palette.paper, 0.84), headFill: palette.color, headColor: readable(palette.color), stroke: mix(palette.color, palette.paper, 0.6),
+          fill: mix(palette.color, "#ffffff", 0.84), headFill: palette.color, headColor: readable(palette.color), stroke: mix(palette.color, "#ffffff", 0.6),
         },
       ],
     },

@@ -30,7 +30,6 @@ vi.mock("./compose", async (original) => ({
   jpegUrl: vi.fn(() => JPEG),
 }));
 vi.mock("../booklet/coverArt", () => ({ coverArt: () => Promise.resolve({ front: JPEG, back: JPEG, darkBack: true }) }));
-vi.mock("../signs/posterColor", () => ({ posterColor: () => Promise.resolve("#0f4f57") }));
 
 const open = () =>
   render(
@@ -80,7 +79,15 @@ describe("디자인 (DEC-190)", () => {
     expect(posterIdOf(RETREAT)).not.toBeNull();
     expect(tagOf()!.front.elements.map((element) => element.id)).toContain("design-name");
     expect(readEventDesign(RETREAT, "hall-screen", OWNER)).toMatchObject({ version: 1 });
+    expect(readEventDesign(RETREAT, "signs", OWNER)).toMatchObject({ version: 1, document: { design: "photo", color: "#0f4f57", kinds: { room: { roster: true, custom: false } } } });
     expect(screen.getByRole("img", { name: "명찰 앞면" })).toBeInTheDocument();
+
+    // 방금 넣은 것은 직접 꾸민 것이 아니니, 다른 시안으로 바꿀 때 묻지 않는다.
+    fireEvent.click(screen.getByRole("button", { name: "시안 2" }));
+    fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    fireEvent.click(await enabled("이 디자인으로 바꾸기"));
+    expect(await screen.findByText("이 디자인으로 바꿨어요.")).toBeInTheDocument();
+    expect(readEventDesign(RETREAT, "signs", OWNER)).toMatchObject({ version: 2, document: { color: "#1c51ad" } });
   });
 
   it("직접 꾸민 명찰은 묻고, 그대로 두기면 나머지만 바꾼다", async () => {

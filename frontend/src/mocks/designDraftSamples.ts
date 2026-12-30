@@ -77,7 +77,7 @@ export const DESIGN_SAMPLES: DesignSample[] = [
         knock("똑똑,", 100, 470, 340, { rotate: -4 }),
         knock("기린!", 170, 780, 330, { rotate: -4 }),
         slot("dates", 100, 932, 116, BROWN, { weight: 900 }),
-        slot("place", 750, 932, 52, BROWN),
+        slot("place", 860, 150, 52, BROWN),
       ],
       tag: [knock("똑똑,", 80, 360, 300, { rotate: -4 }), knock("기린!", 80, 680, 285, { rotate: -4 })],
       banner: [

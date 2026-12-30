@@ -4,6 +4,7 @@ import { Navigate, useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import { fixDesign, getDesignAiAvailable, getDesignDrafts, startDesigns, type DesignDraft, type DesignDrafts, type DesignWish } from "../api/eventDesignAi";
 import { enabledFeatures } from "../api/eventFeatures";
+import { eventKind } from "../api/eventKinds";
 import type { EventDetail } from "../api/events";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
@@ -30,6 +31,7 @@ import { makeDesign } from "../signs/signDesigns";
 import { FitCard } from "./FitCard";
 import { PosterView } from "./PosterView";
 import { applyDesign, OWN_LABEL, ownPieces, readSaved, type OwnPiece } from "./applyDesign";
+import { forWhite } from "./color";
 import { draw, type Design } from "./compose";
 import { posterReady, useDesignMaker, wideReady } from "./useDesignMaker";
 import { useOpenDesign, useUprightPieces, useWidePieces } from "./usePieces";
@@ -325,9 +327,12 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
   const use = useMutation({
     mutationFn: async (keep: OwnPiece[] | null) => {
       const saved = await readSaved(eventId);
-      const own = ownPieces(saved);
+      const inUse = data.drafts.find((one) => one.chosen)?.letters?.palette.color;
+      const own = ownPieces(saved, inUse ? forWhite(inUse) : null);
       if (keep === null && own.length > 0) return own;
-      const failed = await applyDesign(queryClient, eventId, draft.draftId, { poster: upright.data!.poster, card: wide.data!.card, nameTag: wide.data!.nameTag, hall: wide.data!.hall }, saved, keep ?? []);
+      const { poster, signColor } = upright.data!;
+      const { card, nameTag, hall } = wide.data!;
+      const failed = await applyDesign(queryClient, eventId, draft.draftId, { poster, card, nameTag, hall, signColor }, { saved, keep: keep ?? [], forChildren: forChildren(event) });
       return failed.length > 0 ? `${withJosa(failed.join(", "), "은/는")} 바꾸지 못했어요. 나머지는 바꿨어요.` : "이 디자인으로 바꿨어요.";
     },
     onSuccess: (result) => setAsking(Array.isArray(result) ? result : null),
@@ -440,6 +445,9 @@ function savePicture(design: Design, shape: keyof typeof FILE) {
   draw(design, shape, width).toBlob((blob) => (blob ? saveFile(blob, `${design.facts.event} ${name}.jpg`) : undefined), "image/jpeg", 0.92);
 }
 
+/** 아이 행사는 문 앞에 이름을 붙이지 않는다 (DEC-187). */
+const forChildren = (event: EventDetail) => eventKind(event.eventType).startBundles.includes("CHILD");
+
 const NO_TIMETABLE = timetableFrom(undefined);
 const NAMES = ["김하늘", "박지호", "이준서", "최시우", "정민재", "한도윤"];
 const extraOf = (count: number): SignExtra => ({ roster: NAMES.slice(0, count).map((name) => ({ name, group: null })), arrow: null });
@@ -461,7 +469,7 @@ function Pieces({ event, data, design, upright, wide, making }: PiecesProps) {
   }, [upright]);
   const signValues = (name: string, more: string) => ({ 이름: name, 설명: more, "행사 이름": event.name, "조직 이름": data.facts.church });
   const kinds: { name: string; template: "named" | "plain" | "arrow"; title: string; more: string; extra: SignExtra }[] = [
-    ...(features.has("rooms") ? [{ name: "방 표지", template: "named" as const, title: "201호", more: "2층", extra: extraOf(6) }] : []),
+    ...(features.has("rooms") ? [{ name: "방 표지", template: forChildren(event) ? ("plain" as const) : ("named" as const), title: "201호", more: "2층", extra: extraOf(6) }] : []),
     ...(features.has("rides") ? [{ name: "차량 표지", template: "plain" as const, title: "1호차", more: "9:00 출발", extra: extraOf(0) }] : []),
     ...(features.has("groups") ? [{ name: "식탁 표지", template: "plain" as const, title: `3${words.group}`, more: "", extra: extraOf(0) }] : []),
   ];

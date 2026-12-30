@@ -23,3 +23,12 @@ export function readable(ground: string, light = "#ffffff", dark = "#111111"): s
   const under = luminance(rgb(ground));
   return contrast(luminance(rgb(light)), under) >= contrast(luminance(rgb(dark)), under) ? light : dark;
 }
+
+/** 흰 글씨가 놓일 바탕이 되도록, 밝은 색은 같은 색감으로 어둡게 한다. */
+export function forWhite(color: string): string {
+  for (let k = 0; k < 0.9; k += 0.05) {
+    const deeper = mix(color, "#000000", k);
+    if (contrast(luminance(rgb(deeper)), 1) >= 4) return deeper;
+  }
+  return "#1f1f1f";
+}

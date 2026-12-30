@@ -71,12 +71,11 @@ export const designAiHandlers = [
     chooseDesignDraft(eventId, String(params.draftId));
     return HttpResponse.json(listDesignDrafts(eventId));
   }),
-  http.get(`${BASE}/:draftId/:shape`, async ({ params }) => {
+  http.get(`${BASE}/:draftId/:shape`, ({ params }) => {
     const row = findDesignDraft(String(params.eventId), String(params.draftId));
     const wide = params.shape === "landscape.jpg";
     if (!row || !(wide ? row.landscape : row.portrait)) return problem(404, "RESOURCE_NOT_FOUND");
     if (import.meta.env.MODE === "test") return new HttpResponse(new Uint8Array([0xff, 0xd8, 0xff]), { headers: { "Content-Type": "image/jpeg" } });
-    const picture = await fetch(designDraftPicture(row, wide));
-    return new HttpResponse(await picture.arrayBuffer(), { headers: { "Content-Type": "image/jpeg" } });
+    return HttpResponse.redirect(new URL(designDraftPicture(row, wide), window.location.origin));
   }),
 ];

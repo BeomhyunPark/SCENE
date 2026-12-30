@@ -2,8 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { DesignDraft, DesignFacts } from "../api/eventDesignAi";
 import { coverArt, type CoverArt } from "../booklet/coverArt";
 import type { Template } from "../nameTag/template";
-import { posterColor } from "../signs/posterColor";
-import { contrast, luminance, rgb } from "./color";
+import { contrast, forWhite, luminance, rgb } from "./color";
 import { draw, drawHall, groundOf, jpegUrl, laidOut, type Design } from "./compose";
 import { hallOf, nameTagOf } from "./pieceTemplates";
 import { openDesign, posterReady, wideReady } from "./useDesignMaker";
@@ -55,8 +54,7 @@ export function useWidePieces(design: Design | undefined) {
 
 export async function uprightPieces(design: Design): Promise<UprightPieces> {
   const poster = jpegUrl(draw(design, "poster", POSTER_WIDTH), 0.86);
-  const [cover, signColor] = await Promise.all([coverArt(poster), posterColor(poster)]);
-  return { poster, cover, signColor };
+  return { poster, cover: await coverArt(poster), signColor: forWhite(design.draft.letters!.palette.color) };
 }
 
 export function widePieces(design: Design): WidePieces {
