@@ -4909,7 +4909,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 - `questions`는 새 것부터. 답이 없으면 `answer`·`answeredAt`·`answeredByName`이 `null`이다. `cohort`는 지금 `SUBMITTED` 신청의 기수 답이다.
 - `faqs`는 만든 순서다.
-- `mayDraft`가 `true`면 화면이 "AI로 초안 쓰기"를 보인다. 서버에 AI 키가 있고 질문에 건강 낱말이 없을 때다.
+- `mayDraft`가 `true`면 화면이 "AI로 답변 쓰기"를 보인다. 서버에 AI 키가 있고 질문에 건강 낱말이 없을 때다.
 
 ### `PUT /api/v1/operator/events/{eventId}/questions/{questionId}/answer`
 
@@ -4921,7 +4921,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 ### `POST /api/v1/operator/events/{eventId}/questions/{questionId}/answer-draft`
 
-"AI로 초안 쓰기"([DEC-188](../../docs/product/PRODUCT_DECISIONS.md)). 본문은 없고 CSRF가 필요하다. 서비스 `AnswerDrafts`. 저장·알림·audit은 없다.
+"AI로 답변 쓰기"([DEC-188](../../docs/product/PRODUCT_DECISIONS.md)). 본문은 없고 CSRF가 필요하다. 서비스 `AnswerDrafts`. 저장·알림·audit은 없다.
 
 `200 { "answer": "네, 수건은 챙겨 오셔야 해요." | null, "sources": [ { "type": "NOTICE", "title": "준비물 안내", "text": "수건, 세면도구" } ] }`
 

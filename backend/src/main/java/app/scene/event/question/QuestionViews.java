@@ -11,7 +11,7 @@ public final class QuestionViews {
 
   /**
    * One question as an operator sees it: who asked, and the answer once there is one. {@code
-   * mayDraft}: "AI로 초안 쓰기" is offered (DEC-188).
+   * mayDraft}: "AI로 답변 쓰기" is offered (DEC-188).
    */
   public record Question(
       UUID questionId,

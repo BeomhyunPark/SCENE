@@ -40,7 +40,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * "AI로 초안 쓰기" (DEC-188) with a key set and a fake model: what goes out, what comes back, who may
+ * "AI로 답변 쓰기" (DEC-188) with a key set and a fake model: what goes out, what comes back, who may
  * ask, and what never goes. No test reaches the API.
  */
 @SpringBootTest(

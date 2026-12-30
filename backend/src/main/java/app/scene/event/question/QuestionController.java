@@ -43,7 +43,7 @@ public class QuestionController {
     return questions.answer(actor(), eventId, questionId, body);
   }
 
-  /** "AI로 초안 쓰기" (DEC-188). No body; nothing is saved, so no audit. */
+  /** "AI로 답변 쓰기" (DEC-188). No body; nothing is saved, so no audit. */
   @PostMapping(BASE + "/questions/{questionId}/answer-draft")
   AnswerDrafts.Result draft(@PathVariable UUID eventId, @PathVariable UUID questionId) {
     return drafts.draft(actor(), eventId, questionId);

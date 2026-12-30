@@ -38,7 +38,7 @@ type View = "waiting" | "answered" | "faqs";
 /**
  * 질문 (DEC-157, api.md "질문"): what participants asked, newest first, split into 답변 대기 and 답변 완료, and
  * 자주 묻는 질문. Picking a question opens it beside the list (below it on a phone) with the answer box and
- * "자주 묻는 질문에도 올리기". "AI로 초안 쓰기" fills an empty answer box from what every participant already
+ * "자주 묻는 질문에도 올리기". "AI로 답변 쓰기" fills an empty answer box from what every participant already
  * reads and shows those sources (DEC-188). Needs PARTICIPANT_READ, the roster's key. New questions reach operators as
  * one 알림 row with a count and a phone push, so the menu has no count of its own.
  */
@@ -202,7 +202,7 @@ function AnswerPane({ eventId, question, faqs, mayWrite }: { eventId: string; qu
             ? AI_CREDITS_EXHAUSTED_TEXT
             : isApiError(draft.error, "AI_DAILY_LIMIT")
               ? "오늘은 더 쓸 수 없어요."
-              : "초안을 쓰지 못했어요."}
+              : "답변을 쓰지 못했어요."}
         </p>
       ) : null}
       <label className="event-create__check">
@@ -238,7 +238,7 @@ function AnswerPane({ eventId, question, faqs, mayWrite }: { eventId: string; qu
         <div className="event-questions__actions">
           {mayDraft && draft.data?.answer !== null ? (
             <AiButton type="button" variant="secondary" size={40} className="event-questions__draft" loading={draft.isPending} onClick={() => draft.mutate()}>
-              AI로 초안 쓰기
+              AI로 답변 쓰기
             </AiButton>
           ) : null}
           <Button type="submit" loading={send.isPending} disabled={!ready}>

@@ -19,7 +19,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * "AI로 초안 쓰기" on one question (DEC-188). The one question goes to the model with what every
+ * "AI로 답변 쓰기" on one question (DEC-188). The one question goes to the model with what every
  * participant already reads ({@link AnswerSources}), and comes back as a draft with the sources it
  * rests on, or as no draft when they do not answer it. Nothing is saved and nobody is told: the
  * operator puts it right and registers the answer as before. The asker's name does not go, names

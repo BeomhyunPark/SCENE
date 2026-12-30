@@ -22,7 +22,7 @@ export type OperatorQuestion = {
   answeredAt: string | null;
   answeredByName: string | null;
   faqId: string | null;
-  /** Whether "AI로 초안 쓰기" is offered (DEC-188): the server has a key and the question has no health words. */
+  /** Whether "AI로 답변 쓰기" is offered (DEC-188): the server has a key and the question has no health words. */
   mayDraft: boolean;
 };
 
@@ -58,7 +58,7 @@ export function answerQuestion(
   });
 }
 
-/** "AI로 초안 쓰기" (DEC-188). Nothing is saved: the operator reads it and presses 답변 등록. */
+/** "AI로 답변 쓰기" (DEC-188). Nothing is saved: the operator reads it and presses 답변 등록. */
 export function draftAnswer(eventId: string, questionId: string): Promise<AnswerDraft> {
   return apiRequest<unknown>(`${base(eventId)}/questions/${questionId}/answer-draft`, { method: "POST" }).then((value) => {
     if (!isRecord(value) || !Array.isArray(value.sources)) unexpected();

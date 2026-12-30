@@ -75,10 +75,10 @@ describe("질문 (DEC-157) operator", () => {
   });
 });
 
-describe("AI로 초안 쓰기 (DEC-188)", () => {
+describe("AI로 답변 쓰기 (DEC-188)", () => {
   afterEach(() => setAnswerDrafts([]));
 
-  const draftButton = (pane: HTMLElement) => within(pane).queryByRole("button", { name: "AI로 초안 쓰기" });
+  const draftButton = (pane: HTMLElement) => within(pane).queryByRole("button", { name: "AI로 답변 쓰기" });
 
   it("fills the empty box, shows what it rests on, and registers nothing by itself", async () => {
     const participantId = await seed();
@@ -129,7 +129,7 @@ describe("AI로 초안 쓰기 (DEC-188)", () => {
     openQuestions();
     const pane = await screen.findByRole("form", { name: "답하기" }, WAIT);
     fireEvent.click(draftButton(pane)!);
-    expect(await within(pane).findByText("초안을 쓰지 못했어요.", undefined, WAIT)).toBeInTheDocument();
+    expect(await within(pane).findByText("답변을 쓰지 못했어요.", undefined, WAIT)).toBeInTheDocument();
     expect(draftButton(pane)).toBeEnabled();
   });
 
