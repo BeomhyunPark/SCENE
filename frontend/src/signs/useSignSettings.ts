@@ -40,7 +40,10 @@ export function useSignSettings(eventId: string, children: boolean) {
           setDraft(null);
           setError("다른 운영자가 먼저 바꿔서 최신 내용을 불러왔어요.");
         } else if (!isApiError(failure, "FORBIDDEN") && !isApiError(failure, "EVENT_ARCHIVED")) {
+          // 화면에 남아 있고, 다음에 바꾸거나 화면을 떠날 때 다시 보낸다.
+          now.dirty = true;
           setError("저장하지 못했어요.");
+          break;
         }
       }
     }

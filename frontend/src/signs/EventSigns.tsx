@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { isApiError } from "../api/errors";
-import { getEventDesign, saveEventDesign } from "../api/eventDesigns";
+import { getEventDesign, saveEventDesign, type StoredDesign } from "../api/eventDesigns";
 import { eventKind } from "../api/eventKinds";
 import type { EventDetail } from "../api/events";
 import { getNameTagTemplate } from "../api/nameTagTemplate";
@@ -20,7 +20,7 @@ import { useSay, useWords } from "../components/eventWordsContext";
 import { NameTagCard } from "../nameTag/NameTagCard";
 import { NameTagEditor, type EditorProfile } from "../nameTag/NameTagEditor";
 import "../nameTag/fonts";
-import { readImage } from "../nameTag/imageFile";
+import { embedImage } from "../nameTag/imageFile";
 import { createElement, type ArrowWay, type Template } from "../nameTag/template";
 import { timetableFrom } from "../nameTag/timetableLayout";
 import { useTemplateHistory } from "../nameTag/useTemplateHistory";
@@ -117,8 +117,9 @@ export function EventSigns({ event, spaceName, printout, schedule }: { event: Ev
           setEditing(null);
         }}
         onReload={async () => {
-          const fresh = await own.refetch();
-          if (fresh.data?.document) setMine({ custom: true });
+          const key = queryKeys.design(eventId, templateKind(kind));
+          await queryClient.invalidateQueries({ queryKey: key });
+          if (queryClient.getQueryData<StoredDesign<Template>>(key)?.document) setMine({ custom: true });
           setEditing(null);
         }}
       />
@@ -268,8 +269,7 @@ async function withOwnImages(template: Template): Promise<Template> {
     template.front.elements.map(async (element) => {
       if (element.type !== "image" || !element.src || element.src.startsWith("data:")) return element;
       try {
-        const blob = await (await fetch(element.src)).blob();
-        return { ...element, src: await readImage(new File([blob], "poster", { type: blob.type })) };
+        return { ...element, src: await embedImage(element.src) };
       } catch {
         return { ...element, src: null };
       }

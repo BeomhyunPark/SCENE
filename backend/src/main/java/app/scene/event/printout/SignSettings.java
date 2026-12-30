@@ -25,7 +25,7 @@ public class SignSettings implements EventDesignKind {
   static final Set<String> SIZES = Set.of("a4", "a5", "tent");
   static final Set<String> WAYS = Set.of("left", "up", "right", "down", "none");
   static final int PLACES_MAX = 60;
-  static final int PLACE_MAX = 60;
+  static final int PLACE_MAX = 100;
 
   @Override
   public String name() {

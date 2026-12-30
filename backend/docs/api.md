@@ -5631,7 +5631,7 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 
 - `design`: `photo`·`tag`·`sunrise`·`night`·`leaf`·`rainbow`·`ridge`, 고르기 전에는 `null`. `color`는 `#rrggbb` 또는 `null`(포스터에서 뽑은 색). `each`는 하나씩 다른 색.
 - `size`: `a4`·`a5`·`tent`(접어 세우기). `custom`이 `true`면 아래의 직접 꾸민 것을 쓴다.
-- `places`: 화살표를 바꿨거나 직접 더한 곳. 60개까지, 이름은 60자까지이고 겹치지 않는다. `way`는 `left`·`up`·`right`·`down`·`none`, `added`는 일정표에 없어 직접 적은 곳.
+- `places`: 화살표를 바꿨거나 직접 더한 곳. 60개까지, 이름은 100자까지이고 겹치지 않는다. `way`는 `left`·`up`·`right`·`down`·`none`, `added`는 일정표에 없어 직접 적은 곳.
 
 `sign-room`·`sign-ride`·`sign-group`·`sign-place`는 직접 꾸민 표지다. [명찰 템플릿](#명찰-템플릿)과 같은 모양이고 카드는 297×210으로 고정이다. 넣을 수 있는 값은 `{이름}`·`{설명}`·`{행사 이름}`·`{조직 이름}`이고 요소가 셋 더 있다.
 
