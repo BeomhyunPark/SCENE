@@ -1,9 +1,10 @@
+import { AttendanceCheckCard } from "./cards/AttendanceCheckCard";
 import { ChoiceCard } from "./cards/ChoiceCard";
 import { CheckInCard } from "./cards/CheckInCard";
 import { EmergencyCard } from "./cards/EmergencyCard";
 import { FamilyCheckInCard } from "./cards/FamilyCheckInCard";
 import { EventHeadCard } from "./cards/EventHeadCard";
-import { EachMember } from "./family";
+import { EachMember, ForMember } from "./family";
 import { useFamily } from "./familyContext";
 import { FeeCard } from "./cards/FeeCard";
 import { GroupCard } from "./cards/GroupCard";
@@ -27,7 +28,7 @@ import { useFamilySchedules } from "./scheduleQuery";
  * `features.mealOrder` and `updates.mealOrder` are ignored even if the server sends them.
  */
 export function HomeTab() {
-  const { eventId, features, home } = useParticipantFeed();
+  const { eventId, features, home, participantId } = useParticipantFeed();
   const waiting = Object.keys(home?.seats ?? {}).length > 0;
   const family = useFamily();
   const asked = useFamilySchedules(eventId, features?.schedule === true).some(({ items }) => items.some((item) => item.choice?.asked));
@@ -39,6 +40,12 @@ export function HomeTab() {
       <div className="participant-home">
         <InstallHint />
         <EventHeadCard />
+        {/* Not EachMember: a child who is not asked has no name header either (DEC-180). */}
+        {family.map((member) => (
+          <ForMember key={member.participantId} memberId={member.participantId === participantId ? null : member.participantId}>
+            <AttendanceCheckCard name={member.name} />
+          </ForMember>
+        ))}
         {features?.wrapup === false ? null : <SurveyCard />}
         {features?.schedule ? <NowNextCard /> : null}
         {features?.notices ? <LatestNoticesCard /> : null}
@@ -66,6 +73,7 @@ export function HomeTab() {
     <div className="participant-home">
       <InstallHint />
       <EventHeadCard />
+      <AttendanceCheckCard />
       {/* DEC-116: after the event, the open survey comes first. */}
       {features?.wrapup === false ? null : <SurveyCard />}
       {features?.schedule ? <ChoiceCard /> : null}

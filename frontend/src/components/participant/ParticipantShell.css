@@ -522,3 +522,29 @@
   font: var(--scene-body-m);
   letter-spacing: 0;
 }
+
+/* 참석 확인 (DEC-180): two equal buttons, also for 신청 고치기·신청 취소 on 내 신청. */
+.participant-check__until {
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+}
+
+.participant-check__buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0;
+}
+
+.participant-check__buttons + .participant-answers {
+  margin-top: 8px;
+}
+
+.participant-check__buttons > * {
+  width: 100%;
+}
+
+.participant-check__withdraw > .scene-button {
+  width: 100%;
+}

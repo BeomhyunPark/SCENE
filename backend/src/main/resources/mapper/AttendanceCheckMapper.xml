@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.attendancecheck.mapper.AttendanceCheckMapper">
+
+  <!-- 참석 확인 (DEC-180). -->
+  <select id="find" resultType="app.scene.event.attendancecheck.CheckRow">
+    SELECT closes_on, started_at
+    FROM event_attendance_checks
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
+  <insert id="insert">
+    INSERT INTO event_attendance_checks (
+      space_id, event_id, closes_on, started_at, started_by, updated_at, updated_by)
+    VALUES (#{spaceId}, #{eventId}, #{closesOn}, #{at}, #{actorUserId}, #{at}, #{actorUserId})
+  </insert>
+
+  <update id="updateClosesOn">
+    UPDATE event_attendance_checks
+    SET closes_on = #{closesOn}, updated_at = #{at}, updated_by = #{actorUserId}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </update>
+
+  <!--
+    A withdrawn or waiting person has no SUBMITTED row, and someone who first applied after the
+    check began has just told us, so neither is asked. An edit is a later revision of the same
+    person: their own since the check began, or an operator's since they pressed 변경 있음.
+  -->
+  <select id="findStates" resultType="app.scene.event.attendancecheck.StateRow">
+    SELECT app.participant_id,
+           CASE
+             WHEN EXISTS (
+               SELECT 1 FROM applications rev
+               WHERE rev.space_id = app.space_id AND rev.event_id = app.event_id
+                 AND rev.participant_id = app.participant_id AND rev.revision &gt; 1
+                 AND ((rev.revised_by = 'PARTICIPANT' AND rev.submitted_at &gt;= c.started_at)
+                   OR (ans.changed AND rev.submitted_at &gt;= ans.answered_at))
+             ) THEN 'EDITED'
+             WHEN ans.changed THEN 'CHANGING'
+             WHEN NOT ans.changed THEN 'SAME'
+             ELSE 'NONE'
+           END AS state
+    FROM event_attendance_checks c
+    JOIN applications app
+      ON app.space_id = c.space_id AND app.event_id = c.event_id AND app.status = 'SUBMITTED'
+    JOIN applications first
+      ON first.space_id = app.space_id AND first.event_id = app.event_id
+     AND first.participant_id = app.participant_id AND first.revision = 1
+     AND first.submitted_at &lt; c.started_at
+    LEFT JOIN attendance_check_answers ans
+      ON ans.space_id = app.space_id AND ans.event_id = app.event_id
+     AND ans.participant_id = app.participant_id
+    WHERE c.space_id = #{spaceId} AND c.event_id = #{eventId}
+    <if test="participantId != null">AND app.participant_id = #{participantId}</if>
+    ORDER BY app.participant_id
+  </select>
+
+  <insert id="answer">
+    INSERT INTO attendance_check_answers (space_id, event_id, participant_id, changed, answered_at)
+    VALUES (#{spaceId}, #{eventId}, #{participantId}, #{changed}, #{at})
+    ON CONFLICT (space_id, event_id, participant_id) DO UPDATE SET
+      changed = EXCLUDED.changed,
+      answered_at = EXCLUDED.answered_at
+  </insert>
+
+</mapper>

@@ -6,6 +6,7 @@ import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
 import app.scene.event.application.ApplicationSummary;
 import app.scene.event.application.ApplicationSummaryService;
+import app.scene.event.attendancecheck.AttendanceCheckService;
 import app.scene.event.audience.Audience;
 import app.scene.event.audience.AudienceType;
 import app.scene.event.checkin.CheckInDay;
@@ -107,6 +108,9 @@ public class NextSteps {
    */
   static final int NOTICE_DAYS = 7;
 
+  /** Days before the start from which 참석 확인 is offered (DEC-180). */
+  static final int CHECK_DAYS = 7;
+
   /**
    * One step. {@code count} is the number the step is about (its meaning per action is in api.md),
    * null when there is none. {@code feature} is the feature key the step turns on, null when it is
@@ -162,6 +166,7 @@ public class NextSteps {
   private final AiProperties ai;
   private final Clock clock;
   private final TeamScope teams;
+  private final AttendanceCheckService attendanceChecks;
 
   public NextSteps(
       EventAccessGate gate,
@@ -188,8 +193,10 @@ public class NextSteps {
       JsonMapper json,
       AiProperties ai,
       Clock clock,
-      TeamScope teams) {
+      TeamScope teams,
+      AttendanceCheckService attendanceChecks) {
     this.teams = teams;
+    this.attendanceChecks = attendanceChecks;
     this.gate = gate;
     this.events = events;
     this.features = features;
@@ -373,6 +380,8 @@ public class NextSteps {
       scheduleSteps();
       inviteStep();
       if (total > 0) {
+        // DEC-180: who is still coming is asked before they are placed.
+        checkStep(start, total);
         groupSteps(total);
         roomSteps(summary);
         rideSteps();
@@ -566,6 +575,20 @@ public class NextSteps {
                       && invitations.countPending(spaceId, eventId) == 0);
       if (Boolean.TRUE.equals(alone)) {
         add(NextStepAction.INVITE_OPERATORS, null);
+      }
+    }
+
+    /** 참석 확인 (DEC-180): the last week before the start, until it is started. */
+    private void checkStep(LocalDate start, long total) {
+      if (start == null
+          || !today.isBefore(start)
+          || ChronoUnit.DAYS.between(today, start) > CHECK_DAYS
+          || full()
+          || !may(NextStepAction.CHECK_ATTENDANCE)) {
+        return;
+      }
+      if (!attendanceChecks.started(spaceId, eventId)) {
+        add(NextStepAction.CHECK_ATTENDANCE, total);
       }
     }
 

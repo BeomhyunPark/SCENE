@@ -325,5 +325,15 @@ public final class AuditActions {
   /** An operator seated one waiting person (DEC-158). Details are the {@code participantId}. */
   public static final String SEAT_CONFIRMED = "SEAT_CONFIRMED";
 
+  /** 참석 확인 started (DEC-180). Details are {@code closesOn}, its last day. */
+  public static final String ATTENDANCE_CHECK_STARTED = "ATTENDANCE_CHECK_STARTED";
+
+  /** The last day of 참석 확인 moved (DEC-180). Details are the new {@code closesOn}. */
+  public static final String ATTENDANCE_CHECK_CLOSES_ON_CHANGED =
+      "ATTENDANCE_CHECK_CLOSES_ON_CHANGED";
+
+  /** People with no answer were told again (DEC-180). Details are how many ({@code count}). */
+  public static final String ATTENDANCE_CHECK_REMINDED = "ATTENDANCE_CHECK_REMINDED";
+
   private AuditActions() {}
 }

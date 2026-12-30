@@ -1,3 +1,4 @@
+import { checkOpen } from "./attendanceCheckStore";
 import { fill, leaveLine, waitingIds } from "./capacityStore";
 import { answerEnds, askedAfterEnd, conditionHolds, type FormField } from "../api/forms";
 import { reversedRange } from "./attendedSlots";
@@ -317,7 +318,7 @@ export function submitPublicApplication(
 }
 
 function acceptingEdits(eventId: string): boolean {
-  return eventFormDetail(eventId)?.acceptingEdits ?? true;
+  return (eventFormDetail(eventId)?.acceptingEdits ?? true) || checkOpen(eventId);
 }
 
 /**

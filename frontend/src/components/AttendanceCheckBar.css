@@ -1,0 +1,108 @@
+/* 참석 확인 line over 참가 현황 (DEC-180): each count filters the table. */
+.attendance-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+}
+
+.attendance-check__title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+}
+
+.attendance-check__until {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.attendance-check__counts {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.attendance-check__counts .roster__chip strong {
+  margin-left: 4px;
+  color: var(--color-text-primary);
+  font: var(--scene-heading-s);
+}
+
+.attendance-check__message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--color-bg-canvas);
+}
+
+.attendance-check__message p {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.attendance-check__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+}
+
+.attendance-check__field input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-strong, var(--color-border-default));
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+}
+
+@media (max-width: 480px) {
+  .attendance-check > .scene-button {
+    width: 100%;
+  }
+  .attendance-check {
+    padding: 14px 16px 16px;
+  }
+  /* Four equal columns, the number under its word. */
+  .attendance-check__counts {
+    display: grid;
+    flex-basis: 100%;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .attendance-check__counts .roster__chip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 0;
+    border-radius: 8px;
+    white-space: nowrap;
+  }
+  .attendance-check__counts .roster__chip strong {
+    margin-left: 0;
+  }
+}

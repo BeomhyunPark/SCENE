@@ -101,6 +101,15 @@ class NextStepsHttpIT {
         w.eventId);
   }
 
+  void startAttendanceCheck() throws Exception {
+    f.mvc
+        .perform(
+            write(put(w.path("/attendance-check")), w.owner.session())
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content("{\"closesOn\":\"" + today.plusDays(3) + "\"}"))
+        .andExpect(status().isOk());
+  }
+
   void turnOn(String feature) throws Exception {
     f.mvc
         .perform(write(put(w.path("/features/" + feature)), w.owner.session()))
@@ -291,6 +300,21 @@ class NextStepsHttpIT {
     assertThat(actions(w.operator("STAFF"))).doesNotContain("SEND_NOTICE");
   }
 
+  /** 참석 확인 (DEC-180): the last week before the start, until it is started. */
+  @Test
+  void theAttendanceCheckIsOfferedInTheLastWeekUntilItStarts() throws Exception {
+    w.participant("가람", "010-1111-0001", false);
+    dated(8, 2, "가평 수양관");
+    assertThat(candidates()).doesNotContain("CHECK_ATTENDANCE");
+    dated(7, 2, "가평 수양관");
+    List<String> week = candidates();
+    assertThat(week).contains("CHECK_ATTENDANCE");
+    assertThat(week.indexOf("CHECK_ATTENDANCE")).isLessThan(week.indexOf("ASSIGN_GROUPS"));
+    assertThat(actions(w.operator("STAFF"))).doesNotContain("CHECK_ATTENDANCE");
+    startAttendanceCheck();
+    assertThat(candidates()).doesNotContain("CHECK_ATTENDANCE");
+  }
+
   /** #1187: a notice published before the last week does not count as the one before the event. */
   @Test
   void aNoticePublishedBeforeTheLastWeekDoesNotCount() throws Exception {
@@ -352,6 +376,7 @@ class NextStepsHttpIT {
     // Not preparing alone, and the participants have their notice (#1187).
     Operator staff = w.operator("STAFF");
     publishNotice("ALL");
+    startAttendanceCheck();
     // What participants see comes before the on-site preparation (user decision 2026-12-11).
     assertThat(actions(w.owner)).containsExactly("ADD_SCHEDULE", "ASSIGN_GROUPS", "CHECK_IN");
     JsonNode near = step(w.owner, "CHECK_IN");

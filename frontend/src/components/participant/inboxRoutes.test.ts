@@ -16,6 +16,7 @@ describe("inboxHref (B5 #463)", () => {
     expect(inboxHref("e1", item("SCHEDULE_CHOICE", "SCHEDULE_CHOICE", "i1"), ALL)).toBe("/participate/e1/schedule/i1");
     expect(inboxHref("e1", item("GROUP_PUBLISHED", "GROUP", null), ALL)).toBe("/participate/e1/group");
     expect(inboxHref("e1", item("ROOM_PUBLISHED", "ROOM", "r1"), ALL)).toBe("/participate/e1/rooms");
+    expect(inboxHref("e1", item("ATTENDANCE_CHECK", "EVENT", "e1"), ALL)).toBe("/participate/e1");
     expect(inboxHref("e1", item("APPLICATION_UPDATED_BY_OPERATOR", "APPLICATION", "a1"), ALL)).toBe("/participate/e1/me");
   });
 

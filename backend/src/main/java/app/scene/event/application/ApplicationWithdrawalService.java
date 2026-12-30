@@ -6,12 +6,12 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
+import app.scene.event.attendancecheck.AttendanceCheckWindow;
 import app.scene.event.capacity.CapacityService;
 import app.scene.event.checkin.CheckInRepository;
 import app.scene.event.checkin.WithdrawnCheckIns;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
-import app.scene.event.form.RegistrationWindow;
 import app.scene.event.group.GroupService;
 import app.scene.event.group.separation.GroupSeparationService;
 import app.scene.event.lifecycle.EventAccessGate;
@@ -86,6 +86,7 @@ public class ApplicationWithdrawalService {
   private final ParticipantSessionRepository sessions;
   private final EventUserPermissionRepository permissions;
   private final AuditLogRepository auditLogs;
+  private final AttendanceCheckWindow checkWindow;
   private final Clock clock;
   private final CapacityService capacity;
 
@@ -107,6 +108,7 @@ public class ApplicationWithdrawalService {
       ParticipantSessionRepository sessions,
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
+      AttendanceCheckWindow checkWindow,
       Clock clock,
       CapacityService capacity) {
     this.gate = gate;
@@ -126,6 +128,7 @@ public class ApplicationWithdrawalService {
     this.sessions = sessions;
     this.permissions = permissions;
     this.auditLogs = auditLogs;
+    this.checkWindow = checkWindow;
     this.clock = clock;
     this.capacity = capacity;
   }
@@ -227,7 +230,7 @@ public class ApplicationWithdrawalService {
 
   /**
    * The signed-in participant withdraws their own current application (DEC-084 Follow-up
-   * 2026-12-08, #817). Open only while edits are open ({@link RegistrationWindow#editsOpen}: the
+   * 2026-12-08, #817). Open only while edits are open ({@link AttendanceCheckWindow#editsOpen}: the
    * event is {@code ACTIVE}, before its end date, the form accepts edits), else {@code
    * EDITS_CLOSED}; refused with {@code INVALID_STATE_TRANSITION} ({@code reason: CHECKED_IN}) after
    * the arrival check-in. The order is 400 → 409 edits → 409 check-in. The side effects are the
@@ -254,7 +257,7 @@ public class ApplicationWithdrawalService {
     boolean acceptingEdits =
         forms.find(spaceId, eventId, latest.formId()).map(FormRow::acceptingEdits).orElse(false);
     Instant now = now();
-    if (!RegistrationWindow.editsOpen(location, acceptingEdits, now)) {
+    if (!checkWindow.editsOpen(location, acceptingEdits, now)) {
       throw new SceneException(ErrorCode.EDITS_CLOSED);
     }
     if (checkedIn(spaceId, eventId, participantId)) {

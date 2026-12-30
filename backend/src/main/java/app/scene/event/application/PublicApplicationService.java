@@ -4,6 +4,7 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.event.application.param.AnswerInsert;
 import app.scene.event.application.param.ApplicationInsert;
+import app.scene.event.attendancecheck.AttendanceCheckWindow;
 import app.scene.event.capacity.CapacityService;
 import app.scene.event.capacity.CapacityViews;
 import app.scene.event.form.FieldDefinition;
@@ -11,7 +12,6 @@ import app.scene.event.form.FormFieldRow;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
 import app.scene.event.form.PublicFormService;
-import app.scene.event.form.RegistrationWindow;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.participant.Digests;
@@ -67,6 +67,7 @@ public class PublicApplicationService {
   private final ParticipantSecrets secrets;
   private final KakaoParticipantStore kakao;
   private final ParticipantGuard guard;
+  private final AttendanceCheckWindow checkWindow;
   private final Clock clock;
   private final JsonMapper json;
   private final ApplicationNotices notices;
@@ -83,6 +84,7 @@ public class PublicApplicationService {
       ParticipantSecrets secrets,
       KakaoParticipantStore kakao,
       ParticipantGuard guard,
+      AttendanceCheckWindow checkWindow,
       Clock clock,
       JsonMapper json,
       ApplicationNotices notices,
@@ -97,6 +99,7 @@ public class PublicApplicationService {
     this.secrets = secrets;
     this.kakao = kakao;
     this.guard = guard;
+    this.checkWindow = checkWindow;
     this.clock = clock;
     this.json = json;
     this.notices = notices;
@@ -276,7 +279,7 @@ public class PublicApplicationService {
       List<AnswerEvaluator.Answer> answers,
       ParticipantIdentity participant) {
     UUID eventId = location.id();
-    if (!RegistrationWindow.editsOpen(location, form.acceptingEdits(), clock.instant())) {
+    if (!checkWindow.editsOpen(location, form.acceptingEdits(), clock.instant())) {
       throw new SceneException(ErrorCode.EDITS_CLOSED);
     }
     // An edit can take the person out of a vehicle (DEC-169): the event row before the participant.

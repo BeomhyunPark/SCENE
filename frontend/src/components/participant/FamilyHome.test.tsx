@@ -105,6 +105,25 @@ describe("a guardian's children together (DEC-130 §5)", () => {
     expect(seen).toContain(`/api/v1/participant/group ${SECOND}`);
   });
 
+  it("asks 참석 확인 of each child, with no name header for one who is not asked (DEC-180)", async () => {
+    server.use(
+      home(TWO),
+      http.get("/api/v1/participant/attendance-check", ({ request }) =>
+        HttpResponse.json(
+          new URL(request.url).searchParams.get("participantId") === SECOND
+            ? { closesOn: "2027-07-14", state: "NONE" }
+            : { closesOn: null, state: null },
+        ),
+      ),
+      ...personal([]),
+    );
+    openApp();
+    const second = await screen.findByRole("region", { name: "김둘째 참석 확인" });
+    expect(within(second).getByRole("button", { name: "변경 없음" })).toBeInTheDocument();
+    expect(within(second).getByText("7월 14일(수)까지")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "김첫째 참석 확인" })).not.toBeInTheDocument();
+  });
+
   it("shows one family QR with each child's arrival, and a child's own QR on demand (DEC-135)", async () => {
     const seen: string[] = [];
     server.use(home(TWO), ...personal(seen));

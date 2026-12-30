@@ -61,6 +61,8 @@ final class PrivacyCleanupTables {
           "event_survey_responses",
           // 질문 (DEC-157): what a participant asked, which may hold health or family details.
           "participant_questions",
+          // 참석 확인 (DEC-180): what each person answered.
+          "attendance_check_answers",
           "participant_push_subscriptions",
           "participant_sessions",
           "participant_access",
@@ -103,6 +105,8 @@ final class PrivacyCleanupTables {
           "event_designs",
           // AI 디자인 시안 (DEC-190): scenes, pictures and letters of the event's own words.
           "event_design_drafts",
+          // 참석 확인 (DEC-180): its last day and who started it, never a participant.
+          "event_attendance_checks",
           // 지출 (DEC-159): the day, shop, amount and who paid first stay for the 정산표.
           "event_expense_settings",
           "event_expenses",

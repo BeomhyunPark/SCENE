@@ -71,6 +71,11 @@ export const NEXT_STEP_COPY: Record<NextStepAction, NextStepCopy> = {
   PUBLISH_ROOMS: { text: (count) => n(count, (p) => `숙소에 공개하지 않은 변경이 ${p} 있어요`, "숙소에 공개하지 않은 변경이 있어요"), button: "숙소", path: "rooms" },
   ASSIGN_RIDES: { text: (count) => n(count, (p) => `차량에 태울 사람이 ${p} 있어요`, "차량에 태울 사람이 있어요"), button: "차량", path: "rides" },
   PUBLISH_RIDES: { text: (count) => n(count, (p) => `차량에 공개하지 않은 변경이 ${p} 있어요`, "차량에 공개하지 않은 변경이 있어요"), button: "차량", path: "rides" },
+  CHECK_ATTENDANCE: {
+    text: (count) => n(count, (p) => `참가자 ${p}의 참석을 다시 확인하세요`, "참석을 다시 확인하세요"),
+    button: "참석 확인",
+    path: "participants?check=start",
+  },
   SEND_NOTICE: {
     text: (count) => n(count, (p) => `참가자 ${p}에게 안내 공지를 보내세요`, "참가자에게 안내 공지를 보내세요"),
     button: "공지 쓰기",

@@ -2,12 +2,12 @@ package app.scene.event.application;
 
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
+import app.scene.event.attendancecheck.AttendanceCheckWindow;
 import app.scene.event.form.FieldDefinition;
 import app.scene.event.form.FormFieldRow;
 import app.scene.event.form.FormFieldView;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
-import app.scene.event.form.RegistrationWindow;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.participant.ParticipantIdentity;
@@ -47,6 +47,7 @@ public class ParticipantApplicationService {
   private final JsonMapper json;
   private final ApplicationNotices notices;
   private final ApplicationWithdrawalService withdrawals;
+  private final AttendanceCheckWindow checkWindow;
   private final Clock clock;
 
   public ParticipantApplicationService(
@@ -58,6 +59,7 @@ public class ParticipantApplicationService {
       JsonMapper json,
       ApplicationNotices notices,
       ApplicationWithdrawalService withdrawals,
+      AttendanceCheckWindow checkWindow,
       Clock clock) {
     this.events = events;
     this.forms = forms;
@@ -67,6 +69,7 @@ public class ParticipantApplicationService {
     this.json = json;
     this.notices = notices;
     this.withdrawals = withdrawals;
+    this.checkWindow = checkWindow;
     this.clock = clock;
   }
 
@@ -169,7 +172,7 @@ public class ParticipantApplicationService {
   }
 
   private boolean editsOpen(EventLocation location, FormRow form) {
-    return RegistrationWindow.editsOpen(location, form.acceptingEdits(), clock.instant());
+    return checkWindow.editsOpen(location, form.acceptingEdits(), clock.instant());
   }
 
   private FormRow form(ParticipantSelf self, UUID formId) {

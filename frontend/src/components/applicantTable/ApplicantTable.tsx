@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import type { ApplicationTable, TableRow } from "../../api/applications";
+import type { AttendanceCheck, CheckState } from "../../api/attendanceCheck";
 import { Select } from "../Select";
 import {
+  CHECK,
   EDITED,
   EDITED_KEY,
   isEdited,
@@ -74,6 +76,8 @@ export function ApplicantTable({
   withdrawnPanel,
   waitingPanel,
   capacityBar,
+  check = null,
+  checkBar,
   mayWrite = false,
   exportXlsx,
 }: {
@@ -94,6 +98,9 @@ export function ApplicantTable({
   waitingPanel?: ReactNode;
   /** The 정원 line (DEC-158), over the chips; nothing without seats. */
   capacityBar?: ReactNode;
+  /** 참석 확인 (DEC-180): its column, and the line whose counts filter the table. */
+  check?: AttendanceCheck | null;
+  checkBar?: (selected: string | null, onSelect: (state: CheckState | null) => void) => ReactNode;
 }) {
   const t = useSay();
   const navigate = useNavigate();
@@ -115,7 +122,7 @@ export function ApplicantTable({
 
   const [rulesFor, setRulesFor] = useState<string | null>(null);
   const [filterFor, setFilterFor] = useState<string | null>(null);
-  const base = useMemo(() => buildColumns(table, t), [table, t]);
+  const base = useMemo(() => buildColumns(table, t, check), [table, t, check]);
   const findRow = useCallback(
     (rowKey: string) => table.rows.find((row) => participantKey(row) === rowKey),
     [table.rows],
@@ -285,6 +292,7 @@ export function ApplicantTable({
     update({ filters: {} });
   }
 
+  const checkFilter = view.filters[CHECK];
   const statusChips = chipsFor(table, columns, view.filters);
 
   return (
@@ -328,6 +336,9 @@ export function ApplicantTable({
       {openTab ? null : (
       <>
       {capacityBar}
+      {checkBar?.(checkFilter?.kind === "in" && checkFilter.keys.length === 1 ? checkFilter.keys[0] : null, (state) =>
+        setFilter(CHECK, state ? { kind: "in", keys: [state] } : null),
+      )}
       <div className="roster__chips">
         {statusChips.map((chip) => (
           <button

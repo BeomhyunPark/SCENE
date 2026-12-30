@@ -98,7 +98,7 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `APPLICATION_ALREADY_EXISTS` | 409 | 같은 전화번호·같은 이름의 신청이 이미 있고 생년월일이 맞지 않거나, 다른 카카오·생년월일로 낸 신청이다. 이름·전화를 고쳐 같은 행사의 다른 사람(같은 전화·같은 이름)과 겹쳐도 같다 (DEC-121 §4, DEC-130) |
 | `CHOICE_FULL` | 409 | 고른 특강에 남은 자리가 없다 (DEC-189) |
 | `CHOICE_CLOSED` | 409 | 선택 특강 신청을 받지 않는다(닫혔거나 일정이 시작했다) (DEC-189) |
-| `EDITS_CLOSED` | 409 | 신청 수정을 받지 않는다(스위치가 꺼졌거나, 행사가 끝났거나(`ENDED`·`ARCHIVED`), 행사 종료일이 지났다, DEC-109·DEC-111) |
+| `EDITS_CLOSED` | 409 | 신청 수정을 받지 않는다(스위치가 꺼졌고 참석 확인 중도 아니거나, 행사가 끝났거나(`ENDED`·`ARCHIVED`), 행사 종료일이 지났다, DEC-109·DEC-111) |
 | `PAGE_SIZE_EXCEEDED` | 400 | `size`가 100을 넘는다 |
 | `RESOURCE_NOT_FOUND` | 404 | 행사가 없거나, 테넌트 밖에 있거나, 그 사람에게 존재를 보여 주지 않는다 |
 | `FORM_NOT_FOUND` | 404 | 그 행사의 신청서가 아니다 |
@@ -2368,7 +2368,7 @@ CSRF가 필요하다.
 판정 순서는 401(세션) → 400 → 409 수정 기간 → 409 체크인이다.
 
 - 세션이 없거나 끝났으면 `401 AUTHENTICATION_REQUIRED`다.
-- 신청 고치기와 같은 기간(끝나지 않은 행사 `DRAFT`·`ACTIVE`, 종료일 전, 신청서 `acceptingEdits`)에만 된다. 아니면 `409 EDITS_CLOSED`다. 끝난·보관된 행사도 같다.
+- 신청 고치기와 같은 기간(끝나지 않은 행사 `DRAFT`·`ACTIVE`, 종료일 전, 신청서 `acceptingEdits` 또는 [참석 확인](#참석-확인) 마감 전)에만 된다. 아니면 `409 EDITS_CLOSED`다. 끝난·보관된 행사도 같다.
 - 도착 체크인이 `CHECKED_IN`이면 `409 INVALID_STATE_TRANSITION`, 확장 필드 `reason: CHECKED_IN`이다. 운영자 취소는 그대로 되고 체크인도 함께 취소한다(#915).
 
 같은 transaction에서 [운영자 취소](#post-apiv1operatoreventseventidapplicationsapplicationidwithdraw)의 1–3·5와 같은 일을 같은 함수(`ApplicationWithdrawalService`)로 한다: `WITHDRAWN`, 조 배정 삭제(`group_assignment_logs` cause `WITHDRAWN`, 처리자 없음), 방 배정 삭제(`room_assignment_logs` `WITHDRAWN`), 그 참가자의 세션 모두 삭제, `application_status_logs`(`actor_kind: PARTICIPANT`, `actor_user_id` 없음, 사유). 카카오 연결·생년월일은 그대로다. audit은 쓰지 않는다. `ApplicationStatusChanged`가 운영자 알림 `APPLICATION_CANCELLED`를 받는 사람 전원(effective `PARTICIPANT_READ`)에게 만든다(본문에 사유 없음).
@@ -2482,7 +2482,7 @@ CSRF가 필요하다.
 
 - `seq` 내림차순이다. `before`(양의 정수)가 있으면 그보다 작은 `seq`만 준다. `limit`은 1–50, 기본 30. 벗어나거나 숫자가 아니면 `400 VALIDATION_FAILED`(필드 `before`·`limit`).
 - `nextBefore`는 더 있으면 다음 요청의 `before`, 없으면 `null`이다. `unreadCount`는 100에서 멈춘다. 조회만으로 읽음 처리하지 않는다.
-- `kind`·`target.type`의 값은 [계약 초안 §7.2](../../docs/architecture/participant-home-contract.md)다. 지금 서버에서 참가자 알림을 만드는 경로는 공지(`NOTICE_PUBLISHED`·`NOTICE_UPDATED`, [공지](#공지)), 일정표 공개(`SCHEDULE_PUBLISHED`·`SCHEDULE_CHANGED`, [일정표](#일정표)), 조 편성 공개(`GROUP_PUBLISHED`, B5 #463), 숙소 공개(`ROOM_PUBLISHED`, [숙소](#숙소)), 설문 처음 열기(`SURVEY_OPENED`, [설문](#설문))다. 운영자의 신청 수정(`APPLICATION_UPDATED_BY_OPERATOR`)은 A12(#462)가 더한다. 참가자 화면(알림함, B5)은 이 목록을 그대로 보이고, 조장·운영진 대상 공지는 만들 때 받는 사람에서 빠지므로 일반 참가자의 목록에 없다(`ParticipantInboxHttpIT`). 화면은 모르는 `kind`를 받으면 `title`·`body`만 보이고 누를 수 없게 한다.
+- `kind`·`target.type`의 값은 [계약 초안 §7.2](../../docs/architecture/participant-home-contract.md)다. 지금 서버에서 참가자 알림을 만드는 경로는 공지(`NOTICE_PUBLISHED`·`NOTICE_UPDATED`, [공지](#공지)), 일정표 공개(`SCHEDULE_PUBLISHED`·`SCHEDULE_CHANGED`, [일정표](#일정표)), 조 편성 공개(`GROUP_PUBLISHED`, B5 #463), 숙소 공개(`ROOM_PUBLISHED`, [숙소](#숙소)), 설문 처음 열기(`SURVEY_OPENED`, [설문](#설문)), 참석 확인(`ATTENDANCE_CHECK`, [참석 확인](#참석-확인))이다. 운영자의 신청 수정(`APPLICATION_UPDATED_BY_OPERATOR`)은 A12(#462)가 더한다. 참가자 화면(알림함, B5)은 이 목록을 그대로 보이고, 조장·운영진 대상 공지는 만들 때 받는 사람에서 빠지므로 일반 참가자의 목록에 없다(`ParticipantInboxHttpIT`). 화면은 모르는 `kind`를 받으면 `title`·`body`만 보이고 누를 수 없게 한다.
 - `count`는 합쳐진 수다. 같은 받는 사람에게 같은 `kind`·같은 `target`의 읽지 않은 알림이 있으면 그 행을 지우고 새 행(`seq` 새로, `count` = 이전 + 1)을 넣는다. 읽은 알림은 합치지 않는다.
 
 ### `POST /api/v1/participant/notifications/read`
@@ -2796,6 +2796,7 @@ data: {}
 | `ADD_SCHEDULE` | 준비 중: 일정표 항목 0개 | `null` | `SCHEDULE_WRITE` | `/events/{id}/schedule` |
 | `PUBLISH_SCHEDULE` | 준비 중: 일정표에 공개 전 변경 있음 | `pendingChanges.added + changed + removed`(홈 "공개 전 변경 n"과 같음) | `SCHEDULE_WRITE` | `/events/{id}/schedule` |
 | `INVITE_OPERATORS` | 준비 중: 행사 운영진(`event_users`)이 1명이고 대기 중(`PENDING`) 초대가 없음(#1187) | `null` | `EVENT_USER_MANAGE`(행사 OWNER) | `/events/{id}/operators`(운영 멤버) |
+| `CHECK_ATTENDANCE` | 준비 중: 신청 있음, 시작까지 1~7일, [참석 확인](#참석-확인)을 시작하지 않음 | 신청 집계 `total` | `PARTICIPANT_WRITE` | `/events/{id}/participants?check=start` |
 | `ASSIGN_GROUPS` | 준비 중: 조 꺼짐, 신청 있음 | 신청 집계 `total` | (켜기만, OWNER) | `/events/{id}/groups` |
 | `ASSIGN_GROUPS` | 준비 중: 조 켜짐, 미배정 > 0 | 조 편성판 `publication.unassignedCount` | `GROUP_WRITE` | `/events/{id}/groups` |
 | `PUBLISH_GROUPS` | 준비 중: 조 켜짐, 미배정 0, 공개 전 변경 있음 | 조 편성판 `publication.changedParticipantCount` | `GROUP_WRITE` | `/events/{id}/groups` |
@@ -5338,6 +5339,67 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 2. `STAFF`는 조회만 된다. JPEG이 아니거나 너무 크면 `400`(필드). `ARCHIVED`는 `409`.
 3. 세 주소의 미리보기가 그 행사의 카드를 싣는다. 모르는 코드·행사와 휴지통 행사는 `404`.
 
+## 참석 확인
+
+> 컨트롤러 `event/attendancecheck/AttendanceCheckController`·`ParticipantAttendanceCheckController`, 서비스 `AttendanceCheckService`, 스키마 `V99__attendance_check.sql`. 정책은 [DEC-180](../../docs/product/PRODUCT_DECISIONS.md)이다. 운영자 화면은 참가 현황, 참가자는 홈의 "참석 확인" 카드.
+
+행사 일주일 전쯤 신청자에게 신청 내용에 변경이 있는지 한 번 더 묻는다. 행사마다 한 번 시작하고, 기능 켜기는 없다.
+
+**묻는 사람:** 지금 신청이 `SUBMITTED`이고 처음 신청한 때가 시작보다 앞선 참가자. 자리를 기다리는 사람(`WAITING`), 취소한 사람, 시작한 뒤 새로 신청한 사람은 묻지 않는다. 기다리다 자리를 받으면 그때부터 묻는 사람에 들어간다.
+
+| 상태 | 화면 말 | 뜻 |
+|---|---|---|
+| `SAME` | 변경 없음 | 변경 없음을 눌렀다 |
+| `EDITED` | 수정 완료 | 시작한 뒤 본인이 신청을 고쳤다(버튼을 안 눌러도), 또는 변경 있음을 누른 뒤 운영자가 고쳐 줬다 |
+| `CHANGING` | 수정 전 | 변경 있음을 눌렀고 아직 고치지 않았다 |
+| `NONE` | 답변 대기 | 답이 없다 |
+
+저장하는 것은 누른 버튼뿐이고, 고쳤는지는 읽을 때마다 신청 revision으로 판정한다.
+
+**마감일까지 신청이 열린다.** `closesOn` 하루가 끝날 때(행사 시간대)까지는 신청서의 `acceptingEdits`가 꺼져 있어도 신청 고치기, 같은 사람의 다시 제출, 본인 취소가 된다. 끝났거나(`ENDED`·`ARCHIVED`) 종료일이 지난 행사는 열리지 않는다. 마감 뒤에는 `acceptingEdits`대로 돌아간다. `GET /participant/application`의 `acceptingEdits`가 이 판정을 싣는다.
+
+| 동작 | 권한 |
+|---|---|
+| 운영자 조회 | `PARTICIPANT_READ` |
+| 시작·마감일 바꾸기·다시 알리기 | 유효한 `PARTICIPANT_WRITE` |
+| 참가자 조회·답 | 참가자 세션(가족은 `?participantId=`) |
+
+### `GET /api/v1/operator/events/{eventId}/attendance-check`
+
+`200 { "closesOn": "2027-02-21", "states": { "<participantId>": "SAME" } }`. `states`에는 묻는 사람만 있다. 시작하기 전이면 `closesOn`은 `null`, `states`는 빈 객체다.
+
+### `PUT /api/v1/operator/events/{eventId}/attendance-check`
+
+`{ "closesOn": "2027-02-21" }` → `200 { GET과 같은 객체 }`.
+
+- 처음이면 시작한다: 묻는 사람 모두에게 알림 `ATTENDANCE_CHECK`(대상 `EVENT`, 휴대폰 알림)를 보내고 audit `ATTENDANCE_CHECK_STARTED`를 남긴다.
+- 이미 시작했으면 마감일만 바꾼다. 알림은 없고 audit은 `ATTENDANCE_CHECK_CLOSES_ON_CHANGED`다. 같은 날이면 저장하지 않는다.
+- `closesOn`은 오늘(행사 시간대)부터 시작일 전날까지다. 아니거나 시작일이 없으면 `400 VALIDATION_FAILED`(`closesOn`).
+- `ENDED`는 `409 EDITS_CLOSED`, `ARCHIVED`는 `409 EVENT_ARCHIVED`. 저장하면 참가자 피드 `home`이 오른다.
+
+### `POST /api/v1/operator/events/{eventId}/attendance-check/remind`
+
+`204`. `NONE`인 사람에게만 `ATTENDANCE_CHECK`를 다시 보낸다. 읽지 않은 알림이 있으면 그 줄에 합쳐지고 휴대폰 알림은 다시 간다. audit `ATTENDANCE_CHECK_REMINDED`(`{"count":N}`). 시작하기 전이면 `404 RESOURCE_NOT_FOUND`, 마감 뒤면 `409 EDITS_CLOSED`.
+
+### `GET /api/v1/participant/attendance-check`
+
+`200 { "closesOn": "2027-02-21", "state": "NONE" }`. 지금 묻지 않는 사람이거나, 시작 전이거나, 마감 뒤면 둘 다 `null`이다.
+
+### `PUT /api/v1/participant/attendance-check`
+
+`{ "changed": false }`(변경 없음) 또는 `{ "changed": true }`(변경 있음) → `200 { GET과 같은 객체 }`. 마지막에 누른 것이 남는다. 묻지 않을 때는 `409 EDITS_CLOSED`.
+
+참가자 정보 삭제(DEC-113)와 참가자 한 명 삭제는 답을 함께 지운다. 행사 복사는 옮기지 않는다.
+
+### 시험 조건
+
+1. 시작하면 `SUBMITTED`인 사람에게만 한 번 알린다. 대기자와 시작한 뒤 신청한 사람은 묻지 않는다. 마감일을 바꿀 때는 알리지 않는다.
+2. 답과 신청 revision이 네 상태를 만든다. 운영자의 수정은 변경 있음을 누른 사람만 `EDITED`로 만든다.
+3. 다시 알리기는 `NONE`에게만 간다. 시작 전 `404`, 마감 뒤 `409`.
+4. `acceptingEdits`가 꺼져 있어도 마감일까지 고치기·취소가 되고, 마감 뒤에는 막힌다.
+5. `closesOn` 범위, `STAFF` `403`, `ENDED`·`ARCHIVED` `409`.
+6. 참가자를 삭제하면 답도 지워진다.
+
 ## 일정표
 
 > [#435](https://github.com/BeomhyunPark/SCENE/issues/435)(로드맵 C2·C3)에서 서버에 열었다. 컨트롤러 `event/schedule/ScheduleController`·`ParticipantScheduleController`, 스키마 `V23__schedule.sql`. 정책은 [DEC-081](../../docs/product/PRODUCT_DECISIONS.md)과 그 Follow-up(2026-11-20, #435)이다. 화면 규칙(운영자 편집·참가자 일정 탭)은 [일정표 계약 초안](../../docs/architecture/schedule-contract.md)에 남아 있다.
@@ -6339,6 +6401,8 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 | `FEE_SETTINGS_UPDATED` | 회비 설정 값이 바뀔 때. detail은 `fields`·`version`이고 값은 없다([회비](#회비)) |
 | `EMERGENCY_CONTACTS_UPDATED` | 비상 연락 줄이 바뀔 때. detail은 `count`뿐이고 이름·전화·주소는 없다([비상 연락](#비상-연락)) |
 | `EVENT_POSTER_SAVED`, `EVENT_POSTER_REMOVED` | 포스터를 넣거나 바꿀 때, 뺄 때. detail은 비어 있다([링크 미리보기와 포스터](#링크-미리보기와-포스터)) |
+
+| `ATTENDANCE_CHECK_STARTED`, `ATTENDANCE_CHECK_CLOSES_ON_CHANGED`, `ATTENDANCE_CHECK_REMINDED` | [참석 확인](#참석-확인) 시작, 마감일 변경, 다시 알리기. detail은 `closesOn`, 다시 알리기는 `count`뿐이다 |
 | `FEE_CONFIRMED`, `FEE_UNCONFIRMED`, `FEE_AMOUNT_CHANGED` | 사람별 입금 확인·취소, 사람별 금액 변경. detail은 `participantId`·`version`이고 금액·메모는 없다 |
 
 이름 상수는 `common/audit/AuditActions`에 있다. 업무 진행의 네 이름은 그 클래스 밖에 있고, `TaskProgressService`가 문자열로 넣는다. `OWNER_TRANSFER_ACCEPTED`도 그 클래스 밖에 있고, `OwnerTransferService`가 문자열로 넣는다. detail은 `transferId`, `toUserId`, `recipientPriorRole`, `deletedOverrides`다. actor는 받는 사람이다.
