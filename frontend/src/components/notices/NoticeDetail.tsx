@@ -11,6 +11,7 @@ import {
   noticeCommand,
   patchNotice,
   pinLimitIds,
+  remindNotice,
   type NoticeCommand,
   type OperatorNotice,
 } from "../../api/notices";
@@ -26,7 +27,7 @@ import { useEntryAddress } from "../useEntryAddress";
 import { NoticeBadges, NoticeShell } from "./EventNotices";
 import type { NoticeFlash } from "./NoticeEditor";
 import {
-  AUDIENCE_LABEL,
+  audienceLabel,
   noticesHref,
   noticeShareable,
   noticeShareText,
@@ -53,7 +54,7 @@ export function NoticeDetail() {
   );
 }
 
-type Action = "publish" | "archive" | "unarchive" | "delete" | "pin" | "unpin";
+type Action = "publish" | "archive" | "unarchive" | "delete" | "pin" | "unpin" | "remind";
 
 function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceName?: string; noticeId: string }) {
   const t = useSay();
@@ -76,6 +77,8 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
   const [alert, setAlert] = useState<{ text: string; pinned?: string[] } | null>(null);
   const [pending, setPending] = useState<Action | null>(null);
   const [confirm, setConfirm] = useState<"archive" | "delete" | null>(null);
+  // One press per visit: the button leaves after it is used, so nobody gets the same push twice in a row.
+  const [reminded, setReminded] = useState(false);
   const pinnedList = useQuery({
     queryKey: queryKeys.noticeList(eventId, "PUBLISHED-head"),
     queryFn: ({ signal }) => listNotices(eventId, { status: ["PUBLISHED"], limit: 10 }, signal),
@@ -102,6 +105,11 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
         const result = await patchNotice(eventId, current.noticeId, { expectedVersion: current.version, pinned: action === "pin" });
         queryClient.setQueryData(queryKeys.notice(eventId, current.noticeId), result.notice);
         setMessage(action === "pin" ? "고정했어요." : "고정을 풀었어요.");
+      } else if (action === "remind") {
+        const result = await remindNotice(eventId, current.noticeId);
+        queryClient.setQueryData(queryKeys.notice(eventId, current.noticeId), result.notice);
+        setReminded(true);
+        setMessage(notifiedCopy(result.notifiedCount));
       } else {
         const result = await noticeCommand(eventId, current.noticeId, action as NoticeCommand, current.version);
         queryClient.setQueryData(queryKeys.notice(eventId, current.noticeId), result.notice);
@@ -162,6 +170,8 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
     if (access.canWrite && current.status === "DRAFT") menu.push({ label: "지우기", danger: true, onSelect: () => setConfirm("delete") });
     const shareable = noticeShareable(current);
     const publishable = access.canWrite && current.status === "DRAFT";
+    const unreadCount = current.reads ? current.reads.total - current.reads.read : 0;
+    const remindable = access.canWrite && current.status === "PUBLISHED" && unreadCount > 0 && !reminded;
     const unarchivable = access.canWrite && current.status === "ARCHIVED";
     content = (
       <article className="notice-detail">
@@ -186,7 +196,7 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
           ) : null}
         </div>
         <NoticeText text={current.body} className="notice-text notice-detail__body" />
-        <p className="notice-form__hint">받는 사람 · {t(AUDIENCE_LABEL[current.audience])}</p>
+        <p className="notice-form__hint">받는 사람 · {t(audienceLabel(current))}</p>
         {message ? (
           <p className="notice-detail__message" role="status">
             {sentenceLines(message)}
@@ -209,7 +219,7 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
           </div>
         ) : null}
         {access.readOnlyNote ? <p className="notices__note">{access.readOnlyNote}</p> : null}
-        {shareable || publishable || unarchivable ? (
+        {shareable || remindable || publishable || unarchivable ? (
           <div className="notice-form__actions">
             {/* D5: text for the group chat. Reading the notice is enough; it writes nothing. */}
             {shareable ? (
@@ -218,6 +228,11 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
                 copy={noticeShareText(current, shareAddress ?? "")}
                 disabled={pending !== null || !shareAddress}
               />
+            ) : null}
+            {remindable ? (
+              <Button type="button" variant="secondary" size={40} loading={pending === "remind"} disabled={pending !== null} onClick={() => void run("remind", current)}>
+                안 읽은 {unreadCount.toLocaleString("ko-KR")}명에게 다시 알리기
+              </Button>
             ) : null}
             {publishable ? (
               <Button type="button" variant="primary" size={40} loading={pending === "publish"} disabled={pending !== null} onClick={() => void run("publish", current)}>

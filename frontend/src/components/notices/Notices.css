@@ -425,6 +425,7 @@
 .notice-form__actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
@@ -505,5 +506,49 @@
 .notice-polish__label {
   margin: 0;
   color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+}
+
+/* 조·차량·방 골라 보내기 (DEC-178). */
+.notice-targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.notice-targets .notices__filter svg {
+  width: 16px;
+  height: 16px;
+  margin-right: -4px;
+}
+
+.notice-targets__list + .notice-targets__list {
+  margin-top: 16px;
+}
+
+.notice-targets__leg {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+}
+
+.notice-targets__option {
+  display: flex;
+  align-items: center;
+  gap: var(--choice-gap);
+  min-height: 44px;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.notice-targets__count {
+  margin-left: auto;
+  color: var(--color-text-secondary);
+}
+
+.notice-targets__reach {
+  margin: 6px 0 0;
+  color: var(--color-text-primary);
   font: var(--scene-label-m);
 }

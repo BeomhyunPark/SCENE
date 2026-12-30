@@ -96,14 +96,14 @@ export function moneyPermissionGroup(features: ReadonlySet<EventFeature>): Permi
     return {
       title: "지출",
       items: [
-        { key: "FINANCE_READ", label: "지출 보기", hint: "영수증과 정산표를 봐요" },
+        { key: "FINANCE_READ", label: "지출 보기", hint: "영수증과 정산표를 볼 수 있어요" },
         { key: "FINANCE_WRITE", label: "영수증 올리기", hint: "영수증을 올리고 고쳐요" },
       ],
     };
   return {
     title: "회비·지출",
     items: [
-      { key: "FINANCE_READ", label: "회비·지출 보기", hint: "입금 확인과 영수증, 정산표를 봐요" },
+      { key: "FINANCE_READ", label: "회비·지출 보기", hint: "누가 입금했는지와 영수증, 정산표를 볼 수 있어요" },
       { key: "FINANCE_WRITE", label: "입금 확인·영수증 올리기", hint: "입금을 확인하고 영수증을 올려요" },
     ],
   };

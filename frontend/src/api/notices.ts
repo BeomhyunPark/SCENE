@@ -9,14 +9,15 @@ export type NoticeStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 /**
  * Who reads a notice: every mix of the groups `ALL` (참가자), `LEADERS` and `STAFF` the server keeps
  * (#1216, #1218). `EVERYONE` (전체) is `[ALL, STAFF]`, `LEADERS_STAFF` is `[LEADERS, STAFF]`; LEADERS
- * next to ALL is already inside it.
+ * next to ALL is already inside it. `PICKED` holds none of them, only {@link NoticePicks} (DEC-178).
  */
-export type NoticeAudienceType = "EVERYONE" | "ALL" | "LEADERS" | "STAFF" | "LEADERS_STAFF";
+export type NoticeAudienceType = "EVERYONE" | "ALL" | "LEADERS" | "STAFF" | "LEADERS_STAFF" | "PICKED";
 export type NoticeGroup = "ALL" | "LEADERS" | "STAFF";
 
 export function noticeGroups(audience: NoticeAudienceType): NoticeGroup[] {
   if (audience === "EVERYONE") return ["ALL", "STAFF"];
   if (audience === "LEADERS_STAFF") return ["LEADERS", "STAFF"];
+  if (audience === "PICKED") return [];
   return [audience];
 }
 
@@ -28,6 +29,65 @@ export function audienceFromGroups(groups: NoticeGroup[]): NoticeAudienceType | 
   if (all) return staff ? "EVERYONE" : "ALL";
   if (leaders) return staff ? "LEADERS_STAFF" : "LEADERS";
   return staff ? "STAFF" : null;
+}
+
+/** 조·차량·방 of the latest publications, and 회비 안 낸 사람 (DEC-178). A notice reaches everyone in any of them. */
+export type NoticePickKind = "GROUP" | "RIDE" | "ROOM";
+export type NoticePick = { kind: NoticePickKind; id: string; name: string };
+export type NoticePicks = { items: NoticePick[]; unpaid: boolean };
+export const NO_PICKS: NoticePicks = { items: [], unpaid: false };
+
+export function hasPicks(picks: NoticePicks): boolean {
+  return picks.unpaid || picks.items.length > 0;
+}
+
+export type NoticeOption = { id: string; name: string; leg?: "OUTBOUND" | "RETURN"; memberIds: string[] };
+/** A kind is null while its feature is off, and empty before its first publication. */
+export type NoticeAudienceOptions = {
+  leaderIds: string[];
+  groups: NoticeOption[] | null;
+  rides: NoticeOption[] | null;
+  rooms: NoticeOption[] | null;
+  /** null without 회비 or without FINANCE_READ. */
+  unpaidIds: string[] | null;
+};
+
+export function getNoticeAudienceOptions(eventId: string, signal?: AbortSignal): Promise<NoticeAudienceOptions> {
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/notices/audience-options`, { signal }).then((value) => {
+    if (!isRecord(value)) throw unexpected();
+    return {
+      leaderIds: strings(value.leaderIds),
+      groups: optionsOf(value.groups),
+      rides: optionsOf(value.rides),
+      rooms: optionsOf(value.rooms),
+      unpaidIds: Array.isArray(value.unpaidIds) ? strings(value.unpaidIds) : null,
+    };
+  });
+}
+
+function optionsOf(value: unknown): NoticeOption[] | null {
+  if (!Array.isArray(value)) return null;
+  return value.flatMap((one) =>
+    isRecord(one) && typeof one.id === "string" && typeof one.name === "string"
+      ? [
+          {
+            id: one.id,
+            name: one.name,
+            ...(one.leg === "OUTBOUND" || one.leg === "RETURN" ? { leg: one.leg } : {}),
+            memberIds: strings(one.memberIds),
+          },
+        ]
+      : [],
+  );
+}
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((one): one is string => typeof one === "string") : [];
+}
+
+/** Sends the notice's notification again to the participants who have not read it. */
+export function remindNotice(eventId: string, noticeId: string): Promise<NoticeWriteResult> {
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/notices/${noticeId}/remind`, { method: "POST" }).then(parseWriteResult);
 }
 
 export const NOTICE_TITLE_MAX = 100;
@@ -42,6 +102,7 @@ export type OperatorNotice = {
   important: boolean;
   pinned: boolean;
   audience: NoticeAudienceType;
+  picks: NoticePicks;
   status: NoticeStatus;
   version: number;
   firstPublishedAt: string | null;
@@ -97,6 +158,7 @@ export type NoticeInput = {
   important: boolean;
   pinned: boolean;
   audience: NoticeAudienceType;
+  picks: NoticePicks;
   /** 팀 (#1273): the teams that read it. Left out, the server keeps what it has. */
   teamIds?: string[];
 };
@@ -112,7 +174,7 @@ export function createNotice(eventId: string, input: NoticeInput & { publish: bo
       body: input.body,
       important: input.important,
       pinned: input.pinned,
-      audience: audienceBody(input.audience),
+      audience: audienceBody(input.audience, input.picks),
       publish: input.publish,
       ...(input.teamIds && input.teamIds.length > 0 ? { teamIds: input.teamIds } : {}),
     },
@@ -128,7 +190,7 @@ export function patchNotice(eventId: string, noticeId: string, patch: NoticePatc
   if (patch.body !== undefined) body.body = patch.body;
   if (patch.important !== undefined) body.important = patch.important;
   if (patch.pinned !== undefined) body.pinned = patch.pinned;
-  if (patch.audience !== undefined) body.audience = audienceBody(patch.audience);
+  if (patch.audience !== undefined) body.audience = audienceBody(patch.audience, patch.picks ?? NO_PICKS);
   if (patch.teamIds !== undefined) body.teamIds = patch.teamIds;
   if (patch.notify) body.notify = true;
   return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/notices/${noticeId}`, { method: "PATCH", body }).then(
@@ -272,6 +334,7 @@ function parseOperatorNotice(value: unknown): OperatorNotice {
     important: value.important === true,
     pinned: value.pinned === true,
     audience: audienceOf(value.audience),
+    picks: picksOf(value.audience),
     status: value.status,
     version: value.version,
     firstPublishedAt: text(value.firstPublishedAt),
@@ -313,14 +376,36 @@ function parseParticipantNotice(value: unknown): ParticipantNotice {
   };
 }
 
-export function audienceBody(audience: NoticeAudienceType): { type: string }[] {
-  return noticeGroups(audience).map((type) => ({ type }));
+export function audienceBody(audience: NoticeAudienceType, picks: NoticePicks = NO_PICKS): { type: string; ids?: string[] }[] {
+  const kinds: NoticePickKind[] = ["GROUP", "RIDE", "ROOM"];
+  return [
+    ...noticeGroups(audience).map((type) => ({ type })),
+    ...kinds.flatMap((type) => {
+      const ids = picks.items.filter((one) => one.kind === type).map((one) => one.id);
+      return ids.length > 0 ? [{ type, ids }] : [];
+    }),
+    ...(picks.unpaid ? [{ type: "UNPAID" }] : []),
+  ];
+}
+
+function picksOf(value: unknown): NoticePicks {
+  const entries = Array.isArray(value) ? value.filter(isRecord) : [];
+  return {
+    items: entries.flatMap((entry) => {
+      const kind = entry.type;
+      if (kind !== "GROUP" && kind !== "RIDE" && kind !== "ROOM") return [];
+      return (Array.isArray(entry.targets) ? entry.targets : []).flatMap((one) =>
+        isRecord(one) && typeof one.id === "string" ? [{ kind, id: one.id, name: text(one.name) ?? "" } as NoticePick] : [],
+      );
+    }),
+    unpaid: entries.some((entry) => entry.type === "UNPAID"),
+  };
 }
 
 function audienceOf(value: unknown): NoticeAudienceType {
   const types = Array.isArray(value) ? value.map((entry) => (isRecord(entry) ? entry.type : undefined)) : [];
   const groups = types.filter((type): type is NoticeGroup => type === "ALL" || type === "LEADERS" || type === "STAFF");
-  return audienceFromGroups(groups) ?? "ALL";
+  return audienceFromGroups(groups) ?? (types.length > 0 ? "PICKED" : "ALL");
 }
 
 function isStatus(value: unknown): value is NoticeStatus {
