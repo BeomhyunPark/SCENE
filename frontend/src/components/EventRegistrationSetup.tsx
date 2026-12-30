@@ -65,6 +65,7 @@ import {
   toInput,
   type QuestionDraft,
 } from "./formBuilder/questionDraft";
+import { branches, followUpAnchor, type FollowUpSpot } from "./formBuilder/followUps";
 import { eventContext } from "./eventFormat";
 import "./EventHome.css";
 import "./EventRegistrationSetup.css";
@@ -146,7 +147,8 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   // 동의 questions stay at the end, so nothing moves them or past them (DEC-148).
   const pinned = new Set(pinnedConsents(allFields).map((field) => field.fieldId));
   const locked = form.data?.locked ?? false;
-  const [editing, setEditing] = useState<string | null>(null);
+  /** A question's id, "new", or a new question under an option of another one. */
+  const [editing, setEditing] = useState<string | FollowUpSpot | null>(null);
   const [fieldError, setFieldError] = useState("");
   const [banner, setBanner] = useState("");
   const [setupError, setSetupError] = useState("");
@@ -173,9 +175,17 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const [panel, setPanel] = useState<null | "setup" | FormNoticeKind>(null);
   const sideRef = useRef<HTMLElement>(null);
   const narrow = useNarrow();
-  const editingField = editing && editing !== "new" ? (fields.find((field) => field.fieldId === editing) ?? null) : null;
+  const followUp = typeof editing === "object" ? editing : null;
+  const editingField = typeof editing === "string" && editing !== "new" ? (fields.find((field) => field.fieldId === editing) ?? null) : null;
+  const followUpAnswer = followUp
+    ? allFields.find((field) => field.fieldId === followUp.parentId)?.config.options?.find((option) => option.optionId === followUp.optionId)?.label
+    : undefined;
+  const placed = branches(fields);
+  const sideOpen = editingField !== null || followUp !== null || editing === "new" || panel !== null;
   const sideLabel = editingField
     ? editingField.label
+    : followUp
+      ? `${followUpAnswer ?? ""} › 새 질문`
     : editing === "new"
       ? "새 질문"
       : panel === "setup"
@@ -302,6 +312,56 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           : await addField(eventId, form.data.formId, input),
       );
       setEditing(null);
+    } catch (caught) {
+      await afterFailure(caught, true);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  /** 이어질 질문 추가: the question itself is saved first when it changed, since a follow-up needs the option's id. */
+  async function startFollowUp(draft: QuestionDraft, field: FormField | null, index: number, changed: boolean) {
+    if (!form.data) return;
+    setBanner("");
+    setFieldError("");
+    let parent = field ?? undefined;
+    if (changed || !parent) {
+      const known = new Set(form.data.fields.map((item) => item.fieldId));
+      setPending(true);
+      try {
+        const saved = field
+          ? await updateField(eventId, form.data.formId, field.fieldId, toInput(draft))
+          : await addField(eventId, form.data.formId, toInput(draft));
+        remember(saved);
+        parent = saved.fields.find((item) => (field ? item.fieldId === field.fieldId : !known.has(item.fieldId)));
+      } catch (caught) {
+        await afterFailure(caught, true);
+        return;
+      } finally {
+        setPending(false);
+      }
+    }
+    const option = parent?.config.options?.[index];
+    if (parent && option) setEditing({ parentId: parent.fieldId, optionId: option.optionId });
+  }
+
+  /** Adds the follow-up, puts it under its option, and goes back to the question for the next one. */
+  async function saveFollowUp(draft: QuestionDraft, spot: FollowUpSpot) {
+    if (!form.data) return;
+    setBanner("");
+    setFieldError("");
+    setPending(true);
+    try {
+      const anchor = followUpAnchor(spot, fields);
+      const ids = allFields.map((field) => field.fieldId);
+      const added = await addField(eventId, form.data.formId, toInput(draft));
+      remember(added);
+      setEditing(spot.parentId);
+      const made = added.fields.find((field) => !ids.includes(field.fieldId));
+      if (made) {
+        ids.splice(ids.indexOf(anchor) + 1, 0, made.fieldId);
+        remember(await reorderFields(eventId, added.formId, ids));
+      }
     } catch (caught) {
       await afterFailure(caught, true);
     } finally {
@@ -683,6 +743,12 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
               </div>
               <ul className="registration-setup__fields">
                 {fields.map((field, index) => {
+                  const branch = placed.get(field.fieldId);
+                  const answer = branch ? (
+                    <span className="registration-setup__answer" title={`${conditionSummary(field.showWhen, allFields)} 보여요`}>
+                      {branch.answer}
+                    </span>
+                  ) : null;
                   return (
                   <li
                     key={field.fieldId}
@@ -690,6 +756,8 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                       "registration-setup__question",
                       editing === field.fieldId ? "registration-setup__question--editing" : "",
                       field.hidden ? "registration-setup__question--off" : "",
+                      branch ? "registration-setup__question--follow" : "",
+                      branch && branch.depth > 1 ? "registration-setup__question--deep" : "",
                     ]
                       .filter(Boolean)
                       .join(" ")}
@@ -706,11 +774,13 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                           setEditing(field.fieldId);
                         }}
                       >
+                        {answer}
                         <span className="registration-setup__label">{field.label}</span>
                         {field.hidden ? <span className="registration-setup__chip registration-setup__chip--state">{isToggle(field) ? "꺼짐" : "숨김"}</span> : null}
                       </button>
                     ) : (
                       <span className="registration-setup__open">
+                        {answer}
                         <span className="registration-setup__label">{field.label}</span>
                         {field.hidden ? <span className="registration-setup__chip registration-setup__chip--state">{isToggle(field) ? "꺼짐" : "숨김"}</span> : null}
                       </span>
@@ -724,7 +794,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                         {field.kind === "SYSTEM" ? null : <span className="registration-setup__chip">{typeLabel(field)}</span>}
                       </span>
                       <span className="registration-setup__cell">
-                        {field.showWhen ? (
+                        {field.showWhen && !branch ? (
                           <span className="registration-setup__chip" title={`${conditionSummary(field.showWhen, allFields)} 보여요`}>
                             조건
                           </span>
@@ -805,14 +875,14 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             <aside
               className={[
                 "registration-setup__side",
-                editingField || editing === "new" || panel !== null ? "registration-setup__side--open" : "",
+                sideOpen ? "registration-setup__side--open" : "",
               ]
                 .filter(Boolean)
                 .join(" ")}
               aria-label={sideLabel}
               ref={sideRef}
             >
-              {editingField || editing === "new" || panel !== null ? (
+              {sideOpen ? (
                 <div className="registration-setup__side-head">
                   <h3>{sideLabel}</h3>
                   <Button type="button" variant="tertiary" size={32} onClick={closePanel}>
@@ -841,7 +911,10 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                       targets={fields.slice(0, fields.indexOf(editingField)).filter(isConditionTarget)}
                       pending={pending}
                       serverError={fieldError}
+                      fields={fields}
+                      fieldId={editingField.fieldId}
                       onSave={(draft) => void saveQuestion(draft, editingField)}
+                      onFollowUp={(draft, option, changed) => void startFollowUp(draft, editingField, option, changed)}
                       onCancel={closePanel}
                     />
                   )}
@@ -862,8 +935,28 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                     </div>
                   ) : null}
                 </>
+              ) : followUp ? (
+                <QuestionEditor
+                  key={`${followUp.parentId}-${followUp.optionId}`}
+                  initial={{
+                    ...emptyDraft({ startDate: event.startDate, endDate: event.endDate }),
+                    showWhen: { fieldId: followUp.parentId, optionIds: [followUp.optionId] },
+                  }}
+                  isNew
+                  locked={locked}
+                  period={{ startDate: event.startDate, endDate: event.endDate }}
+                  targets={fields.slice(0, fields.findIndex((field) => field.fieldId === followUpAnchor(followUp, fields)) + 1).filter(isConditionTarget)}
+                  pending={pending}
+                  serverError={fieldError}
+                  onSave={(draft) => void saveFollowUp(draft, followUp)}
+                  onCancel={() => {
+                    setFieldError("");
+                    setEditing(followUp.parentId);
+                  }}
+                />
               ) : editing === "new" ? (
                 <QuestionEditor
+                  key="new"
                   initial={emptyDraft({ startDate: event.startDate, endDate: event.endDate })}
                   isNew
                   locked={locked}
@@ -872,6 +965,7 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                   pending={pending}
                   serverError={fieldError}
                   onSave={(draft) => void saveQuestion(draft, null)}
+                  onFollowUp={(draft, option, changed) => void startFollowUp(draft, null, option, changed)}
                   onCancel={closePanel}
                 />
               ) : panel === "setup" && canEdit ? (

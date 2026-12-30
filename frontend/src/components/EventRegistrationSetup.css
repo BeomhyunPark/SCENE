@@ -732,6 +732,29 @@ span.registration-setup__open {
   flex: none;
 }
 
+/* A follow-up stands a step in from the question it follows, led by the answer that brings it. */
+.registration-setup__question--follow .registration-setup__open {
+  padding-left: 20px;
+}
+
+.registration-setup__question--deep .registration-setup__open {
+  padding-left: 40px;
+}
+
+.registration-setup__answer {
+  flex: none;
+  box-sizing: border-box;
+  max-width: 8.5rem;
+  overflow: hidden;
+  padding: 3px 6px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 4px;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .registration-setup__chip--required {
   border-color: transparent;
   background: none;
@@ -1114,5 +1137,26 @@ span.registration-setup__open {
 @media (min-width: 1024px) {
   .registration-setup__status:has(.registration-period):has(.capacity-setting) {
     grid-template-columns: minmax(250px, 1.1fr) minmax(0, 1fr) minmax(170px, 0.8fr) max(320px, calc((100% - 16px) * 0.385));
+  }
+}
+
+/* On a phone the answer goes above the question, so the question keeps the whole width. */
+@media (max-width: 599px) {
+  .registration-setup__question--follow .registration-setup__open {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    padding-top: 4px;
+  }
+
+  .registration-setup__question--follow .registration-setup__label {
+    flex: 1 1 100%;
+  }
+
+  .registration-setup__question--follow .registration-setup__chips {
+    padding-left: 20px;
+  }
+
+  .registration-setup__question--deep .registration-setup__chips {
+    padding-left: 40px;
   }
 }
