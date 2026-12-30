@@ -5,6 +5,7 @@ import {
   getNoticeAudienceOptions,
   hasPicks,
   noticeGroups,
+  pickName,
   type NoticeAudienceType,
   type NoticeOption,
   type NoticePickKind,
@@ -20,11 +21,6 @@ function useAudienceOptions(event: EventDetail) {
     queryKey: queryKeys.noticeAudience(event.eventId),
     queryFn: ({ signal }) => getNoticeAudienceOptions(event.eventId, signal),
   });
-}
-
-/** "3호차", and "올 때 3호차" so both ways of a trip read apart. */
-function pickName(option: NoticeOption): string {
-  return option.leg === "RETURN" ? `올 때 ${option.name}` : option.name;
 }
 
 type Kind = { kind: NoticePickKind; label: string; options: NoticeOption[] };
@@ -128,14 +124,14 @@ function TargetDialog({
   );
 }
 
-/** 회비 안 낸 사람: only with 회비 on and FINANCE_READ (the server sends no list otherwise). */
+/** 회비 미납자: only with 회비 on and FINANCE_READ (the server sends no list otherwise). */
 export function UnpaidChoice({ event, value, onChange }: { event: EventDetail; value: NoticePicks; onChange: (next: NoticePicks) => void }) {
   const options = useAudienceOptions(event).data;
   if (!options?.unpaidIds && !value.unpaid) return null;
   return (
     <label className="notice-form__group">
       <input type="checkbox" checked={value.unpaid} onChange={(change) => onChange({ ...value, unpaid: change.target.checked })} />
-      <span>회비 안 낸 사람</span>
+      <span>회비 미납자</span>
     </label>
   );
 }

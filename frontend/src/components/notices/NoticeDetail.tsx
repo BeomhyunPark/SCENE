@@ -196,7 +196,7 @@ function DetailBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
           ) : null}
         </div>
         <NoticeText text={current.body} className="notice-text notice-detail__body" />
-        <p className="notice-form__hint">받는 사람 · {t(audienceLabel(current))}</p>
+        <p className="notice-form__hint">받는 사람 · {t(audienceLabel(current)) || "없음"}</p>
         {message ? (
           <p className="notice-detail__message" role="status">
             {sentenceLines(message)}

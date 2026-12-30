@@ -31,7 +31,7 @@ export function audienceFromGroups(groups: NoticeGroup[]): NoticeAudienceType | 
   return staff ? "STAFF" : null;
 }
 
-/** 조·차량·방 of the latest publications, and 회비 안 낸 사람 (DEC-178). A notice reaches everyone in any of them. */
+/** 조·차량·방 of the latest publications, and 회비 미납자 (DEC-178). A notice reaches everyone in any of them. */
 export type NoticePickKind = "GROUP" | "RIDE" | "ROOM";
 export type NoticePick = { kind: NoticePickKind; id: string; name: string };
 export type NoticePicks = { items: NoticePick[]; unpaid: boolean };
@@ -63,6 +63,11 @@ export function getNoticeAudienceOptions(eventId: string, signal?: AbortSignal):
       unpaidIds: Array.isArray(value.unpaidIds) ? strings(value.unpaidIds) : null,
     };
   });
+}
+
+/** "3호차", and "올 때 3호차" so both ways of a trip read apart. */
+export function pickName(target: { name: string; leg?: unknown }): string {
+  return target.leg === "RETURN" ? `올 때 ${target.name}` : target.name;
 }
 
 function optionsOf(value: unknown): NoticeOption[] | null {
@@ -395,7 +400,10 @@ function picksOf(value: unknown): NoticePicks {
       const kind = entry.type;
       if (kind !== "GROUP" && kind !== "RIDE" && kind !== "ROOM") return [];
       return (Array.isArray(entry.targets) ? entry.targets : []).flatMap((one) =>
-        isRecord(one) && typeof one.id === "string" ? [{ kind, id: one.id, name: text(one.name) ?? "" } as NoticePick] : [],
+        // No name: the latest publication no longer has it, so nobody is in it.
+        isRecord(one) && typeof one.id === "string" && typeof one.name === "string"
+          ? [{ kind, id: one.id, name: pickName({ name: one.name, leg: one.leg }) } as NoticePick]
+          : [],
       );
     }),
     unpaid: entries.some((entry) => entry.type === "UNPAID"),

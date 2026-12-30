@@ -50,6 +50,7 @@ describe("notice read counts", () => {
 
     await open(`/events/${EVENT}/notices/${noticeId}`);
     expect(await screen.findByText(new RegExp(count), {}, WAIT)).toBeInTheDocument();
-    expect(screen.queryByText(/안 읽은/)).not.toBeInTheDocument();
+    // How many have not read it is on the button that tells them again (DEC-178); still no names.
+    expect(screen.getByRole("button", { name: `안 읽은 ${people.length - 1}명에게 다시 알리기` })).toBeInTheDocument();
   });
 });

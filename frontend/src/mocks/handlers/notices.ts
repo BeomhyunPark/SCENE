@@ -7,8 +7,10 @@ import {
   listOperatorNotices,
   listParticipantNotices,
   patchOperatorNotice,
+  readAudienceOptions,
   readOperatorNotice,
   readParticipantNotice,
+  remindOperatorNotice,
   type NoticeFailure,
 } from "../noticeStore";
 import { currentParticipant } from "../participantStore";
@@ -30,6 +32,11 @@ export const noticeHandlers = [
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     return reply(createOperatorNotice(String(params.eventId), operator.userId, await readJson(request)), 201);
+  }),
+  http.get(`${BASE}/audience-options`, ({ params }) => {
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    return reply(readAudienceOptions(String(params.eventId), operator.userId));
   }),
   http.get(`${BASE}/:noticeId`, ({ params }) => {
     const operator = currentOperator();
@@ -53,6 +60,12 @@ export const noticeHandlers = [
       new URL(request.url).searchParams,
     );
     return failed ? fail(failed) : new HttpResponse(null, { status: 204 });
+  }),
+  http.post(`${BASE}/:noticeId/remind`, ({ request, params, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    return reply(remindOperatorNotice(String(params.eventId), String(params.noticeId), operator.userId));
   }),
   http.post(`${BASE}/:noticeId/:command`, async ({ request, params, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");

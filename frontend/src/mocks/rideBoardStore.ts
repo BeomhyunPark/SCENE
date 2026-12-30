@@ -790,6 +790,11 @@ export function ridesPublished(eventId: string): boolean {
   return boardOf(eventId).publications.length > 0;
 }
 
+/** The latest publication's rides, own cars left out (DEC-170), for the notice mock's targets. */
+export function publishedRideList(eventId: string): { rideId: string; name: string; leg: Leg; memberIds: string[] }[] {
+  return (boardOf(eventId).publications.at(-1)?.rides ?? []).filter((ride) => !ride.carpool);
+}
+
 /** GET /participant/rides: every lane's ride in trip order, `myRide` the first. */
 export function readParticipantRides(eventId: string, participantId: string) {
   const person = people(eventId).find(

@@ -5,6 +5,7 @@ import { bumpFeed } from "./participantFeedStore";
 import { checkInCandidates } from "./participantStore";
 import { notifyOperators, operatorsWith } from "./notificationStore";
 import { hasUnreadTarget, markTargetReadForAll, notifyParticipants, targetReads } from "./participantNotificationStore";
+import { audienceOptions, knownPicks, pickEntries, pickedBy, readsFinance, type PickRow, type PickType } from "./noticeTargets";
 import { permissionsFor, teamOfOperator } from "./taskStore";
 
 /**
@@ -13,8 +14,8 @@ import { permissionsFor, teamOfOperator } from "./taskStore";
  * list's `unread`, the inbox and `POST /participant/notifications/read` share. Titles and bodies are
  * never logged.
  */
-/** EVERYONE is the stored `[ALL, STAFF]` pair (#1216). */
-type Audience = "EVERYONE" | "ALL" | "LEADERS" | "STAFF" | "LEADERS_STAFF";
+/** EVERYONE is the stored `[ALL, STAFF]` pair (#1216). PICKED holds only `picks` (DEC-178). */
+type Audience = "EVERYONE" | "ALL" | "LEADERS" | "STAFF" | "LEADERS_STAFF" | "PICKED";
 type Status = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 
 type Row = {
@@ -25,6 +26,8 @@ type Row = {
   important: boolean;
   pinned: boolean;
   audience: Audience;
+  /** 조·차량·방·회비 미납자 (DEC-178), next to `audience`. */
+  picks: PickRow[];
   status: Status;
   version: number;
   firstPublishedAt: string | null;
@@ -81,7 +84,7 @@ function nameOf(userId: string): string | null {
   return localUsers.find((user) => user.userId === userId)?.displayName ?? null;
 }
 
-function toBody(row: Row, team: string | null = null) {
+function toBody(row: Row, team: string | null = null, actorId: string | null = null) {
   return {
     teamIds: team === null ? (row.teamIds ?? []) : [],
     noticeId: row.noticeId,
@@ -89,7 +92,7 @@ function toBody(row: Row, team: string | null = null) {
     body: row.body,
     important: row.important,
     pinned: row.pinned,
-    audience: groupsOf(row.audience).map((type) => ({ type })),
+    audience: [...groupsOf(row.audience).map((type) => ({ type })), ...pickEntries(row.eventId, row.picks)],
     status: row.status,
     version: row.version,
     firstPublishedAt: row.firstPublishedAt,
@@ -99,15 +102,22 @@ function toBody(row: Row, team: string | null = null) {
     createdByDisplayName: nameOf(row.createdBy),
     updatedByDisplayName: nameOf(row.updatedBy),
     updatedAt: row.updatedAt,
-    reads: readsOf(row),
+    reads: hidesReads(row, actorId) ? null : readsOf(row),
   };
 }
 
 /** D6: only a published notice participants see has a count (DEC-082 Follow-up 2026-12-03). */
 function readsOf(row: Row): { read: number; total: number } | null {
-  if (row.status !== "PUBLISHED" || !reachesParticipants(row.audience)) return null;
-  const active = new Set(checkInCandidates(row.eventId).map((person) => person.participantId));
+  if (row.status !== "PUBLISHED" || !reachesParticipants(row)) return null;
+  const people = checkInCandidates(row.eventId).map((person) => person.participantId);
+  // A picked notice counts the people it is for now; the others keep DEC-082's rule.
+  const active = new Set(row.picks.length > 0 ? people.filter((id) => participantSees(row, id)) : people);
   return targetReads("NOTICE", row.noticeId, active);
+}
+
+/** The count of a notice for 회비 미납자 is how many have not paid. */
+function hidesReads(row: Row, actorId: string | null): boolean {
+  return actorId !== null && row.picks.some((pick) => pick.type === "UNPAID") && !readsFinance(row.eventId, actorId);
 }
 
 function field(name: string): NoticeFailure {
@@ -131,7 +141,36 @@ function find(eventId: string, noticeId: string): Row | undefined {
   return rows.find((row) => row.eventId === eventId && row.noticeId === noticeId);
 }
 
-function isAudience(value: unknown): Audience | null {
+const PICK_TYPES: unknown[] = ["GROUP", "RIDE", "ROOM", "UNPAID"];
+
+/** Splits the request's audience into the fixed groups and the picks (DEC-178). ALL drops the picks. */
+function readAudience(value: unknown): { audience: Audience; picks: PickRow[] } | null {
+  if (!Array.isArray(value) || value.length < 1) return null;
+  const entries = value as (Record<string, unknown> | null)[];
+  const picks: PickRow[] = [];
+  const fixed: unknown[] = [];
+  for (const item of entries) {
+    if (!item || typeof item !== "object" || !PICK_TYPES.includes(item.type)) {
+      fixed.push(item);
+      continue;
+    }
+    const type = item.type as PickType;
+    if (picks.some((pick) => pick.type === type)) return null;
+    if (type === "UNPAID") {
+      if ("ids" in item) return null;
+      picks.push({ type, ids: [] });
+      continue;
+    }
+    const ids = item.ids;
+    if (!Array.isArray(ids) || ids.length === 0 || ids.some((id) => typeof id !== "string")) return null;
+    picks.push({ type, ids: [...new Set(ids as string[])].sort() });
+  }
+  const audience = fixed.length === 0 ? "PICKED" : isAudience(fixed);
+  if (!audience) return null;
+  return { audience, picks: audience === "ALL" || audience === "EVERYONE" ? [] : picks };
+}
+
+function isAudience(value: unknown): Exclude<Audience, "PICKED"> | null {
   if (!Array.isArray(value) || value.length < 1 || value.length > 3) return null;
   const types: unknown[] = [];
   for (const item of value as (Record<string, unknown> | null)[]) {
@@ -149,6 +188,7 @@ function isAudience(value: unknown): Audience | null {
 function groupsOf(audience: Audience): ("ALL" | "LEADERS" | "STAFF")[] {
   if (audience === "EVERYONE") return ["ALL", "STAFF"];
   if (audience === "LEADERS_STAFF") return ["LEADERS", "STAFF"];
+  if (audience === "PICKED") return [];
   return [audience];
 }
 
@@ -178,23 +218,24 @@ function byPublishedDesc(a: Row, b: Row): number {
   return (b.publishedAt ?? b.updatedAt).localeCompare(a.publishedAt ?? a.updatedAt) || b.order - a.order;
 }
 
-function reachesParticipants(audience: Audience): boolean {
-  return audience !== "STAFF";
+function reachesParticipants(row: { audience: Audience; picks: PickRow[] }): boolean {
+  return row.audience !== "STAFF" || row.picks.length > 0;
 }
 
-/** Who sees a notice among participants: active participants, and for LEADERS the published leaders. */
+/** Who sees a notice among participants: active participants, for LEADERS the published leaders, and whoever is picked. */
 function participantSees(row: Row, participantId: string): boolean {
-  if (row.status !== "PUBLISHED" || row.audience === "STAFF") return false;
+  if (row.status !== "PUBLISHED" || !reachesParticipants(row)) return false;
   if (!checkInCandidates(row.eventId).some((person) => person.participantId === participantId)) return false;
-  if (row.audience === "LEADERS" || row.audience === "LEADERS_STAFF") return readParticipantGroup(row.eventId, participantId).leader;
+  if (row.audience === "LEADERS" || row.audience === "LEADERS_STAFF") return readParticipantGroup(row.eventId, participantId).leader || pickedBy(row.eventId, row.picks, participantId);
+  if (row.audience === "PICKED" || row.audience === "STAFF") return pickedBy(row.eventId, row.picks, participantId);
   return true;
 }
 
 /** Notifications for this notice; returns how many rows it made (participants + operators). */
 function notify(row: Row, kind: NoticeKind, actorId: string): number {
-  if (row.audience === "EVERYONE" || row.audience === "LEADERS_STAFF") {
-    const participants: Audience = row.audience === "EVERYONE" ? "ALL" : "LEADERS";
-    return notify({ ...row, audience: "STAFF" }, kind, actorId) + notify({ ...row, audience: participants }, kind, actorId);
+  if (row.audience === "EVERYONE" || row.audience === "LEADERS_STAFF" || (row.audience === "STAFF" && row.picks.length > 0)) {
+    const participants: Audience = row.audience === "EVERYONE" ? "ALL" : row.audience === "STAFF" ? "PICKED" : "LEADERS";
+    return notify({ ...row, audience: "STAFF", picks: [] }, kind, actorId) + notify({ ...row, audience: participants }, kind, actorId);
   }
   if (row.audience === "STAFF") {
     const operators = operatorsWith(row.eventId, "EVENT_READ", actorId);
@@ -241,7 +282,7 @@ export function listOperatorNotices(eventId: string, actorId: string, search: UR
   // 팀 (#1273): a team STAFF reads the published notices shared with their team only.
   const team = teamOfOperator(eventId, actorId);
   const sorted = rows
-    .filter((row) => row.eventId === eventId && statuses.includes(row.status) && groupsOf(row.audience).some((group) => audiences.includes(group)))
+    .filter((row) => row.eventId === eventId && statuses.includes(row.status) && (row.picks.length > 0 || groupsOf(row.audience).some((group) => audiences.includes(group))))
     .filter((row) => team === null || (row.status === "PUBLISHED" && (row.teamIds ?? []).includes(team)))
     .sort((a, b) => {
       const byRank = rank(a) - rank(b);
@@ -251,7 +292,7 @@ export function listOperatorNotices(eventId: string, actorId: string, search: UR
     });
   const page = sorted.slice(start, start + limit);
   return {
-    items: page.map((row) => toBody(row, team)),
+    items: page.map((row) => toBody(row, team, actorId)),
     pinnedCount: pinnedPublished(eventId).length,
     nextBefore: start + limit < sorted.length ? String(start + limit) : null,
   };
@@ -265,7 +306,7 @@ export function readOperatorNotice(eventId: string, noticeId: string, actorId: s
   if (row && team !== null && (row.status !== "PUBLISHED" || !(row.teamIds ?? []).includes(team))) {
     return { status: 404, code: "RESOURCE_NOT_FOUND" };
   }
-  return row ? toBody(row, team) : { status: 404, code: "RESOURCE_NOT_FOUND" };
+  return row ? toBody(row, team, actorId) : { status: 404, code: "RESOURCE_NOT_FOUND" };
 }
 
 export function createOperatorNotice(eventId: string, actorId: string, input: unknown) {
@@ -279,8 +320,10 @@ export function createOperatorNotice(eventId: string, actorId: string, input: un
   if (text === null) return field("body");
   if (body.important !== undefined && typeof body.important !== "boolean") return field("important");
   if (body.pinned !== undefined && typeof body.pinned !== "boolean") return field("pinned");
-  const audience = isAudience(body.audience);
-  if (!audience) return field("audience");
+  const chosen = readAudience(body.audience);
+  if (!chosen || !knownPicks(eventId, chosen.picks)) return field("audience");
+  const { audience, picks } = chosen;
+  if (picks.some((pick) => pick.type === "UNPAID") && !readsFinance(eventId, actorId)) return { status: 403, code: "FORBIDDEN" };
   if (body.publish !== undefined && typeof body.publish !== "boolean") return field("publish");
   const teamIds = body.teamIds === undefined ? [] : teamIdsOf(body.teamIds);
   if (teamIds === null) return field("teamIds");
@@ -298,6 +341,7 @@ export function createOperatorNotice(eventId: string, actorId: string, input: un
     important: body.important === true,
     pinned,
     audience,
+    picks,
     status: publish ? "PUBLISHED" : "DRAFT",
     version: 1,
     firstPublishedAt: publish ? at : null,
@@ -315,7 +359,7 @@ export function createOperatorNotice(eventId: string, actorId: string, input: un
   let notifiedCount = 0;
   if (publish) {
     notifiedCount = notify(row, "NOTICE_PUBLISHED", actorId);
-    if (reachesParticipants(audience)) bumpFeed(eventId, "notices");
+    if (reachesParticipants(row)) bumpFeed(eventId, "notices");
   }
   return { notice: toBody(row), notifiedCount };
 }
@@ -325,7 +369,7 @@ export function patchOperatorNotice(eventId: string, noticeId: string, actorId: 
   if (denied) return denied;
   const body = input && typeof input === "object" ? (input as Record<string, unknown>) : null;
   if (!body) return field("body");
-  const next: Partial<Pick<Row, "title" | "body" | "important" | "pinned" | "audience">> = {};
+  const next: Partial<Pick<Row, "title" | "body" | "important" | "pinned" | "audience" | "picks">> = {};
   if ("title" in body) {
     const title = cleanTitle(body.title);
     if (title === null) return field("title");
@@ -345,9 +389,9 @@ export function patchOperatorNotice(eventId: string, noticeId: string, actorId: 
     next.pinned = body.pinned;
   }
   if ("audience" in body) {
-    const audience = isAudience(body.audience);
-    if (!audience) return field("audience");
-    next.audience = audience;
+    const chosen = readAudience(body.audience);
+    if (!chosen) return field("audience");
+    Object.assign(next, chosen);
   }
   if ("notify" in body && typeof body.notify !== "boolean") return field("notify");
   const teamIds = "teamIds" in body ? teamIdsOf(body.teamIds) : undefined;
@@ -361,7 +405,9 @@ export function patchOperatorNotice(eventId: string, noticeId: string, actorId: 
   if (row.version !== expected) return conflict(row);
   if (row.status === "ARCHIVED") return { status: 409, code: "INVALID_STATE_TRANSITION", noticeStatus: row.status };
   const contentKeys = ["title", "body", "important", "audience"] as const;
-  const contentChanged = contentKeys.some((key) => next[key] !== undefined && next[key] !== row[key]);
+  const contentChanged =
+    contentKeys.some((key) => next[key] !== undefined && next[key] !== row[key]) ||
+    (next.picks !== undefined && JSON.stringify(next.picks) !== JSON.stringify(row.picks));
   const pinChanged = next.pinned !== undefined && next.pinned !== row.pinned;
   // 보이는 팀 is no content: no new version.
   if (teamIds !== undefined) row.teamIds = teamIds;
@@ -369,7 +415,7 @@ export function patchOperatorNotice(eventId: string, noticeId: string, actorId: 
   if (row.status === "PUBLISHED" && next.pinned === true && !row.pinned && pinnedPublished(eventId).length >= PIN_LIMIT) {
     return pinLimit(eventId);
   }
-  const audienceBefore = row.audience;
+  const reachedBefore = reachesParticipants(row);
   Object.assign(row, next);
   const at = now();
   row.version += 1;
@@ -380,7 +426,7 @@ export function patchOperatorNotice(eventId: string, noticeId: string, actorId: 
   if (row.status === "PUBLISHED") {
     if (contentChanged) row.editedAt = at;
     if (contentChanged && body.notify === true) notifiedCount = notify(row, "NOTICE_UPDATED", actorId);
-    if (reachesParticipants(audienceBefore) || reachesParticipants(row.audience)) bumpFeed(eventId, "notices");
+    if (reachedBefore || reachesParticipants(row)) bumpFeed(eventId, "notices");
   }
   return { notice: toBody(row), notifiedCount };
 }
@@ -427,7 +473,7 @@ export function commandOperatorNotice(
     Object.assign(row, { status: "PUBLISHED", firstPublishedAt: at, publishedAt: at });
     touch(row, actorId, at);
     const notifiedCount = notify(row, "NOTICE_PUBLISHED", actorId);
-    if (reachesParticipants(row.audience)) bumpFeed(eventId, "notices");
+    if (reachesParticipants(row)) bumpFeed(eventId, "notices");
     return { result: "PUBLISHED", notice: toBody(row), notifiedCount };
   }
   if (command === "archive") {
@@ -435,7 +481,7 @@ export function commandOperatorNotice(
     Object.assign(row, { status: "ARCHIVED", pinned: false, archivedAt: at });
     touch(row, actorId, at);
     markTargetReadForAll("NOTICE", row.noticeId);
-    if (wasPublished && reachesParticipants(row.audience)) bumpFeed(eventId, "notices");
+    if (wasPublished && reachesParticipants(row)) bumpFeed(eventId, "notices");
     return { result: "ARCHIVED", notice: toBody(row), notifiedCount: 0 };
   }
   if (command === "unarchive") {
@@ -443,10 +489,35 @@ export function commandOperatorNotice(
     const restored: Status = row.firstPublishedAt ? "PUBLISHED" : "DRAFT";
     Object.assign(row, { status: restored, archivedAt: null });
     touch(row, actorId, at);
-    if (restored === "PUBLISHED" && reachesParticipants(row.audience)) bumpFeed(eventId, "notices");
+    if (restored === "PUBLISHED" && reachesParticipants(row)) bumpFeed(eventId, "notices");
     return { result: "UNARCHIVED", notice: toBody(row), notifiedCount: 0 };
   }
   return { status: 404, code: "RESOURCE_NOT_FOUND" };
+}
+
+/** POST …/{noticeId}/remind (DEC-178): the notification again, to the people who have not read it. */
+export function remindOperatorNotice(eventId: string, noticeId: string, actorId: string) {
+  const denied = gate(eventId, actorId, true) ?? archivedEvent(eventId);
+  if (denied) return denied;
+  const row = find(eventId, noticeId);
+  if (!row) return { status: 404, code: "RESOURCE_NOT_FOUND" };
+  if (row.status !== "PUBLISHED") return { status: 409, code: "INVALID_STATE_TRANSITION", noticeStatus: row.status };
+  const unread = checkInCandidates(eventId)
+    .map((person) => person.participantId)
+    .filter((id) => participantSees(row, id) && hasUnreadTarget(id, "NOTICE", noticeId));
+  const notifiedCount = notifyParticipants(eventId, unread, {
+    kind: "NOTICE_PUBLISHED",
+    target: { type: "NOTICE", id: noticeId },
+    title: row.important ? "중요 공지" : "새 공지",
+    body: row.title,
+    important: row.important,
+  });
+  return { notice: toBody(row, null, actorId), notifiedCount };
+}
+
+/** GET …/notices/audience-options. */
+export function readAudienceOptions(eventId: string, actorId: string) {
+  return gate(eventId, actorId, true) ?? audienceOptions(eventId, actorId);
 }
 
 function touch(row: Row, actorId: string, at: string): void {

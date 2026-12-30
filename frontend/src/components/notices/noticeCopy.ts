@@ -11,7 +11,7 @@ const AUDIENCE_LABEL: Record<NoticeAudienceType, string> = {
 
 /** "3호차", "2조·5조·운영진", "참가자": who a notice is for, in one phrase. */
 export function audienceLabel(notice: { audience: NoticeAudienceType; picks: NoticePicks }): string {
-  return [...notice.picks.items.map((one) => one.name), notice.picks.unpaid ? "회비 안 낸 사람" : "", AUDIENCE_LABEL[notice.audience]]
+  return [...notice.picks.items.map((one) => one.name), notice.picks.unpaid ? "회비 미납자" : "", AUDIENCE_LABEL[notice.audience]]
     .filter(Boolean)
     .join("·");
 }

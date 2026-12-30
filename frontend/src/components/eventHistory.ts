@@ -56,6 +56,8 @@ export function historyAction(entry: HistoryEntry, t: Say = plain): string {
       return titled("공지 보관");
     case "NOTICE_UNARCHIVED":
       return titled("공지 보관 해제");
+    case "NOTICE_REMINDED":
+      return titled("안 읽은 사람에게 다시 알림");
     case "EVENT_RETURNED_TO_DRAFT":
       return "준비 중으로 돌아감";
     case "EVENT_DATES_SHIFTED":
