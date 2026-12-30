@@ -55,7 +55,7 @@ public final class NameTagTemplateSchema {
   public static final class Invalid extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
-    Invalid(String path) {
+    public Invalid(String path) {
       super(path, null, false, false);
     }
 
@@ -68,6 +68,11 @@ public final class NameTagTemplateSchema {
 
   /** The checked template, or {@link Invalid}. */
   public static ObjectNode check(JsonNode template) {
+    return check(template, VARIABLES);
+  }
+
+  /** The same shape for another design whose texts hold {@code variables} (큰 화면, DEC-186). */
+  public static ObjectNode check(JsonNode template, List<String> variables) {
     ObjectNode root = object(template, "template");
     only(root, "template", "schema", "card", "front", "back");
     if (integer(root.get("schema"), "schema", SCHEMA, SCHEMA) != SCHEMA) {
@@ -83,8 +88,10 @@ public final class NameTagTemplateSchema {
     outCard.put("widthMm", round(width));
     outCard.put("heightMm", round(height));
     int[] images = {0};
-    out.set("front", side(root.get("front"), "front", width, height, images));
-    out.set("back", side(root.get("back"), "back", width, height, images));
+    for (String side : List.of("front", "back")) {
+      out.set(
+          side, side(root.get(side), side, width, height, images, variables, false, new int[1]));
+    }
     return out;
   }
 
@@ -92,16 +99,24 @@ public final class NameTagTemplateSchema {
    * One side. With {@code lenient}, an element outside the shape is dropped instead of refusing the
    * side (AI drafts, DEC-119 Follow-up §6); {@code dropped[0]} counts them.
    */
-  static ObjectNode side(JsonNode value, String path, double width, double height, int[] images) {
-    return side(value, path, width, height, images, false, new int[1]);
-  }
-
   public static ObjectNode side(
       JsonNode value,
       String path,
       double width,
       double height,
       int[] images,
+      boolean lenient,
+      int[] dropped) {
+    return side(value, path, width, height, images, VARIABLES, lenient, dropped);
+  }
+
+  private static ObjectNode side(
+      JsonNode value,
+      String path,
+      double width,
+      double height,
+      int[] images,
+      List<String> variables,
       boolean lenient,
       int[] dropped) {
     ObjectNode side = object(value, path);
@@ -117,7 +132,7 @@ public final class NameTagTemplateSchema {
     for (int i = 0; i < elements.size(); i++) {
       String at = path + ".elements[" + i + "]";
       try {
-        ObjectNode element = element(elements.get(i), at, width, height, images);
+        ObjectNode element = element(elements.get(i), at, width, height, images, variables);
         if (!ids.add(element.get("id").asString())) {
           throw new Invalid(at + ".id");
         }
@@ -133,7 +148,12 @@ public final class NameTagTemplateSchema {
   }
 
   private static ObjectNode element(
-      JsonNode value, String path, double width, double height, int[] images) {
+      JsonNode value,
+      String path,
+      double width,
+      double height,
+      int[] images,
+      List<String> variables) {
     ObjectNode element = object(value, path);
     String type = word(element.get("type"), path + ".type", TYPES);
     Set<String> keys = new HashSet<>(List.of("id", "type", "x", "y", "w", "h"));
@@ -172,7 +192,7 @@ public final class NameTagTemplateSchema {
                 "align",
                 "fit"));
         String text = text(element.get("text"), path + ".text", TEXT_MAX);
-        variables(text, path + ".text");
+        variables(text, path + ".text", variables);
         out.put("text", text);
         out.put("font", word(element.get("font"), path + ".font", FONTS));
         out.put("size", round(number(element.get("size"), path + ".size", 4, 200)));
@@ -270,9 +290,13 @@ public final class NameTagTemplateSchema {
 
   /** Every {@code {…}} in {@code text} is a known variable. */
   static void variables(String text, String path) {
+    variables(text, path, VARIABLES);
+  }
+
+  private static void variables(String text, String path, List<String> known) {
     Matcher m = VARIABLE.matcher(text);
     while (m.find()) {
-      if (!VARIABLES.contains(m.group(1))) {
+      if (!known.contains(m.group(1))) {
         throw new Invalid(path);
       }
     }

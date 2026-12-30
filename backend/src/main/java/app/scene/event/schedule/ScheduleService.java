@@ -1288,7 +1288,6 @@ public class ScheduleService {
 
   // ---------------------------------------------------------------- access and rules
 
-  /** The locked event: its state is writable and its period is read under the lock. */
   /** The item a 큐시트 (DEC-177) belongs to: its start with the offset, null without a period. */
   record CueTarget(UUID spaceId, String startsAt, Instant now) {}
 
@@ -1326,6 +1325,28 @@ public class ScheduleService {
         now());
   }
 
+  /** The item the 집회장 큰 화면 (DEC-186) counts down to. */
+  record HallTarget(
+      UUID spaceId,
+      ScheduleItemRow item,
+      String startsAt,
+      String eventName,
+      String spaceName,
+      Instant now) {}
+
+  /** The checks of the item's 큐시트: a team opens only what is shared with it. */
+  HallTarget openHallScreen(UUID actorId, UUID eventId, UUID itemId) {
+    CueTarget cue = openCuesForRead(actorId, eventId, itemId);
+    EventProfile profile = profile(eventId);
+    return new HallTarget(
+        cue.spaceId(),
+        target(cue.spaceId(), eventId, itemId),
+        cue.startsAt(),
+        profile.name(),
+        profile.spaceName(),
+        cue.now());
+  }
+
   private Map<UUID, Integer> cueCounts(UUID spaceId, UUID eventId) {
     Map<UUID, Integer> out = new HashMap<>();
     for (CueCountRow row : cueSheets.counts(spaceId, eventId)) {
@@ -1334,6 +1355,7 @@ public class ScheduleService {
     return out;
   }
 
+  /** The locked event: its state is writable and its period is read under the lock. */
   private record Locked(UUID spaceId, UUID eventId, EventDays days, int dayCount, ZoneId zone) {}
 
   private Locked lockWritable(UUID spaceId, UUID eventId) {

@@ -80,6 +80,7 @@ final class EventPurge {
           "participants",
           // Everything else that hangs off the event.
           "app_errors",
+          "event_designs",
           "event_entry_codes",
           "event_lifecycle_transitions",
           "event_participant_settings",

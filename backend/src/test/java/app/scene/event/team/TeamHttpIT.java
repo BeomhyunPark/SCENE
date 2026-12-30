@@ -682,6 +682,18 @@ class TeamHttpIT {
         404,
         "RESOURCE_NOT_FOUND");
 
+    // 집회장 큰 화면 (DEC-186): the same items, and the design to read only.
+    String hall = "/hall-screen";
+    assertThat(read(schedulePath(w) + "/items/" + worship + hall, session).get("title").asString())
+        .isEqualTo("저녁 집회");
+    problem(
+        get(schedulePath(w) + "/items/" + hidden + hall).cookie(session),
+        404,
+        "RESOURCE_NOT_FOUND");
+    String design = schedulePath(w).replace("/schedule", "/designs/hall-screen");
+    assertThat(read(design, session).get("version").asInt()).isZero();
+    problem(write(put(design), session, "{}"), 403, "FORBIDDEN");
+
     // Taking the team off hides the item again.
     ok(write(put(teams), w.owner, "{\"teamIds\":[\"" + other + "\"]}"));
     problem(get(cues).cookie(session), 404, "RESOURCE_NOT_FOUND");

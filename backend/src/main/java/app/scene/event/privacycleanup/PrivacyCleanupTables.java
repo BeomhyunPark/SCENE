@@ -86,6 +86,8 @@ final class PrivacyCleanupTables {
           "event_faqs",
           // 정원 (DEC-158): the seats, the method and who drew, never a participant.
           "event_capacities",
+          // 집회장 큰 화면 (DEC-186): the design only, like the name tag's.
+          "event_designs",
           // 지출 (DEC-159): the day, shop, amount and who paid first stay for the 정산표.
           "event_expense_settings",
           "event_expenses",
