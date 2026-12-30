@@ -20,6 +20,12 @@
   gap: 24px;
 }
 
+/* The organization's name with my role in it. */
+.event-list__intro--named {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
 .event-list__title {
   margin: 0;
   font: var(--scene-heading-m);
@@ -374,14 +380,26 @@
   font: var(--scene-label-s);
 }
 
-/* An organization admin may still register one of their own (DEC-172), below the list. */
+/* 내 조직 (DEC-172): one row in the list's own box, apart from the other organization's events. */
 .event-list__register {
-  align-self: flex-start;
-  margin-top: 24px;
-  color: var(--color-text-secondary);
-  font: var(--scene-label-m);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  box-sizing: border-box;
+  margin-top: 12px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-title);
   letter-spacing: 0;
   text-decoration: none;
+}
+
+.event-list__register > .scene-chevron {
+  margin-left: auto;
 }
 
 /* 휴지통 (#888): a small fold under the ended events, shown only while it holds something. */

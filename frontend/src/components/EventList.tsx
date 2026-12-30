@@ -12,7 +12,7 @@ import {
   type OperatedEventItem,
   type TrashedEvent,
 } from "../api/events";
-import { mayCreateEvents, mayRegisterSpace } from "../api/spaces";
+import { mayCreateEvents, mayRegisterSpace, type SpaceRole } from "../api/spaces";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { useCurrentSpace } from "../api/useCurrentSpace";
@@ -24,7 +24,7 @@ import { INVITE_ONLY_LINES, signOutFailed, useInviteOnlySignOut } from "./invite
 import { PlusIcon, RestoreIcon } from "./Icon";
 import { pickJosa } from "./josa";
 import { Pagination } from "./Pagination";
-import { eventDateRange, lifecycleClosed, trashDaysLeft, lifecycleLabel, lifecycleTone, operatorRoleLabel } from "./eventFormat";
+import { eventDateRange, lifecycleClosed, trashDaysLeft, lifecycleLabel, lifecycleTone, operatorRoleLabel, spaceRoleLabel } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
 import { OperatorStatus } from "./RequireOperator";
 import "./EventList.css";
@@ -76,11 +76,12 @@ export function EventList() {
   );
   if (!spaces.space && (operated.data?.page.totalItems ?? 0) > 0) {
     // No organization of their own, only events they help on: they may still register one
-    // (DEC-097), from the header like a member of another organization (DEC-172).
+    // (DEC-097), under 내 조직 like a member of another organization (DEC-172).
     return (
-      <OperatorShell title="행사" framed action={<RegisterButton />}>
+      <OperatorShell title="행사" framed>
         <div className="event-list__body">
           {collaborations}
+          <OwnOrganization />
         </div>
       </OperatorShell>
     );
@@ -93,7 +94,7 @@ export function EventList() {
     <EventRows
       spaceId={spaces.space.spaceId}
       spaceName={spaces.space.name}
-      mayCreate={mayCreateEvents(spaces.space.role)}
+      role={spaces.space.role}
       mayRegister={mayRegisterSpace(spaces.data?.items ?? [])}
       showSpaceName={(spaces.data?.items.length ?? 0) > 1}
       extra={collaborations}
@@ -101,12 +102,19 @@ export function EventList() {
   );
 }
 
-/** Where "새 행사" sits for those who may create events: someone who owns no organization registers one (DEC-172). */
-function RegisterButton() {
+/** Apart from the other organization's events: someone who owns no organization registers one here (DEC-172). */
+function OwnOrganization() {
   return (
-    <ButtonLink variant="secondary" size={40} to="/register-organization">
-      새 교회·단체 등록
-    </ButtonLink>
+    <section className="event-list__collab" aria-labelledby="own-organization-title">
+      <h2 id="own-organization-title" className="event-list__collab-title">
+        내 조직
+      </h2>
+      <Link className="event-list__register scene-press scene-press--row" to="/register-organization">
+        <PlusIcon size={16} />
+        <span>새 교회·단체 등록</span>
+        <span className="scene-chevron" aria-hidden="true" />
+      </Link>
+    </section>
   );
 }
 
@@ -298,20 +306,23 @@ function EventRow({
 function EventRows({
   spaceId,
   spaceName,
-  mayCreate,
+  role,
   mayRegister,
   showSpaceName,
   extra,
 }: {
   spaceId: string;
   spaceName: string;
-  mayCreate: boolean;
+  role: SpaceRole;
   /** Owns no organization yet (DEC-172). */
   mayRegister: boolean;
-  /** "OO의 행사" only when the operator belongs to two or more organizations (#656). */
+  /** Belongs to two or more organizations (#656). */
   showSpaceName: boolean;
   extra?: ReactNode;
 }) {
+  const mayCreate = mayCreateEvents(role);
+  // Someone else's organization is always named, with my role in it, so its events do not read as mine (DEC-172).
+  const others = role !== "OWNER";
   const [page, setPage] = useState(0);
   const [deleting, setDeleting] = useState<{ eventId: string; name: string } | null>(null);
   const queryClient = useQueryClient();
@@ -349,16 +360,15 @@ function EventRows({
           <ButtonLink variant="primary" size={40} className="event-list__new" to="/events/new">
             <PlusIcon size={16} />새 행사
           </ButtonLink>
-        ) : mayRegister ? (
-          <RegisterButton />
         ) : undefined
       }
     >
       <div className="event-list__body">
-        {/* 머리 "행사"를 되풀이하던 설명 줄은 뺐다(#483). 개수는 목록이 보여 주고, 조직 이름은 조직을 오갈 수 있을 때만 남긴다(#656). */}
-        {showSpaceName ? (
-          <div className="event-list__intro">
+        {/* 머리 "행사"를 되풀이하던 설명 줄은 뺐다(#483). 개수는 목록이 보여 주고, 조직 이름은 조직을 오갈 수 있거나 내가 대표가 아닌 조직일 때만 남긴다(#656, DEC-172). */}
+        {showSpaceName || others ? (
+          <div className="event-list__intro event-list__intro--named">
             <h2 className="event-list__title">{spaceName}의 행사</h2>
+            {others ? <span className="event-list__status event-list__status--neutral">{spaceRoleLabel(role)}</span> : null}
           </div>
         ) : null}
         {events.isPending ? <p className="event-list__support">불러오는 중이에요.</p> : null}
@@ -407,12 +417,7 @@ function EventRows({
           <Trash items={trash.data.items} restoring={restore.isPending ? restore.variables : undefined} onRestore={(id) => restore.mutate(id)} />
         ) : null}
         {extra}
-        {/* An admin's header holds "새 행사", so theirs is a quiet line under the list. */}
-        {mayCreate && mayRegister ? (
-          <Link className="event-list__register scene-press scene-press--text" to="/register-organization">
-            새 교회·단체 등록
-          </Link>
-        ) : null}
+        {mayRegister ? <OwnOrganization /> : null}
       </div>
       {deleting ? (
         <ConfirmDialog

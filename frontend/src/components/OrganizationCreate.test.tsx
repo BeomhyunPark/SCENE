@@ -124,7 +124,10 @@ describe("organization registration (DEC-097, #584)", () => {
     const view = renderAt("/events");
     const register = await screen.findByRole("link", { name: "새 교회·단체 등록" });
     expect(register).toHaveAttribute("href", "/register-organization");
-    expect(register.closest("header")).not.toBeNull();
+    // Named as someone else's organization with my role, and kept apart from 내 조직.
+    const title = screen.getByRole("heading", { level: 2, name: "Local space의 행사" });
+    expect(title.parentElement).toHaveTextContent("멤버");
+    expect(screen.getByRole("region", { name: "내 조직" })).toContainElement(register);
     view.unmount();
     await login({ userId: OWNER, email: "owner@example.com" });
     renderAt("/events");
@@ -307,7 +310,7 @@ describe("contact number format (DEC-097, #584)", () => {
 });
 
 describe("registration for a collaborator without an organization (DEC-097)", () => {
-  it("offers registration in the header above 협력 중인 행사", async () => {
+  it("offers registration under 내 조직, below 협력 중인 행사", async () => {
     flags.prototypes = false;
     server.use(
       http.get("/api/v1/operator/events", () =>
