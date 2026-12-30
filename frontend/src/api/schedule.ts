@@ -140,6 +140,9 @@ export function createScheduleItem(eventId: string, input: ScheduleItemInput, op
   }).then(parseWrite);
 }
 
+/** New times of an item after the edited one (DEC-171), saved in the same transaction. */
+export type FollowingTimes = { itemId: string; expectedVersion: number; startTime: string; endTime: string | null };
+
 /** Sends only `changes` (the fields that differ from the item this screen saw). */
 export function updateScheduleItem(
   eventId: string,
@@ -147,11 +150,12 @@ export function updateScheduleItem(
   expectedVersion: number,
   changes: Partial<ScheduleItemInput>,
   options: PublishOptions,
+  following: FollowingTimes[] = [],
 ): Promise<ScheduleWriteResult> {
   const { audience, ...rest } = changes;
   return apiRequest<unknown>(`${base(eventId)}/items/${itemId}`, {
     method: "PATCH",
-    body: { expectedVersion, ...rest, ...(audience ? { audience: [{ type: audience }] } : {}), ...options },
+    body: { expectedVersion, ...rest, ...(audience ? { audience: [{ type: audience }] } : {}), ...(following.length > 0 ? { following } : {}), ...options },
   }).then(parseWrite);
 }
 
@@ -243,6 +247,11 @@ export function otherChangesOf(error: unknown): ScheduleChanges | null {
 export function currentItemOf(error: unknown): ScheduleItem | null {
   if (!isApiError(error, "CONCURRENT_MODIFICATION")) return null;
   return parseItem(error.extensions.item);
+}
+
+/** `409 CONCURRENT_MODIFICATION` because an item in `following` changed or is gone (DEC-171). */
+export function followingChanged(error: unknown): boolean {
+  return isApiError(error, "CONCURRENT_MODIFICATION") && typeof error.extensions.followingItemId === "string";
 }
 
 /** `409 CONFLICT` reasons: `SLOT_ALREADY_LINKED`, `ITEMS_OUT_OF_PERIOD`, `EVENT_PERIOD_REQUIRED`, `ITEM_LIMIT`. */

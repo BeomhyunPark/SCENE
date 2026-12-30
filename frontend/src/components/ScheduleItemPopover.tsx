@@ -10,6 +10,7 @@ import {
   DeleteButton,
   DeleteDialog,
   DescriptionField,
+  FollowingField,
   NotifyCheck,
   OtherChangesDialog,
   PlaceField,
@@ -119,7 +120,14 @@ export function ScheduleItemPopover({
       setPlace(null);
       return;
     }
-    setPlace(placeNear(request.anchor, panel.offsetWidth, panel.offsetHeight));
+    const anchor = request.anchor;
+    const fit = () => setPlace(placeNear(anchor, panel.offsetWidth, panel.offsetHeight));
+    fit();
+    // The panel grows when 뒤 일정 opens (DEC-171): it moves up so its buttons stay in the window.
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(panel);
+    return () => observer.disconnect();
   }, [wide, request.anchor]);
 
   useEffect(() => {
@@ -194,6 +202,7 @@ export function ScheduleItemPopover({
           <fieldset className="event-schedule__fields" disabled={readOnly || writer.busy}>
             <DayField writer={writer} />
             <TimeFields writer={writer} />
+            <FollowingField writer={writer} />
             <TitleField writer={writer} autoFocus />
             <PlaceField writer={writer} />
             <AudienceField writer={writer}>
