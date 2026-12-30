@@ -64,6 +64,7 @@ const PATH_FEATURE: Record<string, EventFeature> = {
   rides: "rides",
   retrospective: "wrapup",
   survey: "wrapup",
+  report: "wrapup",
   fees: "fees",
   questions: "questions",
   expenses: "expenses",

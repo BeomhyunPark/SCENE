@@ -10,6 +10,7 @@ import { queryKeys } from "../api/queryKeys";
 import { getRetrospective, RETROSPECTIVE_MAX, saveRetrospective, type Retrospective } from "../api/retrospective";
 import { getMe } from "../api/session";
 import { Button } from "./Button";
+import { ButtonLink } from "./ButtonLink";
 import { EventScreen } from "./EventScreen";
 import { formatSubmittedAt } from "./eventFormat";
 import { OperatorShell } from "./OperatorShell";
@@ -99,6 +100,13 @@ function RetrospectiveBody({ event, spaceName }: { event: EventDetail; spaceName
       framed
       leading={
         <BackLink to={`/events/${eventId}`} label="행사 홈" />
+      }
+      action={
+        event.lifecycleStatus === "ENDED" || event.lifecycleStatus === "ARCHIVED" ? (
+          <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/report`}>
+            결과 보고서
+          </ButtonLink>
+        ) : undefined
       }
     >
       <div className="event-flow">

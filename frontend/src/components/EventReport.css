@@ -1,0 +1,252 @@
+/* 결과 보고서 (DEC-183): white A4 paper on screen in light and dark, the same sheet when printed. No Figma frame. */
+.event-report {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 28px 32px 40px;
+}
+
+.event-report__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 794px;
+  margin: 0 auto;
+}
+
+.event-report__paper {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 794px;
+  margin: 0 auto;
+  padding: 60px 64px 72px;
+  color: #18181b;
+  background: #fff;
+  border: 1px solid var(--color-border-subtle, #e4e4e7);
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 1.6;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.event-report__paper :is(h2, h3, h4, p) {
+  margin: 0;
+}
+
+.event-report__head {
+  margin-bottom: 28px;
+  text-align: center;
+}
+
+.event-report__head h2 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.event-report__head p {
+  margin-top: 16px;
+  font-size: 13px;
+  text-align: right;
+}
+
+.event-report__part {
+  margin-top: 28px;
+}
+
+.event-report__part h3 {
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.event-report__paper table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.event-report__paper :is(th, td) {
+  padding: 8px 12px;
+  border: 1px solid #d4d4d8;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.event-report__paper :is(th, td):first-child {
+  border-left: 0;
+}
+
+.event-report__paper :is(th, td):last-child {
+  border-right: 0;
+}
+
+.event-report__paper th {
+  background: #f4f4f5;
+  font-weight: 600;
+}
+
+.event-report__paper table > :first-child > tr:first-child > * {
+  border-top: 2px solid #18181b;
+}
+
+.event-report__facts th {
+  width: 104px;
+}
+
+.event-report__survey th {
+  width: 220px;
+}
+
+.event-report__money thead th {
+  text-align: center;
+}
+
+.event-report__won {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.event-report__sum td,
+.event-report__money tfoot td {
+  font-weight: 700;
+}
+
+.event-report__sum td {
+  border-top-color: #18181b;
+}
+
+.event-report__text h4 {
+  margin-top: 14px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.event-report__text h4:first-child {
+  margin-top: 0;
+}
+
+.event-report__item {
+  position: relative;
+  padding-left: 14px;
+}
+
+.event-report__item::before {
+  content: "-";
+  position: absolute;
+  left: 2px;
+}
+
+@media screen and (max-width: 640px) {
+  .event-report {
+    padding: 20px 16px 32px;
+  }
+
+  .event-report__bar > .scene-button {
+    width: 100%;
+  }
+
+  .event-report__paper {
+    padding: 28px 18px 32px;
+    font-size: 13px;
+  }
+
+  .event-report__head h2 {
+    font-size: 19px;
+  }
+
+  .event-report__paper :is(th, td) {
+    padding: 7px 8px;
+  }
+
+  .event-report__paper .event-report__money {
+    table-layout: auto;
+    font-size: 12px;
+  }
+
+  .event-report__paper .event-report__money :is(th, td) {
+    padding: 7px 5px;
+  }
+
+  .event-report__facts th {
+    width: 56px;
+  }
+
+  .event-report__survey th {
+    width: 42%;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 16mm;
+  }
+
+  body:has(.event-report) :is(.operator-shell__sidebar, .operator-shell__header, .operator-bottom-nav, .event-report__bar) {
+    display: none !important;
+  }
+
+  body:has(.event-report),
+  body:has(.event-report) .operator-shell,
+  body:has(.event-report) .operator-shell__main {
+    display: block;
+    height: auto;
+    overflow: visible;
+    background: #fff;
+  }
+
+  .event-report {
+    padding: 0;
+  }
+
+  .event-report__paper {
+    max-width: none;
+    padding: 0;
+    border: 0;
+    font-size: 10pt;
+    line-height: 1.5;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .event-report__head {
+    margin-bottom: 5mm;
+  }
+
+  .event-report__head p {
+    margin-top: 2mm;
+  }
+
+  .event-report__part {
+    margin-top: 4mm;
+  }
+
+  .event-report__paper :is(th, td) {
+    padding: 0.9mm 3mm;
+  }
+
+  .event-report__text h4 {
+    margin-top: 1.5mm;
+    font-size: 10pt;
+  }
+
+  .event-report__paper h3,
+  .event-report__paper h4 {
+    break-after: avoid;
+  }
+
+  .event-report__part:not(.event-report__part--retrospective),
+  .event-report__paper tr,
+  .event-report__text p {
+    break-inside: avoid;
+  }
+}
