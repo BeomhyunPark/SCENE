@@ -213,6 +213,18 @@ public class Notifications {
     return out;
   }
 
+  /**
+   * The same people as {@link #participantReads}, one by one (DEC-178): a notice for picked people
+   * counts only those it is for now. One statement; reads only.
+   */
+  public List<ParticipantRead> participantReadStates(
+      UUID spaceId, UUID eventId, String targetType, Collection<UUID> targetIds) {
+    return targetIds.isEmpty()
+        ? List.of()
+        : queries.findParticipantReadStates(
+            spaceId, eventId, targetType, new ArrayList<>(new LinkedHashSet<>(targetIds)));
+  }
+
   /** Whether the recipient has an unread notification pointing at the target. */
   public boolean hasUnread(NotificationRecipient recipient, String targetType, UUID targetId) {
     return unreadTargets(recipient, targetType, List.of(targetId)).contains(targetId);

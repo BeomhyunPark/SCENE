@@ -36,7 +36,8 @@ public class NoticePolish {
           "ALL", "참가자 전체",
           "LEADERS", "조장",
           "LEADERS_STAFF", "조장, 운영진",
-          "STAFF", "운영진");
+          "STAFF", "운영진",
+          "PICKED", "참가자 일부");
 
   /** What the screen gets back. */
   public record Result(String title, String body, String shareText) {}

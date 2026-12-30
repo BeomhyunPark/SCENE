@@ -51,17 +51,8 @@
       <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
   </select>
 
-  <!--
-    D6 read counts (DEC-082 Follow-up 2026-12-03). Per target and participant recipient: read when
-    none of the rows pointing at the target is unread, so a re-notify (a new unread row) counts as
-    unread again, and so does a row read only by archiving the notice (#712). Only recipients with
-    a SUBMITTED application now (cancelled people drop out).
-    Uses notifications_target; writes nothing.
-  -->
-  <select id="findParticipantReads" resultType="app.scene.event.notification.TargetReads">
-    SELECT r.target_id,
-           count(*) FILTER (WHERE NOT r.unread) AS read,
-           count(*) AS total
+  <!-- One row r per target and active participant recipient of findParticipantReads below. -->
+  <sql id="participantReads">
     FROM (
       SELECT n.target_id, n.recipient_participant_id,
              bool_or(n.read_at IS NULL OR n.read_on_archive) AS unread
@@ -76,6 +67,26 @@
       SELECT 1 FROM applications a
       WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId}
         AND a.participant_id = r.recipient_participant_id AND a.status = 'SUBMITTED')
+  </sql>
+
+  <!--
+    D6 read counts (DEC-082 Follow-up 2026-12-03). Per target and participant recipient: read when
+    none of the rows pointing at the target is unread, so a re-notify (a new unread row) counts as
+    unread again, and so does a row read only by archiving the notice (#712). Only recipients with
+    a SUBMITTED application now (cancelled people drop out).
+    Uses notifications_target; writes nothing.
+  -->
+  <select id="findParticipantReads" resultType="app.scene.event.notification.TargetReads">
+    SELECT r.target_id,
+           count(*) FILTER (WHERE NOT r.unread) AS read,
+           count(*) AS total
+    <include refid="participantReads"/>
     GROUP BY r.target_id
+  </select>
+
+  <select id="findParticipantReadStates" resultType="app.scene.event.notification.ParticipantRead">
+    SELECT r.target_id, r.recipient_participant_id AS participant_id, r.unread
+    <include refid="participantReads"/>
+    ORDER BY r.target_id, r.recipient_participant_id
   </select>
 </mapper>

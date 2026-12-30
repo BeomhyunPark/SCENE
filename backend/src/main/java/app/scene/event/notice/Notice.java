@@ -1,5 +1,6 @@
 package app.scene.event.notice;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -27,8 +28,19 @@ public record Notice(
     Reads reads,
     List<UUID> teamIds) {
 
-  /** One audience entry as stored ({@code {"type": "ALL"}}). */
-  public record AudienceEntry(String type) {}
+  /**
+   * One audience entry as stored ({@code {"type": "ALL"}}). A type with ids (DEC-178) has {@code
+   * targets} in board order; the others have no such key.
+   */
+  public record AudienceEntry(
+      String type, @JsonInclude(JsonInclude.Include.NON_NULL) List<Target> targets) {}
+
+  /**
+   * A picked group, ride ({@code leg} {@code OUTBOUND} or {@code RETURN}) or room. {@code name} is
+   * null when the latest publication no longer has it.
+   */
+  public record Target(
+      UUID id, String name, @JsonInclude(JsonInclude.Include.NON_NULL) String leg) {}
 
   /**
    * "읽음 M/N" (D6, DEC-082 Follow-up 2026-12-03). Only on a {@code PUBLISHED} notice whose audience
