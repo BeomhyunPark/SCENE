@@ -112,6 +112,7 @@ describe("nginx.conf AI paths", () => {
     "/api/v1/operator/events/e1/roster-sheet/chat",
     "/api/v1/operator/events/e1/schedule-paste",
     "/api/v1/operator/events/e1/schedule-draft/stream",
+    "/api/v1/operator/events/e1/form-import",
     "/api/v1/operator/events/e1/name-tag-template/ai/suggest",
   ]) {
     it(`${path} waits 86-99 s`, () => {

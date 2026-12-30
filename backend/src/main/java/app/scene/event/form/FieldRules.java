@@ -31,8 +31,8 @@ public final class FieldRules {
   public static final int LABEL_MAX = 200;
   public static final int DESCRIPTION_MAX = 500;
   public static final int FIELDS_MAX = 100;
-  static final int OPTIONS_MAX = 50;
-  static final int OPTION_LABEL_MAX = 100;
+  public static final int OPTIONS_MAX = 50;
+  public static final int OPTION_LABEL_MAX = 100;
   static final int GROUP_MAX = 50;
   static final int PLACEHOLDER_MAX = 100;
   static final int SHORT_TEXT_MAX = 200;

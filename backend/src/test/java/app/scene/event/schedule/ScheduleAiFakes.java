@@ -1,5 +1,6 @@
 package app.scene.event.schedule;
 
+import app.scene.event.form.importer.FormImportModel;
 import app.scene.event.schedule.paste.PasteModel;
 import app.scene.event.schedule.paste.ScheduleDraftModel;
 import java.util.ArrayList;
@@ -12,8 +13,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
 /**
- * The fake models behind the AI timetable screen. {@link SchedulePasteHttpIT} and {@link
- * ScheduleDraftHttpIT} import the same class with the same properties, so they share one context.
+ * The fake models behind the AI timetable screen and 쓰던 구글 폼 옮기기. {@link SchedulePasteHttpIT},
+ * {@link ScheduleDraftHttpIT} and {@link FormImportHttpIT} import the same class with the same
+ * properties, so they share one context.
  */
 @TestConfiguration(proxyBeanMethods = false)
 class ScheduleAiFakes {
@@ -28,6 +30,32 @@ class ScheduleAiFakes {
   @Primary
   FakeDraft fakeScheduleDraftModel() {
     return new FakeDraft();
+  }
+
+  @Bean
+  @Primary
+  FakeImport fakeFormImportModel() {
+    return new FakeImport();
+  }
+
+  /** Answers with {@link #answer}, or fails without one; records what it was asked. */
+  static class FakeImport implements FormImportModel {
+    final List<Request> requests = Collections.synchronizedList(new ArrayList<>());
+    volatile Function<Request, Reply> answer;
+
+    @Override
+    public Reply read(Request request) throws PasteModel.Failure {
+      requests.add(request);
+      if (answer == null) {
+        throw new PasteModel.Failure("fake");
+      }
+      return answer.apply(request);
+    }
+
+    void reset() {
+      requests.clear();
+      answer = null;
+    }
   }
 
   /** Answers with {@link #answer}; records what it was asked. */

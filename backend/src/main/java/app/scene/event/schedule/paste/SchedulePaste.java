@@ -217,7 +217,8 @@ public class SchedulePaste {
     return days.stream().map(d -> d.day() + "일차 " + d.date() + " " + d.dayLabel()).toList();
   }
 
-  static String text(JsonNode body) {
+  /** {@code text}, stripped; empty when missing. */
+  public static String text(JsonNode body) {
     if (body == null || body.get("text") == null || body.get("text").isNull()) {
       return "";
     }
@@ -234,7 +235,7 @@ public class SchedulePaste {
    * like the type it claims. Anything else is {@code 400} on {@code images}; the bytes are dropped
    * when the request ends.
    */
-  static List<PasteModel.Image> images(JsonNode body) {
+  public static List<PasteModel.Image> images(JsonNode body) {
     JsonNode value = body == null ? null : body.get("images");
     if (value == null || value.isNull()) {
       return List.of();

@@ -135,6 +135,19 @@ public class OperatorFormService {
     return detail(spaceId, eventId, formId);
   }
 
+  /** What reading an old form (DEC-175) needs to know about the event. */
+  public record ImportTarget(UUID spaceId, EventWords.Cohort cohort) {}
+
+  /** The checks of a question write without the lock, before an old form goes to the model. */
+  @Transactional(readOnly = true)
+  public ImportTarget openForImport(UUID actorId, UUID eventId) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    requireFormWrite(opened, actorId);
+    EventWriteGuard.requireDataOpen(opened.location().lifecycleStatus());
+    UUID spaceId = opened.location().spaceId();
+    return new ImportTarget(spaceId, events.findWords(spaceId, eventId).cohort());
+  }
+
   @Transactional
   public FormDetail create(UUID actorId, UUID eventId, JsonNode body) {
     EventAccessGate.Opened opened = gate.open(actorId, eventId);

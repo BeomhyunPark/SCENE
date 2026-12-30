@@ -1569,6 +1569,48 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 `200`은 신청서 상세다. `setup`에는 보낸 값과 `"generatedFor": { "startDate", "endDate" }`(질문을 만들 때 쓴 행사 기간)가 있다.
 
+## 쓰던 신청서 옮기기
+
+[DEC-175](../../docs/product/PRODUCT_DECISIONS.md), #1499. 운영자 세션 쿠키. `POST`는 CSRF가 필요하다. 저장하는 것이 없고, 화면이 확인을 받은 뒤 보통의 신청서 설정·질문 추가 요청으로 만든다. 감사 기록은 없다. 컨트롤러는 `event/form/importer/FormImportController`다.
+
+### `GET /api/v1/operator/form-import`
+
+```json
+{ "available": true }
+```
+
+- 서버에 `ANTHROPIC_API_KEY`가 없으면 `false`이고, 화면은 "쓰던 구글 폼 옮기기"를 보이지 않는다. `Cache-Control: no-store`.
+
+### `POST /api/v1/operator/events/{eventId}/form-import`
+
+```json
+{ "text": "이름 *\n처음 오셨나요? 네 / 아니오\n누구 소개로 오셨나요? ('네'라고 답한 분만)", "images": [] }
+```
+
+```json
+{
+  "notice": "",
+  "questions": [
+    { "number": 1, "label": "이름", "description": "", "type": "SHORT_TEXT", "required": true, "options": [], "allowOther": false,
+      "use": "NAME", "transport": [], "when": null },
+    { "number": 2, "label": "처음 오셨나요?", "description": "", "type": "YES_NO", "required": true, "options": [], "allowOther": false,
+      "use": null, "transport": [], "when": null },
+    { "number": 3, "label": "누구 소개로 오셨나요?", "description": "", "type": "SHORT_TEXT", "required": false, "options": [], "allowOther": false,
+      "use": null, "transport": [], "when": { "question": 2, "answers": ["예"] } }
+  ]
+}
+```
+
+- `text` 0–10,000자, `images` 0–5장. 둘 중 하나는 있어야 한다. `images`의 모양과 검사는 [일정표 붙여넣기](#일정표-붙여넣기)와 같고, nginx도 이 주소에 같은 본문 크기와 대기 시간을 준다. 화면은 세로로 긴 캡처를 여러 장으로 잘라 보낸다.
+- 질문은 앞에서 60개까지, 0개일 수 있다. `notice`는 신청서 위의 안내 글(1,000자까지)이다.
+- `type`: `SHORT_TEXT`, `LONG_TEXT`, `SINGLE_CHOICE`, `MULTI_CHOICE`, `DROPDOWN`, `DATE`, `NUMBER`, `YES_NO`, 그리고 `PHONE`(전화번호 형식의 단답)과 `CONSENT`(동의 모양의 예/아니요).
+- `use`: 앱이 원래 묻는 것과 같은 질문이면 `NAME`, `PHONE`, `COHORT`, `GENDER`, `UNIT`(소속), `ATTENDANCE`(참석 일정), `LODGING`(숙박), `TRANSPORT`(이동 방법), `CONSENT`(개인정보 동의), 아니면 `null`. `ATTENDANCE`·`LODGING`·`TRANSPORT`·`CONSENT`는 여러 질문에 붙을 수 있다. `transport`는 `GROUP_BUS`, `CAR`, `PUBLIC_TRANSIT` 중 자료에 나온 것.
+- `when`: 앞 질문(`question`은 그 `number`)의 답이 `answers` 중 하나일 때만 묻는다. 예/아니요의 답은 `예`, `아니요`다.
+- 모델의 답은 서버 코드가 한 번 더 본다. 보기 없는 선택형은 단답형으로, 네/아니오 둘뿐인 질문은 `YES_NO`로, "기타" 보기는 `allowOther`로 바꾼다. 앞 질문이나 그 보기에 없는 조건은 버리고 그 질문은 필수에서 뺀다. 답의 모양이 맞지 않는 `use`는 `null`이 된다.
+- 밖으로 가는 것: 행사의 또래 질문 이름과 설명, 붙여 넣은 글, 캡처. 글의 전화번호·이메일은 `[연락처N]`으로 바꿔 보내고 결과에서 되돌린다. 캡처가 있으면 모델이 읽어 온 전화번호·이메일은 지운다. 행사 이름과 참가자 정보는 보내지 않는다.
+- 판정 순서: `404 RESOURCE_NOT_FOUND`(키 없음) → `404`·`403 FORBIDDEN`(`FORM_WRITE`)·`409 EVENT_ENDED`·`409 EVENT_ARCHIVED` → `400 VALIDATION_FAILED`(`text`, `images`) → `429 AI_CREDITS_EXHAUSTED`·`429 AI_DAILY_LIMIT` → `502 AI_FAILED`.
+- 하루 상한과 크레딧은 기능 `FORM_IMPORT`로 따로 센다. 로그에는 행사 id·모델·글자 수·캡처 수·질문 수·토큰 수·걸린 시간만 남는다.
+
 ## 신청 읽기
 
 컨트롤러는 `event/application/OperatorApplicationController`다(참가 현황 표는 `ApplicationTableController`). 읽기는 신청서와 같다. `EVENT_READ` 또는 활성 공간 `OWNER`·`ADMIN`이다. [신청 집계](#get-apiv1operatoreventseventidapplicationssummary)도 같다. 신청자 CSV만 `DATA_EXPORT`다(아래). `APPLICATION_READ`는 보지 않는다. `sort` 허용 필드는 없다. 순서는 신청 id다.
