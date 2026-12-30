@@ -4,6 +4,7 @@ import { ParticipantGroup } from "../ParticipantGroup";
 import { EachMember, ForMember } from "./family";
 import { useFamily } from "./familyContext";
 import { GroupMemberDetail } from "./GroupMemberDetail";
+import { HeadcountScreen } from "./HeadcountScreen";
 import { useParticipantFeed } from "./participantFeed";
 import { participantPath } from "./participantTabs";
 
@@ -39,6 +40,7 @@ export function GroupTab() {
           }
         />
         <Route path="members/:participantId" element={<MemberRoute eventId={eventId} />} />
+        <Route path="headcount" element={<HeadcountScreen of="group" />} />
         <Route path="*" element={<Navigate to={participantPath(eventId, "group")} replace />} />
       </Routes>
     </div>

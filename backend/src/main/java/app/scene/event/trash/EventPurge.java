@@ -39,6 +39,8 @@ final class EventPurge {
           "rooms",
           "room_boards",
           "room_publications",
+          "headcount_marks",
+          "ride_leads",
           "ride_assignment_logs",
           "ride_assignments",
           "rides",

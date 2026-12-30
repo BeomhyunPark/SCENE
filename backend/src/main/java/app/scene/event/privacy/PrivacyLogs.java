@@ -22,6 +22,9 @@ public class PrivacyLogs {
   /** A group leader opened one member's detail ({@code GET /participant/group/members/{id}}). */
   public static final String PARTICIPANT_GROUP_MEMBER = "PARTICIPANT_GROUP_MEMBER";
 
+  /** A 담당 or 조장 called someone not here yet in 인원 확인 (DEC-176). */
+  public static final String PARTICIPANT_HEADCOUNT = "PARTICIPANT_HEADCOUNT";
+
   private final PrivacyLogMapper logs;
   private final JsonMapper json;
   private final Clock clock;

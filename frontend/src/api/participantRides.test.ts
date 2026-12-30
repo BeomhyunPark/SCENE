@@ -18,8 +18,15 @@ describe("participant rides (DEC-118 §8)", () => {
       arrivalPoint: null,
       arrivalDate: null,
       arrivalTime: null,
+      headcount: null,
     });
     expect(parsed.myRides).toHaveLength(1);
+  });
+
+  it("reads the 인원 확인 numbers of someone who counts (DEC-176)", () => {
+    const ride = (headcount: unknown) => parseParticipantRides({ status: "ASSIGNED", myRide: { name: "1호차", headcount } }).myRide?.headcount;
+    expect(ride({ rideId: "r1", present: 38, total: 40, names: ["x"] })).toEqual({ rideId: "r1", present: 38, total: 40 });
+    expect(ride({ present: 38, total: 40 })).toBeNull();
   });
 
   it("reads every lane's ride with a flight's arrival (DEC-134)", () => {

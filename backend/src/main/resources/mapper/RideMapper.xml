@@ -57,19 +57,26 @@
        AND bool_or(f.preset_key = 'CARPOOL_OFFER' AND ans.value ->> 'value' = 'true')
   </sql>
 
-  <!-- The operators' own rides in board order, then the drivers' cars (DEC-170) by name. -->
+  <!--
+    The operators' own rides in board order, then the drivers' cars (DEC-170) by name. The 담당
+    (DEC-176) shows only while they are still in the ride.
+  -->
   <select id="findRides" resultType="app.scene.event.ride.RideRow">
     SELECT * FROM (
     SELECT id AS ride_id, leg, kind, name, meeting_point,
            departure_day::integer AS departure_day, departure_time,
            arrival_point, arrival_day::integer AS arrival_day, arrival_time,
-           capacity::integer AS capacity, driver_note, sort_order, version, false AS carpool
+           capacity::integer AS capacity, driver_note, sort_order, version, false AS carpool,
+           (SELECT l.participant_id FROM ride_leads l
+            JOIN ride_assignments a ON a.space_id = l.space_id AND a.event_id = l.event_id
+             AND a.participant_id = l.participant_id AND a.ride_id = l.ride_id
+            WHERE l.ride_id = rides.id) AS lead_participant_id
     FROM rides
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND driver_participant_id IS NULL
     UNION ALL
     SELECT c.participant_id, 'OUTBOUND', 'VEHICLE',
            coalesce(c.cohort || ' ', '') || c.name || ' 차', c.area,
-           NULL, NULL, NULL, NULL, NULL, c.seats, c.note, 0, 0, true
+           NULL, NULL, NULL, NULL, NULL, c.seats, c.note, 0, 0, true, NULL
     FROM (<include refid="carpoolDrivers"/>) c) r
     WHERE true
     <if test="leg != null">AND leg = #{leg}</if>

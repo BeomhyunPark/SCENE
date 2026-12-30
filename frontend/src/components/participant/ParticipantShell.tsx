@@ -10,6 +10,7 @@ import symbol from "../../assets/scene-symbol-header.svg";
 import "../ParticipantGate.css";
 import "./ParticipantShell.css";
 import { GroupTab } from "./GroupTab";
+import { HeadcountScreen } from "./HeadcountScreen";
 import { HomeTab } from "./HomeTab";
 import { InboxBell, InboxScreen } from "./InboxScreen";
 import { MeTab } from "./MeTab";
@@ -153,6 +154,8 @@ function Feed({
           <Route path="group/*" element={area("groups", <GroupTab />)} />
           {/* 숙소 opens from the home card and stays under the 홈 tab (DEC-085 Follow-up, G4 #459). */}
           <Route path="rooms/*" element={area("rooms", <RoomsScreen />)} />
+          {/* 인원 확인 (DEC-176): opened from the 내 차량 card. */}
+          <Route path="rides/:rideId/headcount" element={area("rides", <HeadcountScreen of="ride" />)} />
           {/* 알림함 (B5 #463): opened from the header bell, under the 홈 tab like 숙소. */}
           <Route path="inbox/*" element={<InboxScreen />} />
           {/* 설문 (DEC-116): opened from its home card or the inbox, under the 홈 tab. */}

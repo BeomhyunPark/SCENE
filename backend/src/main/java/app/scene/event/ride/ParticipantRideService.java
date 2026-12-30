@@ -1,10 +1,13 @@
 package app.scene.event.ride;
 
+import app.scene.event.headcount.HeadcountService;
+import app.scene.event.headcount.HeadcountViews.RideCount;
 import app.scene.event.lifecycle.EventRepository;
 import app.scene.event.lifecycle.EventRow;
 import app.scene.event.participant.ParticipantSelf;
 import app.scene.event.ride.RideSnapshot.SnapshotRide;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -21,10 +24,13 @@ public class ParticipantRideService {
 
   private final RideRepository rides;
   private final EventRepository events;
+  private final HeadcountService headcounts;
 
-  public ParticipantRideService(RideRepository rides, EventRepository events) {
+  public ParticipantRideService(
+      RideRepository rides, EventRepository events, HeadcountService headcounts) {
     this.rides = rides;
     this.events = events;
+    this.headcounts = headcounts;
   }
 
   @Transactional(readOnly = true)
@@ -48,12 +54,16 @@ public class ParticipantRideService {
       return ParticipantRides.without(ParticipantRides.UNASSIGNED, latest.get().publishedAt());
     }
     EventRow event = events.find(spaceId, eventId).orElse(null);
-    List<ParticipantRides.MyRide> out = mine.stream().map(ride -> myRide(ride, event)).toList();
+    Map<UUID, RideCount> counts =
+        headcounts.rideCounts(spaceId, eventId, selfId, latest.get().snapshot());
+    List<ParticipantRides.MyRide> out =
+        mine.stream().map(ride -> myRide(ride, event, counts.get(ride.rideId()))).toList();
     return new ParticipantRides(
         ParticipantRides.ASSIGNED, latest.get().publishedAt(), out.get(0), out);
   }
 
-  private static ParticipantRides.MyRide myRide(SnapshotRide ride, EventRow event) {
+  private static ParticipantRides.MyRide myRide(
+      SnapshotRide ride, EventRow event, RideCount headcount) {
     RideLane lane = ride.lane();
     return new ParticipantRides.MyRide(
         ride.name(),
@@ -66,6 +76,7 @@ public class ParticipantRideService {
         ride.arrivalPoint(),
         ride.arrivalDay(),
         RideService.departureDate(event, ride.arrivalDay()),
-        ride.arrivalTime());
+        ride.arrivalTime(),
+        headcount);
   }
 }

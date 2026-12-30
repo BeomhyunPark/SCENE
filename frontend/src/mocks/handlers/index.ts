@@ -22,6 +22,7 @@ import { privacyCleanupHandlers } from "./privacyCleanup";
 import { surveyHandlers } from "./survey";
 import { rosterSheetHandlers } from "./rosterSheet";
 import { roomBoardHandlers } from "./roomBoard";
+import { headcountHandlers } from "./headcounts";
 import { rideHandlers } from "./rides";
 import { scheduleHandlers } from "./schedule";
 import { formImportHandlers } from "./formImport";
@@ -107,6 +108,8 @@ export const handlers = [
   ...checkInHandlers,
   ...groupHandlers,
   ...roomBoardHandlers,
+  // Before rides: `rides/:rideId/lead`.
+  ...headcountHandlers,
   ...rideHandlers,
   ...scheduleHandlers,
   ...schedulePasteHandlers,

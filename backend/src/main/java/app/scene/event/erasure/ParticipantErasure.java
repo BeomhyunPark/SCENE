@@ -54,6 +54,8 @@ public class ParticipantErasure {
           Step.of("group_togethers", "participant_b"),
           Step.of("room_assignment_logs", "participant_id"),
           Step.of("room_assignments", "participant_id"),
+          Step.of("headcount_marks", "participant_id"),
+          Step.of("ride_leads", "participant_id"),
           Step.of("ride_assignment_logs", "participant_id"),
           Step.of("ride_assignments", "participant_id"),
           // Their own car and the people in it (DEC-170): a carpool's id is its driver's.

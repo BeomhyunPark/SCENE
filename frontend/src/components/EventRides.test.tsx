@@ -58,6 +58,7 @@ function vehicle(rideId: string, name: string, more: Partial<Ride> = {}): Ride {
     carpool: false,
     memberCount: 0,
     warnings: [],
+    leadParticipantId: null,
     ...more,
   };
 }
@@ -155,6 +156,7 @@ function handlers() {
         carpool: false,
         memberCount: 0,
         warnings: [],
+        leadParticipantId: null,
       };
       rides.push(ride);
       version += 1;

@@ -1,6 +1,7 @@
 import { memberQuery } from "./participant";
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
+import { parseRideHeadcount, type RideHeadcount } from "./headcounts";
 
 /**
  * The participant's vehicle from the latest ride publication (api.md "차량" `GET /participant/rides`, DEC-118 §8).
@@ -24,6 +25,8 @@ export type MyRide = {
   arrivalPoint: string | null;
   arrivalDate: string | null;
   arrivalTime: string | null;
+  /** The numbers of the people this reader counts (DEC-176): the 담당 all of them, a 조장 their own 조; null for others. */
+  headcount: RideHeadcount | null;
 };
 
 /**
@@ -63,6 +66,7 @@ function parseRide(ride: Record<string, unknown>): MyRide {
     arrivalPoint: flight ? text(ride.arrivalPoint) : null,
     arrivalDate: flight ? text(ride.arrivalDate) : null,
     arrivalTime: flight ? text(ride.arrivalTime) : null,
+    headcount: parseRideHeadcount(ride.headcount),
   };
 }
 
