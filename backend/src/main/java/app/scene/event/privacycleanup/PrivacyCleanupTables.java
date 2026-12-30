@@ -90,6 +90,8 @@ final class PrivacyCleanupTables {
           "event_capacities",
           // 집회장 큰 화면 (DEC-186): the design only, like the name tag's.
           "event_designs",
+          // AI 디자인 시안 (DEC-190): scenes, pictures and letters of the event's own words.
+          "event_design_drafts",
           // 지출 (DEC-159): the day, shop, amount and who paid first stay for the 정산표.
           "event_expense_settings",
           "event_expenses",

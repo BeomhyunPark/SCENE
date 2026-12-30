@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.design.ai.mapper.DesignDraftMapper">
+
+  <!-- AI 디자인 시안 (DEC-190). The pictures are read on their own, never with a list. -->
+  <sql id="columns">
+    SELECT id, wish, verse, title, prompt, wide_prompt, from_draft, repaint, note,
+           portrait IS NOT NULL AS has_portrait, landscape IS NOT NULL AS has_landscape,
+           letters::text AS letters, wide_letters::text AS wide_letters,
+           tries, working_since, chosen_at, created_at
+    FROM event_design_drafts
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </sql>
+
+  <resultMap id="row" type="app.scene.event.design.ai.DesignDraftRow">
+    <constructor>
+      <arg column="id" javaType="java.util.UUID"/>
+      <arg column="wish" javaType="String"/>
+      <arg column="verse" javaType="String"/>
+      <arg column="title" javaType="String"/>
+      <arg column="prompt" javaType="String"/>
+      <arg column="wide_prompt" javaType="String"/>
+      <arg column="from_draft" javaType="java.util.UUID"/>
+      <arg column="repaint" javaType="_boolean"/>
+      <arg column="note" javaType="String"/>
+      <arg column="has_portrait" javaType="_boolean"/>
+      <arg column="has_landscape" javaType="_boolean"/>
+      <arg column="letters" javaType="String"/>
+      <arg column="wide_letters" javaType="String"/>
+      <arg column="tries" javaType="_int"/>
+      <arg column="working_since" javaType="java.time.Instant"/>
+      <arg column="chosen_at" javaType="java.time.Instant"/>
+      <arg column="created_at" javaType="java.time.Instant"/>
+    </constructor>
+  </resultMap>
+
+  <resultMap id="picture" type="app.scene.event.sharecard.PosterImage">
+    <constructor>
+      <arg column="data" javaType="[B"/>
+    </constructor>
+  </resultMap>
+
+  <select id="list" resultMap="row">
+    <include refid="columns"/>
+    ORDER BY created_at DESC, id
+  </select>
+
+  <select id="find" resultMap="row">
+    <include refid="columns"/> AND id = #{id}
+  </select>
+
+  <select id="portrait" resultMap="picture">
+    SELECT portrait AS data FROM event_design_drafts
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{id} AND portrait IS NOT NULL
+  </select>
+
+  <select id="landscape" resultMap="picture">
+    SELECT landscape AS data FROM event_design_drafts
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{id} AND landscape IS NOT NULL
+  </select>
+
+  <insert id="insert">
+    INSERT INTO event_design_drafts (
+      id, space_id, event_id, wish, verse, title, prompt, wide_prompt, from_draft, repaint, note,
+      created_by, created_at)
+    VALUES (
+      #{draft.id}, #{spaceId}, #{eventId}, #{draft.wish}, #{draft.verse}, #{draft.title},
+      #{draft.prompt}, #{draft.widePrompt}, #{draft.fromDraft}, #{draft.repaint}, #{draft.note},
+      #{actorUserId}, #{draft.createdAt})
+  </insert>
+
+  <update id="copyPictures">
+    UPDATE event_design_drafts d
+    SET portrait = f.portrait, landscape = f.landscape
+    FROM event_design_drafts f
+    WHERE d.id = #{id} AND f.id = #{from}
+      AND d.space_id = #{spaceId} AND d.event_id = #{eventId}
+      AND f.space_id = #{spaceId} AND f.event_id = #{eventId}
+  </update>
+
+  <update id="claim">
+    UPDATE event_design_drafts SET working_since = #{at}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{id}
+      AND (working_since IS NULL OR working_since &lt; #{stale})
+  </update>
+
+  <update id="release">
+    UPDATE event_design_drafts SET working_since = NULL WHERE id = #{id}
+  </update>
+
+  <update id="savePortrait">
+    UPDATE event_design_drafts SET portrait = #{picture}, working_since = NULL WHERE id = #{id}
+  </update>
+
+  <update id="saveLandscape">
+    UPDATE event_design_drafts SET landscape = #{picture}, working_since = NULL WHERE id = #{id}
+  </update>
+
+  <update id="saveLetters">
+    UPDATE event_design_drafts
+    SET letters = #{letters}::jsonb, tries = #{tries}, working_since = NULL
+    WHERE id = #{id}
+  </update>
+
+  <update id="saveWideLetters">
+    UPDATE event_design_drafts
+    SET wide_letters = #{letters}::jsonb, tries = #{tries}, working_since = NULL
+    WHERE id = #{id}
+  </update>
+
+  <update id="choose">
+    UPDATE event_design_drafts
+    SET chosen_at = CASE WHEN id = #{id} THEN #{at}::timestamptz END
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+      AND (id = #{id} OR chosen_at IS NOT NULL)
+  </update>
+
+  <delete id="trim">
+    DELETE FROM event_design_drafts
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND chosen_at IS NULL
+      AND id NOT IN (
+        SELECT id FROM event_design_drafts
+        WHERE space_id = #{spaceId} AND event_id = #{eventId}
+        ORDER BY created_at DESC, id
+        LIMIT #{keep})
+  </delete>
+
+</mapper>

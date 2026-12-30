@@ -84,6 +84,18 @@ public class AiDailyCalls {
     used(feature, spaceId, eventId, actorId, inputTokens, outputTokens, false);
   }
 
+  /** As {@link #used}, for a call another model answered than Claude's (DEC-190). */
+  public void used(
+      String feature,
+      String model,
+      UUID spaceId,
+      UUID eventId,
+      UUID actorId,
+      long inputTokens,
+      long outputTokens) {
+    charge(feature, model, spaceId, eventId, actorId, inputTokens, outputTokens, false);
+  }
+
   /** As {@link #used}; {@code free} keeps the call's tokens with 0 credits (#1185). */
   public void used(
       String feature,
@@ -93,20 +105,32 @@ public class AiDailyCalls {
       long inputTokens,
       long outputTokens,
       boolean free) {
+    charge(
+        feature,
+        properties.model(feature),
+        spaceId,
+        eventId,
+        actorId,
+        inputTokens,
+        outputTokens,
+        free);
+  }
+
+  private void charge(
+      String feature,
+      String model,
+      UUID spaceId,
+      UUID eventId,
+      UUID actorId,
+      long inputTokens,
+      long outputTokens,
+      boolean free) {
     try {
       if (free) {
-        credits.recordFree(
-            spaceId,
-            eventId,
-            actorId,
-            feature,
-            properties.model(feature),
-            inputTokens,
-            outputTokens);
+        credits.recordFree(spaceId, eventId, actorId, feature, model, inputTokens, outputTokens);
         return;
       }
-      credits.charge(
-          spaceId, eventId, actorId, feature, properties.model(feature), inputTokens, outputTokens);
+      credits.charge(spaceId, eventId, actorId, feature, model, inputTokens, outputTokens);
     } catch (RuntimeException e) {
       log.error(
           "ai credit charge failed feature={} space={} event={} inputTokens={} outputTokens={}",
