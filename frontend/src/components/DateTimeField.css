@@ -1,0 +1,48 @@
+/* 날짜와 시각을 직접 입력하는 칸 (#1483). 목록은 공용 Select 패널 모양을 쓴다. */
+.date-time-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+  letter-spacing: 0;
+}
+
+.date-time-field__boxes {
+  display: flex;
+  gap: 8px;
+}
+
+.date-time-field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: var(--scene-control-height);
+  padding: 0 12px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+}
+
+.date-time-field__boxes input[type="date"] {
+  flex: 1 1 140px;
+}
+
+.date-time-field__boxes input[role="combobox"] {
+  flex: 0 1 104px;
+}
+
+.date-time-field input::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.date-time-field input[aria-invalid="true"] {
+  border-color: var(--color-danger-fg);
+}
+
+/* The pointer only lights a row. What Enter and Tab take is moved by the keys alone. */
+.date-time-field .scene-select__option:hover {
+  background: var(--color-bg-hover-row);
+}
