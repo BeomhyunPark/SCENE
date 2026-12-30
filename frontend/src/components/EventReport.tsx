@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
 import { getApplicationSummary } from "../api/applicationSummary";
-import { getCheckInSummary } from "../api/checkIns";
 import { enabledFeatures } from "../api/eventFeatures";
 import { getEventOverview } from "../api/eventOverview";
+import { getEventReport } from "../api/eventReport";
 import type { EventDetail } from "../api/events";
-import { expenseTotals, getExpenseBoard, type ExpenseBoard } from "../api/expenses";
+import { getExpenseBoard } from "../api/expenses";
 import { won } from "../api/fees";
 import { getMyPermissions } from "../api/operators";
+import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getRetrospective } from "../api/retrospective";
 import { getMe } from "../api/session";
@@ -16,8 +17,11 @@ import { getSurveyResults, type SurveyQuestionResult, type SurveyResults } from 
 import { BackLink } from "./BackLink";
 import { Button } from "./Button";
 import { eventContext, formatKoreanDate, formatSceneDate } from "./eventFormat";
+import { moneySides, type Side, type Sides } from "./eventReportMoney";
 import { EventScreen } from "./EventScreen";
 import { OperatorShell } from "./OperatorShell";
+import { localDate } from "./participant/scheduleNow";
+import { RetryButton } from "./RetryButton";
 import "./ChoiceChips.css";
 import "./EventReport.css";
 
@@ -47,29 +51,48 @@ function period(event: EventDetail): string {
 
 function ReportBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
   const eventId = event.eventId;
+  const closed = event.lifecycleStatus === "ENDED" || event.lifecycleStatus === "ARCHIVED";
+  return (
+    <OperatorShell
+      title="결과 보고서"
+      spaceName={spaceName}
+      eventName={event.name}
+      eventHref={`/events/${eventId}`}
+      framed
+      leading={<BackLink to={`/events/${eventId}/retrospective`} label="회고" />}
+    >
+      <div className="event-report">{closed ? <Report event={event} /> : <p>행사를 종료한 뒤에 볼 수 있어요.</p>}</div>
+    </OperatorShell>
+  );
+}
+
+function Report({ event }: { event: EventDetail }) {
+  const eventId = event.eventId;
   const features = enabledFeatures(event);
+  const withFee = features.has("fees");
+  const withExpenses = features.has("expenses");
+  const [today] = useState(() => localDate(Date.now()));
   const [hidden, setHidden] = useState<ReadonlySet<Part>>(new Set());
   const me = useQuery({ queryKey: queryKeys.me, queryFn: getMe });
   const permissions = useQuery({
     queryKey: queryKeys.permissions(eventId, me.data?.userId ?? ""),
     queryFn: () => getMyPermissions(eventId, me.data!.userId),
     enabled: Boolean(me.data?.userId),
+    // An organization OWNER·ADMIN who does not operate the event has no permissions to read: no money part.
+    retry: false,
   });
   const mayReadMoney = permissions.data?.effective.includes("FINANCE_READ") ?? false;
+  const withMoney = mayReadMoney && (withFee || withExpenses);
+  const counts = useQuery({ queryKey: queryKeys.eventReport(eventId), queryFn: ({ signal }) => getEventReport(eventId, signal) });
   const overview = useQuery({ queryKey: queryKeys.eventOverview(eventId), queryFn: ({ signal }) => getEventOverview(eventId, signal) });
   const applications = useQuery({
     queryKey: queryKeys.applicationSummary(eventId),
     queryFn: ({ signal }) => getApplicationSummary(eventId, signal),
   });
-  const checkIns = useQuery({
-    queryKey: queryKeys.checkInSummary(eventId),
-    queryFn: ({ signal }) => getCheckInSummary(eventId, signal),
-    enabled: features.has("checkin"),
-  });
   const board = useQuery({
     queryKey: queryKeys.expenseBoard(eventId),
     queryFn: ({ signal }) => getExpenseBoard(eventId, signal),
-    enabled: mayReadMoney && features.has("expenses"),
+    enabled: withMoney,
   });
   const survey = useQuery({ queryKey: queryKeys.surveyResults(eventId), queryFn: ({ signal }) => getSurveyResults(eventId, signal) });
   const retrospective = useQuery({
@@ -77,18 +100,36 @@ function ReportBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
     queryFn: ({ signal }) => getRetrospective(eventId, signal),
   });
 
+  // All or nothing: a report with a part silently missing would go out as if it were whole.
+  const reads = [counts, overview, applications, survey, retrospective, ...(withMoney ? [board] : [])];
+  const failed = reads.filter((read) => read.isError && !read.data);
+  if (failed.length > 0) {
+    return (
+      <div className="event-report__failed">
+        <p role="alert">불러오지 못했어요.</p>
+        <RetryButton onClick={() => Promise.all(failed.map((read) => reloadQuery(read)))}>다시 시도</RetryButton>
+      </div>
+    );
+  }
+  if (permissions.isPending || reads.some((read) => !read.data)) return <p role="status">불러오는 중이에요.</p>;
+
+  const cleared = counts.data!.peopleCleared;
   const parts: [Part, ReactNode][] = [];
-  if (applications.data && applications.data.total > 0) {
-    const gender = (applications.data.gender?.options ?? []).filter((option) => option.count > 0);
-    const arrived = checkIns.data?.checkedIn ?? 0;
-    parts.push(["people", <People key="people" applied={applications.data.total} gender={gender} arrived={arrived} />]);
+  if (counts.data!.applied > 0) {
+    // The answers go with the people, so after 개인정보 삭제 the split would cover only whoever came later.
+    const gender = cleared ? [] : (applications.data!.gender?.options ?? []).filter((option) => option.count > 0);
+    parts.push([
+      "people",
+      <People key="people" applied={counts.data!.applied} gender={gender} attended={features.has("checkin") ? counts.data!.attended : 0} />,
+    ]);
   }
-  if (board.data && (board.data.items.length > 0 || board.data.fee.received > 0)) {
-    parts.push(["money", <Money key="money" board={board.data} withFee={features.has("fees")} />]);
+  if (withMoney) {
+    const sides = moneySides(board.data!, { withFee, withExpenses, cleared });
+    if (sides) parts.push(["money", <Money key="money" {...sides} />]);
   }
-  if (survey.data && survey.data.responseCount > 0) parts.push(["survey", <Survey key="survey" results={survey.data} />]);
-  if (retrospective.data?.text.trim()) {
-    parts.push(["retrospective", <Retrospective key="retrospective" text={retrospective.data.text} />]);
+  if (survey.data!.responseCount > 0) parts.push(["survey", <Survey key="survey" results={survey.data!} />]);
+  if (retrospective.data!.text.trim()) {
+    parts.push(["retrospective", <Retrospective key="retrospective" text={retrospective.data!.text} />]);
   }
 
   function toggle(part: Part) {
@@ -103,72 +144,63 @@ function ReportBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
     ["일시", period(event)],
     ["장소", event.place],
     ["주관", event.spaceName],
-    ["대상", overview.data?.audience],
-    ["목적", overview.data?.purpose],
+    ["대상", overview.data!.audience],
+    ["목적", overview.data!.purpose],
   ];
   return (
-    <OperatorShell
-      title="결과 보고서"
-      spaceName={spaceName}
-      eventName={event.name}
-      eventHref={`/events/${eventId}`}
-      framed
-      leading={<BackLink to={`/events/${eventId}/retrospective`} label="회고" />}
-    >
-      <div className="event-report">
-        <div className="event-report__bar">
-          <div className="scene-chips" role="group" aria-label="보고서에 넣을 내용">
-            {parts.map(([part]) => (
-              <button
-                key={part}
-                type="button"
-                className="scene-chips__chip scene-press scene-press--chip"
-                aria-pressed={!hidden.has(part)}
-                onClick={() => toggle(part)}
-              >
-                {PART_LABEL[part]}
-              </button>
-            ))}
-          </div>
-          <Button variant="primary" size={40} onClick={() => window.print()}>
-            인쇄·PDF 저장
-          </Button>
+    <>
+      <div className="event-report__bar">
+        <div className="scene-chips" role="group" aria-label="보고서에 넣을 내용">
+          {parts.map(([part]) => (
+            <button
+              key={part}
+              type="button"
+              className="scene-chips__chip scene-press scene-press--chip"
+              aria-pressed={!hidden.has(part)}
+              onClick={() => toggle(part)}
+            >
+              {PART_LABEL[part]}
+            </button>
+          ))}
         </div>
-        <article className="event-report__paper" aria-label="결과 보고서">
-          <header className="event-report__head">
-            <h2>{event.name} 결과 보고서</h2>
-            <p>작성일 {formatSceneDate(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date()))}</p>
-          </header>
-          <table className="event-report__facts">
-            <tbody>
-              {facts.map(([label, value]) =>
-                value ? (
-                  <tr key={label}>
-                    <th scope="row">{label}</th>
-                    <td>{value}</td>
-                  </tr>
-                ) : null,
-              )}
-            </tbody>
-          </table>
-          {parts
-            .filter(([part]) => !hidden.has(part))
-            .map(([part, body], index) => (
-              <section key={part} className={`event-report__part event-report__part--${part}`} aria-label={PART_LABEL[part]}>
-                <h3>
-                  {index + 1}. {PART_LABEL[part]}
-                </h3>
-                {body}
-              </section>
-            ))}
-        </article>
+        <Button variant="primary" size={40} onClick={() => window.print()}>
+          인쇄·PDF 저장
+        </Button>
       </div>
-    </OperatorShell>
+      <article className="event-report__paper" aria-label="결과 보고서">
+        <header className="event-report__head">
+          <h2>{event.name} 결과 보고서</h2>
+          <p>작성일 {formatSceneDate(today)}</p>
+        </header>
+        <table className="event-report__facts">
+          <tbody>
+            {facts.map(([label, value]) =>
+              value ? (
+                <tr key={label}>
+                  <th scope="row">{label}</th>
+                  <td>{value}</td>
+                </tr>
+              ) : null,
+            )}
+          </tbody>
+        </table>
+        {parts
+          .filter(([part]) => !hidden.has(part))
+          .map(([part, body], index) => (
+            <section key={part} className={`event-report__part event-report__part--${part}`} aria-label={PART_LABEL[part]}>
+              <h3>
+                {index + 1}. {PART_LABEL[part]}
+              </h3>
+              {body}
+            </section>
+          ))}
+      </article>
+    </>
   );
 }
 
 /** 참석 is the arrival check-ins; with none recorded the row is left out, as "0명" would read as nobody came. */
-function People({ applied, gender, arrived }: { applied: number; gender: { label: string; count: number }[]; arrived: number }) {
+function People({ applied, gender, attended }: { applied: number; gender: { label: string; count: number }[]; attended: number }) {
   const split = gender.map((option) => `${option.label} ${option.count}명`).join(" · ");
   return (
     <table className="event-report__facts">
@@ -179,10 +211,10 @@ function People({ applied, gender, arrived }: { applied: number; gender: { label
             {applied.toLocaleString("ko-KR")}명{split ? ` (${split})` : ""}
           </td>
         </tr>
-        {arrived > 0 ? (
+        {attended > 0 ? (
           <tr>
             <th scope="row">참석</th>
-            <td>{arrived.toLocaleString("ko-KR")}명</td>
+            <td>{attended.toLocaleString("ko-KR")}명</td>
           </tr>
         ) : null}
       </tbody>
@@ -190,49 +222,40 @@ function People({ applied, gender, arrived }: { applied: number; gender: { label
   );
 }
 
-function Money({ board, withFee }: { board: ExpenseBoard; withFee: boolean }) {
-  const totals = expenseTotals(board, withFee);
-  const incomes: [string, number][] = [
-    ...(withFee ? [[`회비 (${board.fee.paidCount}명)`, board.fee.received] as [string, number]] : []),
-    ...board.settings.incomes.map((income): [string, number] => [income.label, income.amount]),
-  ];
-  const rows = Math.max(incomes.length, totals.byCategory.length);
+function Money({ income, spent, budget }: Sides) {
+  const sides = [
+    { label: "수입", side: income, last: income && spent ? (["잔액", income.sum - spent.sum] as const) : null },
+    { label: "지출", side: spent, last: budget === null ? null : (["예산", budget] as const) },
+  ].filter((entry): entry is typeof entry & { side: Side } => entry.side !== null);
+  const rows = Math.max(...sides.map(({ side }) => side.rows.length));
+  const cells = (line: readonly [string, number] | null | undefined, key: string) => (
+    <Fragment key={key}>
+      <td>{line?.[0]}</td>
+      <td className="event-report__won">{line ? won(line[1]) : null}</td>
+    </Fragment>
+  );
   return (
     <table className="event-report__money">
       <thead>
         <tr>
-          <th scope="colgroup" colSpan={2}>
-            수입
-          </th>
-          <th scope="colgroup" colSpan={2}>
-            지출
-          </th>
+          {sides.map(({ label }) => (
+            <th key={label} scope="colgroup" colSpan={2}>
+              {label}
+            </th>
+          ))}
         </tr>
       </thead>
       <tbody>
         {Array.from({ length: rows }, (_, index) => (
-          <tr key={index}>
-            <td>{incomes[index]?.[0]}</td>
-            <td className="event-report__won">{incomes[index] ? won(incomes[index][1]) : null}</td>
-            <td>{totals.byCategory[index]?.[0]}</td>
-            <td className="event-report__won">{totals.byCategory[index] ? won(totals.byCategory[index][1]) : null}</td>
-          </tr>
+          <tr key={index}>{sides.map(({ label, side }) => cells(side.rows[index], label))}</tr>
         ))}
-        <tr className="event-report__sum">
-          <td>합계</td>
-          <td className="event-report__won">{won(totals.income)}</td>
-          <td>합계</td>
-          <td className="event-report__won">{won(totals.spent)}</td>
-        </tr>
+        <tr className="event-report__sum">{sides.map(({ label, side }) => cells(["합계", side.sum], label))}</tr>
       </tbody>
-      <tfoot>
-        <tr>
-          <td>잔액</td>
-          <td className="event-report__won">{won(totals.income - totals.spent)}</td>
-          <td>{board.settings.budget === null ? null : "예산"}</td>
-          <td className="event-report__won">{board.settings.budget === null ? null : won(board.settings.budget)}</td>
-        </tr>
-      </tfoot>
+      {sides.some(({ last }) => last) ? (
+        <tfoot>
+          <tr>{sides.map(({ label, last }) => cells(last, label))}</tr>
+        </tfoot>
+      ) : null}
     </table>
   );
 }
@@ -267,7 +290,7 @@ function answerLine(question: SurveyQuestionResult): string | null {
   if (question.yes !== null && question.no !== null) return `예 ${share(question.yes)} · 아니요 ${share(question.no)}`;
   if (!question.options) return null;
   const scores = question.options.map((option) => Number(option.label));
-  if (scores.every((score) => Number.isInteger(score))) {
+  if (question.answerType === "SINGLE_CHOICE" && scores.every((score) => Number.isInteger(score))) {
     const counted = question.options.reduce((sum, option) => sum + option.count, 0);
     if (counted === 0) return null;
     const total = question.options.reduce((sum, option, index) => sum + option.count * scores[index], 0);

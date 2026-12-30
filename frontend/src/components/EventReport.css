@@ -8,6 +8,18 @@
   padding: 28px 32px 40px;
 }
 
+.event-report > p,
+.event-report__failed p {
+  margin: 0;
+  font: var(--scene-body-m);
+}
+
+.event-report__failed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .event-report__bar {
   display: flex;
   flex-wrap: wrap;
