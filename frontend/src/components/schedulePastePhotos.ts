@@ -113,9 +113,47 @@ export function warmTextReader(): void {
   void textReader().catch(() => undefined);
 }
 
+/** A capture this many times taller than wide is one long scroll, not a screen. */
+const LONG_SCROLL = 2.5;
+
+/**
+ * Where to cut a long scroll capture, so its letters stay readable once each piece is no longer than
+ * {@link PHOTO_LONG_SIDE}: pieces twice as tall as wide, each starting a little above the last one's
+ * end, taller when `room` allows fewer. Anything shorter is one piece.
+ */
+export function pieces(width: number, height: number, room: number): { top: number; height: number }[] {
+  if (room <= 1 || height <= width * LONG_SCROLL) return [{ top: 0, height }];
+  const overlap = width * 0.15;
+  const count = Math.min(room, Math.ceil((height - overlap) / (width * 2 - overlap)));
+  const tall = (height + overlap * (count - 1)) / count;
+  return Array.from({ length: count }, (_, index) => ({ top: index * (tall - overlap), height: tall }));
+}
+
+/** One chosen capture as up to `room` photos, a long scroll cut into {@link pieces}. */
+export async function prepareCapture(file: File, key: string, room: number): Promise<PastePhoto[]> {
+  const drawn = await draw(file);
+  try {
+    const out: PastePhoto[] = [];
+    for (const [index, piece] of pieces(drawn.width, drawn.height, room).entries()) {
+      out.push(await painted(shrink(drawn, piece), `${key}-${index}`));
+    }
+    return out;
+  } finally {
+    drawn.close();
+  }
+}
+
 /** Shrinks, reads and paints one photo. Throws when the browser cannot draw it or the text cannot be read. */
 export async function preparePhoto(file: File, key: string): Promise<PastePhoto> {
-  const source = await shrink(file);
+  const drawn = await draw(file);
+  try {
+    return await painted(shrink(drawn, { top: 0, height: drawn.height }), key);
+  } finally {
+    drawn.close();
+  }
+}
+
+async function painted(source: HTMLCanvasElement, key: string): Promise<PastePhoto> {
   const lines = await (await textReader()).recognize(source);
   const boxes = contactBoxes(lines, source.width, source.height);
   return { key, source, boxes, mediaType: "image/jpeg", ...(await paint(source, boxes)) };
@@ -145,9 +183,8 @@ async function paint(source: HTMLCanvasElement, boxes: MaskBox[]): Promise<{ dat
   return { data: await base64(blob), url: URL.createObjectURL(blob) };
 }
 
-async function shrink(file: File): Promise<HTMLCanvasElement> {
-  const drawn = await draw(file);
-  const size = fitLongSide(drawn.width, drawn.height);
+function shrink(drawn: Drawn, piece: { top: number; height: number }): HTMLCanvasElement {
+  const size = fitLongSide(drawn.width, piece.height);
   const canvas = document.createElement("canvas");
   canvas.width = size.width;
   canvas.height = size.height;
@@ -156,8 +193,7 @@ async function shrink(file: File): Promise<HTMLCanvasElement> {
   // White under transparent PNG screenshots, so JPEG does not turn them black.
   context.fillStyle = "#fff";
   context.fillRect(0, 0, size.width, size.height);
-  context.drawImage(drawn.image, 0, 0, size.width, size.height);
-  drawn.close();
+  context.drawImage(drawn.image, 0, piece.top, drawn.width, piece.height, 0, 0, size.width, size.height);
   return canvas;
 }
 

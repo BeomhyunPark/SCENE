@@ -6,6 +6,9 @@ function focusableIn(dialog: HTMLElement) {
   );
 }
 
+/** The open dialogs, the last one on top: a photo opened over 신청서 예시 takes the keys alone. */
+const open: symbol[] = [];
+
 /** A modal's keyboard: focus moves in and back out, Tab stays inside, Escape closes. */
 export function useDialogFocus(dialogRef: RefObject<HTMLElement | null>, onClose: () => void): void {
   const onCloseRef = useRef(onClose);
@@ -17,7 +20,10 @@ export function useDialogFocus(dialogRef: RefObject<HTMLElement | null>, onClose
     const dialog = dialogRef.current;
     // A field marked data-autofocus (the invite email) takes the first focus so typing starts at once (#525).
     (dialog?.querySelector<HTMLElement>("[data-autofocus]") ?? dialog)?.focus();
+    const self = Symbol("dialog");
+    open.push(self);
     function onKey(event: KeyboardEvent) {
+      if (open.at(-1) !== self) return;
       if (event.key === "Escape") {
         onCloseRef.current();
         return;
@@ -48,6 +54,7 @@ export function useDialogFocus(dialogRef: RefObject<HTMLElement | null>, onClose
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      open.splice(open.indexOf(self), 1);
       previouslyFocused?.focus();
     };
   }, [dialogRef]);

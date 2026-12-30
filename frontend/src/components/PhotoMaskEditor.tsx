@@ -12,11 +12,13 @@ const DRAG_MIN = 8;
 export function PhotoMaskEditor({
   photo,
   index,
+  word = "사진",
   onDone,
   onClose,
 }: {
   photo: PastePhoto;
   index: number;
+  word?: string;
   onDone: (boxes: MaskBox[]) => void;
   onClose: () => void;
 }) {
@@ -53,7 +55,7 @@ export function PhotoMaskEditor({
 
   return (
     <ConfirmDialog
-      title={`사진 ${index + 1}`}
+      title={`${word} ${index + 1}`}
       dismiss="취소"
       onClose={onClose}
       touch
@@ -68,7 +70,7 @@ export function PhotoMaskEditor({
         ref={canvas}
         className="schedule-paste__mask"
         role="img"
-        aria-label={`사진 ${index + 1}, 가린 곳 ${boxes.length}군데`}
+        aria-label={`${word} ${index + 1}, 가린 곳 ${boxes.length}군데`}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture?.(event.pointerId);
           const at = point(event);
