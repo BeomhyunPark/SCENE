@@ -2109,7 +2109,7 @@ CUSTOM 필드를 맨 뒤에 추가한다. `label`만 필수이고 앞뒤 공백�
 
 신청을 받는 신청서의 필드 목록이다. 행사가 없으면 `404 RESOURCE_NOT_FOUND`다. 그 행사의 신청서가 아니면 `404 FORM_NOT_FOUND`다. 열림 상태(`registration`, [DEC-095](../../docs/product/PRODUCT_DECISIONS.md))가 `OPEN`이 아니면 `409 FORM_CLOSED`다. `SCHEDULED`(여는 시각 전)이면 오류 본문에 `"opensAt": "2026-12-15T09:00:00+09:00"`이 붙어 화면이 언제 열리는지 보인다.
 
-`200`은 `{ "formId", "event", "startNotice", "fields" }`다. `event`는 행사 이름·기간·장소이고, `startNotice`는 운영자가 쓴 시작 안내 글자 그대로이며 없으면 `null`이다. `fields` 항목의 모양은 운영자 상세의 필드와 같다(`presetKey` 포함, `presetActive`는 자동 질문이면 `true`). 숨긴 질문은 빠지고, 남은 질문의 `config.options`에서도 숨긴 보기가 빠진다. `hidden`은 늘 `false`다. `showWhen`은 그대로 있어서 화면이 답에 따라 질문과 보기를 보이고 숨긴다. `acceptingApplications` 키는 없다.
+`200`은 `{ "formId", "event", "startNotice", "fields" }`다. `event`는 행사 이름·기간·장소와 포스터(`posterId`, 없으면 `null`, [링크 미리보기와 포스터](#링크-미리보기와-포스터))이고, `startNotice`는 운영자가 쓴 시작 안내 글자 그대로이며 없으면 `null`이다. `fields` 항목의 모양은 운영자 상세의 필드와 같다(`presetKey` 포함, `presetActive`는 자동 질문이면 `true`). 숨긴 질문은 빠지고, 남은 질문의 `config.options`에서도 숨긴 보기가 빠진다. `hidden`은 늘 `false`다. `showWhen`은 그대로 있어서 화면이 답에 따라 질문과 보기를 보이고 숨긴다. `acceptingApplications` 키는 없다.
 
 ### `POST /api/v1/public/events/{eventId}/forms/{formId}/applications`
 
@@ -5125,6 +5125,45 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 3. `STAFF`는 조회만 되고 저장은 `403`. `ARCHIVED`는 `409 EVENT_ARCHIVED`.
 4. 참가자 홈 `emergencyContacts`가 줄을 싣고 저장 때 `home`이 오른다. `ENDED`이거나 마지막 날이 지나면 빈 배열이다.
 
+## 링크 미리보기와 포스터
+
+> 컨트롤러 `event/sharecard/ShareCardController`, 서비스 `ShareCardService`, 스키마 `V96__event_posters.sql`. 정책은 [DEC-174](../../docs/product/PRODUCT_DECISIONS.md)이다. 운영자 화면은 주소·QR 창의 "링크 미리보기", 참가자는 신청 첫 화면의 포스터.
+
+행사 주소를 메신저에 올리면 뜨는 카드다. 제목은 행사 이름, 설명은 날짜와 장소(신청 화면과 같은 표기), 사진은 포스터이고 포스터가 없으면 SCENE 기본 사진이다.
+
+| 동작 | 권한 |
+|---|---|
+| 조회 | `EVENT_READ`, 또는 활성 공간 `OWNER`·`ADMIN`(참가 주소 조회와 같음) |
+| 포스터 넣기·빼기 | 유효한 `EVENT_UPDATE` |
+
+판정 순서는 행사 없음·멤버 아님 → 권한(`403 FORBIDDEN`) → 형식(`400 VALIDATION_FAILED`) → 행사 상태(`ARCHIVED`면 `409 EVENT_ARCHIVED`)다. 새 ErrorCode는 없다.
+
+### `GET /api/v1/operator/events/{eventId}/share-card`
+
+`200 { "title": "2027 청년부 겨울 수련회", "description": "2월 25일 (목) – 27일 (토) · 원주 숲속수련원", "posterId": "…", "canEdit": true }`. 날짜와 장소가 다 없으면 `description`은 `null`, 포스터가 없으면 `posterId`는 `null`. `canEdit`은 지금 포스터를 바꿀 수 있는지다.
+
+### `PUT /api/v1/operator/events/{eventId}/share-card/poster`
+
+`{ "poster": "<base64>", "card": "<base64>" }` → `200 { GET과 같은 객체 }`. 둘 다 JPEG이고 `poster`는 2.5 MB, `card`는 0.8 MB까지다. 두 사진은 운영자 기기에서 만든다: `poster`는 긴 변 1,600px, `card`는 1200×600(카카오톡이 가운데를 잘라 쓰므로 세로 포스터를 통째로 가운데 놓은 것). 저장할 때마다 `posterId`가 새로 생긴다. 메신저와 브라우저가 옛 사진을 붙들고 있어도 새 주소라 새 사진을 받는다. audit `EVENT_POSTER_SAVED`.
+
+### `DELETE /api/v1/operator/events/{eventId}/share-card/poster`
+
+`200 { GET과 같은 객체 }`. 포스터가 없어도 `200`이다. 있었으면 audit `EVENT_POSTER_REMOVED`.
+
+### 공개 읽기
+
+- `GET /api/v1/public/posters/{posterId}/poster.jpg`, `…/card.jpg`: 저장한 JPEG(`Cache-Control: public, max-age=86400`). 바뀌거나 지운 포스터, 휴지통에 있는 행사는 `404`.
+- `GET /api/v1/public/link-preview/e/{code}`, `…/apply/{eventId}/**`, `…/participate/{eventId}/**`: `og:` 태그만 든 작은 HTML. 사람이 여는 주소가 아니다. nginx가 `/e/`·`/apply/`·`/participate/`로 온 메신저의 링크 읽는 프로그램(User-Agent `kakaotalk-scrap`, `facebookexternalhit` 등)을 여기로 보내고, 이 요청이 실패하면 `index.html`(SCENE 기본 카드)로 답한다. 신청이 닫혀 있어도 카드는 나온다. 틀린 코드는 참가 주소의 틀린 횟수에 함께 센다.
+- 공개 신청서의 `event.posterId`: 신청 첫 화면이 쓴다.
+
+포스터는 참가자 정보가 아니라서 참가자 정보 삭제 때 남고, 행사 영구 삭제 때 지운다. 행사 복사는 옮기지 않는다(지난 날짜가 적혀 있다).
+
+### 시험 조건
+
+1. 카드는 이름·날짜·장소를 싣고, 포스터는 넣을 때마다 새 id가 되고, 빼면 기본 사진으로 돌아간다. 공개 신청서의 `posterId`가 따라간다.
+2. `STAFF`는 조회만 된다. JPEG이 아니거나 너무 크면 `400`(필드). `ARCHIVED`는 `409`.
+3. 세 주소의 미리보기가 그 행사의 카드를 싣는다. 모르는 코드·행사와 휴지통 행사는 `404`.
+
 ## 일정표
 
 > [#435](https://github.com/BeomhyunPark/SCENE/issues/435)(로드맵 C2·C3)에서 서버에 열었다. 컨트롤러 `event/schedule/ScheduleController`·`ParticipantScheduleController`, 스키마 `V23__schedule.sql`. 정책은 [DEC-081](../../docs/product/PRODUCT_DECISIONS.md)과 그 Follow-up(2026-11-20, #435)이다. 화면 규칙(운영자 편집·참가자 일정 탭)은 [일정표 계약 초안](../../docs/architecture/schedule-contract.md)에 남아 있다.
@@ -5504,7 +5543,7 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 
 ### GET /api/v1/operator/events/{eventId}/printout
 
-가장 최근 **조 편성 공개본**과 **숙소 공개본**을 종이에 맞게 한 번에 읽는다. 작업본은 읽지 않는다. 신청을 취소한 사람은 읽을 때마다 빠진다. 행사 상태로 막지 않는다. 감사·개인정보 기록은 없다.
+가장 최근 **조 편성 공개본**, **숙소 공개본**, **차량 공개본**을 종이에 맞게 한 번에 읽는다. 작업본은 읽지 않는다. 신청을 취소한 사람은 읽을 때마다 빠진다. 행사 상태로 막지 않는다. 감사·개인정보 기록은 없다.
 
 - 권한: 유효한 `PARTICIPANT_READ`, 또는 활성 공간 `OWNER`·`ADMIN`. 없으면 `403 FORBIDDEN`. 전화 끝 4자리(`phoneLast4`)는 유효한 `PARTICIPANT_CONTACT_READ`(또는 공간 `OWNER`·`ADMIN`)가 있을 때만 채워지고, 없으면 모든 `null`이며 `contactIncluded`가 `false`다. 전화 전체는 어느 경우에도 나가지 않는다.
 
@@ -5529,10 +5568,19 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
       { "roomId": "…", "name": "301호", "locationNote": "본관 3층",
         "members": [ { "participantId": "…", "name": "가조장", "group": "1조" } ] }
     ]
+  },
+  "rides": {
+    "publishedAt": "2027-01-20T12:20:00Z",
+    "rides": [
+      { "rideId": "…", "leg": "OUTBOUND", "name": "1호차", "meetingPoint": "교회 앞",
+        "departureDay": 1, "departureTime": "08:00",
+        "members": [ { "participantId": "…", "name": "가조장", "group": "1조" } ] }
+    ]
   }
 }
 ```
 
+- `rides`는 [안내 표지](../../docs/product/PRODUCT_DECISIONS.md)(DEC-187)가 쓴다. 갈 때 차량, 올 때 차량 순이고 항공편과 참가자의 차(카풀)는 없다. 기사 메모도 없다.
 - 공개한 적이 없으면 `publishedAt: null`과 빈 목록이다(404가 아니다).
 - 조·방·조원 순서는 공개본 그대로다. `gender`는 성별 질문의 현재 선택지 이름, 없으면 `null`. `room`·`group`은 상대 공개본의 이름이고 없으면 `null`.
 - 조에 못 든 사람(미배정)과 숙박하지 않아 방이 없는 사람은 목록에 없다.
@@ -5931,6 +5979,7 @@ CSRF가 필요하다. 본문은 공개 신청과 같은 `{ "answers": [{ "fieldI
 | `NOTICE_ARCHIVED`, `NOTICE_UNARCHIVED` | 보관·보관 해제가 실제로 일어날 때. detail은 `noticeId`·`version` |
 | `FEE_SETTINGS_UPDATED` | 회비 설정 값이 바뀔 때. detail은 `fields`·`version`이고 값은 없다([회비](#회비)) |
 | `EMERGENCY_CONTACTS_UPDATED` | 비상 연락 줄이 바뀔 때. detail은 `count`뿐이고 이름·전화·주소는 없다([비상 연락](#비상-연락)) |
+| `EVENT_POSTER_SAVED`, `EVENT_POSTER_REMOVED` | 포스터를 넣거나 바꿀 때, 뺄 때. detail은 비어 있다([링크 미리보기와 포스터](#링크-미리보기와-포스터)) |
 | `FEE_CONFIRMED`, `FEE_UNCONFIRMED`, `FEE_AMOUNT_CHANGED` | 사람별 입금 확인·취소, 사람별 금액 변경. detail은 `participantId`·`version`이고 금액·메모는 없다 |
 
 이름 상수는 `common/audit/AuditActions`에 있다. 업무 진행의 네 이름은 그 클래스 밖에 있고, `TaskProgressService`가 문자열로 넣는다. `OWNER_TRANSFER_ACCEPTED`도 그 클래스 밖에 있고, `OwnerTransferService`가 문자열로 넣는다. detail은 `transferId`, `toUserId`, `recipientPriorRole`, `deletedOverrides`다. actor는 받는 사람이다.

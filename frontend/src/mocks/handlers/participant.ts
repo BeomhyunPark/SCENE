@@ -13,6 +13,7 @@ import {
   submitPublicApplication,
   tableApplications,
 } from "../participantStore";
+import { posterIdOf } from "../shareCardStore";
 import { problem } from "../problem";
 import { admissionOf, admit, seatOf } from "../capacityStore";
 import { retentionMonthsOf } from "./privacyCleanup";
@@ -24,7 +25,7 @@ export const participantHandlers = [
     if (!found) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
     const form = publicForm(eventId, String(params.formId));
     if (!("fields" in form)) return problem(form.status, form.code, { detail: "hidden", ...(form.opensAt ? { opensAt: form.opensAt } : {}) });
-    const event = { name: found.name, startDate: found.startDate ?? null, endDate: found.endDate ?? null, place: found.place ?? null };
+    const event = { name: found.name, startDate: found.startDate ?? null, endDate: found.endDate ?? null, place: found.place ?? null, dates: found.dates ?? null, posterId: posterIdOf(eventId) };
     return HttpResponse.json({
       formId: form.formId,
       event,

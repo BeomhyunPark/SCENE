@@ -77,6 +77,8 @@ final class PrivacyCleanupTables {
           "event_participant_settings",
           // 행사 개요(#1208): purpose, audience and budget, never a person.
           "event_overviews",
+          // 포스터 (DEC-174): the event's own notice to everyone, never a participant's answer.
+          "event_posters",
           "event_features",
           // 회비 설정 (DEC-132): amount, 입금 안내 and deadline, never a participant.
           "event_fee_settings",

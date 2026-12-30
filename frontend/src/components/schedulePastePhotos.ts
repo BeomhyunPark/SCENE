@@ -146,7 +146,7 @@ async function paint(source: HTMLCanvasElement, boxes: MaskBox[]): Promise<{ dat
 }
 
 async function shrink(file: File): Promise<HTMLCanvasElement> {
-  const drawn = await draw(file);
+  const drawn = await drawPhoto(file);
   const size = fitLongSide(drawn.width, drawn.height);
   const canvas = document.createElement("canvas");
   canvas.width = size.width;
@@ -163,7 +163,7 @@ async function shrink(file: File): Promise<HTMLCanvasElement> {
 
 type Drawn = { image: CanvasImageSource; width: number; height: number; close: () => void };
 
-async function draw(file: File): Promise<Drawn> {
+export async function drawPhoto(file: File): Promise<Drawn> {
   if (typeof createImageBitmap === "function") {
     try {
       const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });

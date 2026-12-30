@@ -7,6 +7,7 @@ import { getPrintout, type PrintGroup, type PrintRoom } from "../api/printout";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { AUDIENCE_LABEL, getPublishedSchedule, type PublishedSchedule } from "../api/schedule";
+import { EventBooklet } from "../booklet/EventBooklet";
 import { BackLink } from "./BackLink";
 import { Button } from "./Button";
 import { EventScreen } from "./EventScreen";
@@ -20,7 +21,7 @@ import { EventSigns } from "../signs/EventSigns";
 import { sentenceLines } from "./sentenceLines";
 import { useSay } from "./eventWordsContext";
 
-export type PrintSheet = "groups" | "rooms" | "schedule" | "signs";
+export type PrintSheet = "groups" | "rooms" | "schedule" | "booklet" | "signs";
 
 /**
  * 전날 인쇄본 (J11 #960): the published groups, rooms and schedule on paper, for the front desk and the group
@@ -43,7 +44,7 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
     queryKey: queryKeys.publishedSchedulePrint(eventId),
     queryFn: ({ signal }) => getPublishedSchedule(eventId, signal),
   });
-  const current = sheet === "schedule" ? schedule : printout;
+  const current = sheet === "schedule" || sheet === "booklet" ? schedule : printout;
 
   return (
     <OperatorShell
@@ -65,10 +66,11 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
               { value: "groups", label: t`조별` },
               { value: "rooms", label: "방별" },
               { value: "schedule", label: "일정표" },
+              { value: "booklet", label: "책자" },
               { value: "signs", label: "안내 표지" },
             ]}
           />
-          {sheet === "signs" ? null : (
+          {sheet === "booklet" || sheet === "signs" ? null : (
             <Button variant="primary" size={40} disabled={!current.data} onClick={() => window.print()}>
               인쇄
             </Button>
@@ -99,8 +101,11 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
             <RoomSheets rooms={printout.data.rooms.rooms} />
           )
         ) : null}
+        {sheet === "booklet" && schedule.data ? (
+          <EventBooklet event={event} spaceName={spaceName} schedule={schedule.data} />
+        ) : null}
         {sheet === "signs" && printout.data ? (
-          <EventSigns event={event} spaceName={spaceName ?? event.spaceName} printout={printout.data} schedule={schedule.data} poster={(window as { scenePoster?: string }).scenePoster ?? null} />
+          <EventSigns event={event} spaceName={spaceName ?? event.spaceName} printout={printout.data} schedule={schedule.data} />
         ) : null}
         {sheet === "schedule" && schedule.data ? <ScheduleSheets schedule={schedule.data} /> : null}
       </div>

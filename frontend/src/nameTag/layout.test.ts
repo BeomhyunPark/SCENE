@@ -58,9 +58,9 @@ describe("timetable layout", () => {
       publishedAt: null,
       days: [{ day: 1, date: "2026-01-29", dayLabel: "" }],
       items: [
-        { itemId: "a", day: 1, startTime: "09:00", endTime: null, endsNextDay: false, title: "전체", place: null, audience: "ALL" },
-        { itemId: "b", day: 1, startTime: "09:00", endTime: null, endsNextDay: false, title: "운영진", place: null, audience: "STAFF" },
-        { itemId: "c", day: 1, startTime: "09:00", endTime: null, endsNextDay: false, title: "조장", place: null, audience: "LEADERS" },
+        { itemId: "a", day: 1, startTime: "09:00", endTime: null, endsNextDay: false, title: "전체", place: null, audience: "ALL", category: "OTHER", description: null, koreaTime: false },
+        { itemId: "b", day: 1, startTime: "09:00", endTime: null, endsNextDay: false, title: "운영진", place: null, audience: "STAFF", category: "OTHER", description: null, koreaTime: false },
+        { itemId: "c", day: 1, startTime: "09:00", endTime: null, endsNextDay: false, title: "조장", place: null, audience: "LEADERS", category: "OTHER", description: null, koreaTime: false },
       ],
     });
     expect(data.items.map((i) => i.title)).toEqual(["전체"]);
