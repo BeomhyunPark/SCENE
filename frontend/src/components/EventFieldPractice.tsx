@@ -56,6 +56,8 @@ function PracticeBody({ event, spaceName }: { event: EventDetail; spaceName?: st
   const [tab, setTab] = useState<"desk" | "qr">("desk");
   const [records, setRecords] = useState<PracticeRecords>(new Map());
   const [visitor, setVisitor] = useState(0);
+  /** "처음부터" also closes the scanner and clears the search and the last notice. */
+  const [round, setRound] = useState(0);
   const summary = useQuery({
     queryKey: queryKeys.checkInSummary(event.eventId),
     queryFn: ({ signal }) => getCheckInSummary(event.eventId, signal),
@@ -83,6 +85,7 @@ function PracticeBody({ event, spaceName }: { event: EventDetail; spaceName?: st
             onClick={() => {
               setRecords(new Map());
               setVisitor(0);
+              setRound((value) => value + 1);
             }}
           >
             처음부터
@@ -109,7 +112,7 @@ function PracticeBody({ event, spaceName }: { event: EventDetail; spaceName?: st
           </div>
         </div>
         {tab === "desk" ? (
-          <PracticeDesk records={records} onRecords={setRecords} shows={shows} />
+          <PracticeDesk key={round} records={records} onRecords={setRecords} shows={shows} />
         ) : (
           <PracticeVisitors index={visitor} onIndex={setVisitor} />
         )}
@@ -149,6 +152,16 @@ function PracticeDesk({
   useEffect(() => {
     latest.current = records;
   }, [records]);
+
+  // Leaving the tab closes the scanner, as on 현장 운영, so the camera does not stay on in the background.
+  useEffect(() => {
+    if (!scanning) return;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") setScanning(false);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [scanning]);
 
   function submit(action: CheckInAction): Promise<ActionDelivery> {
     const answer = practise(latest.current, action, me.data?.displayName ?? null, shows);
