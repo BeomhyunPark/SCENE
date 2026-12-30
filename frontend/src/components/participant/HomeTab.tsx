@@ -1,8 +1,9 @@
+import { AttendanceCheckCard } from "./cards/AttendanceCheckCard";
 import { CheckInCard } from "./cards/CheckInCard";
 import { EmergencyCard } from "./cards/EmergencyCard";
 import { FamilyCheckInCard } from "./cards/FamilyCheckInCard";
 import { EventHeadCard } from "./cards/EventHeadCard";
-import { EachMember } from "./family";
+import { EachMember, ForMember } from "./family";
 import { useFamily } from "./familyContext";
 import { FeeCard } from "./cards/FeeCard";
 import { GroupCard } from "./cards/GroupCard";
@@ -24,7 +25,7 @@ import { useParticipantFeed } from "./participantFeed";
  * `features.mealOrder` and `updates.mealOrder` are ignored even if the server sends them.
  */
 export function HomeTab() {
-  const { features, home } = useParticipantFeed();
+  const { features, home, participantId } = useParticipantFeed();
   const waiting = Object.keys(home?.seats ?? {}).length > 0;
   const family = useFamily();
   if (family.length > 0) {
@@ -33,6 +34,12 @@ export function HomeTab() {
       <div className="participant-home">
         <InstallHint />
         <EventHeadCard />
+        {/* Not EachMember: a child who is not asked has no name header either (DEC-180). */}
+        {family.map((member) => (
+          <ForMember key={member.participantId} memberId={member.participantId === participantId ? null : member.participantId}>
+            <AttendanceCheckCard name={member.name} />
+          </ForMember>
+        ))}
         {features?.wrapup === false ? null : <SurveyCard />}
         {features?.schedule ? <NowNextCard /> : null}
         {features?.notices ? <LatestNoticesCard /> : null}
@@ -56,6 +63,7 @@ export function HomeTab() {
     <div className="participant-home">
       <InstallHint />
       <EventHeadCard />
+      <AttendanceCheckCard />
       {/* DEC-116: after the event, the open survey comes first. */}
       {features?.wrapup === false ? null : <SurveyCard />}
       {features?.schedule ? <NowNextCard /> : null}

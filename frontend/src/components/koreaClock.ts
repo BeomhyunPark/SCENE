@@ -27,7 +27,8 @@ export function koreaDays(items: readonly { koreaTime: boolean; day: number }[])
 
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
 
-function dateIn(iso: string, timeZone: string): string {
+/** The calendar day an instant falls on in a zone, "2027-02-21". */
+export function dateIn(iso: string, timeZone: string): string {
   let format = dateFormats.get(timeZone);
   if (!format) {
     format = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });

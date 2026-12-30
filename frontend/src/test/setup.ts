@@ -15,6 +15,7 @@ import { resetSpaceInvitationStore } from "../mocks/spaceInvitationStore";
 import { resetOperatorStore } from "../mocks/operatorStore";
 import { resetEventFeatures } from "../mocks/handlers/events";
 import { resetFeeStore } from "../mocks/feeStore";
+import { resetAttendanceCheckStore } from "../mocks/attendanceCheckStore";
 import { resetQuestionStore } from "../mocks/questionStore";
 import { resetCapacityStore } from "../mocks/capacityStore";
 import { resetExpenseStore } from "../mocks/expenseStore";
@@ -68,6 +69,7 @@ afterEach(() => {
   resetEventFeatures();
   resetFeeStore();
   resetQuestionStore();
+  resetAttendanceCheckStore();
   resetCapacityStore();
   resetExpenseStore();
   resetEmergencyContactStore();

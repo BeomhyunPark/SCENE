@@ -44,8 +44,9 @@ void Promise.all([
   import("./capacityStore"),
   import("./expenseStore"),
   import("./emergencyContactStore"),
-]).then(([forms, operator, participants, groups, operations, tasks, feed, schedule, rooms, inbox, demo, spaceNotifications, taskSuggest, scheduleDraft, deskRooms, checkIns, fees, rides, questions, capacity, expenses, emergency]) => {
+  import("./attendanceCheckStore"),
+]).then(([forms, operator, participants, groups, operations, tasks, feed, schedule, rooms, inbox, demo, spaceNotifications, taskSuggest, scheduleDraft, deskRooms, checkIns, fees, rides, questions, capacity, expenses, emergency, attendanceCheck]) => {
   Object.assign(window, {
-    sceneMock: { forms, operator, participants, groups, operations, tasks, feed, schedule, rooms, inbox, demo, spaceNotifications, taskSuggest, scheduleDraft, deskRooms, checkIns, fees, rides, questions, capacity, expenses, emergency },
+    sceneMock: { forms, operator, participants, groups, operations, tasks, feed, schedule, rooms, inbox, demo, spaceNotifications, taskSuggest, scheduleDraft, deskRooms, checkIns, fees, rides, questions, capacity, expenses, emergency, attendanceCheck },
   });
 });

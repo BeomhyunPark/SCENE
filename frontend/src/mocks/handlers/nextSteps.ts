@@ -3,6 +3,7 @@ import type { NextStep, NextStepAction } from "../../api/nextSteps";
 import type { EventFeature } from "../../api/eventFeatures";
 import { applicationSummary } from "../applicationSummary";
 import { readSummary } from "../checkInStore";
+import { checkClosesOn } from "../attendanceCheckStore";
 import { csrfMatches } from "../csrf";
 import { eventFormDetail, requireEventRead } from "../formStore";
 import { eventById } from "../operatorStore";
@@ -104,6 +105,8 @@ function candidates(eventId: string, actorId: string): NextStep[] {
     if (eventOperatorIds(eventId).length <= 1 && Array.isArray(pending) && pending.length === 0) {
       add("INVITE_OPERATORS", null);
     }
+    // DEC-180: the last 7 days before the start, until the check begins.
+    if (total > 0 && start && today < start && today >= addDays(start, -7) && checkClosesOn(eventId) === null) add("CHECK_ATTENDANCE", total);
     if (total > 0) {
       if (!on.has("groups")) add("ASSIGN_GROUPS", total);
       const summary = applicationSummary(eventId);

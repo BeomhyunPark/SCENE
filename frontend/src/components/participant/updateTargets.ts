@@ -18,7 +18,8 @@ export const UPDATE_TARGETS: Record<
   FeedKey,
   (eventId: string) => readonly QueryKey[]
 > = {
-  home: (eventId) => [queryKeys.participantHome(eventId)],
+  // 참석 확인 starting or moving its last day opens the application for changes (DEC-180).
+  home: (eventId) => [queryKeys.participantHome(eventId), queryKeys.participantApplication(eventId)],
   schedule: (eventId) => [queryKeys.participantSchedule(eventId)],
   notices: (eventId) => [queryKeys.participantNotices(eventId)],
   // Becoming or leaving a leader is a group publication; leader-only notices and items change with it.

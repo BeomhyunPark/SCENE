@@ -28,6 +28,8 @@ const ROUTES: Record<string, Route> = {
   APPLICATION_UPDATED_BY_OPERATOR: { feature: null, needsId: false, href: (eventId) => participantPath(eventId, "me") },
   // DEC-158: a seat came free or was given; the home shows the person's cards again.
   SEAT_CONFIRMED: { feature: null, needsId: false, href: (eventId) => participantPath(eventId, "home") },
+  // DEC-180: the two buttons are on the home tab.
+  ATTENDANCE_CHECK: { feature: null, needsId: false, href: (eventId) => participantPath(eventId, "home") },
 };
 
 /** Where a notification opens, or null when it cannot be opened now. */

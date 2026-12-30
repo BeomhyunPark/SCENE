@@ -4,6 +4,7 @@ import { entryHandlers } from "./entry";
 import { eventHandlers } from "./events";
 import { feeHandlers } from "./fees";
 import { questionHandlers } from "./questions";
+import { attendanceCheckHandlers } from "./attendanceCheck";
 import { capacityHandlers } from "./capacity";
 import { expenseHandlers } from "./expenses";
 import { emergencyContactHandlers } from "./emergencyContacts";
@@ -56,6 +57,7 @@ export const handlers = [
   ...feeHandlers,
   ...questionHandlers,
   ...capacityHandlers,
+  ...attendanceCheckHandlers,
   ...expenseHandlers,
   ...emergencyContactHandlers,
   ...operatorHandlers,

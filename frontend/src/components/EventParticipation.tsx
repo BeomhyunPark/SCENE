@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import calendarCheck from "../assets/event-home/calendar-check.svg";
+import { Button } from "./Button";
 import { ButtonLink } from "./ButtonLink";
-import { FormIcon, PlusIcon, PrintIcon } from "./Icon";
+import { FormIcon, PersonIcon, PlusIcon, PrintIcon } from "./Icon";
 import { OperatorShell } from "./OperatorShell";
 import { getApplicationTable, type TableRow } from "../api/applications";
 import { listForms } from "../api/forms";
@@ -16,6 +17,7 @@ import { WithdrawnList } from "./ApplicationWithdraw";
 import { statusChangeBlocked } from "./applicationStatus";
 import { AddressButton } from "./ParticipantAddress";
 import { ApplicantTable } from "./applicantTable/ApplicantTable";
+import { AttendanceCheckBar, AttendanceCheckDialog, daysBefore, eventToday, useAttendanceCheck } from "./AttendanceCheckBar";
 import { CapacityBar, WaitingList } from "./CapacityRoster";
 import type { EventDetail } from "../api/events";
 import { reloadQuery } from "../api/queryClient";
@@ -37,10 +39,12 @@ export function EventParticipation() {
 }
 
 function Applicants({
+  event,
   eventId,
   eventStatus,
   empty,
 }: {
+  event: EventDetail;
   eventId: string;
   eventStatus: LifecycleStatus;
   empty: ReactNode;
@@ -56,6 +60,12 @@ function Applicants({
     queryFn: () => getMyPermissions(eventId, me.data!.userId),
     enabled: Boolean(me.data?.userId),
   });
+  // DEC-180: once the event is over its line and column have nothing left to say.
+  const loadedCheck = useAttendanceCheck(eventId).data ?? null;
+  const check = eventStatus === "ENDED" || eventStatus === "ARCHIVED" ? null : loadedCheck;
+  // 지금 할 일 opens this screen with the dialog up.
+  const [params, setParams] = useSearchParams();
+  const [starting, setStarting] = useState(params.get("check") === "start");
   const [editing, setEditing] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -105,6 +115,10 @@ function Applicants({
         eventId={eventId}
         table={table.data}
         mayWrite={mayWrite}
+        check={check}
+        checkBar={(selected, onSelect) =>
+          check ? <AttendanceCheckBar event={event} check={check} mayWrite={mayWrite} selected={selected} onSelect={onSelect} /> : null
+        }
         capacityBar={<CapacityBar eventId={eventId} mayWrite={mayWrite} />}
         waitingPanel={<WaitingList eventId={eventId} waiting={table.data.waiting} mayWrite={mayWrite} />}
         exportXlsx={effective.includes("DATA_EXPORT")}
@@ -126,6 +140,13 @@ function Applicants({
             </ButtonLink>
             {/* 신청 주소·참가자 주소와 QR (#497): behind one button instead of under the roster. */}
             <AddressButton eventId={eventId} variant="secondary" />
+            {/* 참석 확인 (DEC-180): until it starts; after that its line over the table is the way in. */}
+            {mayWrite && check && !check.closesOn && nearStart(event) ? (
+              <Button type="button" variant="secondary" size={40} onClick={() => setStarting(true)}>
+                <PersonIcon />
+                참석 확인
+              </Button>
+            ) : null}
             {/* 명찰 (#963, #990, DEC-119): the editor previews real names, so it needs PARTICIPANT_READ. */}
             {effective.includes("PARTICIPANT_READ") ? (
               <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/participants/name-tags`}>
@@ -145,6 +166,21 @@ function Applicants({
           ) : null
         }
       />
+      {starting && mayWrite && check && !check.closesOn && beforeStart(event) ? (
+        <AttendanceCheckDialog
+          event={event}
+          check={check}
+          mode="start"
+          waiting={total}
+          onClose={() => {
+            setStarting(false);
+            setParams((before) => {
+              before.delete("check");
+              return before;
+            }, { replace: true });
+          }}
+        />
+      ) : null}
       {editRow ? (
         <OperationDrawer
           eventId={eventId}
@@ -157,6 +193,15 @@ function Applicants({
       ) : null}
     </>
   );
+}
+
+/** 참석 확인 is offered from two weeks before the first day until it. */
+function nearStart(event: EventDetail): boolean {
+  return beforeStart(event) && eventToday(event) >= daysBefore(event.startDate, 14);
+}
+
+function beforeStart(event: EventDetail): boolean {
+  return Boolean(event.startDate) && eventToday(event) < event.startDate!;
 }
 
 function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName?: string }) {
@@ -192,6 +237,7 @@ function ParticipationBody({ event, spaceName }: { event: EventDetail; spaceName
         {/* Only while nobody has applied (#497). With applicants the table toolbar carries 신청서 설정 and 주소·QR.
             The "참가자를 받는 방법" cards are gone (#656): they all led to the same 신청서 설정. */}
         <Applicants
+          event={event}
           eventId={eventId}
           eventStatus={event.lifecycleStatus}
           empty={
