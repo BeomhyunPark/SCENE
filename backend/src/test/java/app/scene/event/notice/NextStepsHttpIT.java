@@ -309,7 +309,7 @@ class NextStepsHttpIT {
     dated(7, 2, "가평 수양관");
     List<String> week = candidates();
     assertThat(week).contains("CHECK_ATTENDANCE");
-    assertThat(week.indexOf("CHECK_ATTENDANCE")).isLessThan(week.indexOf("SEND_NOTICE"));
+    assertThat(week.indexOf("CHECK_ATTENDANCE")).isLessThan(week.indexOf("ASSIGN_GROUPS"));
     assertThat(actions(w.operator("STAFF"))).doesNotContain("CHECK_ATTENDANCE");
     startAttendanceCheck();
     assertThat(candidates()).doesNotContain("CHECK_ATTENDANCE");

@@ -380,10 +380,11 @@ public class NextSteps {
       scheduleSteps();
       inviteStep();
       if (total > 0) {
+        // DEC-180: who is still coming is asked before they are placed.
+        checkStep(start, total);
         groupSteps(total);
         roomSteps(summary);
         rideSteps();
-        checkStep(start, total);
         noticeStep(start, total);
         if (!on.contains(EventFeature.MEALS) && summary != null && summary.meals() != null) {
           add(NextStepAction.MEAL_COUNTS, total);

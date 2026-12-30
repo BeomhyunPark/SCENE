@@ -2709,6 +2709,7 @@ data: {}
 | `ADD_SCHEDULE` | 준비 중: 일정표 항목 0개 | `null` | `SCHEDULE_WRITE` | `/events/{id}/schedule` |
 | `PUBLISH_SCHEDULE` | 준비 중: 일정표에 공개 전 변경 있음 | `pendingChanges.added + changed + removed`(홈 "공개 전 변경 n"과 같음) | `SCHEDULE_WRITE` | `/events/{id}/schedule` |
 | `INVITE_OPERATORS` | 준비 중: 행사 운영진(`event_users`)이 1명이고 대기 중(`PENDING`) 초대가 없음(#1187) | `null` | `EVENT_USER_MANAGE`(행사 OWNER) | `/events/{id}/operators`(운영 멤버) |
+| `CHECK_ATTENDANCE` | 준비 중: 신청 있음, 시작까지 1~7일, [참석 확인](#참석-확인)을 시작하지 않음 | 신청 집계 `total` | `PARTICIPANT_WRITE` | `/events/{id}/participants?check=start` |
 | `ASSIGN_GROUPS` | 준비 중: 조 꺼짐, 신청 있음 | 신청 집계 `total` | (켜기만, OWNER) | `/events/{id}/groups` |
 | `ASSIGN_GROUPS` | 준비 중: 조 켜짐, 미배정 > 0 | 조 편성판 `publication.unassignedCount` | `GROUP_WRITE` | `/events/{id}/groups` |
 | `PUBLISH_GROUPS` | 준비 중: 조 켜짐, 미배정 0, 공개 전 변경 있음 | 조 편성판 `publication.changedParticipantCount` | `GROUP_WRITE` | `/events/{id}/groups` |
@@ -2718,7 +2719,6 @@ data: {}
 | `ASSIGN_RIDES` | 준비 중: 차량 꺼짐, 신청서가 교통을 물음(차량판 `transportAsked`), 차량 필요 > 0 | 차량판 `publication.eligibleCount` | (켜기만, OWNER) | `/events/{id}/rides` |
 | `ASSIGN_RIDES` | 준비 중: 차량 켜짐, 미배정 > 0 | 차량판 `publication.unassignedCount` | `RIDE_WRITE` | `/events/{id}/rides` |
 | `PUBLISH_RIDES` | 준비 중: 차량 켜짐, 미배정 0, 공개 전 변경 있음 | 차량판 `publication.changedParticipantCount` | `RIDE_WRITE` | `/events/{id}/rides` |
-| `CHECK_ATTENDANCE` | 준비 중: 신청 있음, 시작까지 1~7일, [참석 확인](#참석-확인)을 시작하지 않음 | 신청 집계 `total` | `PARTICIPANT_WRITE` | `/events/{id}/participants?check=start` |
 | `SEND_NOTICE` | 준비 중: 신청 있음, 시작까지 1~7일, 시작 7일 전 0시(행사 시간대)부터 발행한 전체(`ALL`) 대상 공지가 없음(#1187). 조장·운영진만 대상인 공지는 세지 않는다 | 신청 집계 `total` | `NOTICE_WRITE` | `/events/{id}/notices/new` |
 | `MEAL_COUNTS` | 준비 중: 식수 꺼짐, 신청서가 식사를 물음(신청 집계 `meals` ≠ `null`), 신청 있음 | 신청 집계 `total` | (켜기만, OWNER) | `/events/{id}/meals` |
 | `CHECK_IN` | 준비 중: 체크인 꺼짐, 신청 있음, 시작까지 0~7일 / 진행 중(체크인 가능한 날): 체크인 꺼짐, 신청 있음 | 신청 집계 `total` | (켜기만, OWNER) | `/events/{id}/field` |
