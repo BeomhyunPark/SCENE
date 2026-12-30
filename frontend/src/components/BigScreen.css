@@ -4,8 +4,10 @@
   --u: min(1vw, 1.7778vh);
   --near: 0;
   position: relative;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   box-sizing: border-box;
   width: 100%;
   height: 100dvh;
@@ -14,6 +16,7 @@
   background: var(--color-bg-canvas);
   color: var(--color-text-primary);
   font-family: "Noto Sans KR", sans-serif;
+  text-align: center;
   word-break: keep-all;
 }
 .big-screen::before {
@@ -26,22 +29,6 @@
 }
 .big-screen > * {
   position: relative;
-}
-.big-screen__top {
-  display: flex;
-  justify-content: space-between;
-  color: var(--color-text-secondary);
-  font-size: calc(1.9 * var(--u));
-  font-weight: 500;
-  line-height: 1.4;
-  font-variant-numeric: tabular-nums;
-}
-.big-screen__main {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
 }
 .big-screen__title {
   margin: 0;
@@ -65,45 +52,11 @@
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
-.big-screen__now {
-  margin: 0;
-  font-size: calc(13 * var(--u));
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.03em;
+.big-screen--started .big-screen__title {
+  font-size: calc(11 * var(--u));
+  letter-spacing: -0.02em;
 }
-.big-screen__now--long {
-  font-size: calc(8 * var(--u));
-}
-.big-screen__label {
-  margin: 0 0 calc(0.6 * var(--u));
-  color: var(--color-text-brand);
-  font-size: calc(3 * var(--u));
-  font-weight: 500;
-  line-height: 1.4;
-}
-.big-screen__facts {
-  display: flex;
-  gap: calc(2.4 * var(--u));
-  margin: calc(1.4 * var(--u)) 0 0;
-  font-size: calc(4.2 * var(--u));
-  font-weight: 500;
-  line-height: 1.35;
-  font-variant-numeric: tabular-nums;
-}
-.big-screen__facts > :last-child:not(:first-child) {
-  color: var(--color-text-secondary);
-}
-.big-screen__foot {
-  min-height: calc(4.4 * var(--u));
-  color: var(--color-text-secondary);
-  font-size: calc(3 * var(--u));
-  font-weight: 500;
-  line-height: 1.45;
-  text-align: center;
-}
-.big-screen__foot strong {
-  margin-left: calc(1.2 * var(--u));
-  color: var(--color-text-primary);
-  font-weight: 700;
+.big-screen--started .big-screen__when {
+  margin-top: calc(1 * var(--u));
+  font-size: calc(5 * var(--u));
 }
