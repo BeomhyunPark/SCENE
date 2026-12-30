@@ -38,6 +38,9 @@ final class PrivacyCleanupTables {
           "room_assignment_logs",
           "room_assignments",
           "room_publications",
+          // 인원 확인 (DEC-176): who leads a vehicle and who is marked as here.
+          "headcount_marks",
+          "ride_leads",
           "ride_assignment_logs",
           "ride_assignments",
           "ride_publications",

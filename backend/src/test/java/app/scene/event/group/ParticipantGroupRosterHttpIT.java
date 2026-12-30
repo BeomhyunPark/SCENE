@@ -138,7 +138,7 @@ class ParticipantGroupRosterHttpIT {
     assertThat(leader.get("members").get(0).get("me").asBoolean()).isTrue();
     JsonNode view = leader.get("leaderView");
     assertThat(view.propertyNames())
-        .containsExactly("activeCount", "checkedInCount", "slots", "members");
+        .containsExactly("activeCount", "checkedInCount", "slots", "members", "headcount");
     assertThat(view.get("activeCount").asLong()).isEqualTo(2);
     // The leader has not checked in; the member arrived to see their group (DEC-110).
     assertThat(view.get("checkedInCount").asLong()).isEqualTo(1);

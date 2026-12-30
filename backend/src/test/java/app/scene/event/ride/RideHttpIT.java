@@ -113,7 +113,8 @@ class RideHttpIT {
             "version",
             "carpool",
             "memberCount",
-            "warnings");
+            "warnings",
+            "leadParticipantId");
     assertThat(ride.get("name").asString()).isEqualTo("1호차");
     assertThat(ride.get("leg").asString()).isEqualTo("OUTBOUND");
     assertThat(ride.get("kind").asString()).isEqualTo("VEHICLE");
@@ -413,7 +414,8 @@ class RideHttpIT {
             "{\"name\":\"1호차\",\"meetingPoint\":\"교회 앞\",\"departureDay\":1,"
                 + "\"departureDate\":\"2027-01-22\",\"departureTime\":\"07:30\","
                 + "\"leg\":\"OUTBOUND\",\"kind\":\"VEHICLE\",\"arrivalPoint\":null,"
-                + "\"arrivalDay\":null,\"arrivalDate\":null,\"arrivalTime\":null}");
+                + "\"arrivalDay\":null,\"arrivalDate\":null,\"arrivalTime\":null,"
+                + "\"headcount\":null}");
     assertThat(body.get("myRides")).hasSize(1);
     assertThat(myRides(late).get("status").asString()).isEqualTo("UNASSIGNED");
     assertThat(myRides(car).get("myRide").isNull()).isTrue();

@@ -16,7 +16,8 @@ public final class RideViews {
    * warnings. The board, create and edit all answer with this shape. {@code departureTime} and
    * {@code arrivalTime} are {@code HH:mm}; {@code arrival*} are null for a vehicle. A {@code
    * carpool} is a driving participant's car (DEC-170): {@code rideId} is the driver's participant
-   * id and it cannot be edited, deleted or ordered.
+   * id and it cannot be edited, deleted or ordered. {@code leadParticipantId} is the 담당 who counts
+   * the riders (DEC-176), null while they are not in the ride.
    */
   public record BoardRide(
       UUID rideId,
@@ -35,7 +36,8 @@ public final class RideViews {
       int version,
       boolean carpool,
       long memberCount,
-      List<Warning> warnings) {}
+      List<Warning> warnings,
+      UUID leadParticipantId) {}
 
   /** {@code OVER_CAPACITY} with the count and the capacity. */
   @JsonInclude(JsonInclude.Include.NON_NULL)
