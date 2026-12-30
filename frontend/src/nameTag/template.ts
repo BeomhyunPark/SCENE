@@ -48,6 +48,7 @@ export type ArrowElement = Box & { type: "arrow"; color: string };
 /** 글자 없는 배경 그림. 앱이 색 하나로 그린다 (SignArt). */
 export const ARTS = ["sunrise", "night", "leaf", "rainbow", "ridge"] as const;
 export type ArtKey = (typeof ARTS)[number];
+export const ART_LABEL: Record<ArtKey, string> = { sunrise: "해돋이", night: "밤하늘", leaf: "잎사귀", rainbow: "무지개", ridge: "산 능선" };
 export type ArtElement = Box & { type: "art"; art: ArtKey; color: string };
 export type ArrowWay = "left" | "up" | "right" | "down";
 export type SignExtra = { roster: { name: string; group: string | null }[]; arrow: ArrowWay | null };
@@ -83,6 +84,8 @@ export const VARIABLES = ["이름", "조", "역할", "조 역할", "또래", "�
 export type Variable = (typeof VARIABLES)[number];
 
 export type TagValues = Record<Variable, string>;
+/** What the variables of any design say: the name tag's, or another one's (큰 화면, DEC-186). */
+export type DesignValues = Readonly<Record<string, string>>;
 
 /** What the variables say for one participant (or a made-up one in the editor). */
 export function valuesOf(
@@ -107,9 +110,9 @@ export function valuesOf(
 const VARIABLE = /\{([^{}]*)\}/g;
 
 /** Fills `{이름}` and the like. An unknown `{…}` stays as typed (the server refuses to save it). */
-export function fill(text: string, values: TagValues | Record<string, string> | null): string {
+export function fill(text: string, values: DesignValues | null): string {
   if (!values) return text;
-  return text.replace(VARIABLE, (whole, name: string) => (name in values ? (values as Record<string, string>)[name] : whole));
+  return text.replace(VARIABLE, (whole, name: string) => values[name] ?? whole);
 }
 
 export function unknownVariables(text: string): string[] {

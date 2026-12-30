@@ -80,6 +80,8 @@ export const queryKeys = {
   participantSettings: (eventId: string) => ["events", eventId, "participant-settings"] as const,
   /** Schedule working copy (C4). The editor reads the same entry for days, slots and the item. */
   scheduleBoard: (eventId: string) => ["events", eventId, "schedule"] as const,
+  /** 큐시트 of one item (DEC-177). */
+  cueSheet: (eventId: string, itemId: string) => ["events", eventId, "cues", itemId] as const,
   schedulePaste: ["schedule-paste"] as const,
   sheetChat: ["sheet-chat"] as const,
   forms: (eventId: string, page: number) => ["events", eventId, "forms", page] as const,

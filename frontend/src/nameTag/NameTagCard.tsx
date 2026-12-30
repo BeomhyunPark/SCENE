@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { FONT_FAMILY, TIMETABLE_COLORS, fill, type Element, type Side, type TagValues, type Template, type TextElement, type TimetableElement, type SignExtra, type RosterElement } from "./template";
+import { FONT_FAMILY, TIMETABLE_COLORS, fill, type Element, type Side, type DesignValues, type Template, type TextElement, type TimetableElement, type SignExtra, type RosterElement } from "./template";
 import { hourLabels, layoutTimetable, visibleHours, type TimetableData } from "./timetableLayout";
 import { SignArt } from "./SignArt";
 import "./NameTagCard.css";
@@ -23,7 +23,7 @@ export function NameTagCard({
 }: {
   template: Template;
   side: Side;
-  values: TagValues | Record<string, string> | null;
+  values: DesignValues | null;
   timetable: TimetableData;
   editing?: boolean;
   overlay?: ReactNode;
@@ -52,7 +52,7 @@ function box(element: Element): CSSProperties {
   return { left: `${element.x}mm`, top: `${element.y}mm`, width: `${element.w}mm`, height: `${element.h}mm` };
 }
 
-function ElementView({ element, values, timetable, editing, extra }: { extra?: SignExtra; element: Element; values: TagValues | Record<string, string> | null; timetable: TimetableData; editing: boolean }) {
+function ElementView({ element, values, timetable, editing, extra }: { extra?: SignExtra; element: Element; values: DesignValues | null; timetable: TimetableData; editing: boolean }) {
   switch (element.type) {
     case "text":
       return <TextView element={element} values={values} />;
@@ -131,7 +131,7 @@ function RosterView({ element, people }: { element: RosterElement; people: SignE
  * two-letter and a five-letter name both fill the width. The size is measured on a hidden copy at the set size and
  * measured again when the web fonts arrive.
  */
-function TextView({ element, values }: { element: TextElement; values: TagValues | Record<string, string> | null }) {
+function TextView({ element, values }: { element: TextElement; values: DesignValues | null }) {
   const text = fill(element.text, values);
   const fitted = useFitSize(element, text);
   const size = element.fit ? fitted : element.size;

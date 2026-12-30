@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.design.mapper.EventDesignMapper">
+
+  <select id="find" resultType="app.scene.event.design.EventDesignRow">
+    SELECT document::text AS document, version
+    FROM event_designs
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND kind = #{kind}
+  </select>
+
+  <select id="findVersion" resultType="java.lang.Integer">
+    SELECT version
+    FROM event_designs
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND kind = #{kind}
+  </select>
+
+  <insert id="insertFirst">
+    INSERT INTO event_designs (event_id, kind, space_id, document, version, updated_by, updated_at)
+    VALUES (#{eventId}, #{kind}, #{spaceId}, #{document}::jsonb, 1, #{updatedBy}, #{updatedAt})
+    ON CONFLICT (event_id, kind) DO NOTHING
+  </insert>
+
+  <update id="updateVersion">
+    UPDATE event_designs
+    SET document = #{document}::jsonb, version = version + 1, updated_by = #{updatedBy},
+        updated_at = #{updatedAt}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND kind = #{kind}
+      AND version = #{expectedVersion}
+  </update>
+
+</mapper>
