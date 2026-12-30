@@ -27,6 +27,7 @@ const EventEnd = lazyScreen(() => import("./components/EventEnd"), "EventEnd");
 const EventReopen = lazyScreen(() => import("./components/EventReopen"), "EventReopen");
 const EventPrivacyCleanup = lazyScreen(() => import("./components/EventPrivacyCleanup"), "EventPrivacyCleanup");
 const EventField = lazyScreen(() => import("./components/EventField"), "EventField");
+const EventFieldPractice = lazyScreen(() => import("./components/EventFieldPractice"), "EventFieldPractice");
 const EventPrint = lazyScreen(() => import("./components/EventPrint"), "EventPrint");
 const EventMeals = lazyScreen(() => import("./components/EventMeals"), "EventMeals");
 const EventNameTags = lazyScreen(() => import("./components/EventNameTags"), "EventNameTags");
@@ -309,6 +310,8 @@ function appRoutes(prototypes: boolean): RouteObject[] {
           <Route path="/events/:eventId/features" element={<EventFeaturesPage />} />
           <Route path="/events/:eventId/areas" element={<Navigate to="../features" relative="path" replace />} />
           <Route path="/events/:eventId/field" element={<EventField />} />
+          {/* 접수 연습 (DEC-192): pretend participants, nothing saved. */}
+          <Route path="/events/:eventId/field/practice" element={<EventFieldPractice />} />
           <Route path="/events/:eventId/meals" element={<EventMeals />} />
           <Route path="/events/:eventId/print" element={<EventPrint />} />
           <Route path="/events/:eventId/notifications" element={<EventNotifications />} />

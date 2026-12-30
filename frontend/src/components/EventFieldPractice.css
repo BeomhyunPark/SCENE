@@ -1,0 +1,79 @@
+/* 접수 연습 (DEC-192): the 현장 운영 styles, plus a band so it is never taken for the real desk. */
+.field-practice__band {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+}
+
+.field-practice__chip {
+  flex: none;
+  font: var(--scene-body-s-strong);
+}
+
+.field-practice__note {
+  flex: 1;
+  min-width: 0;
+  font: var(--scene-body-s);
+}
+
+.field-practice__visitor {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 24px 20px 20px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+}
+
+.field-practice__step {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--scene-label-s);
+}
+
+.field-practice__name {
+  margin: -8px 0 0;
+  color: var(--color-text-primary);
+  font: var(--scene-display);
+}
+
+.field-practice__off {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: min(100%, 288px);
+  aspect-ratio: 1 / 1;
+  border-radius: 12px;
+  background: #16181b;
+  color: #ffffff;
+  font: var(--scene-heading-s);
+}
+
+.field-practice__off p {
+  margin: 0;
+}
+
+.field-practice__off-phone {
+  color: rgb(255 255 255 / 0.7);
+  font: var(--scene-body-m);
+}
+
+.field-practice__moves {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 8px;
+  width: 100%;
+}
