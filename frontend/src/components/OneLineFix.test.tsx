@@ -23,7 +23,7 @@ const OWNER = localUsers[0].userId;
 const WAIT = { timeout: 4000 };
 const BASE = `/api/v1/operator/events/${EVENT}/one-line`;
 
-const card = () => screen.findByRole("region", { name: "한 줄로 고치기" }, WAIT);
+const card = () => screen.findByRole("region", { name: "참가자 빠른 수정" }, WAIT);
 const input = () => screen.getByRole("textbox", { name: "바뀐 내용" });
 
 function send(line: string) {
@@ -41,7 +41,7 @@ function person(over: Partial<OneLinePerson>): OneLinePerson {
 
 const none: OneLinePreview = { message: null, question: null, people: [] };
 
-describe("한 줄로 고치기 card (DEC-179)", () => {
+describe("참가자 빠른 수정 card (DEC-179)", () => {
   let bodies: unknown[];
   let applied: { changes: unknown[] }[];
 
@@ -221,7 +221,7 @@ describe("한 줄로 고치기 card (DEC-179)", () => {
   });
 });
 
-describe("한 줄로 고치기 on the event home", () => {
+describe("참가자 빠른 수정 on the event home", () => {
   afterEach(() => vi.useRealTimers());
 
   const home = () =>
@@ -236,7 +236,7 @@ describe("한 줄로 고치기 on the event home", () => {
     // Nobody applied yet: nothing to fix.
     home();
     await screen.findByRole("region", { name: "지금 할 일" }, WAIT);
-    expect(screen.queryByRole("region", { name: "한 줄로 고치기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "참가자 빠른 수정" })).not.toBeInTheDocument();
   });
 
   it("changes attendance, the vehicle and the board in one go and back again", async () => {

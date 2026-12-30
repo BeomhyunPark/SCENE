@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * One event as 한 줄로 고치기 reads it (DEC-179): the people with a submitted application, how 참석 is
+ * One event as 참가자 빠른 수정 reads it (DEC-179): the people with a submitted application, how 참석 is
  * asked, and the vehicles and rooms the operator may change. {@code rides} and {@code rooms} are
  * null when the feature is off or the operator may not change them.
  */

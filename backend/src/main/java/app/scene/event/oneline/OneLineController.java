@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
-/** 한 줄로 고치기 (DEC-179): what a line would change, then the rows the operator kept. */
+/** 참가자 빠른 수정 (DEC-179): what a line would change, then the rows the operator kept. */
 @RestController
 public class OneLineController {
 

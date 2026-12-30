@@ -51,7 +51,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * 한 줄로 고치기 (DEC-179) with a key set and a fake model: what goes out, what the server works out
+ * 참가자 빠른 수정 (DEC-179) with a key set and a fake model: what goes out, what the server works out
  * around it, the questions it asks instead of guessing, saving all or nothing, and putting it back.
  * No test reaches the API.
  */

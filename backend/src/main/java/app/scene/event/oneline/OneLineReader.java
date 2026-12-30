@@ -44,7 +44,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 한 줄로 고치기 (DEC-179): the operator writes "하늘이 내일 저녁에 온대" and gets back what would change. The
+ * 참가자 빠른 수정 (DEC-179): the operator writes "하늘이 내일 저녁에 온대" and gets back what would change. The
  * server finds the people on the roster first, so the model gets {@code [사람1]} and never a roster
  * name; a line that names nobody on the roster is answered without a call. The model only says what
  * the line asks; {@link OneLinePlanner} works out the rows. Nothing is saved here. Logs carry the

@@ -24,7 +24,7 @@ import { sentenceLines } from "./sentenceLines";
 import "./OneLineFix.css";
 
 /**
- * 한 줄로 고치기 (DEC-179, #1494): the operator writes what they heard ("하늘이 내일 저녁에 온대"), sees what it
+ * 참가자 빠른 수정 (DEC-179, #1494): the operator writes what they heard ("하늘이 내일 저녁에 온대"), sees what it
  * changes in 참석, 차량 and 방, and applies the rows they keep at once. The server reads the line and works
  * out the rows; a name or a word that could mean two things comes back as chips. Someone who does not come
  * gets 신청 취소 instead. Nothing here publishes: a published board that now differs gets a link to itself.
@@ -171,7 +171,7 @@ function OneLineCard({ eventId }: { eventId: string }) {
   return (
     <section className="one-line" aria-labelledby="one-line-title">
       <h2 id="one-line-title" className="one-line__title">
-        한 줄로 고치기
+        참가자 빠른 수정
       </h2>
       <form className="one-line__form" onSubmit={send}>
         <input

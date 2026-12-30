@@ -27,7 +27,7 @@ export const queryKeys = {
   aiCredits: (eventId: string) => ["events", eventId, "ai-credits"] as const,
   /** 지금 할 일 (DEC-122): under the event, so a feature change (which invalidates the event) reads it again. */
   nextSteps: (eventId: string) => ["events", eventId, "next-steps"] as const,
-  /** 한 줄로 고치기 (DEC-179): whether the home shows the card. Under the event, like 지금 할 일. */
+  /** 참가자 빠른 수정 (DEC-179): whether the home shows the card. Under the event, like 지금 할 일. */
   oneLine: (eventId: string) => ["events", eventId, "one-line"] as const,
   taskSuggest: ["task-suggest"] as const,
   /** 행사 개요 (#1208): purpose, audience, budget. */

@@ -10,7 +10,7 @@ import com.anthropic.models.messages.OutputConfig;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** What the 한 줄로 고치기 call sends (DEC-179); no network. */
+/** What the 참가자 빠른 수정 call sends (DEC-179); no network. */
 class AnthropicOneLineModelTest {
 
   private static final Request REQUEST =

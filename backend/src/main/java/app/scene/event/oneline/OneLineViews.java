@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.UUID;
 import tools.jackson.databind.JsonNode;
 
-/** Bodies of 한 줄로 고치기 (DEC-179, api.md "한 줄로 고치기"). */
+/** Bodies of 참가자 빠른 수정 (DEC-179, api.md "참가자 빠른 수정"). */
 public final class OneLineViews {
 
   private OneLineViews() {}

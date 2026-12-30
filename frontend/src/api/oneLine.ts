@@ -2,7 +2,7 @@ import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
 /**
- * 한 줄로 고치기 (DEC-179, #1494, api.md "한 줄로 고치기"). A line like "하늘이 내일 저녁에 온대" comes back as what it
+ * 참가자 빠른 수정 (DEC-179, #1494, api.md "참가자 빠른 수정"). A line like "하늘이 내일 저녁에 온대" comes back as what it
  * would change, person by person; nothing is saved until the kept rows go back with `applyOneLine`.
  */
 

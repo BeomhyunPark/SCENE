@@ -35,7 +35,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
-/** Loads an {@link OneLineScene} and says who may use 한 줄로 고치기 (DEC-179). */
+/** Loads an {@link OneLineScene} and says who may use 참가자 빠른 수정 (DEC-179). */
 @Component
 class OneLineScenes {
 
