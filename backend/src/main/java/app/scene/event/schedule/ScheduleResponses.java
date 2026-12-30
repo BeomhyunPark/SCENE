@@ -186,4 +186,15 @@ public final class ScheduleResponses {
       String startTime,
       JsonNode audience,
       Instant removedAt) {}
+
+  /** One published item every participant sees (DEC-188). {@code dayLabel} is null off the days. */
+  public record OpenItem(
+      int day,
+      String dayLabel,
+      String startTime,
+      String endTime,
+      boolean koreaTime,
+      String title,
+      String place,
+      String description) {}
 }

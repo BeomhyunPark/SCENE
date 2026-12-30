@@ -50,6 +50,11 @@ public interface QuestionMapper {
       @Param("actorUserId") UUID actorUserId,
       @Param("at") Instant at);
 
+  /**
+   * Every name on the event's roster, each once, to take them out of what an AI reads (DEC-188).
+   */
+  List<String> findNames(@Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId);
+
   List<FaqRow> findFaqs(@Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId);
 
   FaqRow findFaq(

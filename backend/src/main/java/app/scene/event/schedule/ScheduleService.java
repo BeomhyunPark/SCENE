@@ -28,6 +28,7 @@ import app.scene.event.schedule.ScheduleRepository.LatestPublication;
 import app.scene.event.schedule.ScheduleResponses.Board;
 import app.scene.event.schedule.ScheduleResponses.ItemDeleted;
 import app.scene.event.schedule.ScheduleResponses.ItemWritten;
+import app.scene.event.schedule.ScheduleResponses.OpenItem;
 import app.scene.event.schedule.ScheduleResponses.OperatorItem;
 import app.scene.event.schedule.ScheduleResponses.ParticipantItem;
 import app.scene.event.schedule.ScheduleResponses.ParticipantRemoved;
@@ -1008,6 +1009,33 @@ public class ScheduleService {
     }
     return new ParticipantSchedule(
         ParticipantSchedule.PUBLISHED, row.publishedAt(), zone.getId(), now, days, items, removed);
+  }
+
+  /**
+   * The latest publication's items every participant sees, in order (DEC-188); empty before the
+   * first. The caller has checked who asks.
+   */
+  @Transactional(readOnly = true)
+  public List<OpenItem> openToAll(UUID spaceId, UUID eventId) {
+    ParticipantScheduleRow row = schedule.participantView(spaceId, eventId);
+    if (row == null || row.snapshot() == null) {
+      return List.of();
+    }
+    List<ScheduleViews.Day> days = ScheduleViews.days(row.days());
+    return schedule.snapshot(row.snapshot()).items().stream()
+        .filter(item -> schedule.audience(item.audience()).has(AudienceType.ALL))
+        .map(
+            item ->
+                new OpenItem(
+                    item.day(),
+                    item.day() <= days.size() ? days.get(item.day() - 1).dayLabel() : null,
+                    item.startTime(),
+                    item.endTime(),
+                    item.inKorea(),
+                    item.title(),
+                    item.place(),
+                    item.description()))
+        .toList();
   }
 
   // ---------------------------------------------------------------- comparison

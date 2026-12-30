@@ -3,6 +3,7 @@ package app.scene.event.notice;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.event.audience.Audience;
+import app.scene.event.audience.AudienceType;
 import app.scene.event.audience.ParticipantAudience;
 import app.scene.event.notice.mapper.NoticeQueryMapper;
 import app.scene.event.notification.NotificationRecipient;
@@ -112,6 +113,23 @@ public class ParticipantNoticeService {
         row.publishedAt(),
         row.editedAt(),
         unread);
+  }
+
+  /** A notice every participant reads. */
+  public record Open(String title, String body) {}
+
+  /**
+   * The published notices for every participant (DEC-188), pinned first and then the newest, with
+   * the first {@code bodyMax} characters of each. One for leaders, operators or picked people is
+   * left out. The caller has checked who asks.
+   */
+  public List<Open> openToAll(UUID spaceId, UUID eventId, int limit, int bodyMax) {
+    return queries.findPublishedHeads(spaceId, eventId, bodyMax).stream()
+        .filter(row -> Audience.read(json, row.audience()).has(AudienceType.ALL))
+        .sorted((a, b) -> NoticeCursor.ORDER.compare(key(a), key(b)))
+        .limit(limit)
+        .map(row -> new Open(row.title(), row.body()))
+        .toList();
   }
 
   private static NoticeCursor key(NoticeRow row) {

@@ -15,6 +15,7 @@ import app.scene.common.permission.PermissionEvaluator;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventRepository;
+import app.scene.event.notice.polish.AiProperties;
 import app.scene.event.notification.NotificationDraft;
 import app.scene.event.notification.Notifications;
 import app.scene.event.question.mapper.QuestionMapper;
@@ -56,6 +57,7 @@ public class QuestionService {
   private final Notifications notifications;
   private final AuditLogRepository auditLogs;
   private final Clock clock;
+  private final AiProperties ai;
 
   public QuestionService(
       EventAccessGate gate,
@@ -64,7 +66,8 @@ public class QuestionService {
       EventUserPermissionRepository permissions,
       Notifications notifications,
       AuditLogRepository auditLogs,
-      Clock clock) {
+      Clock clock,
+      AiProperties ai) {
     this.gate = gate;
     this.events = events;
     this.questions = questions;
@@ -72,6 +75,7 @@ public class QuestionService {
     this.notifications = notifications;
     this.auditLogs = auditLogs;
     this.clock = clock;
+    this.ai = ai;
   }
 
   @Transactional(readOnly = true)
@@ -79,7 +83,7 @@ public class QuestionService {
     UUID spaceId = open(actorId, eventId);
     return new QuestionViews.Board(
         questions.findQuestions(spaceId, eventId, null).stream()
-            .map(QuestionViews.Question::of)
+            .map(row -> QuestionViews.Question.of(row, ai.enabled()))
             .toList(),
         faqs(spaceId, eventId));
   }
@@ -130,7 +134,8 @@ public class QuestionService {
               "QUESTION_ANSWERED", TARGET_QUESTION, questionId, "질문에 답변이 왔어요", null, false));
     }
     return new QuestionViews.Answered(
-        QuestionViews.Question.of(questions.findQuestion(spaceId, eventId, questionId)),
+        QuestionViews.Question.of(
+            questions.findQuestion(spaceId, eventId, questionId), ai.enabled()),
         madeFaq == null ? null : QuestionViews.Faq.of(madeFaq));
   }
 
@@ -187,6 +192,18 @@ public class QuestionService {
   private void audit(
       UUID spaceId, UUID eventId, UUID actorId, String action, String key, UUID id, Instant now) {
     auditLogs.save(spaceId, eventId, actorId, action, "{\"" + key + "\":\"" + id + "\"}", now);
+  }
+
+  /** The checks of answering, without the lock: a draft (DEC-188) writes nothing. */
+  UUID openForDraft(UUID actorId, UUID eventId) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    if (!allows(opened, actorId)) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
+    if ("ARCHIVED".equals(opened.location().lifecycleStatus())) {
+      throw new SceneException(ErrorCode.EVENT_ARCHIVED);
+    }
+    return opened.location().spaceId();
   }
 
   private UUID open(UUID actorId, UUID eventId) {

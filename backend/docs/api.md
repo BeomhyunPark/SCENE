@@ -4905,10 +4905,11 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 ### `GET /api/v1/operator/events/{eventId}/questions`
 
-`200 { "questions": [ { "questionId", "participantId", "name", "cohort", "body", "answer", "askedAt", "answeredAt", "answeredByName", "faqId" } ], "faqs": [ { "faqId", "question", "answer", "updatedAt" } ] }`
+`200 { "questions": [ { "questionId", "participantId", "name", "cohort", "body", "answer", "askedAt", "answeredAt", "answeredByName", "faqId", "mayDraft" } ], "faqs": [ { "faqId", "question", "answer", "updatedAt" } ] }`
 
 - `questions`는 새 것부터. 답이 없으면 `answer`·`answeredAt`·`answeredByName`이 `null`이다. `cohort`는 지금 `SUBMITTED` 신청의 기수 답이다.
 - `faqs`는 만든 순서다.
+- `mayDraft`가 `true`면 화면이 "AI로 초안 쓰기"를 보인다. 서버에 AI 키가 있고 질문에 건강 낱말이 없을 때다.
 
 ### `PUT /api/v1/operator/events/{eventId}/questions/{questionId}/answer`
 
@@ -4917,6 +4918,18 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 - `answer` 1–1000자(필수), `faq`는 없거나 `null`이거나 `{ question }`(1–200자, 필드 `faq.question`).
 - `faq`가 있으면 그 질문이 만든 자주 묻는 질문을 고치고, 없으면 새로 만든다. `faq`를 빼도 이미 만든 자주 묻는 질문은 그대로다.
 - 첫 답이면 그 참가자에게 알림 `QUESTION_ANSWERED`(대상 `QUESTION`, 질문 id, 휴대폰 알림)를 보낸다. 고칠 때는 보내지 않는다. audit `QUESTION_ANSWERED`, 자주 묻는 질문을 만들거나 고치면 `FAQ_SAVED`.
+
+### `POST /api/v1/operator/events/{eventId}/questions/{questionId}/answer-draft`
+
+"AI로 초안 쓰기"([DEC-188](../../docs/product/PRODUCT_DECISIONS.md)). 본문은 없고 CSRF가 필요하다. 서비스 `AnswerDrafts`. 저장·알림·audit은 없다.
+
+`200 { "answer": "네, 수건은 챙겨 오셔야 해요." | null, "sources": [ { "type": "NOTICE", "title": "준비물 안내", "text": "수건, 세면도구" } ] }`
+
+- `type`은 `EVENT`(날짜·장소)·`NOTICE`·`SCHEDULE`·`FAQ`다. 근거에서 답을 찾지 못하면 `answer`는 `null`, `sources`는 `[]`다. 모델이 준 근거 번호가 하나도 맞지 않아도 같다.
+- 근거는 참가자 모두가 앱에서 읽는 것뿐이다: 행사 날짜·장소, 게시한 공지 중 `ALL`이 든 것(20개, 하나 1,000자, 모두 8,000자), 마지막 공개본의 `ALL` 일정(80개), 자주 묻는 질문(30개). 조장·운영진·골라 보낸 공지와 공개하지 않은 일정은 쓰지 않는다. 근거가 하나도 없으면 모델을 부르지 않는다.
+- 보내는 질문: 명단의 이름은 `[이름]`, 10자리 이상 번호는 `[번호]`, 전화·이메일은 `[연락처1]`로 바꾼다. 질문한 사람은 보내지 않는다. 공지 속 연락처도 바꿔 보내고, 답에 있으면 서버가 되돌린다.
+- 판정 순서: 키 없음 `404` → 답하기와 같은 `404`·`403`·`409 EVENT_ARCHIVED` → 질문 없음·건강 낱말이 있는 질문 `404` → `429 AI_CREDITS_EXHAUSTED`·`AI_DAILY_LIMIT` → `502 AI_FAILED`.
+- 하루 상한·크레딧은 공지 다듬기와 같은 설정이고 기능 이름 `ANSWER_DRAFT`로 따로 센다. 로그에는 행사 id·모델·근거 수·토큰 수·걸린 시간만 남는다.
 
 ### `POST /api/v1/operator/events/{eventId}/faqs`, `PUT …/faqs/{faqId}`, `DELETE …/faqs/{faqId}`
 
@@ -4942,7 +4955,8 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 4. 첫 답만 참가자에게 알린다. 자주 묻는 질문은 한 번 만들고 다음 답에서 고친다. 다른 참가자는 이름 없이 읽는다.
 5. 자주 묻는 질문을 쓰고 고치고 내린다.
 6. 정원 대기 중인 사람도 묻고, 답 알림을 받는다.
-6. 참가자 삭제는 그 사람의 질문을 지우고 자주 묻는 질문은 남긴다.
+7. 참가자 삭제는 그 사람의 질문을 지우고 자주 묻는 질문은 남긴다.
+8. 초안은 참가자 모두에게 공개된 것만 근거로 쓰고, 근거가 없으면 내지 않는다. 이름·연락처·건강 질문은 나가지 않는다.
 
 ## 회비
 
