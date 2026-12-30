@@ -123,6 +123,16 @@ class AskHttpIT {
     assertThat(rows(answer)).containsExactly("88 김하늘 | 1조", "90 박민준 | 미배정");
     assertThat(answer.get("rows").get(0).get("to").get("screen").asString())
         .isEqualTo("PARTICIPANT");
+    // The 개인정보 처리 기록 of the request names whom the answer showed.
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM personal_data_logs WHERE event_id = ? AND route = ?"
+                    + " AND subject_count = 2 AND ? = ANY (subject_ids)",
+                Integer.class,
+                w.eventId,
+                "POST /api/v1/operator/events/{eventId}/ask",
+                sky))
+        .isEqualTo(1);
 
     // Another sign-in of the same operator reads the same conversation; nobody else does.
     JsonNode again = w.conversation(login(w.ownerId));
@@ -401,7 +411,15 @@ class AskHttpIT {
     model.answer = r -> reply(Plan.find("PEOPLE", "LIST", new Filter("WHO", "[사람1]", false)));
     w.ask("하늘이 어디야");
     w.ask("민준이 어디야");
-    assertThat(w.stored()).isEqualTo(2);
+    // Words that name nobody, but what was done with the answer names 김하늘.
+    model.answer = r -> reply(Plan.find("PEOPLE", "COUNT", new Filter("ARRIVAL", "LATE", false)));
+    JsonNode about = w.ask("몇 명 안 왔어?");
+    String outcome =
+        "{\"outcome\":{\"change\":{\"preview\":{\"people\":[{\"participantId\":\"%s\"}]}}}}"
+            .formatted(sky);
+    mvc.perform(write(put(w.path("/ask/" + about.get("turnId").asString())), w.owner, outcome))
+        .andExpect(status().isNoContent());
+    assertThat(w.stored()).isEqualTo(3);
 
     mvc.perform(write(post(w.path("/participants/" + sky + "/delete")), w.owner, "{}"))
         .andExpect(status().isNoContent());

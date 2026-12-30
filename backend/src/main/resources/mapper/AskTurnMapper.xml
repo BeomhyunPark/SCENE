@@ -34,7 +34,12 @@
   </delete>
 
   <update id="updateOutcome">
-    UPDATE event_ask_turns SET outcome = CAST(#{outcome} AS jsonb)
+    UPDATE event_ask_turns
+    SET outcome = CAST(#{outcome} AS jsonb)
+        <if test="!participantIds.isEmpty()">,
+        participant_ids = ARRAY(SELECT DISTINCT unnest(participant_ids ||
+          <foreach collection="participantIds" item="p" open="ARRAY[" separator="," close="]::uuid[]">#{p}</foreach>))
+        </if>
     WHERE id = #{id} AND space_id = #{spaceId} AND event_id = #{eventId} AND user_id = #{userId}
   </update>
 

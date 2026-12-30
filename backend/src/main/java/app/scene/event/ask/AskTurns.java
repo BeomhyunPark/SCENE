@@ -92,10 +92,12 @@ class AskTurns {
     return new Turn(id, text, json.valueToTree(answer), null, at);
   }
 
+  /** The people of the outcome join the turn's, so erasing one of them takes the turn. */
   @Transactional
-  public boolean keep(AskAccess access, UUID turnId, String outcome) {
+  public boolean keep(
+      AskAccess access, UUID turnId, String outcome, Collection<UUID> participants) {
     return turns.updateOutcome(
-            turnId, access.spaceId(), access.eventId(), access.actorId(), outcome)
+            turnId, access.spaceId(), access.eventId(), access.actorId(), outcome, participants)
         == 1;
   }
 

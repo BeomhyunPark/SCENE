@@ -36,12 +36,14 @@ public interface AskTurnMapper {
       @Param("userId") UUID userId,
       @Param("keep") int keep);
 
+  /** {@code participantIds} join the turn's own. */
   int updateOutcome(
       @Param("id") UUID id,
       @Param("spaceId") UUID spaceId,
       @Param("eventId") UUID eventId,
       @Param("userId") UUID userId,
-      @Param("outcome") String outcome);
+      @Param("outcome") String outcome,
+      @Param("participantIds") Collection<UUID> participantIds);
 
   int deleteAll(
       @Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId, @Param("userId") UUID userId);

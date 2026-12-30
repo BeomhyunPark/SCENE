@@ -21,6 +21,7 @@ import app.scene.event.oneline.OneLineNames.Person;
 import app.scene.event.oneline.OneLineReader;
 import app.scene.event.oneline.OneLineViews.Preview;
 import app.scene.event.room.PersonRow;
+import app.scene.identity.access.PersonalDataLog;
 import app.scene.space.ListedEventOperator;
 import java.time.Clock;
 import java.time.Duration;
@@ -145,6 +146,7 @@ public class AskService {
     AskFound found = find(scene, names, plan, text);
     Set<UUID> people = new LinkedHashSet<>(found.participants());
     people.addAll(names.participantsIn(text));
+    PersonalDataLog.subjects(people);
     return turns.save(access, text, found.answer(), readAs(scene, names, plan), scene.used, people);
   }
 
@@ -159,9 +161,22 @@ public class AskService {
     if (stored != null && stored.length() > OUTCOME_MAX) {
       throw RequestBodies.invalid("outcome");
     }
-    if (!turns.keep(access, turnId, stored)) {
+    if (!turns.keep(access, turnId, stored, participantsIn(outcome))) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
+  }
+
+  /** Everyone the screen kept with the turn, e.g. the person chosen among two of one name. */
+  private static Set<UUID> participantsIn(JsonNode outcome) {
+    Set<UUID> people = new LinkedHashSet<>();
+    for (JsonNode id : outcome.findValues("participantId")) {
+      try {
+        people.add(UUID.fromString(id.asString()));
+      } catch (RuntimeException ignored) {
+        throw RequestBodies.invalid("outcome");
+      }
+    }
+    return people;
   }
 
   /** 새 대화. */
