@@ -73,7 +73,7 @@ export type EditorProfile = {
   safeArea: boolean;
   timetable: boolean;
   /** More tiles after the usual ones, for elements only this design has. */
-  tools?: (add: (element: Element) => void, card: Template["card"]) => ReactNode;
+  tools?: readonly { label: string; icon: ReactNode; create: (card: Template["card"]) => Element }[];
 };
 
 const NAME_TAG: EditorProfile = {
@@ -321,7 +321,7 @@ export function NameTagEditor({
           <Tile icon={<LineIcon />} label="선" onClick={() => add(createElement("line", template.card, (profile === NAME_TAG ? {} : { color: profile.ink }) as Partial<Element>))} />
           <Tile icon={<RectIcon />} label="사각형" onClick={() => add(createElement("rect", template.card))} />
           {profile.timetable ? <Tile icon={<TimetableIcon />} label="시간표" onClick={() => add(createElement("timetable", template.card))} /> : null}
-          {profile.tools?.(add, template.card)}
+          {profile.tools?.map((tool) => <Tile key={tool.label} icon={tool.icon} label={tool.label} onClick={() => add(tool.create(template.card))} />)}
         </div>
         {aiTools ? <div className="nte__ai">{aiTools}</div> : null}
       </aside>
