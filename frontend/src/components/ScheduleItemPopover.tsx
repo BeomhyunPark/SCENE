@@ -21,7 +21,7 @@ import {
 } from "./ScheduleItemFields";
 import { useScheduleItemWriter } from "./scheduleItemWriter";
 import { ScheduleTeamShare } from "./ScheduleTeamShare";
-import { CloseIcon } from "./Icon";
+import { ChevronRightIcon, CloseIcon } from "./Icon";
 import { IconButton } from "./IconButton";
 import { useWideTimetable } from "./useWideTimetable";
 import "./ScheduleItemPopover.css";
@@ -197,6 +197,13 @@ export function ScheduleItemPopover({
           <IconButton label="닫기" icon={<CloseIcon />} variant="tertiary" onClick={() => requestClose()} />
         </div>
         <form className="schedule-add__form" onSubmit={onSubmit} aria-label={heading} noValidate>
+          {item?.category === "WORSHIP" ? (
+            <Link className="schedule-add__cues scene-press scene-press--row" to={`/events/${eventId}/schedule/${item.itemId}/cues`}>
+              <span>큐시트</span>
+              <span className="schedule-add__cues-sub">순서 7개</span>
+              <ChevronRightIcon size={16} />
+            </Link>
+          ) : null}
           <WriterError writer={writer} />
           <ConflictPanel writer={writer} />
           <fieldset className="event-schedule__fields" disabled={readOnly || writer.busy}>

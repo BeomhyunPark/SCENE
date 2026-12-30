@@ -64,6 +64,7 @@ export function ScheduleShell({
   spaceName,
   back,
   board = false,
+  title = "일정표",
   children,
 }: {
   event: EventDetail;
@@ -72,12 +73,14 @@ export function ScheduleShell({
   back?: string;
   /** The timetable itself, which may use the full width on desktop. */
   board?: boolean;
+  /** 큐시트 (DEC-177) has its own name in the frame. */
+  title?: string;
   children: ReactNode;
 }) {
   const eventHref = `/events/${event.eventId}`;
   return (
     <OperatorShell
-      title="일정표"
+      title={title}
       spaceName={spaceName}
       eventName={event.name}
       eventHref={eventHref}
