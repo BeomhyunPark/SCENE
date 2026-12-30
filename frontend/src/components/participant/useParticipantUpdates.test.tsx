@@ -282,4 +282,11 @@ describe("changedTargets", () => {
       queryKeys.participantNotifications(EVENT),
     ]);
   });
+
+  it("reads the notices again when a ride, a room or a payment changes who they are for (DEC-178)", () => {
+    for (const key of ["rides", "rooms", "fee"]) {
+      const changed = changedTargets(EVENT, updates({ [key]: 1 }), updates({ [key]: 2 }));
+      expect(changed).toContainEqual(queryKeys.participantNotices(EVENT));
+    }
+  });
 });

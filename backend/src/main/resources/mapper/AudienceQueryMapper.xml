@@ -24,4 +24,25 @@
           AND a.status = 'SUBMITTED')
     ORDER BY p.id
   </select>
+
+  <!-- DEC-178. The same rule as ParticipantFeeService UNPAID, without people who owe 0. -->
+  <select id="findUnpaidIds" resultType="java.util.UUID">
+    SELECT p.id
+    FROM participants p
+    JOIN event_fee_settings s ON s.space_id = p.space_id AND s.event_id = p.event_id
+    LEFT JOIN event_fee_payments fp
+      ON fp.space_id = p.space_id AND fp.event_id = p.event_id AND fp.participant_id = p.id
+    WHERE p.space_id = #{spaceId} AND p.event_id = #{eventId}
+      AND s.amount IS NOT NULL
+      AND NOT coalesce(fp.paid, false)
+      AND coalesce(fp.custom_amount, s.amount) &gt; 0
+      AND EXISTS (
+        SELECT 1 FROM event_features f
+        WHERE f.space_id = p.space_id AND f.event_id = p.event_id AND f.feature = 'fees')
+      AND EXISTS (
+        SELECT 1 FROM applications a
+        WHERE a.space_id = p.space_id AND a.event_id = p.event_id AND a.participant_id = p.id
+          AND a.status = 'SUBMITTED')
+    ORDER BY p.id
+  </select>
 </mapper>

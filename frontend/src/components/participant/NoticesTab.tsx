@@ -2,9 +2,10 @@ import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, Route, Routes, useParams } from "react-router";
 import { isApiError } from "../../api/errors";
-import { getParticipantNotice, markNoticeRead, type ParticipantNotice } from "../../api/notices";
+import { getParticipantNotice, markNoticeRead, participantNoticePhotoUrl, type ParticipantNotice } from "../../api/notices";
 import { reloadQuery } from "../../api/queryClient";
 import { noticeClock, noticeStamp } from "../notices/noticeCopy";
+import { NoticePhotos } from "../notices/NoticePhotos";
 import { NoticeText } from "../notices/NoticeText";
 import "../notices/Notices.css";
 import { EmptyNote } from "./HomeCard";
@@ -179,6 +180,7 @@ function NoticeDetailView() {
         {notice.editedAt ? ` · 수정됨 ${noticeClock(notice.editedAt)}` : ""}
       </p>
       <NoticeText text={notice.body} className="notice-text notice-detail__body" />
+      <NoticePhotos urls={notice.photoIds.map((photoId) => participantNoticePhotoUrl(notice.noticeId, photoId))} />
     </article>
   );
 }

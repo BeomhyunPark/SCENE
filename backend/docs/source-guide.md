@@ -59,6 +59,7 @@
 | 다른 기능이 읽는 일정 칸별 시작 시각 | `event/schedule/ScheduleSlotTimes` |
 | 식사·집회 칸을 일정표 작업본에 저절로 채움(설정 저장 뒤), 지운 칸 기억 (DEC-090) | `event/schedule/ScheduleSlotFill`(설정 저장은 `OperatorFormService.putSetup`이 부른다), 기본 시각·분류 `event/form/MealSlots.defaultStart`·`category` |
 | 참가자 공지 목록·상세 | `event/notice/ParticipantNoticeService` |
+| 공지 사진(5장까지, 순서, 저장) | `event/notice/NoticePhotos` |
 | 운영자가 대신 고치기·직접 추가(검사 차이, 임시 번호, 전화번호 바꾸기) | `event/application/OperatorApplicationEditService`, 운영자 검사 `AnswerEvaluator.evaluateForOperator`, 동의·숨긴 답 옮기기 `ApplicationRevisions.revise` |
 | 운영자 공지 갱신 값(`notice_boards`) | `event/notice/NoticeBoardVersions` |
 | 참가 현황 운영 시트(운영 열·운영 줄·칸 값·서식, 연산 합치기, DEC-091) | `event/rostersheet/RosterSheetService`, 문서 검사·연산 `RosterSheetDoc` |
@@ -235,6 +236,7 @@ CSRF 쿠키는 `XSRF-TOKEN`, 헤더는 `X-XSRF-TOKEN`이다. 변경 요청은 �
 - **갱신 값 올리기:** 공개·발행 경로의 `@Transactional` 메서드 안에서 변경을 쓴 뒤 `ParticipantFeedVersions.bump(spaceId, eventId, FeedArea.SCHEDULE)`(또는 `NOTICES`·`ROOMS`·`MEAL_ORDER`). 한 문장 upsert이고 호출한 쪽 트랜잭션에 들어간다(`MANDATORY`라 트랜잭션 밖에서 부르면 예외). `PUBLISHED`처럼 참가자에게 보이는 변경일 때만 부른다. `ALREADY_PUBLISHED`·작업본 저장·`DRAFT` 저장에는 부르지 않는다. 읽기는 `read(spaceId, eventId)`(행이 없으면 모두 0).
 - **대상 검증:** 요청 본문의 `audience`는 `Audience.parse(body.get("audience"))`(어기면 `400 VALIDATION_FAILED` 필드 `audience`), 저장은 `audience.toJson(json)`을 `jsonb` 열에, 읽기는 `Audience.read(json, text)`(깨진 값도 예외 없이 "아무도 못 봄"). `includesParticipants()`는 공지 갱신 값 판단에, `leadersOnly()`는 응답의 `leadersOnly`에 쓴다.
 - **참가자 판정:** 요청마다 `ParticipantAudience.viewer(self)`를 한 번 부르고(한 문장) 항목마다 `viewer.sees(audience)`. 활성 참가자(`SUBMITTED` 신청이 있음)만 본다. 알림 받는 사람은 `participantIds(spaceId, eventId, audience)`(`ALL`은 활성 참가자 전원, `LEADERS`는 최근 공개본의 활성 조장, `STAFF`·모르는 값은 없음).
+- **골라 보내기(DEC-178, 공지만):** `GROUP`·`RIDE`·`ROOM`·`UNPAID`가 누구인지는 `AudienceTargets` 한 곳이 정한다. 요청마다 `Lookup` 하나를 쓰고, 대상에 그 종류가 있을 때만 공개본을 한 번 읽는다. `viewer.sees`와 `participantIds`가 이것을 쓰므로 부르는 쪽은 종류를 나누지 않는다.
 - **알림 만들기:** 같은 트랜잭션에서 `Notifications.toParticipants(spaceId, eventId, ids, draft)` 또는 `toOperators(spaceId, eventId, userIds, draft)`. `draft`는 `new NotificationDraft(kind, targetType, targetId, title, body, important)`(제목 80자·본문 200자를 넘으면 자른다). 만든 사람 자신은 호출한 쪽이 목록에서 뺀다. 같은 받는 사람·`kind`·대상의 읽지 않은 알림은 합친다. 받는 사람 1,000명까지 한 문장이다.
 - **운영자 받는 사람:** `OperatorRecipients.withPermission(spaceId, eventId, Permission.X, exceptUserId)`(그 권한이 유효한 활성 운영자, 한 문장), `owners(…)`(넘긴 권한이 끝나지 않은 OWNER), `all(…, exceptUserId)`(그 행사 운영자 전원, 운영진 공지용). 기준은 `event_users` 행과 `PermissionEvaluator`다.
 - **대상 id 옮기기:** 대상이 새 행으로 바뀌는 기능(신청 revision)은 `Notifications.retarget(spaceId, eventId, targetType, fromIds, toId)`로 옛 행을 가리키던 알림을 옮긴 뒤 새 알림을 만든다(같은 트랜잭션). 신청 알림은 `event/application/ApplicationNotices`가 한곳에서 만든다(`revised`·`resubmitted`, 운영자 수정 `operatorRevised`(참가자에게 `APPLICATION_UPDATED_BY_OPERATOR`, 다른 운영자에게 `APPLICATION_REVISED`)·직접 추가 `operatorAdded`, 취소·되돌리기는 `ApplicationStatusChanged` 리스너).
@@ -301,6 +303,7 @@ Flyway만 스키마를 쓴다. `V1__baseline.sql`이 제품 테이블이고, `V2
 | 식사·집회 칸 자동 채움, 고친 항목 유지, 지운 칸이 되살아나지 않음(칸 연결로 돌아옴), 식수 현황 시각·"지남", V29 기존 행사 채움 | `event/schedule/ScheduleSlotFillHttpIT` |
 | 참가자 일정 한 요청의 SQL 문장 수, 200명 읽기 | `event/schedule/ParticipantScheduleCostIT` |
 | 공지 운영자·참가자 경로, 갱신 값, 알림, audit | `event/notice/NoticeHttpIT` |
+| 공지 사진 저장·순서·받는 사람 검사 | `event/notice/NoticePhotosHttpIT` |
 | 참가자 공지 목록 한 요청의 SQL 문장 수(200명) | `event/notice/NoticeCostIT` |
 | 운영자 알림, 신청 변경 알림의 받는 사람·문구·합치기, 운영자 `updates` | `event/notification/OperatorNotificationHttpIT` |
 | 운영자 `updates` 한 요청의 SQL 문장 수 | `event/notification/OperatorUpdatesCostIT` |

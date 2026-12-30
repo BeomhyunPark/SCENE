@@ -276,11 +276,14 @@ public final class AuditActions {
    * version}, {@code audienceTypes}, {@code important}, {@code notifiedCount}; {@code
    * NOTICE_UPDATED} (a published notice's content changed) {@code noticeId}, {@code version},
    * {@code fields}, {@code notify}, {@code notifiedCount}; archive and unarchive {@code noticeId}
-   * and {@code version}. Never the title or body.
+   * and {@code version}; {@code NOTICE_REMINDED} (안 읽은 사람에게 다시 알리기, DEC-178) {@code noticeId} and
+   * {@code notifiedCount}. Never the title or body.
    */
   public static final String NOTICE_PUBLISHED = "NOTICE_PUBLISHED";
 
   public static final String NOTICE_UPDATED = "NOTICE_UPDATED";
+
+  public static final String NOTICE_REMINDED = "NOTICE_REMINDED";
 
   public static final String NOTICE_ARCHIVED = "NOTICE_ARCHIVED";
 

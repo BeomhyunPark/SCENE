@@ -178,3 +178,24 @@ describe("nginx.conf link previews", () => {
     expect(Number(/client_max_body_size (\d+)m;/.exec(save?.body ?? "")?.[1])).toBeGreaterThanOrEqual(5);
   });
 });
+
+// #1508: a notice is saved with up to five photos as base64 (5 x 3 MB, about 20 MB); its commands are not.
+describe("nginx.conf notice photos", () => {
+  const all = locations(readFileSync(NGINX_CONF, "utf8"));
+  const find = (path: string) =>
+    all.find((l) => l.head.startsWith("~") && new RegExp(l.head.slice(1).trim()).test(path));
+  const notices = "/api/v1/operator/events/e1/notices";
+  const id = "0b9f7c1e-1111-4222-8333-abcdefabcdef";
+
+  for (const path of [notices, `${notices}/${id}`]) {
+    it(`${path} takes five photos`, () => {
+      const m = /client_max_body_size (\d+)m;/.exec(find(path)?.body ?? "");
+      expect(Number(m?.[1])).toBeGreaterThanOrEqual(21);
+    });
+  }
+
+  it("leaves the commands and the photos themselves on the general /api/", () => {
+    for (const path of ["publish", "remind", `photos/${id}`]) expect(find(`${notices}/${id}/${path}`)).toBeUndefined();
+    expect(find(`${notices}/audience-options`)).toBeUndefined();
+  });
+});

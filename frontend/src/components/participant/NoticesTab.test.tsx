@@ -206,4 +206,16 @@ describe("participant notices (D4)", () => {
     openApp(`/participate/${EVENT}/notices/${notice.noticeId}`);
     expect(await screen.findByRole("heading", { name: "공지를 볼 수 없어요" }, WAIT)).toBeInTheDocument();
   });
+
+  it("shows the photos under the text, not in the list (DEC-185)", async () => {
+    apply(["가람"]);
+    const notice = write("집합 장소", { photos: [{ mediaType: "image/jpeg", data: btoa("a") }, { mediaType: "image/jpeg", data: btoa("b") }] });
+    openApp(`/participate/${EVENT}/notices/${notice.noticeId}`);
+    const photo = await screen.findByRole("button", { name: "사진 2 크게 보기" }, WAIT);
+    expect(photo.querySelector("img")?.getAttribute("src")).toMatch(
+      new RegExp(`^/api/v1/participant/notices/${notice.noticeId}/photos/`),
+    );
+    fireEvent.click(photo);
+    expect(screen.getByRole("dialog", { name: "사진" })).toBeInTheDocument();
+  });
 });

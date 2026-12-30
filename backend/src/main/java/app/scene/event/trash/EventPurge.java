@@ -95,6 +95,8 @@ final class EventPurge {
           "event_ask_turns",
           "name_tag_templates",
           "notice_boards",
+          // 공지 사진 (DEC-185): before the notices they are under.
+          "notice_photos",
           "notices",
           "operator_notices",
           "participant_feed_versions",

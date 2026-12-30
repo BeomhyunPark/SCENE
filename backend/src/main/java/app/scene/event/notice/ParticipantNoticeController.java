@@ -40,6 +40,13 @@ public class ParticipantNoticeController {
     return noStore(notices.detail(sessions.require(request), noticeId));
   }
 
+  /** Kept by this browser only, for a day: the notice itself is read again every time. */
+  @GetMapping("/api/v1/participant/notices/{noticeId}/photos/{photoId}")
+  ResponseEntity<byte[]> photo(
+      HttpServletRequest request, @PathVariable UUID noticeId, @PathVariable UUID photoId) {
+    return NoticeController.photo(notices.photo(sessions.require(request), noticeId, photoId));
+  }
+
   private static <T> ResponseEntity<T> noStore(T body) {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
   }

@@ -1,5 +1,8 @@
 package app.scene.event.notification;
 
+import app.scene.event.participant.ParticipantFamily;
+import app.scene.event.participant.ParticipantIdentity;
+import app.scene.event.participant.ParticipantSelf;
 import app.scene.event.participant.ParticipantSessionCookie;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
@@ -20,11 +23,13 @@ public class ParticipantNotificationController {
 
   private final ParticipantSessionCookie sessions;
   private final Notifications notifications;
+  private final ParticipantFamily family;
 
   public ParticipantNotificationController(
-      ParticipantSessionCookie sessions, Notifications notifications) {
+      ParticipantSessionCookie sessions, Notifications notifications, ParticipantFamily family) {
     this.sessions = sessions;
     this.notifications = notifications;
+    this.family = family;
   }
 
   @GetMapping("/api/v1/participant/notifications")
@@ -41,8 +46,19 @@ public class ParticipantNotificationController {
   @PostMapping("/api/v1/participant/notifications/read")
   ResponseEntity<UnreadCount> read(
       @RequestBody(required = false) JsonNode body, HttpServletRequest request) {
-    NotificationRecipient recipient = NotificationRecipient.participant(sessions.require(request));
-    UnreadCount count = notifications.markRead(recipient, NotificationReadRequest.parse(body));
+    ParticipantSelf self = sessions.require(request);
+    NotificationReadRequest read = NotificationReadRequest.parse(body);
+    if (read.target() != null && "NOTICE".equals(read.target().type())) {
+      // DEC-178: one notice opened on a family's home (DEC-130) is read for every person it covers,
+      // so "안 읽은 N명에게 다시 알리기" does not reach the same guardian again.
+      for (ParticipantIdentity person : family.members(self)) {
+        if (!person.id().equals(self.participantId())) {
+          notifications.markRead(
+              NotificationRecipient.participant(self.spaceId(), self.eventId(), person.id()), read);
+        }
+      }
+    }
+    UnreadCount count = notifications.markRead(NotificationRecipient.participant(self), read);
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(count);
   }
 }

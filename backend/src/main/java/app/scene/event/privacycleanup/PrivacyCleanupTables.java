@@ -46,6 +46,8 @@ final class PrivacyCleanupTables {
           "event_fee_payments",
           // 지출 (DEC-159): a receipt photo may show a cardholder's name or part of a card number.
           "event_expense_photos",
+          // 공지 사진 (DEC-185): people may be in them. The notices themselves stay.
+          "notice_photos",
           // 비상 연락 (DEC-160): operators' and hosts' phone numbers go with the participants'.
           "event_emergency_contacts",
           // 큐시트 (DEC-177): 담당 and 메모 often name who prays or leads.
