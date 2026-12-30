@@ -815,7 +815,8 @@ export function copyText(rows: readonly TableRow[], columns: readonly ColumnDef[
 }
 
 export function defaultWidth(column: ColumnDef): number {
-  if (column.type === "person") return 180;
+  // Name, leader star and the whole 직접 추가 tag.
+  if (column.type === "person") return 216;
   if (column.type === "status" || column.type === "number") return 120;
   if (column.type === "group") return 120;
   // 방: room names are short, but the summary "배정 N · M개 방 · 숙박 안 함 K" needs room.

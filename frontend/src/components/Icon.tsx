@@ -271,3 +271,28 @@ export function AirplaneIcon(props: IconProps) {
 export function MapPinIcon(props: IconProps) {
   return <Svg {...props} d="M10 17.5C10 17.5 15.5 12.9 15.5 8.25C15.5 5.2 13.05 2.75 10 2.75C6.95 2.75 4.5 5.2 4.5 8.25C4.5 12.9 10 17.5 10 17.5ZM10 10.25C11.1 10.25 12 9.35 12 8.25C12 7.15 11.1 6.25 10 6.25C8.9 6.25 8 7.15 8 8.25C8 9.35 8.9 10.25 10 10.25Z" />;
 }
+
+export function UndoIcon(props: IconProps) {
+  return <Svg {...props} d="M7 4L3.5 7.5L7 11M3.5 7.5H12A4.5 4.5 0 0 1 12 16.5H8" />;
+}
+
+export function RedoIcon(props: IconProps) {
+  return <Svg {...props} d="M13 4L16.5 7.5L13 11M16.5 7.5H8A4.5 4.5 0 0 0 8 16.5H12" />;
+}
+
+export function AlignLeftIcon(props: IconProps) {
+  return <Svg {...props} d="M3 5H17M3 10H11M3 15H14" />;
+}
+
+export function AlignCenterIcon(props: IconProps) {
+  return <Svg {...props} d="M3 5H17M6 10H14M4.5 15H15.5" />;
+}
+
+export function AlignRightIcon(props: IconProps) {
+  return <Svg {...props} d="M3 5H17M9 10H17M6 15H17" />;
+}
+
+/** A T with a cross beside it: the text stays, its format goes. */
+export function ClearFormatIcon(props: IconProps) {
+  return <Svg {...props} d="M3 4H13M8 4V16M12.5 12L17 16.5M17 12L12.5 16.5" />;
+}

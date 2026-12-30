@@ -135,13 +135,21 @@ function Window({ ask, eventId, talk, onGo }: { ask: Ask; eventId: string; talk:
   useLayoutEffect(() => {
     const box = body.current;
     if (!box) return;
-    const place = readPlace();
-    if (place !== null) {
-      box.scrollTop = place;
-      return;
-    }
-    const last = box.querySelector<HTMLElement>("li.ask-turn:last-child");
-    box.scrollTop = last && last.offsetHeight > box.clientHeight ? last.offsetTop - 8 : box.scrollHeight;
+    const settle = () => {
+      const place = readPlace();
+      if (place !== null) {
+        box.scrollTop = place;
+        return;
+      }
+      const last = box.querySelector<HTMLElement>("li.ask-turn:last-child");
+      box.scrollTop = last && last.offsetHeight > box.clientHeight ? last.offsetTop - 8 : box.scrollHeight;
+    };
+    settle();
+    // The credit line comes in under it later and takes some of its height.
+    if (typeof ResizeObserver === "undefined") return;
+    const sized = new ResizeObserver(settle);
+    sized.observe(box);
+    return () => sized.disconnect();
   }, [asking, making, readPlace, turns.length]);
 
   async function startOver() {

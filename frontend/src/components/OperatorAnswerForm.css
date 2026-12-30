@@ -17,6 +17,11 @@
   margin: 0;
 }
 
+/* A field under the note is its own question, not another line of it. */
+.operator-answers__lead p + div {
+  margin-top: 10px;
+}
+
 .operator-answers__actions {
   display: flex;
   flex-wrap: wrap;
