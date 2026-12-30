@@ -167,6 +167,12 @@ public final class AuditActions {
    */
   public static final String EMERGENCY_CONTACTS_UPDATED = "EMERGENCY_CONTACTS_UPDATED";
 
+  /** 포스터 put or changed (DEC-174). No details. */
+  public static final String EVENT_POSTER_SAVED = "EVENT_POSTER_SAVED";
+
+  /** 포스터 taken away (DEC-174). No details. */
+  public static final String EVENT_POSTER_REMOVED = "EVENT_POSTER_REMOVED";
+
   /**
    * 입금 확인 turned on or off for one participant (DEC-132). Details are {@code participantId} and the
    * new {@code version}. Shown in the event history only to readers with {@code FINANCE_READ}. No
