@@ -32,6 +32,7 @@ import { groupSeparationHandlers } from "./groupSeparations";
 import { groupTogetherHandlers } from "./groupTogethers";
 import { retrospectiveDraftHandlers } from "./retrospectiveDraft";
 import { taskSuggestHandlers } from "./taskSuggest";
+import { eventPlanHandlers } from "./eventPlan";
 import { eventOverviewHandlers } from "./eventOverview";
 import { nextStepHandlers } from "./nextSteps";
 import { aiCreditHandlers } from "./aiCredits";
@@ -89,6 +90,7 @@ export const handlers = [
   ...groupTogetherHandlers,
   ...retrospectiveDraftHandlers,
   ...taskSuggestHandlers,
+  ...eventPlanHandlers,
   ...eventOverviewHandlers,
   ...nextStepHandlers,
   ...aiCreditHandlers,

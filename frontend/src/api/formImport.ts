@@ -40,11 +40,13 @@ export function getFormImportAvailable(signal?: AbortSignal): Promise<boolean> {
 }
 
 export function readOldForm(eventId: string, text: string, images: PasteImage[]): Promise<ImportedForm> {
-  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/form-import`, { method: "POST", body: { text, images } }).then((value) => {
-    const form = value as { notice?: unknown; questions?: unknown } | null;
-    if (!Array.isArray(form?.questions)) throw new ApiError({ status: 200, code: "UNEXPECTED" });
-    return { notice: typeof form.notice === "string" ? form.notice : "", questions: form.questions.map(parseQuestion) };
-  });
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/form-import`, { method: "POST", body: { text, images } }).then(parseForm);
+}
+
+export function parseForm(value: unknown): ImportedForm {
+  const form = value as { notice?: unknown; questions?: unknown } | null;
+  if (!Array.isArray(form?.questions)) throw new ApiError({ status: 200, code: "UNEXPECTED" });
+  return { notice: typeof form.notice === "string" ? form.notice : "", questions: form.questions.map(parseQuestion) };
 }
 
 const strings = (value: unknown) => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []);

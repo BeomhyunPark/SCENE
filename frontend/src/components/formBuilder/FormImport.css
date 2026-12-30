@@ -127,8 +127,28 @@
   white-space: nowrap;
 }
 
-.form-import__row .registration-setup__chip {
+.form-import__chip,
+.form-import__answer {
   flex: none;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-s);
+}
+
+.form-import__chip {
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: var(--color-bg-subtle);
+}
+
+.form-import__answer {
+  box-sizing: border-box;
+  max-width: 8.5rem;
+  overflow: hidden;
+  padding: 3px 6px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .form-import__row--off .form-import__title {

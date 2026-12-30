@@ -109,11 +109,6 @@ export function ImportResult({
   onPreview: () => void;
   disabled: boolean;
 }) {
-  function toggle(key: string) {
-    const next = new Set(off);
-    if (!next.delete(key)) next.add(key);
-    onOff(next);
-  }
   return (
     <div className="form-import__result">
       <div className="form-import__head">
@@ -125,27 +120,51 @@ export function ImportResult({
           다시 넣기
         </button>
       </div>
-      <ul className="form-import__rows" aria-label="가져온 질문">
-        {notice ? (
-          <Row title="시작 안내" sub={notice} on={!off.has(NOTICE_KEY)} disabled={disabled} onToggle={() => toggle(NOTICE_KEY)} oneLine />
-        ) : null}
-        {rows.map((row) => {
-          const openerOn = !row.after || rowOn(rows.find((other) => other.key === row.after!.key)!, rows, off);
-          return (
-            <Row
-              key={row.key}
-              title={row.title}
-              sub={oldWords(row)}
-              answer={row.after?.answers.join(", ")}
-              chip={row.use ? "기본 질문" : typeWord(row.from[0]!)}
-              on={rowOn(row, rows, off)}
-              disabled={disabled || row.fixed || !openerOn}
-              onToggle={() => toggle(row.key)}
-            />
-          );
-        })}
-      </ul>
+      <ImportRows rows={rows} notice={notice} off={off} onOff={onOff} disabled={disabled} />
     </div>
+  );
+}
+
+/** The list itself, also in 기획서로 행사 만들기 (DEC-191). */
+export function ImportRows({
+  rows,
+  notice,
+  off,
+  onOff,
+  disabled,
+}: {
+  rows: readonly ImportRow[];
+  notice: string;
+  off: ReadonlySet<string>;
+  onOff: (next: ReadonlySet<string>) => void;
+  disabled: boolean;
+}) {
+  function toggle(key: string) {
+    const next = new Set(off);
+    if (!next.delete(key)) next.add(key);
+    onOff(next);
+  }
+  return (
+    <ul className="form-import__rows" aria-label="가져온 질문">
+      {notice ? (
+        <Row title="시작 안내" sub={notice} on={!off.has(NOTICE_KEY)} disabled={disabled} onToggle={() => toggle(NOTICE_KEY)} oneLine />
+      ) : null}
+      {rows.map((row) => {
+        const openerOn = !row.after || rowOn(rows.find((other) => other.key === row.after!.key)!, rows, off);
+        return (
+          <Row
+            key={row.key}
+            title={row.title}
+            sub={oldWords(row)}
+            answer={row.after?.answers.join(", ")}
+            chip={row.use ? "기본 질문" : typeWord(row.from[0]!)}
+            on={rowOn(row, rows, off)}
+            disabled={disabled || row.fixed || !openerOn}
+            onToggle={() => toggle(row.key)}
+          />
+        );
+      })}
+    </ul>
   );
 }
 
@@ -174,12 +193,12 @@ function Row({
         <input type="checkbox" checked={on} disabled={disabled} onChange={onToggle} />
         <span className="form-import__words">
           <span className="form-import__title">
-            {answer ? <span className="registration-setup__answer">{answer}</span> : null}
+            {answer ? <span className="form-import__answer">{answer}</span> : null}
             {title}
           </span>
           {sub ? <span className={`form-import__sub${oneLine ? " form-import__sub--line" : ""}`}>{sub}</span> : null}
         </span>
-        {chip ? <span className="registration-setup__chip">{chip}</span> : null}
+        {chip ? <span className="form-import__chip">{chip}</span> : null}
       </label>
     </li>
   );

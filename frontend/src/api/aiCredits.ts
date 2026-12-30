@@ -8,18 +8,25 @@ import { ApiError } from "./errors";
 export type AiCredits = { limit: number; used: number; remaining: number; resetsOn: string };
 
 export function getAiCredits(eventId: string, signal?: AbortSignal): Promise<AiCredits> {
-  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/ai-credits`, { signal }).then((value) => {
-    const credits = value as Partial<AiCredits> | null;
-    if (
-      typeof credits !== "object" ||
-      credits === null ||
-      typeof credits.limit !== "number" ||
-      typeof credits.used !== "number" ||
-      typeof credits.remaining !== "number" ||
-      typeof credits.resetsOn !== "string"
-    ) {
-      throw new ApiError({ status: 200, code: "UNEXPECTED" });
-    }
-    return { limit: credits.limit, used: credits.used, remaining: credits.remaining, resetsOn: credits.resetsOn };
-  });
+  return apiRequest<unknown>(`/api/v1/operator/events/${eventId}/ai-credits`, { signal }).then(parseCredits);
+}
+
+/** The same before there is an event (DEC-191): the balance of AI 사용 내역. */
+export function getSpaceAiCredits(spaceId: string, signal?: AbortSignal): Promise<AiCredits> {
+  return apiRequest<{ balance?: unknown } | null>("/api/v1/operator/ai-usage", { query: { spaceId, limit: 1 }, signal }).then((page) => parseCredits(page?.balance));
+}
+
+function parseCredits(value: unknown): AiCredits {
+  const credits = value as Partial<AiCredits> | null | undefined;
+  if (
+    typeof credits !== "object" ||
+    credits === null ||
+    typeof credits.limit !== "number" ||
+    typeof credits.used !== "number" ||
+    typeof credits.remaining !== "number" ||
+    typeof credits.resetsOn !== "string"
+  ) {
+    throw new ApiError({ status: 200, code: "UNEXPECTED" });
+  }
+  return { limit: credits.limit, used: credits.used, remaining: credits.remaining, resetsOn: credits.resetsOn };
 }

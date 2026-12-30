@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getAiCredits } from "../api/aiCredits";
+import { getAiCredits, getSpaceAiCredits, type AiCredits } from "../api/aiCredits";
 import { queryKeys } from "../api/queryKeys";
 import "./AiCreditLine.css";
 import { sentenceLines } from "./sentenceLines";
@@ -16,8 +16,23 @@ export function AiCreditLine({ eventId }: { eventId: string }) {
     staleTime: 60_000,
     retry: false,
   });
-  if (!credits.data) return null;
-  const { remaining, resetsOn } = credits.data;
+  return <CreditLine credits={credits.data} />;
+}
+
+/** The same line where there is no event yet (DEC-191). */
+export function SpaceAiCreditLine({ spaceId }: { spaceId: string }) {
+  const credits = useQuery({
+    queryKey: queryKeys.spaceAiCredits(spaceId),
+    queryFn: ({ signal }) => getSpaceAiCredits(spaceId, signal),
+    staleTime: 60_000,
+    retry: false,
+  });
+  return <CreditLine credits={credits.data} />;
+}
+
+function CreditLine({ credits }: { credits: AiCredits | undefined }) {
+  if (!credits) return null;
+  const { remaining, resetsOn } = credits;
   return (
     <p className="ai-credit-line">
       {remaining > 0
