@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import type { EventDetail } from "../api/events";
@@ -19,12 +19,7 @@ function Body({ event, rideId, spaceName }: { event: EventDetail; rideId: string
   const eventId = event.eventId;
   const source = useMemo(() => operatorHeadcount(eventId, rideId), [eventId, rideId]);
   const queryClient = useQueryClient();
-  useEffect(
-    () => () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.rideHeadcounts(eventId) });
-    },
-    [queryClient, eventId],
-  );
+  const onClosed = useCallback(() => void queryClient.invalidateQueries({ queryKey: queryKeys.rideHeadcounts(eventId) }), [queryClient, eventId]);
   return (
     <OperatorShell
       title="인원 확인"
@@ -37,6 +32,7 @@ function Body({ event, rideId, spaceName }: { event: EventDetail; rideId: string
       <div className="headcount-page">
         <Headcount
           source={source}
+          onClosed={onClosed}
           queryKey={queryKeys.rideHeadcount(eventId, rideId)}
           titled
           missing="차량을 공개하면 인원을 확인할 수 있어요."

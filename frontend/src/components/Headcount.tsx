@@ -30,6 +30,7 @@ export function Headcount({
   missing,
   head,
   onError,
+  onClosed,
 }: {
   source: HeadcountSource;
   queryKey: QueryKey;
@@ -40,6 +41,8 @@ export function Headcount({
   /** Draws the top line with the title and 다시 세기. */
   head: (name: string | null, restart: ReactNode) => ReactNode;
   onError?: (error: unknown) => void;
+  /** After the list closed and its last taps were saved, so the numbers read elsewhere have them. */
+  onClosed: () => void;
 }) {
   const t = useSay();
   const query = useQuery({
@@ -54,6 +57,7 @@ export function Headcount({
   /** Taps the last read does not have yet. */
   const [taps, setTaps] = useState<ReadonlyMap<string, boolean>>(new Map());
   const saving = useRef(new Map<string, Promise<void>>());
+  const closed = useRef(false);
   const [notice, setNotice] = useBoardNotice();
   const [asking, setAsking] = useState(false);
   const [restarting, setRestarting] = useState(false);
@@ -64,6 +68,16 @@ export function Headcount({
   useEffect(() => {
     if (query.error) onError?.(query.error);
   }, [query.error, onError]);
+
+  useEffect(() => {
+    const left = saving.current;
+    closed.current = false;
+    return () => {
+      closed.current = true;
+      if (left.size === 0) onClosed();
+      else void Promise.all(left.values()).then(onClosed);
+    };
+  }, [onClosed]);
 
   const data = query.data && withTaps(query.data, taps);
   const lost = isApiError(query.error, "RESOURCE_NOT_FOUND");
@@ -86,6 +100,7 @@ export function Headcount({
       .then(
         () => true,
         (error: unknown) => {
+          if (closed.current) return false;
           if (saving.current.get(id) === saved) forget([id]);
           setNotice({ tone: "error", text: failure(error) });
           return false;
@@ -93,9 +108,9 @@ export function Headcount({
       )
       .then(async () => {
         if (saving.current.get(id) === saved) saving.current.delete(id);
-        if (saving.current.size > 0) return;
+        if (saving.current.size > 0 || closed.current) return;
         const read = (await reloadQuery(query)) as { isSuccess: boolean };
-        if (read.isSuccess && saving.current.size === 0) setTaps(new Map());
+        if (read.isSuccess && saving.current.size === 0 && !closed.current) setTaps(new Map());
       });
     saving.current.set(id, saved);
   }

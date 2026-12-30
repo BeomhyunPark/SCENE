@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
@@ -70,6 +70,21 @@ describe("인원 확인 (DEC-176)", () => {
     await waitFor(() => expect(screen.getByRole("heading", { name: "1조 2/10" })).toBeInTheDocument(), WAIT);
     fireEvent.click(screen.getByRole("link", { name: "홈으로" }));
     expect(await screen.findByRole("link", { name: "1호차 인원 확인, 40명 중 2명" }, WAIT)).toBeInTheDocument();
+  });
+
+  it("has the last tap in the number when the list is closed before it was saved", async () => {
+    openAs(bus.leadId, `/rides/${bus.busId}/headcount`);
+    await waitFor(() => expect(boxes()).toHaveLength(40), WAIT);
+    server.use(
+      http.put(`${list}/members/:participantId`, async ({ params }) => {
+        await delay(300);
+        markElsewhere(String(params.participantId));
+        return HttpResponse.json({});
+      }),
+    );
+    fireEvent.click(boxes()[0]);
+    fireEvent.click(screen.getByRole("link", { name: "홈으로" }));
+    expect(await screen.findByRole("link", { name: "1호차 인원 확인, 40명 중 1명" }, WAIT)).toBeInTheDocument();
   });
 
   it("shows a 조장 only their own 조 in the vehicle, and nothing to other riders", async () => {

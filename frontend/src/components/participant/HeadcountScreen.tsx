@@ -29,10 +29,8 @@ export function HeadcountScreen({ of }: { of: "ride" | "group" }) {
   }, []);
   const queryClient = useQueryClient();
   // The button that opened this shows the numbers, so it reads them again on the way back.
-  useEffect(
-    () => () => {
-      void queryClient.invalidateQueries({ queryKey: of === "ride" ? queryKeys.participantRides(eventId) : queryKeys.participantGroup(eventId) });
-    },
+  const onClosed = useCallback(
+    () => void queryClient.invalidateQueries({ queryKey: of === "ride" ? queryKeys.participantRides(eventId) : queryKeys.participantGroup(eventId) }),
     [queryClient, eventId, of],
   );
   const onError = useCallback(
@@ -50,6 +48,7 @@ export function HeadcountScreen({ of }: { of: "ride" | "group" }) {
         titled={of === "ride"}
         missing={of === "ride" ? "이 차량의 인원 확인을 맡고 있지 않아요." : t`조장에게만 열려요.`}
         onError={onError}
+        onClosed={onClosed}
         head={(name, restart) => (
           <div className="participant-tab__head">
             <BackLink
