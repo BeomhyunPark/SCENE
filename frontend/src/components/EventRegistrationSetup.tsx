@@ -66,6 +66,9 @@ import {
   type QuestionDraft,
 } from "./formBuilder/questionDraft";
 import { branches, followUpAnchor, type FollowUpSpot } from "./formBuilder/followUps";
+import { applyMove, type FlowMove, type FlowSpot } from "./formBuilder/formFlow";
+import { FormFlow } from "./formBuilder/FormFlow";
+import { SegmentedControl } from "./SegmentedControl";
 import { eventContext } from "./eventFormat";
 import "./EventHome.css";
 import "./EventRegistrationSetup.css";
@@ -147,8 +150,9 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   // 동의 questions stay at the end, so nothing moves them or past them (DEC-148).
   const pinned = new Set(pinnedConsents(allFields).map((field) => field.fieldId));
   const locked = form.data?.locked ?? false;
-  /** A question's id, "new", or a new question under an option of another one. */
-  const [editing, setEditing] = useState<string | FollowUpSpot | null>(null);
+  /** A question's id, "new", or a new question: under an option of another one, or at a place on the 순서도. */
+  const [editing, setEditing] = useState<string | FollowUpSpot | FlowSpot | null>(null);
+  const [view, setView] = useState<"list" | "flow">("list");
   const [fieldError, setFieldError] = useState("");
   const [banner, setBanner] = useState("");
   const [setupError, setSetupError] = useState("");
@@ -175,18 +179,23 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const [panel, setPanel] = useState<null | "setup" | FormNoticeKind>(null);
   const sideRef = useRef<HTMLElement>(null);
   const narrow = useNarrow();
-  const followUp = typeof editing === "object" ? editing : null;
+  /** The 순서도 needs the width; a narrow window has the list only (DEC-173). */
+  const flowing = view === "flow" && !narrow;
+  const followUp = typeof editing === "object" && editing !== null && "optionId" in editing ? editing : null;
+  const flowSpot = typeof editing === "object" && editing !== null && "before" in editing ? editing : null;
   const editingField = typeof editing === "string" && editing !== "new" ? (fields.find((field) => field.fieldId === editing) ?? null) : null;
   const followUpAnswer = followUp
     ? allFields.find((field) => field.fieldId === followUp.parentId)?.config.options?.find((option) => option.optionId === followUp.optionId)?.label
     : undefined;
   const placed = branches(fields);
-  const sideOpen = editingField !== null || followUp !== null || editing === "new" || panel !== null;
+  const sideOpen = editingField !== null || followUp !== null || flowSpot !== null || editing === "new" || panel !== null;
   const sideLabel = editingField
     ? editingField.label
     : followUp
       ? `${followUpAnswer ?? ""} › 새 질문`
-    : editing === "new"
+    : flowSpot?.title
+      ? `${flowSpot.title} › 새 질문`
+    : editing === "new" || flowSpot
       ? "새 질문"
       : panel === "setup"
         ? "신청서 설정"
@@ -364,6 +373,57 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       }
     } catch (caught) {
       await afterFailure(caught, true);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  /** ⊕ on the 순서도 (DEC-173): adds the question and puts it at the place it was written for. */
+  async function saveAtSpot(draft: QuestionDraft, spot: FlowSpot) {
+    if (!form.data) return;
+    setBanner("");
+    setFieldError("");
+    setPending(true);
+    try {
+      const ids = allFields.map((field) => field.fieldId);
+      const added = await addField(eventId, form.data.formId, toInput(draft));
+      remember(added);
+      setEditing(null);
+      const made = added.fields.find((field) => !ids.includes(field.fieldId));
+      if (made && spot.before !== null) {
+        ids.splice(ids.indexOf(spot.before), 0, made.fieldId);
+        remember(await reorderFields(eventId, added.formId, ids));
+      }
+    } catch (caught) {
+      await afterFailure(caught, true);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  /**
+   * A question dragged on the 순서도 (DEC-173): the order, and the condition when it went to another answer.
+   * The chart shows the result at once. If a step fails it goes back to what the server has.
+   */
+  async function moveOnFlow(change: FlowMove) {
+    if (!form.data) return;
+    let saved = form.data;
+    const { formId } = saved;
+    const order = async () => {
+      saved = await reorderFields(eventId, formId, change.ids);
+    };
+    const condition = async () => {
+      if (change.showWhen !== undefined) saved = await updateField(eventId, formId, change.fieldId, { showWhen: change.showWhen });
+    };
+    setBanner("");
+    setPending(true);
+    queryClient.setQueryData<FormDetail>(queryKeys.form(eventId, formId), { ...saved, fields: applyMove(change, allFields) });
+    try {
+      for (const step of change.conditionFirst ? [condition, order] : [order, condition]) await step();
+      remember(saved);
+    } catch (caught) {
+      remember(saved);
+      await afterFailure(caught);
     } finally {
       setPending(false);
     }
@@ -724,12 +784,23 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         ) : null}
         {form.data && locked ? <p className="registration-setup__note">{sentenceLines(LOCKED_COPY)}</p> : null}
         {form.data ? (
-          <div className="registration-setup__workspace">
+          <div className={`registration-setup__workspace${flowing && !sideOpen ? " registration-setup__workspace--wide" : ""}`}>
             <section className="registration-setup__list" aria-labelledby="registration-fields-title">
               <div className="registration-setup__group-head">
                 <h3 className="registration-setup__group-title">
                   <span id="registration-fields-title">질문</span> <span className="registration-setup__group-count">{fields.length}</span>
                 </h3>
+                {narrow ? null : (
+                  <SegmentedControl
+                    label="질문 보기 방식"
+                    value={view}
+                    options={[
+                      { value: "list", label: "목록" },
+                      { value: "flow", label: "순서도" },
+                    ]}
+                    onChange={setView}
+                  />
+                )}
                 {canEdit ? (
                   <button
                     type="button"
@@ -741,115 +812,141 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                   </button>
                 ) : null}
               </div>
-              <ul className="registration-setup__fields">
-                {fields.map((field, index) => {
-                  const branch = placed.get(field.fieldId);
-                  const answer = branch ? (
-                    <span className="registration-setup__answer" title={`${conditionSummary(field.showWhen, allFields)} 보여요`}>
-                      {branch.answer}
-                    </span>
-                  ) : null;
-                  return (
-                  <li
-                    key={field.fieldId}
-                    className={[
-                      "registration-setup__question",
-                      editing === field.fieldId ? "registration-setup__question--editing" : "",
-                      field.hidden ? "registration-setup__question--off" : "",
-                      branch ? "registration-setup__question--follow" : "",
-                      branch && branch.depth > 1 ? "registration-setup__question--deep" : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
-                  >
-                    {canEdit ? (
-                      <button
-                        type="button"
-                        className="registration-setup__open"
-                        aria-label={`${field.label} 수정`}
-                        aria-current={editing === field.fieldId ? "true" : undefined}
-                        onClick={() => {
-                          setFieldError("");
-                          setPanel(null);
-                          setEditing(field.fieldId);
-                        }}
-                      >
-                        {answer}
-                        <span className="registration-setup__label">{field.label}</span>
-                        {field.hidden ? <span className="registration-setup__chip registration-setup__chip--state">{isToggle(field) ? "꺼짐" : "숨김"}</span> : null}
-                      </button>
-                    ) : (
-                      <span className="registration-setup__open">
-                        {answer}
-                        <span className="registration-setup__label">{field.label}</span>
-                        {field.hidden ? <span className="registration-setup__chip registration-setup__chip--state">{isToggle(field) ? "꺼짐" : "숨김"}</span> : null}
+              {flowing ? (
+                <FormFlow
+                  fields={fields}
+                  all={allFields}
+                  canEdit={canEdit}
+                  locked={locked}
+                  pending={pending}
+                  editing={editingField?.fieldId ?? null}
+                  adding={flowSpot}
+                  stateOf={(field) => (field.hidden ? (isToggle(field) ? "꺼짐" : "숨김") : null)}
+                  onOpen={(field) => {
+                    setFieldError("");
+                    setPanel(null);
+                    setEditing(field.fieldId);
+                  }}
+                  onAdd={(spot) => {
+                    setFieldError("");
+                    setPanel(null);
+                    setEditing(spot);
+                  }}
+                  onMove={(change) => void moveOnFlow(change)}
+                />
+              ) : (
+                <ul className="registration-setup__fields">
+                  {fields.map((field, index) => {
+                    const branch = placed.get(field.fieldId);
+                    const answer = branch ? (
+                      <span className="registration-setup__answer" title={`${conditionSummary(field.showWhen, allFields)} 보여요`}>
+                        {branch.answer}
                       </span>
-                    )}
-                    {/* Fixed columns (필수 · 종류 · 조건) so the marks line up from row to row; an empty cell keeps its place. */}
-                    <span className="registration-setup__chips">
-                      <span className="registration-setup__cell">
-                        {field.required ? <span className="registration-setup__chip registration-setup__chip--required">필수</span> : null}
+                    ) : null;
+                    return (
+                    <li
+                      key={field.fieldId}
+                      className={[
+                        "registration-setup__question",
+                        editing === field.fieldId ? "registration-setup__question--editing" : "",
+                        field.hidden ? "registration-setup__question--off" : "",
+                        branch ? "registration-setup__question--follow" : "",
+                        branch && branch.depth > 1 ? "registration-setup__question--deep" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      {canEdit ? (
+                        <button
+                          type="button"
+                          className="registration-setup__open"
+                          aria-label={`${field.label} 수정`}
+                          aria-current={editing === field.fieldId ? "true" : undefined}
+                          onClick={() => {
+                            setFieldError("");
+                            setPanel(null);
+                            setEditing(field.fieldId);
+                          }}
+                        >
+                          {answer}
+                          <span className="registration-setup__label">{field.label}</span>
+                          {field.hidden ? <span className="registration-setup__chip registration-setup__chip--state">{isToggle(field) ? "꺼짐" : "숨김"}</span> : null}
+                        </button>
+                      ) : (
+                        <span className="registration-setup__open">
+                          {answer}
+                          <span className="registration-setup__label">{field.label}</span>
+                          {field.hidden ? <span className="registration-setup__chip registration-setup__chip--state">{isToggle(field) ? "꺼짐" : "숨김"}</span> : null}
+                        </span>
+                      )}
+                      {/* Fixed columns (필수 · 종류 · 조건) so the marks line up from row to row; an empty cell keeps its place. */}
+                      <span className="registration-setup__chips">
+                        <span className="registration-setup__cell">
+                          {field.required ? <span className="registration-setup__chip registration-setup__chip--required">필수</span> : null}
+                        </span>
+                        <span className="registration-setup__cell registration-setup__cell--type">
+                          {field.kind === "SYSTEM" ? null : <span className="registration-setup__chip">{typeLabel(field)}</span>}
+                        </span>
+                        <span className="registration-setup__cell">
+                          {field.showWhen && !branch ? (
+                            <span className="registration-setup__chip" title={`${conditionSummary(field.showWhen, allFields)} 보여요`}>
+                              조건
+                            </span>
+                          ) : null}
+                        </span>
                       </span>
-                      <span className="registration-setup__cell registration-setup__cell--type">
-                        {field.kind === "SYSTEM" ? null : <span className="registration-setup__chip">{typeLabel(field)}</span>}
-                      </span>
-                      <span className="registration-setup__cell">
-                        {field.showWhen && !branch ? (
-                          <span className="registration-setup__chip" title={`${conditionSummary(field.showWhen, allFields)} 보여요`}>
-                            조건
-                          </span>
-                        ) : null}
-                      </span>
-                    </span>
-                    {canEdit ? (
-                      <span className="registration-setup__row-tools">
-                        <IconButtonGroup label={`${field.label} 순서`}>
-                          <IconButton
-                            variant="tertiary"
-                            size={32}
-                            label={`${field.label} 위로`}
-                            icon={<ChevronUpIcon />}
-                            disabled={pending || index === 0 || pinned.has(field.fieldId)}
-                            onClick={() => void move(field, fields[index - 1])}
+                      {canEdit ? (
+                        <span className="registration-setup__row-tools">
+                          <IconButtonGroup label={`${field.label} 순서`}>
+                            <IconButton
+                              variant="tertiary"
+                              size={32}
+                              label={`${field.label} 위로`}
+                              icon={<ChevronUpIcon />}
+                              disabled={pending || index === 0 || pinned.has(field.fieldId)}
+                              onClick={() => void move(field, fields[index - 1])}
+                            />
+                            <IconButton
+                              variant="tertiary"
+                              size={32}
+                              label={`${field.label} 아래로`}
+                              icon={<ChevronDownIcon />}
+                              disabled={pending || index === fields.length - 1 || pinned.has(field.fieldId) || pinned.has(fields[index + 1]!.fieldId)}
+                              onClick={() => void move(field, fields[index + 1])}
+                            />
+                          </IconButtonGroup>
+                          {/* 이름·전화 are always asked, and a question with no answers yet is deleted rather than hidden. */}
+                          <Switch
+                            size="s"
+                            aria-label={`${field.label} 사용`}
+                            checked={!field.hidden}
+                            pending={saving === field.fieldId}
+                            disabled={!canHide(field, locked) || (isToggle(field) && pending && saving !== field.fieldId)}
+                            onChange={(on) => void setHidden(field, !on)}
                           />
-                          <IconButton
-                            variant="tertiary"
-                            size={32}
-                            label={`${field.label} 아래로`}
-                            icon={<ChevronDownIcon />}
-                            disabled={pending || index === fields.length - 1 || pinned.has(field.fieldId) || pinned.has(fields[index + 1]!.fieldId)}
-                            onClick={() => void move(field, fields[index + 1])}
-                          />
-                        </IconButtonGroup>
-                        {/* 이름·전화 are always asked, and a question with no answers yet is deleted rather than hidden. */}
-                        <Switch
-                          size="s"
-                          aria-label={`${field.label} 사용`}
-                          checked={!field.hidden}
-                          pending={saving === field.fieldId}
-                          disabled={!canHide(field, locked) || (isToggle(field) && pending && saving !== field.fieldId)}
-                          onChange={(on) => void setHidden(field, !on)}
-                        />
-                      </span>
-                    ) : null}
-                  </li>
-                  );
-                })}
-              </ul>
+                        </span>
+                      ) : null}
+                    </li>
+                    );
+                  })}
+                </ul>
+              )}
               {canEdit ? (
                 <div className="registration-setup__manual">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size={32}
-                    onClick={() => {
-                      setFieldError("");
-                      setPanel(null);
-                      setEditing("new");
-                    }}
-                  >
-                    직접 질문 추가
-                  </Button>
+                  {flowing ? null : (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size={32}
+                      onClick={() => {
+                        setFieldError("");
+                        setPanel(null);
+                        setEditing("new");
+                      }}
+                    >
+                      직접 질문 추가
+                    </Button>
+                  )}
                   <RowMenu
                     label="질문 묶음 추가"
                     disabled={pending}
@@ -872,154 +969,169 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
                 </div>
               )}
             </section>
-            <aside
-              className={[
-                "registration-setup__side",
-                sideOpen ? "registration-setup__side--open" : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              aria-label={sideLabel}
-              ref={sideRef}
-            >
-              {sideOpen ? (
-                <div className="registration-setup__side-head">
-                  <h3>{sideLabel}</h3>
-                  <Button type="button" variant="tertiary" size={32} onClick={closePanel}>
-                    {narrow ? "닫기" : "미리보기"}
-                  </Button>
-                </div>
-              ) : null}
-              {editingField ? (
-                <>
-                  {editingField.kind === "SYSTEM" || editingField.presetKey ? (
-                    <WordingEditor
-                      key={editingField.fieldId}
-                      field={editingField}
-                      pending={pending}
-                      serverError={fieldError}
-                      onSave={(changes) => void saveWording(editingField, changes)}
-                      onCancel={closePanel}
-                    />
-                  ) : (
-                    <QuestionEditor
-                      key={editingField.fieldId}
-                      initial={draftFromField(editingField)}
-                      isNew={false}
-                      locked={locked}
-                      period={{ startDate: event.startDate, endDate: event.endDate }}
-                      targets={fields.slice(0, fields.indexOf(editingField)).filter(isConditionTarget)}
-                      pending={pending}
-                      serverError={fieldError}
-                      fields={fields}
-                      fieldId={editingField.fieldId}
-                      onSave={(draft) => void saveQuestion(draft, editingField)}
-                      onFollowUp={(draft, option, changed) => void startFollowUp(draft, editingField, option, changed)}
-                      onCancel={closePanel}
-                    />
-                  )}
-                  {editingField.showWhen ? (
-                    <p className="registration-setup__condition">{conditionSummary(editingField.showWhen, allFields)} 보여요</p>
-                  ) : null}
-                  {editingField.kind === "CUSTOM" && !editingField.presetKey && !locked ? (
-                    <div className="registration-setup__side-foot">
-                      <Button
-                        type="button"
-                        variant="danger-outline"
-                        size={32}
-                        aria-label={`${editingField.label} 삭제`}
-                        onClick={() => setDialog({ remove: editingField })}
-                      >
-                        삭제
-                      </Button>
-                    </div>
-                  ) : null}
-                </>
-              ) : followUp ? (
-                <QuestionEditor
-                  key={`${followUp.parentId}-${followUp.optionId}`}
-                  initial={{
-                    ...emptyDraft({ startDate: event.startDate, endDate: event.endDate }),
-                    showWhen: { fieldId: followUp.parentId, optionIds: [followUp.optionId] },
-                  }}
-                  isNew
-                  locked={locked}
-                  period={{ startDate: event.startDate, endDate: event.endDate }}
-                  targets={fields.slice(0, fields.findIndex((field) => field.fieldId === followUpAnchor(followUp, fields)) + 1).filter(isConditionTarget)}
-                  pending={pending}
-                  serverError={fieldError}
-                  onSave={(draft) => void saveFollowUp(draft, followUp)}
-                  onCancel={() => {
-                    setFieldError("");
-                    setEditing(followUp.parentId);
-                  }}
-                />
-              ) : editing === "new" ? (
-                <QuestionEditor
-                  key="new"
-                  initial={emptyDraft({ startDate: event.startDate, endDate: event.endDate })}
-                  isNew
-                  locked={locked}
-                  period={{ startDate: event.startDate, endDate: event.endDate }}
-                  targets={fields.filter(isConditionTarget)}
-                  pending={pending}
-                  serverError={fieldError}
-                  onSave={(draft) => void saveQuestion(draft, null)}
-                  onFollowUp={(draft, option, changed) => void startFollowUp(draft, null, option, changed)}
-                  onCancel={closePanel}
-                />
-              ) : panel === "setup" && canEdit ? (
-                <SetupCard
-                  startDate={event.startDate}
-                  endDate={event.endDate}
-                  dates={event.dates}
-                  eventType={event.eventType}
-                  features={enabledFeatures(event)}
-                  saved={form.data.setup}
-                  cohortOn={cohort ? !cohort.hidden : false}
-                  locked={locked}
-                  pending={pending}
-                  error={setupError}
-                  onSave={(setup) => void saveSetup(setup)}
-                  onCohort={(on) => {
-                    if (cohort) void toggleCohort(cohort, on);
-                  }}
-                />
-              ) : (
-                <>
-                  {panel === "start" ? (
-                    <FormNoticeEditor
-                      kind="start"
-                      opened={noticeOpened}
-                      eventId={eventId}
-                      form={form.data}
-                      canWrite={canEdit}
-                      draft={startNotice}
-                      onDraft={setStartDraft}
-                      onSaved={remember}
-                    />
-                  ) : null}
-                  <FormPreview
-                    fields={fields}
-                    startNotice={startNotice}
-                    completionNotice={completionNotice}
-                    retentionMonths={event.privacyRetentionMonths}
+            {flowing && !sideOpen ? null : (
+              <aside
+                className={[
+                  "registration-setup__side",
+                  sideOpen ? "registration-setup__side--open" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                aria-label={sideLabel}
+                ref={sideRef}
+              >
+                {sideOpen ? (
+                  <div className="registration-setup__side-head">
+                    <h3>{sideLabel}</h3>
+                    <Button type="button" variant="tertiary" size={32} onClick={closePanel}>
+                      {narrow || flowing ? "닫기" : "미리보기"}
+                    </Button>
+                  </div>
+                ) : null}
+                {editingField ? (
+                  <>
+                    {editingField.kind === "SYSTEM" || editingField.presetKey ? (
+                      <WordingEditor
+                        key={editingField.fieldId}
+                        field={editingField}
+                        pending={pending}
+                        serverError={fieldError}
+                        onSave={(changes) => void saveWording(editingField, changes)}
+                        onCancel={closePanel}
+                      />
+                    ) : (
+                      <QuestionEditor
+                        key={editingField.fieldId}
+                        initial={draftFromField(editingField)}
+                        isNew={false}
+                        locked={locked}
+                        period={{ startDate: event.startDate, endDate: event.endDate }}
+                        targets={fields.slice(0, fields.indexOf(editingField)).filter(isConditionTarget)}
+                        pending={pending}
+                        serverError={fieldError}
+                        fields={fields}
+                        fieldId={editingField.fieldId}
+                        onSave={(draft) => void saveQuestion(draft, editingField)}
+                        onFollowUp={(draft, option, changed) => void startFollowUp(draft, editingField, option, changed)}
+                        onCancel={closePanel}
+                      />
+                    )}
+                    {editingField.showWhen ? (
+                      <p className="registration-setup__condition">{conditionSummary(editingField.showWhen, allFields)} 보여요</p>
+                    ) : null}
+                    {editingField.kind === "CUSTOM" && !editingField.presetKey && !locked ? (
+                      <div className="registration-setup__side-foot">
+                        <Button
+                          type="button"
+                          variant="danger-outline"
+                          size={32}
+                          aria-label={`${editingField.label} 삭제`}
+                          onClick={() => setDialog({ remove: editingField })}
+                        >
+                          삭제
+                        </Button>
+                      </div>
+                    ) : null}
+                  </>
+                ) : followUp ? (
+                  <QuestionEditor
+                    key={`${followUp.parentId}-${followUp.optionId}`}
+                    initial={{
+                      ...emptyDraft({ startDate: event.startDate, endDate: event.endDate }),
+                      showWhen: { fieldId: followUp.parentId, optionIds: [followUp.optionId] },
+                    }}
+                    isNew
+                    locked={locked}
+                    period={{ startDate: event.startDate, endDate: event.endDate }}
+                    targets={fields.slice(0, fields.findIndex((field) => field.fieldId === followUpAnchor(followUp, fields)) + 1).filter(isConditionTarget)}
+                    pending={pending}
+                    serverError={fieldError}
+                    onSave={(draft) => void saveFollowUp(draft, followUp)}
+                    onCancel={() => {
+                      setFieldError("");
+                      setEditing(followUp.parentId);
+                    }}
                   />
-                  {panel === "completion" ? (
-                    <FormNoticeEditor
-                      kind="completion"
-                      opened={noticeOpened}
-                      eventId={eventId}
-                      form={form.data}
-                      canWrite={canEdit}
-                      draft={completionNotice}
-                      onDraft={setCompletionDraft}
-                      onSaved={remember}
+                ) : flowSpot ? (
+                  <QuestionEditor
+                    key={`${flowSpot.title}-${flowSpot.before}`}
+                    initial={{ ...emptyDraft({ startDate: event.startDate, endDate: event.endDate }), showWhen: flowSpot.when }}
+                    isNew
+                    locked={locked}
+                    period={{ startDate: event.startDate, endDate: event.endDate }}
+                    targets={(flowSpot.before === null ? fields : fields.slice(0, fields.findIndex((field) => field.fieldId === flowSpot.before))).filter(isConditionTarget)}
+                    pending={pending}
+                    serverError={fieldError}
+                    onSave={(draft) => void saveAtSpot(draft, flowSpot)}
+                    onCancel={closePanel}
+                  />
+                ) : editing === "new" ? (
+                  <QuestionEditor
+                    key="new"
+                    initial={emptyDraft({ startDate: event.startDate, endDate: event.endDate })}
+                    isNew
+                    locked={locked}
+                    period={{ startDate: event.startDate, endDate: event.endDate }}
+                    targets={fields.filter(isConditionTarget)}
+                    pending={pending}
+                    serverError={fieldError}
+                    onSave={(draft) => void saveQuestion(draft, null)}
+                    onFollowUp={(draft, option, changed) => void startFollowUp(draft, null, option, changed)}
+                    onCancel={closePanel}
+                  />
+                ) : panel === "setup" && canEdit ? (
+                  <SetupCard
+                    startDate={event.startDate}
+                    endDate={event.endDate}
+                    dates={event.dates}
+                    eventType={event.eventType}
+                    features={enabledFeatures(event)}
+                    saved={form.data.setup}
+                    cohortOn={cohort ? !cohort.hidden : false}
+                    locked={locked}
+                    pending={pending}
+                    error={setupError}
+                    onSave={(setup) => void saveSetup(setup)}
+                    onCohort={(on) => {
+                      if (cohort) void toggleCohort(cohort, on);
+                    }}
+                  />
+                ) : (
+                  <>
+                    {panel === "start" ? (
+                      <FormNoticeEditor
+                        kind="start"
+                        opened={noticeOpened}
+                        eventId={eventId}
+                        form={form.data}
+                        canWrite={canEdit}
+                        draft={startNotice}
+                        onDraft={setStartDraft}
+                        onSaved={remember}
+                      />
+                    ) : null}
+                    <FormPreview
+                      fields={fields}
+                      startNotice={startNotice}
+                      completionNotice={completionNotice}
+                      retentionMonths={event.privacyRetentionMonths}
                     />
-                  ) : null}
-                </>
-              )}
-            </aside>
+                    {panel === "completion" ? (
+                      <FormNoticeEditor
+                        kind="completion"
+                        opened={noticeOpened}
+                        eventId={eventId}
+                        form={form.data}
+                        canWrite={canEdit}
+                        draft={completionNotice}
+                        onDraft={setCompletionDraft}
+                        onSaved={remember}
+                      />
+                    ) : null}
+                  </>
+                )}
+              </aside>
+            )}
           </div>
         ) : null}
       </div>

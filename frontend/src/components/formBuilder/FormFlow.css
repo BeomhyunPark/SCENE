@@ -1,0 +1,222 @@
+/* 순서도 (DEC-173). New elements: no Figma frame has them, so they reuse the question list's colors and type. */
+.form-flow {
+  overflow-x: auto;
+  border-top: 1px solid var(--color-border-default);
+  background: var(--color-bg-canvas);
+  scrollbar-color: var(--color-border-hover-row) transparent;
+  scrollbar-width: thin;
+}
+
+.form-flow__canvas {
+  position: relative;
+  margin: 0 auto;
+  user-select: none;
+}
+
+.form-flow__lines {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-text-tertiary) 60%, transparent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.form-flow__line--active {
+  stroke: var(--color-border-selected);
+  stroke-width: 2;
+}
+
+.form-flow__card {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+  box-shadow: 0 1px 2px var(--color-shadow-raised-sm);
+}
+
+.form-flow__card--active {
+  border-color: var(--color-border-selected);
+}
+
+/* The question being dragged may not go here. */
+.form-flow__card--closed {
+  opacity: 0.45;
+}
+
+.form-flow__title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: 0;
+  padding-left: 4px;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+  letter-spacing: 0;
+}
+
+.form-flow__card--answer .form-flow__title {
+  color: var(--color-text-brand);
+}
+
+.form-flow__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.form-flow__fold {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text-tertiary);
+  font: var(--scene-body-s);
+  cursor: pointer;
+}
+
+.form-flow__fold .scene-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.form-flow__row,
+.form-flow__node,
+.form-flow__add {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-body-m);
+  text-align: left;
+}
+
+button.form-flow__row,
+button.form-flow__node,
+.form-flow__add {
+  cursor: pointer;
+}
+
+.form-flow__node {
+  position: absolute;
+  height: 52px;
+  padding: 0 14px;
+  border-color: color-mix(in srgb, var(--color-border-selected) 50%, transparent);
+  border-radius: 12px;
+  background: var(--color-bg-selected);
+  font: var(--scene-label-m);
+}
+
+.form-flow__add {
+  justify-content: center;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-brand);
+  font: var(--scene-label-m);
+}
+
+.form-flow__item--active {
+  border-color: var(--color-border-selected);
+  background: var(--color-bg-selected);
+}
+
+.form-flow__node.form-flow__item--active {
+  box-shadow: inset 0 0 0 1px var(--color-border-selected);
+}
+
+button.form-flow__item--movable {
+  cursor: grab;
+}
+
+.form-flow__item--held {
+  opacity: 0.35;
+}
+
+.form-flow__item--off .form-flow__label {
+  color: var(--color-text-disabled);
+}
+
+.form-flow__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.form-flow__mark {
+  flex: none;
+  color: var(--color-text-secondary);
+  font: var(--scene-label-s);
+  letter-spacing: 0;
+}
+
+.form-flow__mark--required {
+  color: var(--color-text-brand);
+}
+
+.form-flow__grip {
+  flex: none;
+  fill: var(--color-text-disabled);
+}
+
+.form-flow__drop,
+.form-flow__ghost {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.form-flow__drop {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-border-selected);
+}
+
+.form-flow__ghost {
+  border-color: var(--color-border-selected);
+  background: var(--color-bg-raised);
+  box-shadow: 0 8px 20px var(--color-shadow-drag-1);
+}
+
+.form-flow__fold:focus-visible,
+.form-flow__row:focus-visible,
+.form-flow__node:focus-visible,
+.form-flow__add:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) {
+  .form-flow__fold:hover,
+  .form-flow__add:hover:not(:disabled) {
+    background: var(--color-bg-selected);
+  }
+
+  button.form-flow__row:hover:not(.form-flow__item--held) {
+    border-color: var(--color-border-hover-row);
+  }
+}
