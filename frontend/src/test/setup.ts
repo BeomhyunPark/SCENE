@@ -14,10 +14,13 @@ import { resetMailOutbox } from "../mocks/mailOutbox";
 import { resetSpaceInvitationStore } from "../mocks/spaceInvitationStore";
 import { resetOperatorStore } from "../mocks/operatorStore";
 import { resetEventFeatures } from "../mocks/handlers/events";
+import { resetAskStore } from "../mocks/askStore";
 import { resetFeeStore } from "../mocks/feeStore";
+import { resetAttendanceCheckStore } from "../mocks/attendanceCheckStore";
 import { resetQuestionStore } from "../mocks/questionStore";
 import { resetCapacityStore } from "../mocks/capacityStore";
 import { resetExpenseStore } from "../mocks/expenseStore";
+import { resetShareCardStore } from "../mocks/shareCardStore";
 import { resetParticipantStore } from "../mocks/participantStore";
 import { resetPrivacyCleanups } from "../mocks/handlers/privacyCleanup";
 import { resetParticipantFeedStore } from "../mocks/participantFeedStore";
@@ -35,6 +38,7 @@ import { resetSeparationStore } from "../mocks/groupSeparationStore";
 import { resetTogetherStore } from "../mocks/groupTogetherStore";
 import { resetParticipantSettingsStore } from "../mocks/participantSettingsStore";
 import { resetRoomBoardStore } from "../mocks/roomBoardStore";
+import { resetHeadcountStore } from "../mocks/headcountStore";
 import { resetRideBoardStore } from "../mocks/rideBoardStore";
 import { resetScheduleStore } from "../mocks/scheduleStore";
 import { setMealCountsNow } from "../mocks/mealCounts";
@@ -42,6 +46,9 @@ import { resetNoticeStore } from "../mocks/noticeStore";
 import { resetParticipantNotificationStore } from "../mocks/participantNotificationStore";
 import { resetTaskStore } from "../mocks/taskStore";
 import { resetTeamStore } from "../mocks/teamStore";
+import { resetDesignDraftStore } from "../mocks/designDraftStore";
+import { resetEventDesignStore } from "../mocks/eventDesignStore";
+import { resetScheduleChoiceStore } from "../mocks/scheduleChoiceStore";
 import { resetNameTagTemplateStore } from "../mocks/nameTagTemplateStore";
 import { resetLastActiveStore } from "../mocks/lastActiveStore";
 import { deliveryTiming } from "../components/checkInDelivery";
@@ -57,9 +64,9 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
-  // Answers kept on the device by the public form (#1420) and AI conversations (DEC-162) must not reach the next test.
+  // Answers kept on the device by the public form (#1420) must not reach the next test.
   for (const key of Object.keys(window.localStorage)) {
-    if (key.startsWith("scene.applyDraft.") || key.startsWith("scene.sheetChat.")) window.localStorage.removeItem(key);
+    if (key.startsWith("scene.applyDraft.")) window.localStorage.removeItem(key);
   }
   server.resetHandlers();
   resetOperatorSession();
@@ -68,11 +75,16 @@ afterEach(() => {
   resetEventFeatures();
   resetFeeStore();
   resetQuestionStore();
+  resetAttendanceCheckStore();
   resetCapacityStore();
   resetExpenseStore();
+  resetShareCardStore();
   resetEmergencyContactStore();
   resetTaskStore();
   resetTeamStore();
+  resetDesignDraftStore();
+  resetEventDesignStore();
+  resetScheduleChoiceStore();
   resetNameTagTemplateStore();
   resetLastActiveStore();
   resetRetrospectiveStore();
@@ -87,6 +99,7 @@ afterEach(() => {
   resetTogetherStore();
   resetParticipantSettingsStore();
   resetRoomBoardStore();
+  resetHeadcountStore();
   resetRideBoardStore();
   resetScheduleStore();
   setMealCountsNow(null);
@@ -102,6 +115,7 @@ afterEach(() => {
   resetParticipantCheckInStore();
   resetFormStore();
   resetInvitationStore();
+  resetAskStore();
   resetMailOutbox();
   resetSpaceInvitationStore();
   deliveryTiming.retryDelaysMs = TEST_RETRY_DELAYS_MS;

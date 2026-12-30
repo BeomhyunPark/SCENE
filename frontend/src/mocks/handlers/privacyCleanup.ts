@@ -20,6 +20,11 @@ export function retentionMonthsOf(eventId: string): number {
   return retention.get(eventId) ?? 12;
 }
 
+/** How many people the last run deleted, or null before one. */
+export function clearedPeopleOf(eventId: string): number | null {
+  return runs.get(eventId)?.deletedParticipants ?? null;
+}
+
 function plusMonths(date: string, months: number): string {
   const [y, m, d] = date.split("-").map(Number);
   const target = new Date(Date.UTC(y, m - 1 + months, 1));

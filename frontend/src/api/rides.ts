@@ -53,6 +53,8 @@ export type Ride = {
   carpool: boolean;
   memberCount: number;
   warnings: RideWarning[];
+  /** 담당 (DEC-176): who counts the people in it before it leaves; one of its riders or null. */
+  leadParticipantId: string | null;
 };
 
 export type RideParticipant = {
@@ -332,6 +334,7 @@ function parseRide(value: unknown): Ride {
     carpool: value.carpool === true,
     memberCount: isCount(value.memberCount) ? value.memberCount : 0,
     warnings: parseWarnings(value.warnings),
+    leadParticipantId: str(value.leadParticipantId),
   };
 }
 

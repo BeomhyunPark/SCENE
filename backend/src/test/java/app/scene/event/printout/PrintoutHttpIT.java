@@ -82,6 +82,8 @@ class PrintoutHttpIT {
     assertThat(sheet.get("groups").get("groups")).isEmpty();
     assertThat(sheet.get("rooms").get("publishedAt").isNull()).isTrue();
     assertThat(sheet.get("rooms").get("rooms")).isEmpty();
+    assertThat(sheet.get("rides").get("publishedAt").isNull()).isTrue();
+    assertThat(sheet.get("rides").get("rides")).isEmpty();
   }
 
   @Test
@@ -129,6 +131,58 @@ class PrintoutHttpIT {
     assertThat(room.get("locationNote").asString()).isEqualTo("본관 3층");
     assertThat(names(room.get("members"), "name")).containsExactly("가조장");
     assertThat(room.get("members").get(0).get("group").asString()).isEqualTo("1조");
+  }
+
+  @Test
+  void thePublishedVehiclesAreThereGoingFirstWithoutFlightsAndDriverNotes() throws Exception {
+    World w = world();
+    jdbc.update(
+        "INSERT INTO event_features (space_id, event_id, feature, enabled_at)"
+            + " VALUES (?, ?, 'rides', now()) ON CONFLICT DO NOTHING",
+        w.spaceId,
+        w.eventId);
+    UUID one = w.participant("가탑승", "010-1111-3001", FULL);
+    UUID gone = w.participant("나취소", "010-1111-3002", FULL);
+    String g1 = createGroup(w, "1조");
+    assign(w, "group-assignments", change(one, "fromGroupId", null, "toGroupId", g1));
+    publishGroups(w);
+
+    String back = createRide(w, "RETURN", "VEHICLE", "돌아오는 버스");
+    String bus = createRide(w, "OUTBOUND", "VEHICLE", "1호차");
+    createRide(w, "OUTBOUND", "FLIGHT", "KE101");
+    assign(
+        w,
+        "ride-assignments",
+        change(one, "fromRideId", null, "toRideId", bus),
+        change(gone, "fromRideId", null, "toRideId", bus));
+    ok(
+        write(
+            post(eventPath(w) + "/ride-assignments"),
+            w.owner,
+            "{\"leg\":\"RETURN\",\"kind\":\"VEHICLE\",\"changes\":["
+                + change(one, "fromRideId", null, "toRideId", back)
+                + "]}"));
+    ok(
+        write(
+            post(eventPath(w) + "/rides/publish"),
+            w.owner,
+            "{\"expectedBoardVersion\":"
+                + version(w, "ride-board")
+                + ",\"confirmUnassigned\":true,\"notify\":false}"));
+    createRide(w, "OUTBOUND", "VEHICLE", "공개 전 버스");
+    jdbc.update("UPDATE applications SET status = 'WITHDRAWN' WHERE participant_id = ?", gone);
+
+    JsonNode sheet = printout(w, w.owner);
+    JsonNode rides = sheet.get("rides").get("rides");
+    assertThat(names(rides, "name")).containsExactly("1호차", "돌아오는 버스");
+    JsonNode first = rides.get(0);
+    assertThat(first.get("leg").asString()).isEqualTo("OUTBOUND");
+    assertThat(first.get("meetingPoint").asString()).isEqualTo("교회 앞");
+    assertThat(first.get("departureDay").asInt()).isEqualTo(1);
+    assertThat(first.get("departureTime").asString()).isEqualTo("08:00");
+    assertThat(names(first.get("members"), "name")).containsExactly("가탑승");
+    assertThat(first.get("members").get(0).get("group").asString()).isEqualTo("1조");
+    assertThat(StableText.of(sheet)).doesNotContain("기사님 번호");
   }
 
   @Test
@@ -212,6 +266,24 @@ class PrintoutHttpIT {
             created(write(post(eventPath(w) + "/rooms"), w.owner, json.writeValueAsString(body))))
         .get("room")
         .get("roomId")
+        .asString();
+  }
+
+  private String createRide(World w, String leg, String kind, String name) throws Exception {
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("leg", leg);
+    body.put("kind", kind);
+    body.put("name", name);
+    body.put("meetingPoint", "교회 앞");
+    body.put("departureDay", 1);
+    body.put("departureTime", "08:00");
+    if ("VEHICLE".equals(kind)) {
+      body.put("driverNote", "기사님 번호");
+    }
+    return json.readTree(
+            created(write(post(eventPath(w) + "/rides"), w.owner, json.writeValueAsString(body))))
+        .get("ride")
+        .get("rideId")
         .asString();
   }
 

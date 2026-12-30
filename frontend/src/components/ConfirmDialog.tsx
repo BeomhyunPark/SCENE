@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, type ReactNode } from "react";
+import { createContext, useContext, useId, useRef, type ReactNode } from "react";
 import { Button, type ButtonProps, type ButtonSize } from "./Button";
 import { useDialogFocus } from "./useDialogFocus";
 import "./ConfirmDialog.css";
@@ -44,6 +44,7 @@ export function ConfirmDialog({
   sheet?: boolean;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   useDialogFocus(dialogRef, onClose);
   return (
     <div className={`confirm-dialog${sheet ? " confirm-dialog--sheet" : ""}`}>
@@ -52,10 +53,10 @@ export function ConfirmDialog({
         className={`confirm-dialog__panel${scroll ? " confirm-dialog__panel--scroll" : ""}${portrait ? " confirm-dialog__panel--portrait" : ""}`}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="confirm-dialog-title"
+        aria-labelledby={titleId}
         tabIndex={-1}
       >
-        <h2 id="confirm-dialog-title" className="confirm-dialog__title">
+        <h2 id={titleId} className="confirm-dialog__title">
           {title}
         </h2>
         <div className="confirm-dialog__body">{children}</div>

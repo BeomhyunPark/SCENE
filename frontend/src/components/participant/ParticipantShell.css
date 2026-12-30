@@ -63,6 +63,11 @@
   margin-top: 8px;
 }
 
+/* A child with no card of their own right now. */
+.participant-member:has(> .participant-member__name:only-child) {
+  display: none;
+}
+
 .participant-member__name {
   margin: 8px 0 0;
   font: var(--scene-heading-s);
@@ -419,6 +424,13 @@
   border-top: 1px solid var(--color-border-default);
 }
 
+/* 인원 확인 (DEC-176): the one button of the card, whole width and tall enough to press standing by the bus. */
+.participant-headcount.participant-headcount {
+  width: 100%;
+  height: 48px;
+  font-variant-numeric: tabular-nums;
+}
+
 .participant-ride__leg {
   margin-right: 8px;
   color: var(--color-text-secondary);
@@ -509,4 +521,30 @@
   color: var(--color-text-secondary);
   font: var(--scene-body-m);
   letter-spacing: 0;
+}
+
+/* 참석 확인 (DEC-180): two equal buttons, also for 신청 고치기·신청 취소 on 내 신청. */
+.participant-check__until {
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+}
+
+.participant-check__buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0;
+}
+
+.participant-check__buttons + .participant-answers {
+  margin-top: 8px;
+}
+
+.participant-check__buttons > * {
+  width: 100%;
+}
+
+.participant-check__withdraw > .scene-button {
+  width: 100%;
 }

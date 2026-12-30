@@ -32,6 +32,7 @@ import { participantPath } from "./participantTabs";
 import { useSessionGuard } from "./sessionGuard";
 import { participantCardQuery } from "./updateTargets";
 import { forgetPushOnThisPhone } from "../../pwa/participantPush";
+import { useOwnCheck } from "./checkQuery";
 import { RetryButton } from "../RetryButton";
 import { clearOfflineSnapshot } from "./offlineSnapshot";
 import type { LeaveKind } from "./leaveKind";
@@ -115,6 +116,7 @@ function MyApplication({ onWithdrawn, onSessionLost }: { onWithdrawn: () => void
   const memberId = useMemberId();
   const query = useApplicationQuery(eventId);
   const data = query.data;
+  const changing = useOwnCheck(eventId).data?.state === "CHANGING";
   const edit = participantPath(eventId, "me", "edit") + (memberId ? `?for=${encodeURIComponent(memberId)}` : "");
 
   if (!data) {
@@ -148,13 +150,22 @@ function MyApplication({ onWithdrawn, onSessionLost }: { onWithdrawn: () => void
       title="내 신청"
       failed={query.isError}
       action={
-        data.acceptingEdits ? (
+        data.acceptingEdits && !changing ? (
           <Link className="participant-card__link" to={edit}>
             고치기
           </Link>
         ) : null
       }
     >
+      {/* DEC-180: after 변경 있음 the two ways to change stand side by side over the answers. */}
+      {changing && data.acceptingEdits && !data.checkedIn ? (
+        <div className="participant-check__buttons">
+          <Link className="scene-button scene-button--primary scene-button--size-48" to={edit}>
+            신청 고치기
+          </Link>
+          <WithdrawOwn eventId={eventId} onWithdrawn={onWithdrawn} onSessionLost={onSessionLost} beside />
+        </div>
+      ) : null}
       <AnswerList application={data} />
       {submitted ? <p className="participant-card__meta">{submitted} 기준</p> : null}
       {data.acceptingEdits ? null : (
@@ -163,7 +174,7 @@ function MyApplication({ onWithdrawn, onSessionLost }: { onWithdrawn: () => void
       {data.acceptingEdits && data.checkedIn ? (
         <p className="participant-card__meta">체크인을 마친 뒤에는 운영진에게 신청 취소를 요청해 주세요.</p>
       ) : null}
-      {data.acceptingEdits && !data.checkedIn ? (
+      {data.acceptingEdits && !data.checkedIn && !changing ? (
         <WithdrawOwn eventId={eventId} onWithdrawn={onWithdrawn} onSessionLost={onSessionLost} />
       ) : null}
     </HomeCard>
@@ -180,10 +191,13 @@ function WithdrawOwn({
   eventId,
   onWithdrawn,
   onSessionLost,
+  beside = false,
 }: {
   eventId: string;
   onWithdrawn: () => void;
   onSessionLost: () => void;
+  /** Beside 신청 고치기, as large as it (DEC-180). */
+  beside?: boolean;
 }) {
   const queryClient = useQueryClient();
   const memberId = useMemberId();
@@ -230,11 +244,11 @@ function WithdrawOwn({
 
   return (
     <>
-      <div className="participant-tab__withdraw">
+      <div className={beside ? "participant-check__withdraw" : "participant-tab__withdraw"}>
         <Button
           type="button"
-          variant="danger-text"
-          size={40}
+          variant={beside ? "danger-outline" : "danger-text"}
+          size={beside ? 48 : 40}
           onClick={() => {
             setFailure(null);
             setAsking(true);

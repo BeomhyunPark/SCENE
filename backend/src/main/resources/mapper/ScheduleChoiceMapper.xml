@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.schedule.mapper.ScheduleChoiceMapper">
+
+  <!-- 선택 특강 (DEC-189). running: the event still takes changes. -->
+  <sql id="row">
+    SELECT c.item_id, c.open, c.choices::text AS choices, c.version,
+           e.lifecycle_status IN ('DRAFT', 'ACTIVE') AS running
+  </sql>
+
+  <select id="find" resultType="app.scene.event.schedule.ScheduleChoicesRow">
+    <include refid="row"/>
+    FROM schedule_choices c
+    JOIN events e ON e.id = c.event_id AND e.space_id = c.space_id
+    WHERE c.space_id = #{spaceId} AND c.event_id = #{eventId} AND c.item_id = #{itemId}
+  </select>
+
+  <!-- Held until the pick commits, so the count after it is the real one. -->
+  <select id="lock" resultType="java.util.UUID" flushCache="true" useCache="false">
+    SELECT item_id FROM schedule_choices
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND item_id = #{itemId}
+    FOR UPDATE
+  </select>
+
+  <select id="counts" resultType="app.scene.event.schedule.ChoiceCountRow">
+    SELECT item_id, jsonb_array_length(choices) AS choices
+    FROM schedule_choices
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
+  <select id="findOwn" resultType="app.scene.event.schedule.OwnChoiceRow">
+    <include refid="row"/>, k.choice_id AS picked_id
+    FROM schedule_choices c
+    JOIN events e ON e.id = c.event_id AND e.space_id = c.space_id
+    LEFT JOIN schedule_choice_picks k
+      ON k.item_id = c.item_id AND k.participant_id = #{participantId}
+    WHERE c.space_id = #{spaceId} AND c.event_id = #{eventId}
+  </select>
+
+  <insert id="save">
+    INSERT INTO schedule_choices (
+      item_id, space_id, event_id, choices, version, updated_by, updated_at)
+    VALUES (#{itemId}, #{spaceId}, #{eventId}, CAST(#{choices} AS jsonb), 1, #{actorUserId}, #{at})
+    ON CONFLICT (item_id)
+    DO UPDATE SET choices = excluded.choices,
+                  open = schedule_choices.open AND jsonb_array_length(excluded.choices) &gt; 0,
+                  version = schedule_choices.version + 1, updated_by = excluded.updated_by,
+                  updated_at = excluded.updated_at
+  </insert>
+
+  <update id="setOpen">
+    UPDATE schedule_choices SET open = #{open}, updated_by = #{actorUserId}, updated_at = #{at}
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND item_id = #{itemId}
+  </update>
+
+  <select id="pickCounts" resultType="app.scene.event.schedule.PickCountRow">
+    SELECT choice_id, count(*)::int AS picked
+    FROM schedule_choice_picks
+    WHERE item_id = #{itemId}
+    GROUP BY choice_id
+  </select>
+
+  <select id="findPick" resultType="java.util.UUID">
+    SELECT choice_id FROM schedule_choice_picks
+    WHERE item_id = #{itemId} AND participant_id = #{participantId}
+  </select>
+
+  <insert id="pick">
+    INSERT INTO schedule_choice_picks (
+      space_id, event_id, item_id, participant_id, choice_id, picked_at)
+    VALUES (#{spaceId}, #{eventId}, #{itemId}, #{participantId}, #{choiceId}, #{at})
+    ON CONFLICT (item_id, participant_id)
+    DO UPDATE SET choice_id = excluded.choice_id, picked_at = excluded.picked_at
+  </insert>
+
+  <delete id="unpick">
+    DELETE FROM schedule_choice_picks
+    WHERE item_id = #{itemId} AND participant_id = #{participantId}
+  </delete>
+
+  <delete id="dropPicks">
+    DELETE FROM schedule_choice_picks
+    WHERE item_id = #{itemId} AND choice_id IN
+    <foreach collection="choiceIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </delete>
+
+  <delete id="removeWithdrawn">
+    DELETE FROM schedule_choice_picks
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND participant_id = #{participantId}
+  </delete>
+
+  <!-- Everyone with a seat in the event, by name: 또래 tells two of the same name apart. -->
+  <select id="findPeople" resultType="app.scene.event.schedule.ChoicePersonRow">
+    SELECT p.id AS participant_id, a.id AS application_id, p.name,
+           (SELECT nullif(btrim(ans.value ->> 'text'), '')
+            FROM fields f
+            JOIN answers ans ON ans.space_id = f.space_id AND ans.event_id = f.event_id
+              AND ans.field_id = f.id AND ans.application_id = a.id
+            WHERE f.space_id = a.space_id AND f.event_id = a.event_id AND f.form_id = a.form_id
+              AND f.system_key = 'COHORT' AND NOT f.hidden
+            LIMIT 1) AS cohort,
+           k.choice_id
+    FROM applications a
+    JOIN participants p
+      ON p.space_id = a.space_id AND p.event_id = a.event_id AND p.id = a.participant_id
+    LEFT JOIN schedule_choice_picks k ON k.item_id = #{itemId} AND k.participant_id = p.id
+    WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId} AND a.status = 'SUBMITTED'
+    ORDER BY p.name COLLATE "C", p.id
+  </select>
+</mapper>

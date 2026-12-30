@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.report.mapper.EventReportMapper">
+
+  <!--
+    DEC-183. Numbers only. A cleanup (DEC-113) deletes the rows it counted, so the kept numbers of every
+    run and the rows there now never hold the same person. checkins has one row per person, daily or not.
+  -->
+  <select id="counts" resultType="app.scene.event.report.EventReport">
+    SELECT
+      (SELECT count(*) FROM applications a
+        WHERE a.space_id = #{spaceId} AND a.event_id = #{eventId} AND a.status = 'SUBMITTED')
+        + k.submitted AS applied,
+      (SELECT count(*) FROM checkins c
+        WHERE c.space_id = #{spaceId} AND c.event_id = #{eventId} AND c.status = 'CHECKED_IN')
+        + k.checked_in AS attended,
+      k.runs &gt; 0 AS people_cleared
+    FROM (
+      SELECT count(*) AS runs,
+             coalesce(sum((kept->>'submitted')::bigint), 0)::bigint AS submitted,
+             coalesce(sum((kept->>'checkedIn')::bigint), 0)::bigint AS checked_in
+      FROM event_privacy_cleanups
+      WHERE space_id = #{spaceId} AND event_id = #{eventId}
+    ) k
+  </select>
+
+</mapper>

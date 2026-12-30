@@ -121,6 +121,36 @@ class RetrospectiveHttpIT {
     }
   }
 
+  /** 결과 보고서 (DEC-183) opens for whoever reads the retrospective. */
+  @Test
+  void theReportHasTheRetrospectivesReaders() throws Exception {
+    Held e = openEvent("Owner");
+    UUID staffId = user("Staff");
+    member(e.spaceId, staffId, "MEMBER");
+    operator(e.spaceId, e.eventId, staffId, "STAFF");
+    UUID adminId = user("Admin");
+    member(e.spaceId, adminId, "ADMIN");
+    UUID plainId = user("Plain");
+    member(e.spaceId, plainId, "MEMBER");
+    String report = "/api/v1/operator/events/" + e.eventId + "/report";
+
+    for (Cookie reader : new Cookie[] {e.owner, login(staffId), login(adminId)}) {
+      JsonNode body = json.readTree(ok(get(report).cookie(reader)));
+      assertThat(body.propertyNames()).containsExactly("applied", "attended", "peopleCleared");
+      assertThat(body.get("applied").asInt()).isZero();
+    }
+    problem(
+        get(report).cookie(login(plainId)).header("X-Request-Id", "r-plain"),
+        403,
+        "FORBIDDEN",
+        "r-plain");
+    problem(
+        get(report).cookie(login(user("Stranger"))).header("X-Request-Id", "r-out"),
+        404,
+        MISSING,
+        "r-out");
+  }
+
   @Test
   void withoutAKeyTheDraftIsOffAndSavingWorksAsBefore() throws Exception {
     Held e = openEvent("Owner");

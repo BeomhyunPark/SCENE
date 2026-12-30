@@ -38,7 +38,8 @@ import { preloadQrScanner } from "./qrCamera";
 import { useFieldRefresh } from "./fieldRefresh";
 import { buildGroupStats, pendingFor, publishedGroupNames } from "./fieldGroupStats";
 import { FieldGroups } from "./FieldGroups";
-import { roomNoticeSuffix } from "../api/deskRoom";
+import { cancelNotice, checkInNotice, type Notice } from "./fieldNotices";
+import { practiceOpen } from "./fieldPractice";
 import { BatchPickupDialog, PickupDialog } from "./FieldPickup";
 import { FieldRosterRow } from "./FieldRosterRow";
 import { EventScreen } from "./EventScreen";
@@ -71,6 +72,7 @@ import {
   type FieldCounts,
 } from "./fieldState";
 import type { ItemPage } from "../api/types";
+import { QrIcon } from "./QrIcon";
 import { RetryButton } from "./RetryButton";
 import { LoadMoreButton } from "./LoadMoreButton";
 import { sentenceLines } from "./sentenceLines";
@@ -82,7 +84,6 @@ const SEARCH_DELAY_MS = 250;
 /** The three states of fieldState.ts, plus 전체; in 귀가 (#964) 귀가 예정 and 귀가. */
 type Filter = "all" | "absent" | "expected" | "arrived" | "due" | "departed";
 type View = "all" | "groups";
-type Notice = { tone: "success" | "info" | "error"; text: string };
 
 /**
  * 현장 운영 (#285): arrival check-in by name or phone last 4 (DEC-071). Reads need EVENT_READ; check-in
@@ -436,10 +437,15 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
         </header>
 
         {blocked ? (
-          <div className={startHere ? "event-field__blocked event-field__blocked--start" : "event-field__blocked"}>
+          <div className="event-field__blocked event-field__blocked--start">
             <p id="field-blocked" role="note">
               {sentenceLines(blocked)}
             </p>
+            {practiceOpen(status, summary.data?.dateBlock ?? null) ? (
+              <ButtonLink variant="secondary" size={32} to={`${eventHref}/field/practice`}>
+                접수 연습
+              </ButtonLink>
+            ) : null}
             {startHere ? <EventStartButton event={event} size={32} errorClassName="event-field__start-error" /> : null}
           </div>
         ) : null}
@@ -736,17 +742,6 @@ function FieldBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   );
 }
 
-function QrIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.4" />
-      <rect x="12" y="2.5" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.4" />
-      <rect x="2.5" y="12" width="5.5" height="5.5" rx="1" stroke="currentColor" strokeWidth="1.4" />
-      <path d="M12 12h2.5v2.5H12zM15 15h2.5v2.5H15zM15 12h2.5M12 17.5h1.5" stroke="currentColor" strokeWidth="1.4" />
-    </svg>
-  );
-}
-
 /** 미도착 first: it is what the desk acts on. 도착 예정 hides when nobody is expected later (unless chosen). */
 const FILTERS: readonly (readonly [Filter, string])[] = [["all", "전체"], ...FIELD_STATE_LABELS];
 
@@ -898,7 +893,7 @@ function PendingList({
   );
 }
 
-function CancelDialog({
+export function CancelDialog({
   item,
   cohortWord,
   departure,
@@ -1060,30 +1055,12 @@ function reconnectNotice(settled: Settled[]): Notice {
   return { tone: left + refused > 0 ? "error" : "success", text: `${parts.join(", ")}. 현황을 새로 불러왔어요.` };
 }
 
-function checkInNotice(result: CheckInResult, cohortWord?: string): Notice {
-  const name = participantLabelIn(result.participant, cohortWord);
-  if (result.result === "ALREADY_CHECKED_IN") {
-    const by = result.checkIn.checkedInByDisplayName ? ` · ${result.checkIn.checkedInByDisplayName}` : "";
-    return {
-      tone: "info",
-      text: `${name} 님은 이미 체크인했어요 (${formatPublishedAt(result.checkIn.checkedInAt, new Date())}${by}).${roomNoticeSuffix(result.room, result.lodging)}`,
-    };
-  }
-  // 방 (G5 #460): the desk can tell the room right after the check-in.
-  return { tone: "success", text: `${name} 님을 체크인했어요.${roomNoticeSuffix(result.room, result.lodging)}` };
-}
-
 function departureNotice(result: DepartureResult, cohortWord?: string): Notice {
   const name = participantLabelIn(result.participant, cohortWord);
   if (result.result === "ALREADY_DEPARTED") {
     return { tone: "info", text: `${name} 님은 이미 귀가했어요 (${formatPublishedAt(result.departure.departedAt, new Date())}).` };
   }
   return { tone: "success", text: `${name} 님을 귀가로 기록했어요.` };
-}
-
-function cancelNotice(result: CancelResult, name: string): Notice {
-  if (result.result === "ALREADY_CANCELLED") return { tone: "info", text: `${name} 님의 체크인은 이미 취소했어요.` };
-  return { tone: "success", text: `${name} 님의 체크인을 취소했어요.` };
 }
 
 function failureCopy(error: unknown, name: string): string {

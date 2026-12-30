@@ -60,6 +60,10 @@ export type ScheduleItem = {
   teamIds?: string[];
   /** #1411: the times are Korea's (공항 집합, 인천 도착 on an event abroad), and so are `startsAt`·`endsAt`. */
   koreaTime: boolean;
+  /** How many cues its 큐시트 holds (DEC-177). */
+  cueCount: number;
+  /** 선택 특강 (DEC-189): how many the participant can pick from; 0 for an ordinary item. */
+  choiceCount: number;
 };
 
 export type ScheduleSlot = {
@@ -194,6 +198,11 @@ export type PublishedScheduleItem = {
   title: string;
   place: string | null;
   audience: ScheduleAudience;
+  /** For the 책자 (DEC-181): a 조 모임 item's description is its 나눔 질문. */
+  category: ScheduleCategory;
+  description: string | null;
+  /** #1411: the times are Korea's. */
+  koreaTime: boolean;
 };
 
 export type PublishedSchedule = {
@@ -225,6 +234,9 @@ export function getPublishedSchedule(eventId: string, signal?: AbortSignal): Pro
             title: item.title,
             place: stringOrNull(item.place),
             audience: audienceOf(item.audience),
+            category: SCHEDULE_CATEGORIES.find((category) => category === item.category) ?? "OTHER",
+            description: stringOrNull(item.description),
+            koreaTime: item.koreaTime === true,
           },
         ];
       }),
@@ -368,6 +380,8 @@ function parseItem(value: unknown): ScheduleItem | null {
     publishState: value.publishState === "ADDED" || value.publishState === "CHANGED" ? value.publishState : "UNCHANGED",
     outOfPeriod: value.outOfPeriod === true,
     koreaTime: value.koreaTime === true,
+    cueCount: isCount(value.cueCount) ? value.cueCount : 0,
+    choiceCount: isCount(value.choiceCount) ? value.choiceCount : 0,
     ...(Array.isArray(value.teamIds) && value.teamIds.length > 0
       ? { teamIds: value.teamIds.filter((one): one is string => typeof one === "string") }
       : {}),

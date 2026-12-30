@@ -1,12 +1,20 @@
-import type { NoticeAudienceType, NoticeReads, NoticeStatus } from "../../api/notices";
+import type { NoticeAudienceType, NoticePicks, NoticeReads, NoticeStatus } from "../../api/notices";
 
-export const AUDIENCE_LABEL: Record<NoticeAudienceType, string> = {
+const AUDIENCE_LABEL: Record<NoticeAudienceType, string> = {
   EVERYONE: "전체",
   ALL: "참가자",
   LEADERS: `조장`,
   STAFF: "운영진",
   LEADERS_STAFF: `조장·운영진`,
+  PICKED: "",
 };
+
+/** "3호차", "2조·5조·운영진", "참가자": who a notice is for, in one phrase. */
+export function audienceLabel(notice: { audience: NoticeAudienceType; picks: NoticePicks }): string {
+  return [...notice.picks.items.map((one) => one.name), notice.picks.unpaid ? "회비 미납자" : "", AUDIENCE_LABEL[notice.audience]]
+    .filter(Boolean)
+    .join("·");
+}
 
 export const STATUS_LABEL: Record<NoticeStatus, string> = {
   DRAFT: "초안",

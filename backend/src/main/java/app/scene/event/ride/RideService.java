@@ -990,7 +990,8 @@ public class RideService {
               ride.version(),
               ride.carpool(),
               count,
-              warnings));
+              warnings,
+              ride.leadParticipantId()));
     }
     return out;
   }

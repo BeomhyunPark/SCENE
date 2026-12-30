@@ -38,6 +38,7 @@ public record ParticipantHome(
   public static final String NONE = "NONE";
   public static final String WAITING = "WAITING";
 
+  /** {@code posterId} is the event's poster for the picture kept after it (DEC-184), or null. */
   public record HomeEvent(
       UUID eventId,
       String name,
@@ -47,7 +48,8 @@ public record ParticipantHome(
       String place,
       String timeZone,
       EventWords words,
-      List<LocalDate> dates) {}
+      List<LocalDate> dates,
+      UUID posterId) {}
 
   /** {@code applicationStatus} is {@code SUBMITTED}, {@code WAITING} (DEC-158) or {@code NONE}. */
   public record HomeParticipant(String name, String applicationStatus) {}

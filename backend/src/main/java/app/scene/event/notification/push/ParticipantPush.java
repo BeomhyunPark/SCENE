@@ -53,8 +53,10 @@ public class ParticipantPush implements DisposableBean {
           "NOTICE_PUBLISHED",
           "SCHEDULE_PUBLISHED",
           "SCHEDULE_CHANGED",
+          "SCHEDULE_CHOICE",
           "QUESTION_ANSWERED",
-          "SEAT_CONFIRMED");
+          "SEAT_CONFIRMED",
+          "ATTENDANCE_CHECK");
 
   static final int QUERY_CHUNK = 1000;
   static final int TITLE_MAX = 60;
@@ -290,6 +292,10 @@ public class ParticipantPush implements DisposableBean {
       // 질문 (DEC-157): the participant's own question, under the 공지 tab.
       url = base + "/notices/questions/" + draft.targetId();
       tag = "question-" + draft.targetId();
+    } else if ("SCHEDULE_CHOICE".equals(draft.targetType()) && draft.targetId() != null) {
+      // 선택 특강 (DEC-189): the pick screen of that item.
+      url = base + "/schedule/" + draft.targetId();
+      tag = "schedule-choice-" + draft.targetId();
     } else if ("SCHEDULE".equals(draft.targetType())) {
       url = base + "/schedule";
       tag = "schedule-" + eventId;

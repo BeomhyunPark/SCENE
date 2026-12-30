@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { Link, useLocation } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import caret from "../assets/event-nav/caret.svg";
+import { AskOrb, AskPanel } from "./AskAi";
 import { OperatorBrand } from "./OperatorBrand";
 import { OperatorBottomNav } from "./OperatorBottomNav";
 import { OperatorMenuDrawer } from "./OperatorMenuDrawer";
@@ -12,6 +13,7 @@ import { useOrgNotifications } from "./useOrgNotifications";
 import { FeatureOff } from "./FeatureOff";
 import { enabledFeatures, featureOfPath } from "../api/eventFeatures";
 import { getEvent } from "../api/events";
+import { getDesignAiAvailable } from "../api/eventDesignAi";
 import { ridesName } from "../api/eventKinds";
 import { queryKeys } from "../api/queryKeys";
 import { IdleCountdown } from "./IdleCountdown";
@@ -97,6 +99,8 @@ export function OperatorShell({
   const showOff = offFeature !== null && features !== undefined && !features.has(offFeature);
   const teamOnly = Boolean(eventId && eventQuery.data?.myTeamId);
   const unassigned = Boolean(eventId && eventQuery.data?.myUnassigned);
+  // The key goes in without a new build (DEC-190), so the menu asks the server.
+  const design = useQuery({ queryKey: queryKeys.designAi, queryFn: ({ signal }) => getDesignAiAvailable(signal), enabled: Boolean(eventId), staleTime: 5 * 60_000, retry: false });
   const menu = {
     eventName,
     eventHref,
@@ -107,6 +111,7 @@ export function OperatorShell({
     teamOnly,
     unassigned,
     ridesName: ridesName(eventQuery.data?.eventType),
+    design: design.data === true,
   };
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const boot = useBootEntrance();
@@ -201,6 +206,9 @@ export function OperatorShell({
           {showOff && eventId && offFeature ? <FeatureOff eventId={eventId} feature={offFeature} eventType={eventQuery.data?.eventType} /> : children}
         </main>
         <OperatorBottomNav menu={menu} drawerId={drawerId} menuOpen={menuOpen} onOpenMenu={openMenu} />
+        {/* AI에게 묻기 (DEC-193): inside an event only. The window goes on from screen to screen (AskProvider). */}
+        <AskOrb place="corner" />
+        <AskPanel />
         <OperatorMenuDrawer id={drawerId} open={menuOpen} onClose={() => setMenuOpen(false)} menu={menu} />
         {settingsOpen ? <SettingsDialog eventId={eventId} onClose={() => setSettingsOpen(false)} /> : null}
         <TermsAgreementGate />

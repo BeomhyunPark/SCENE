@@ -6,6 +6,8 @@ const AI_LABEL: Record<string, string> = {
   TASK_SUGGEST: "할 일 추천",
   TASK_CHECKLIST: "체크리스트 추천",
   SCHEDULE_DRAFT: "일정표 만들기",
+  FORM_IMPORT: "구글 폼 옮기기",
+  EVENT_PLAN: "기획서로 행사 만들기",
   SCHEDULE_PASTE: "일정표 붙여넣기",
   GROUP_AUTO: "조 자동 편성",
   NOTICE_POLISH: "공지 다듬기",
@@ -15,6 +17,12 @@ const AI_LABEL: Record<string, string> = {
   SHEET_CHAT: "명단 표 도우미",
   RETRO_DRAFT: "회고 초안",
   RECEIPT_READ: "영수증 읽기",
+  DESIGN_BRIEF: "디자인 구상",
+  DESIGN_PICTURE: "디자인 그림",
+  DESIGN_LETTERS: "디자인 글자",
+  ONE_LINE: "참가자 빠른 수정",
+  ASK: "AI에게 묻기",
+  ANSWER_DRAFT: "질문 답변 쓰기",
 };
 
 const STEP_LABEL: Record<string, string> = {

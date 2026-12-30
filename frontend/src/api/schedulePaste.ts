@@ -39,6 +39,7 @@ export type PasteAddItem = {
   place: string | null;
   category: ScheduleCategory;
   koreaTime: boolean;
+  description?: string;
 };
 
 export function getSchedulePasteAvailable(signal?: AbortSignal): Promise<boolean> {

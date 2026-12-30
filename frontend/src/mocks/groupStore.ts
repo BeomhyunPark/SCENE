@@ -147,6 +147,12 @@ export function setChosenSlots(eventId: string, participantId: string, slotIds: 
   if (person) person.chosenSlots = slotIds;
 }
 
+/** Test seam: the phone of someone who applied through the mock form (인원 확인 전화, DEC-176). */
+export function setPersonPhone(eventId: string, participantId: string, phone: string): void {
+  const person = peopleOf(eventId).find((item) => item.participantId === participantId);
+  if (person) person.phone = phone;
+}
+
 /** Mock-click seam: rename one person (e.g. a long foreign name for the 조 카드 name-fit capture). */
 export function setPersonName(eventId: string, participantId: string, name: string): void {
   const person = peopleOf(eventId).find((item) => item.participantId === participantId);
@@ -273,6 +279,15 @@ export function roomBoardPeople(eventId: string): {
 export function publishedGroupList(eventId: string): { groupId: string; name: string; sortOrder: number }[] {
   const latest = boardOf(eventId).publications.at(-1);
   return (latest?.groups ?? []).map((group) => ({ groupId: group.groupId, name: group.name, sortOrder: group.sortOrder }));
+}
+
+/** The same groups with their people, for the notice mock's targets (DEC-178). */
+export function publishedGroupMembers(eventId: string): { id: string; name: string; memberIds: string[] }[] {
+  return (boardOf(eventId).publications.at(-1)?.groups ?? []).map((group) => ({
+    id: group.groupId,
+    name: group.name,
+    memberIds: group.members.map((member) => member.participantId),
+  }));
 }
 
 /** The groups of the group working copy, for the ride board mock's `draftGroups` (DEC-168). */

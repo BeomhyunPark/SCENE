@@ -8,8 +8,11 @@ import app.scene.common.mybatis.AuthorityStatuses;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
 import app.scene.event.audience.Audience;
+import app.scene.event.audience.AudienceTargets;
 import app.scene.event.audience.AudienceType;
 import app.scene.event.audience.ParticipantAudience;
+import app.scene.event.feature.EventFeature;
+import app.scene.event.feature.EventFeatureRepository;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
 import app.scene.event.lifecycle.EventAccessGate;
@@ -20,6 +23,7 @@ import app.scene.event.notice.mapper.NoticeMapper;
 import app.scene.event.notice.mapper.NoticeQueryMapper;
 import app.scene.event.notification.NotificationDraft;
 import app.scene.event.notification.Notifications;
+import app.scene.event.notification.ParticipantRead;
 import app.scene.event.notification.TargetReads;
 import app.scene.event.team.TeamNotices;
 import app.scene.event.team.TeamScope;
@@ -28,6 +32,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -87,6 +92,8 @@ public class NoticeService {
   private final Clock clock;
   private final TeamScope teamScope;
   private final TeamNotices teamNotices;
+  private final EventFeatureRepository features;
+  private final NoticePhotos photos;
 
   public NoticeService(
       EventAccessGate gate,
@@ -102,7 +109,11 @@ public class NoticeService {
       JsonMapper json,
       Clock clock,
       TeamScope teamScope,
-      TeamNotices teamNotices) {
+      TeamNotices teamNotices,
+      EventFeatureRepository features,
+      NoticePhotos photos) {
+    this.photos = photos;
+    this.features = features;
     this.teamScope = teamScope;
     this.teamNotices = teamNotices;
     this.gate = gate;
@@ -148,10 +159,10 @@ public class NoticeService {
     }
     boolean more = rows.size() > size;
     List<NoticeRow> page = rows.subList(0, Math.min(rows.size(), size));
-    Map<UUID, TargetReads> reads = reads(spaceId, eventId, page);
+    Shown shown = shown(spaceId, eventId, actorId, page);
     List<Notice> items = new ArrayList<>();
     for (NoticeRow row : page) {
-      items.add(view(row, reads, team == null ? shared.getOrDefault(row.id(), List.of()) : null));
+      items.add(view(row, shown, team == null ? shared.getOrDefault(row.id(), List.of()) : null));
     }
     String next = more ? operatorKey(rows.get(size - 1)).encode() : null;
     int pinnedCount = queries.findPinnedIds(spaceId, eventId).size();
@@ -161,16 +172,30 @@ public class NoticeService {
   @Transactional(readOnly = true)
   public Notice detail(UUID actorId, UUID eventId, UUID noticeId) {
     UUID spaceId = openForRead(actorId, eventId);
-    NoticeRow row = target(spaceId, eventId, noticeId);
     UUID team = teamScope.memberTeam(spaceId, eventId, actorId);
-    if (team != null) {
-      // 404, so a team cannot tell a notice it does not read exists.
-      if (!row.isPublished() || !sharedWith(teamNotices.noticeTeams(spaceId, eventId), row, team)) {
-        throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
-      }
-      return view(row, reads(spaceId, eventId, List.of(row)), null);
+    NoticeRow row = readable(spaceId, eventId, noticeId, team);
+    return team == null
+        ? view(row, actorId)
+        : view(row, shown(spaceId, eventId, actorId, List.of(row)), null);
+  }
+
+  /** One photo (DEC-185), for whoever can read the notice it is under. */
+  @Transactional(readOnly = true)
+  public NoticePhoto photo(UUID actorId, UUID eventId, UUID noticeId, UUID photoId) {
+    UUID spaceId = openForRead(actorId, eventId);
+    readable(spaceId, eventId, noticeId, teamScope.memberTeam(spaceId, eventId, actorId));
+    return photos.find(spaceId, eventId, noticeId, photoId);
+  }
+
+  /** The notice, or 404: a team (null for the 준비팀) cannot tell one it does not read exists. */
+  private NoticeRow readable(UUID spaceId, UUID eventId, UUID noticeId, UUID team) {
+    NoticeRow row = target(spaceId, eventId, noticeId);
+    if (team != null
+        && (!row.isPublished()
+            || !sharedWith(teamNotices.noticeTeams(spaceId, eventId), row, team))) {
+      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
-    return view(row);
+    return row;
   }
 
   private static boolean sharedWith(Map<UUID, List<UUID>> shared, NoticeRow row, UUID team) {
@@ -191,7 +216,12 @@ public class NoticeService {
     Audience audience = Audience.parseNotice(body.get(Audience.FIELD));
     boolean publish = optionalFlag(body, "publish", false);
     List<UUID> teamIds = teamNotices.readOptional(spaceId, eventId, body);
+    List<NoticePhotos.Entry> photoEntries = NoticePhotos.read(body);
+    if (photoEntries != null) {
+      NoticePhotos.changes(photoEntries, List.of());
+    }
     lockWritable(spaceId, eventId);
+    requireTargets(spaceId, eventId, actorId, audience, new Audience(List.of()));
 
     if (publish && pinned) {
       requirePinRoom(spaceId, eventId, null);
@@ -214,17 +244,20 @@ public class NoticeService {
     if (teamIds != null && !teamIds.isEmpty()) {
       teamNotices.replace(spaceId, eventId, id, teamIds);
     }
+    if (photoEntries != null) {
+      photos.replace(spaceId, eventId, id, List.of(), photoEntries, now);
+    }
     board.bump(spaceId, eventId);
     NoticeRow row = existing(spaceId, eventId, id);
     int notified = publish ? published(row, actorId, now) : 0;
-    return new NoticeWritten(view(row), notified);
+    return new NoticeWritten(view(row, actorId), notified);
   }
 
   /**
-   * Changes {@code title}, {@code body}, {@code important}, {@code pinned}, {@code audience}. On a
-   * {@code PUBLISHED} notice a content change (everything but {@code pinned}) sets {@code editedAt}
-   * and writes {@code NOTICE_UPDATED} audit; {@code notify: true} with a content change sends
-   * {@code NOTICE_UPDATED}. Same values change nothing.
+   * Changes {@code title}, {@code body}, {@code important}, {@code pinned}, {@code audience},
+   * {@code photos}. On a {@code PUBLISHED} notice a content change (everything but {@code pinned})
+   * sets {@code editedAt} and writes {@code NOTICE_UPDATED} audit; {@code notify: true} with a
+   * content change sends {@code NOTICE_UPDATED}. Same values change nothing.
    */
   @Transactional
   public NoticeWritten patch(UUID actorId, UUID eventId, UUID noticeId, JsonNode body) {
@@ -239,6 +272,7 @@ public class NoticeService {
         has(body, Audience.FIELD) ? Audience.parseNotice(body.get(Audience.FIELD)) : null;
     boolean notify = optionalFlag(body, "notify", false);
     List<UUID> teamIds = teamNotices.readOptional(spaceId, eventId, body);
+    List<NoticePhotos.Entry> photoEntries = NoticePhotos.read(body);
     lockWritable(spaceId, eventId);
 
     NoticeRow row = target(spaceId, eventId, noticeId);
@@ -247,6 +281,9 @@ public class NoticeService {
       throw stateError(row);
     }
     Audience before = Audience.read(json, row.audience());
+    if (audience != null) {
+      requireTargets(spaceId, eventId, actorId, audience, before);
+    }
     String nextTitle = title == null ? row.title() : title;
     String nextBody = text == null ? row.body() : text;
     boolean nextImportant = important == null ? row.important() : important;
@@ -266,6 +303,11 @@ public class NoticeService {
     if (!nextAudience.equals(before)) {
       fields.add(Audience.FIELD);
     }
+    List<UUID> photoIds = photoEntries == null ? List.of() : photos.ids(spaceId, eventId, noticeId);
+    boolean photosChanged = photoEntries != null && NoticePhotos.changes(photoEntries, photoIds);
+    if (photosChanged) {
+      fields.add(NoticePhotos.FIELD);
+    }
     boolean contentChanged = !fields.isEmpty();
     boolean pinChanged = nextPinned != row.pinned();
     // 보이는 팀 (#1273) is no content: it changes neither the version nor the history.
@@ -278,7 +320,7 @@ public class NoticeService {
       }
     }
     if (!contentChanged && !pinChanged) {
-      return new NoticeWritten(view(row), 0);
+      return new NoticeWritten(view(row, actorId), 0);
     }
     if (row.isPublished() && pinChanged && nextPinned) {
       requirePinRoom(spaceId, eventId, row.id());
@@ -286,6 +328,9 @@ public class NoticeService {
     Instant now = now();
     boolean published = row.isPublished();
     Instant editedAt = published && contentChanged ? now : row.editedAt();
+    if (photosChanged) {
+      photos.replace(spaceId, eventId, noticeId, photoIds, photoEntries, now);
+    }
     update(
         row,
         nextTitle,
@@ -323,7 +368,7 @@ public class NoticeService {
         audit(spaceId, eventId, actorId, AuditActions.NOTICE_UPDATED, detail, now);
       }
     }
-    return new NoticeWritten(view(after), notified);
+    return new NoticeWritten(view(after, actorId), notified);
   }
 
   /** Deletes a {@code DRAFT}. Other states are {@code 409 INVALID_STATE_TRANSITION}. */
@@ -353,7 +398,7 @@ public class NoticeService {
 
     NoticeRow row = target(spaceId, eventId, noticeId);
     if (row.isPublished()) {
-      return new NoticeCommandResult(NoticeCommandResult.ALREADY_PUBLISHED, view(row), 0);
+      return new NoticeCommandResult(NoticeCommandResult.ALREADY_PUBLISHED, view(row, actorId), 0);
     }
     requireVersion(row, expected);
     if (row.isArchived()) {
@@ -381,7 +426,7 @@ public class NoticeService {
     board.bump(spaceId, eventId);
     NoticeRow after = existing(spaceId, eventId, noticeId);
     int notified = published(after, actorId, now);
-    return new NoticeCommandResult(NoticeCommandResult.PUBLISHED, view(after), notified);
+    return new NoticeCommandResult(NoticeCommandResult.PUBLISHED, view(after, actorId), notified);
   }
 
   /**
@@ -396,7 +441,7 @@ public class NoticeService {
 
     NoticeRow row = target(spaceId, eventId, noticeId);
     if (row.isArchived()) {
-      return new NoticeCommandResult(NoticeCommandResult.ALREADY_ARCHIVED, view(row), 0);
+      return new NoticeCommandResult(NoticeCommandResult.ALREADY_ARCHIVED, view(row, actorId), 0);
     }
     requireVersion(row, expected);
     Instant now = now();
@@ -422,7 +467,7 @@ public class NoticeService {
     notifications.markTargetReadForAll(spaceId, eventId, TARGET_TYPE, noticeId);
     NoticeRow after = existing(spaceId, eventId, noticeId);
     audit(spaceId, eventId, actorId, AuditActions.NOTICE_ARCHIVED, versionDetail(after), now);
-    return new NoticeCommandResult(NoticeCommandResult.ARCHIVED, view(after), 0);
+    return new NoticeCommandResult(NoticeCommandResult.ARCHIVED, view(after, actorId), 0);
   }
 
   /**
@@ -463,7 +508,110 @@ public class NoticeService {
     }
     NoticeRow after = existing(spaceId, eventId, noticeId);
     audit(spaceId, eventId, actorId, AuditActions.NOTICE_UNARCHIVED, versionDetail(after), now);
-    return new NoticeCommandResult(NoticeCommandResult.UNARCHIVED, view(after), 0);
+    return new NoticeCommandResult(NoticeCommandResult.UNARCHIVED, view(after, actorId), 0);
+  }
+
+  /**
+   * 안 읽은 사람에게 다시 알리기 (DEC-178): the notification again to participants who are in the audience now,
+   * got one before and have not read it. The notice itself does not change. A notice that is not
+   * {@code PUBLISHED} is {@code 409 INVALID_STATE_TRANSITION}. With nobody left it sends nothing
+   * and writes no audit.
+   */
+  @Transactional
+  public NoticeWritten remind(UUID actorId, UUID eventId, UUID noticeId) {
+    UUID spaceId = openForWrite(actorId, eventId);
+    lockWritable(spaceId, eventId);
+    NoticeRow row = target(spaceId, eventId, noticeId);
+    if (!row.isPublished()) {
+      throw stateError(row);
+    }
+    Audience audience = Audience.read(json, row.audience());
+    if (hidesReads(audience, actorId, eventId)) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
+    Set<UUID> inside =
+        new HashSet<>(participantAudience.participantIds(spaceId, eventId, audience));
+    List<UUID> unread =
+        notifications
+            .participantReadStates(spaceId, eventId, TARGET_TYPE, List.of(noticeId))
+            .stream()
+            .filter(state -> state.unread() && inside.contains(state.participantId()))
+            .map(ParticipantRead::participantId)
+            .toList();
+    int notified = 0;
+    if (!unread.isEmpty()) {
+      notified =
+          notifications.toParticipants(
+              spaceId, eventId, unread, draft(NOTICE_PUBLISHED, row, false));
+      Map<String, Object> detail = new LinkedHashMap<>();
+      detail.put("noticeId", noticeId.toString());
+      detail.put("notifiedCount", notified);
+      audit(spaceId, eventId, actorId, AuditActions.NOTICE_REMINDED, detail, now());
+    }
+    return new NoticeWritten(view(row, actorId), notified);
+  }
+
+  /** What the 공개 대상 of a notice can be, for someone who may write one (DEC-178). */
+  @Transactional(readOnly = true)
+  public NoticeAudienceOptions audienceOptions(UUID actorId, UUID eventId) {
+    UUID spaceId = openForWrite(actorId, eventId);
+    Set<EventFeature> on = features.find(spaceId, eventId);
+    AudienceTargets.Lookup lookup = participantAudience.lookup(spaceId, eventId);
+    boolean unpaid =
+        on.contains(EventFeature.FEES) && holds(eventId, actorId, Permission.FINANCE_READ);
+    return new NoticeAudienceOptions(
+        lookup.active().stream().filter(lookup.leaders()::contains).toList(),
+        options(lookup, AudienceType.GROUP, on.contains(EventFeature.GROUPS)),
+        options(lookup, AudienceType.RIDE, on.contains(EventFeature.RIDES)),
+        options(lookup, AudienceType.ROOM, on.contains(EventFeature.ROOMS)),
+        unpaid ? lookup.active().stream().filter(lookup.unpaid()::contains).toList() : null);
+  }
+
+  private static List<NoticeAudienceOptions.Option> options(
+      AudienceTargets.Lookup lookup, AudienceType type, boolean on) {
+    if (!on) {
+      return null;
+    }
+    return lookup.targets(type).stream()
+        .map(
+            target ->
+                new NoticeAudienceOptions.Option(
+                    target.id(),
+                    target.name(),
+                    target.leg(),
+                    target.memberIds().stream().filter(lookup.active()::contains).toList()))
+        .toList();
+  }
+
+  /**
+   * Every id the request adds must be in the latest publication, and {@code UNPAID} is added only
+   * with {@code FINANCE_READ}: who has not paid is money. What the notice already had stays, so a
+   * later publication does not block an edit of the text.
+   */
+  private void requireTargets(
+      UUID spaceId, UUID eventId, UUID actorId, Audience audience, Audience before) {
+    AudienceTargets.Lookup lookup = participantAudience.lookup(spaceId, eventId);
+    for (Audience.Entry entry : audience.entries()) {
+      AudienceType type = entry.known();
+      Set<UUID> added = new HashSet<>(entry.ids());
+      added.removeAll(new HashSet<>(before.ids(type)));
+      if (!added.isEmpty()) {
+        lookup.targets(type).forEach(target -> added.remove(target.id()));
+        if (!added.isEmpty()) {
+          throw invalid(Audience.FIELD);
+        }
+      }
+      if (type == AudienceType.UNPAID
+          && !before.has(AudienceType.UNPAID)
+          && !holds(eventId, actorId, Permission.FINANCE_READ)) {
+        throw new SceneException(ErrorCode.FORBIDDEN);
+      }
+    }
+  }
+
+  /** The count of a notice for 회비 미납자 is how many have not paid. */
+  private boolean hidesReads(Audience audience, UUID actorId, UUID eventId) {
+    return audience.has(AudienceType.UNPAID) && !holds(eventId, actorId, Permission.FINANCE_READ);
   }
 
   // ---------------------------------------------------------------- effects
@@ -602,25 +750,74 @@ public class NoticeService {
   }
 
   /** One notice with its read count (one more statement when it has one). */
-  Notice view(NoticeRow row) {
+  private Notice view(NoticeRow row, UUID actorId) {
     return view(
         row,
-        reads(row.spaceId(), row.eventId(), List.of(row)),
+        shown(row.spaceId(), row.eventId(), actorId, List.of(row)),
         teamNotices.noticeTeams(row.spaceId(), row.eventId()).getOrDefault(row.id(), List.of()));
   }
 
+  /** What the rows of one answer share: read counts, names of picked targets, photo ids. */
+  private record Shown(
+      Map<UUID, Notice.Reads> reads,
+      AudienceTargets.Lookup lookup,
+      Map<UUID, List<UUID>> photoIds) {}
+
   /**
    * D6 read counts of the rows that have one: {@code PUBLISHED} and seen by participants. One
-   * statement for the whole page, none when no row qualifies. Reads only (no write per request).
+   * statement for the whole page, none when no row qualifies, and one more for the notices of
+   * picked people (DEC-178), which count only those they are for now. Reads only (no write per
+   * request).
    */
-  private Map<UUID, TargetReads> reads(UUID spaceId, UUID eventId, List<NoticeRow> rows) {
+  private Shown shown(UUID spaceId, UUID eventId, UUID actorId, List<NoticeRow> rows) {
+    AudienceTargets.Lookup lookup = participantAudience.lookup(spaceId, eventId);
+    Map<UUID, Notice.Reads> out = new HashMap<>();
     List<UUID> ids = new ArrayList<>();
+    Map<UUID, Audience> picked = new LinkedHashMap<>();
+    Boolean hidden = null;
     for (NoticeRow row : rows) {
-      if (countsReads(row)) {
-        ids.add(row.id());
+      if (!countsReads(row)) {
+        continue;
       }
+      Audience audience = Audience.read(json, row.audience());
+      if (!audience.picked()) {
+        ids.add(row.id());
+        continue;
+      }
+      if (audience.has(AudienceType.UNPAID)) {
+        if (hidden == null) {
+          hidden = hidesReads(audience, actorId, eventId);
+        }
+        if (hidden) {
+          continue;
+        }
+      }
+      picked.put(row.id(), audience);
     }
-    return notifications.participantReads(spaceId, eventId, TARGET_TYPE, ids);
+    Map<UUID, TargetReads> counts =
+        notifications.participantReads(spaceId, eventId, TARGET_TYPE, ids);
+    for (UUID id : ids) {
+      TargetReads found = counts.get(id);
+      out.put(
+          id, found == null ? Notice.Reads.NONE : new Notice.Reads(found.read(), found.total()));
+    }
+    Map<UUID, List<ParticipantRead>> states = new HashMap<>();
+    for (ParticipantRead state :
+        notifications.participantReadStates(spaceId, eventId, TARGET_TYPE, picked.keySet())) {
+      states.computeIfAbsent(state.targetId(), id -> new ArrayList<>()).add(state);
+    }
+    picked.forEach(
+        (id, audience) -> {
+          Set<UUID> inside = new HashSet<>(lookup.participantIds(audience));
+          List<ParticipantRead> now =
+              states.getOrDefault(id, List.of()).stream()
+                  .filter(state -> inside.contains(state.participantId()))
+                  .toList();
+          int unread = (int) now.stream().filter(ParticipantRead::unread).count();
+          out.put(id, new Notice.Reads(now.size() - unread, now.size()));
+        });
+    return new Shown(
+        out, lookup, photos.ids(spaceId, eventId, rows.stream().map(NoticeRow::id).toList()));
   }
 
   private boolean countsReads(NoticeRow row) {
@@ -628,15 +825,10 @@ public class NoticeService {
   }
 
   /** {@code teamIds} null for a team reader, who is not told which teams read it. */
-  private Notice view(NoticeRow row, Map<UUID, TargetReads> reads, List<UUID> teamIds) {
-    Notice.Reads count = null;
-    if (countsReads(row)) {
-      TargetReads found = reads.get(row.id());
-      count = found == null ? Notice.Reads.NONE : new Notice.Reads(found.read(), found.total());
-    }
+  private Notice view(NoticeRow row, Shown shown, List<UUID> teamIds) {
     List<Notice.AudienceEntry> audience = new ArrayList<>();
     for (Audience.Entry entry : Audience.read(json, row.audience()).entries()) {
-      audience.add(new Notice.AudienceEntry(entry.type()));
+      audience.add(new Notice.AudienceEntry(entry.type(), targets(entry, shown.lookup())));
     }
     return new Notice(
         row.id(),
@@ -654,8 +846,25 @@ public class NoticeService {
         row.createdByDisplayName(),
         row.updatedByDisplayName(),
         row.updatedAt(),
-        count,
-        teamIds == null ? List.of() : List.copyOf(teamIds));
+        shown.reads().get(row.id()),
+        teamIds == null ? List.of() : List.copyOf(teamIds),
+        shown.photoIds().getOrDefault(row.id(), List.of()));
+  }
+
+  /** The picked targets in board order, then those the latest publication lost, without a name. */
+  private static List<Notice.Target> targets(Audience.Entry entry, AudienceTargets.Lookup lookup) {
+    if (entry.known() == null || !entry.known().hasIds()) {
+      return null;
+    }
+    List<Notice.Target> out = new ArrayList<>();
+    Set<UUID> left = new LinkedHashSet<>(entry.ids());
+    for (AudienceTargets.Target target : lookup.targets(entry.known())) {
+      if (left.remove(target.id())) {
+        out.add(new Notice.Target(target.id(), target.name(), target.leg()));
+      }
+    }
+    left.forEach(id -> out.add(new Notice.Target(id, null, null)));
+    return out;
   }
 
   private static NoticeCursor operatorKey(NoticeRow row) {
@@ -731,6 +940,12 @@ public class NoticeService {
             .orElse(null);
     return PermissionEvaluator.allows(
         permission, opened.eventRole(), opened.authorityEnded(), effect);
+  }
+
+  /** Whether the actor, an operator of the event already let in, has {@code permission}. */
+  private boolean holds(UUID eventId, UUID actorId, Permission permission) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    return allows(opened, actorId, permission);
   }
 
   /** Notices are written in DRAFT, ACTIVE and ENDED (follow-up notices, DEC-051). */
@@ -811,7 +1026,7 @@ public class NoticeService {
       String type = part.strip();
       AudienceType found = null;
       for (AudienceType candidate : AudienceType.values()) {
-        if (candidate.name().equals(type)) {
+        if (candidate.name().equals(type) && !candidate.picked()) {
           found = candidate;
         }
       }

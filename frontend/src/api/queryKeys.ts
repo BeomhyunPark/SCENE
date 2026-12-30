@@ -20,17 +20,21 @@ export const queryKeys = {
   spaceInvitations: (spaceId: string) => ["spaces", spaceId, "invitations"] as const,
   event: (eventId: string) => ["events", eventId] as const,
   /** The event's short participant address code (#555). */
+  shareCard: (eventId: string) => ["events", eventId, "share-card"] as const,
   eventEntry: (eventId: string) => ["events", eventId, "entry"] as const,
   /** Whether the server has an AI key (DEC-099). Not per event. */
   noticePolish: ["notice-polish"] as const,
   retrospectiveDraft: ["retrospective-draft"] as const,
   aiCredits: (eventId: string) => ["events", eventId, "ai-credits"] as const,
+  spaceAiCredits: (spaceId: string) => ["spaces", spaceId, "ai-credits"] as const,
   /** 지금 할 일 (DEC-122): under the event, so a feature change (which invalidates the event) reads it again. */
   nextSteps: (eventId: string) => ["events", eventId, "next-steps"] as const,
   taskSuggest: ["task-suggest"] as const,
   /** 행사 개요 (#1208): purpose, audience, budget. */
   eventOverview: (eventId: string) => ["events", eventId, "overview"] as const,
   retrospective: (eventId: string) => ["events", eventId, "retrospective"] as const,
+  /** 결과 보고서 head counts (DEC-183). */
+  eventReport: (eventId: string) => ["events", eventId, "report"] as const,
   /** 개인정보 삭제 state of an ended event (DEC-113). */
   privacyCleanup: (eventId: string) => ["events", eventId, "privacy-cleanup"] as const,
   /** 비상 연락 lines (DEC-160). */
@@ -67,20 +71,31 @@ export const queryKeys = {
   /** 숙소 배정판 (G3 #458). */
   roomBoard: (eventId: string) => ["events", eventId, "room-board"] as const,
   /** Without a lane: every lane's board (DEC-134), for invalidation. */
+  /** 인원 확인 numbers of every vehicle, and one vehicle's list (DEC-176). */
+  rideHeadcounts: (eventId: string) => ["events", eventId, "ride-headcounts"] as const,
+  rideHeadcount: (eventId: string, rideId: string) => ["events", eventId, "ride-headcount", rideId] as const,
   rideBoard: (eventId: string, lane?: { leg: string; kind: string }) =>
     lane ? (["events", eventId, "ride-board", lane.leg, lane.kind] as const) : (["events", eventId, "ride-board"] as const),
   /** 회비 (DEC-132): settings and the 입금 확인 list. */
   feeBoard: (eventId: string) => ["events", eventId, "fees"] as const,
   questionBoard: (eventId: string) => ["events", eventId, "questions"] as const,
   /** 정원과 대기 (DEC-158). */
+  /** Under the applicant table: an edit or a cancel changes the counts too (DEC-180). */
+  attendanceCheck: (eventId: string) => ["events", eventId, "applications", "table", "attendance-check"] as const,
   capacity: (eventId: string) => ["events", eventId, "capacity"] as const,
   expenseBoard: (eventId: string) => ["events", eventId, "expenses"] as const,
   /** 행사 참가자 설정 (DEC-083 §2): 조원 명단 스위치와 숙소 공개 범위. */
   participantSettings: (eventId: string) => ["events", eventId, "participant-settings"] as const,
   /** Schedule working copy (C4). The editor reads the same entry for days, slots and the item. */
   scheduleBoard: (eventId: string) => ["events", eventId, "schedule"] as const,
+  /** 큐시트 of one item (DEC-177). */
+  cueSheet: (eventId: string, itemId: string) => ["events", eventId, "cues", itemId] as const,
   schedulePaste: ["schedule-paste"] as const,
-  sheetChat: ["sheet-chat"] as const,
+  scheduleChoices: (eventId: string, itemId: string) => ["events", eventId, "schedule", itemId, "choices"] as const,
+  scheduleChoicePeople: (eventId: string, itemId: string) => ["events", eventId, "schedule", itemId, "choices", "people"] as const,
+  /** AI에게 묻기 (DEC-193). Not under the event: a change to the event does not read the conversation again. */
+  ask: (eventId: string) => ["ask", eventId] as const,
+  formImport: ["form-import"] as const,
   forms: (eventId: string, page: number) => ["events", eventId, "forms", page] as const,
   form: (eventId: string, formId: string) => ["events", eventId, "forms", formId] as const,
   applications: (eventId: string, page: number) => ["events", eventId, "applications", page] as const,
@@ -92,14 +107,21 @@ export const queryKeys = {
   mealCounts: (eventId: string) => ["events", eventId, "meal-counts"] as const,
   nameTags: (eventId: string) => ["events", eventId, "name-tags"] as const,
   /** 명찰 템플릿 (#990). */
+  /** 행사 디자인 저장 (DEC-186), one per kind. */
+  eventDesign: (eventId: string, kind: string) => ["events", eventId, "designs", kind] as const,
+  hallScreen: (eventId: string, itemId: string) => ["events", eventId, "hall-screen", itemId] as const,
   nameTagTemplate: (eventId: string) => ["events", eventId, "name-tag-template"] as const,
   nameTagAi: ["name-tag-ai"] as const,
+  /** Whether the server can make AI designs (DEC-190). Off hides the 디자인 menu. */
+  designAi: ["design-ai"] as const,
+  designDrafts: (eventId: string) => ["events", eventId, "design-drafts"] as const,
   application: (eventId: string, applicationId: string) =>
     ["events", eventId, "applications", "detail", applicationId] as const,
   /** Every notice list and detail of an event: one invalidation after any notice write (D3). */
   notices: (eventId: string) => ["events", eventId, "notices"] as const,
   noticeList: (eventId: string, filter: string) => ["events", eventId, "notices", "list", filter] as const,
   notice: (eventId: string, noticeId: string) => ["events", eventId, "notices", "detail", noticeId] as const,
+  noticeAudience: (eventId: string) => ["events", eventId, "notices", "audience-options"] as const,
   /** The 운영진 공지 card on the operator event home (STAFF audience, published, 3). */
   staffNotices: (eventId: string) => ["events", eventId, "notices", "staff"] as const,
   /** Operator refresh check of one event (#436); the badge reads it. */
@@ -135,9 +157,13 @@ export const queryKeys = {
   /** DEC-116: under `participantHome`, so `updates.home` (open/close) reloads it. */
   participantSurvey: (eventId: string) => ["participant", "home", eventId, "survey"] as const,
   participantSchedule: (eventId: string) => ["participant", "schedule", eventId] as const,
+  participantChoices: (eventId: string, itemId: string) => ["participant", "schedule", eventId, itemId, "choices"] as const,
   participantNotices: (eventId: string) => ["participant", "notices", eventId] as const,
   participantRooms: (eventId: string) => ["participant", "rooms", eventId] as const,
   participantRides: (eventId: string) => ["participant", "rides", eventId] as const,
+  /** 인원 확인 list (DEC-176): `target` is a ride id or "group". Not under the ride or group key: it reads by itself. */
+  participantHeadcount: (eventId: string, target: string, memberId: string | null) =>
+    ["participant", "headcount", eventId, target, memberId] as const,
   /** 회비 card (DEC-132): reloaded when `updates.fee` changes. */
   participantFee: (eventId: string) => ["participant", "fee", eventId] as const,
   participantQuestions: (eventId: string) => ["participant", "questions", eventId] as const,

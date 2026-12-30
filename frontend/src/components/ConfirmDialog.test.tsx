@@ -36,4 +36,30 @@ describe("ConfirmDialog footer", () => {
   it("draws the red text button with the danger tokens", () => {
     expect(buttonCss).toMatch(/\.scene-button--danger-text\s*\{[^}]*background:\s*transparent;[^}]*color:\s*var\(--color-danger-fg\);/);
   });
+
+  it("gives the keys to the dialog on top alone, each named by its own title (DEC-175)", () => {
+    const under = vi.fn();
+    const over = vi.fn();
+    const first = (
+      <ConfirmDialog title="신청서 예시" dismiss="닫기" onClose={under}>
+        예시
+      </ConfirmDialog>
+    );
+    const view = render(first);
+    view.rerender(
+      <>
+        {first}
+        <ConfirmDialog title="캡처 1" dismiss="취소" onClose={over}>
+          캡처
+        </ConfirmDialog>
+      </>,
+    );
+    expect(screen.getByRole("dialog", { name: "캡처 1" })).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(over).toHaveBeenCalledTimes(1);
+    expect(under).not.toHaveBeenCalled();
+    view.rerender(<>{first}</>);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(under).toHaveBeenCalledTimes(1);
+  });
 });

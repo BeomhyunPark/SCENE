@@ -3,13 +3,17 @@ package app.scene.event.notice;
 import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.event.audience.Audience;
+import app.scene.event.audience.AudienceType;
 import app.scene.event.audience.ParticipantAudience;
 import app.scene.event.notice.mapper.NoticeQueryMapper;
 import app.scene.event.notification.NotificationRecipient;
 import app.scene.event.notification.Notifications;
 import app.scene.event.participant.ParticipantSelf;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -37,12 +41,15 @@ public class ParticipantNoticeService {
   private final ParticipantAudience audience;
   private final Notifications notifications;
   private final JsonMapper json;
+  private final NoticePhotos photos;
 
   public ParticipantNoticeService(
       NoticeQueryMapper queries,
       ParticipantAudience audience,
       Notifications notifications,
-      JsonMapper json) {
+      JsonMapper json,
+      NoticePhotos photos) {
+    this.photos = photos;
     this.queries = queries;
     this.audience = audience;
     this.notifications = notifications;
@@ -71,6 +78,7 @@ public class ParticipantNoticeService {
     Set<UUID> unread =
         notifications.unreadTargets(
             NotificationRecipient.participant(self), NoticeService.TARGET_TYPE, ids);
+    Set<UUID> familyUnread = familyUnread(self, viewer, page);
     List<ParticipantNoticeItem> items = new ArrayList<>();
     for (NoticeRow row : page) {
       items.add(
@@ -83,24 +91,20 @@ public class ParticipantNoticeService {
               Audience.read(json, row.audience()).leadersOnly(),
               row.publishedAt(),
               row.editedAt(),
-              unread.contains(row.id())));
+              unread.contains(row.id()) || familyUnread.contains(row.id())));
     }
     String next = more ? key(page.get(page.size() - 1)).encode() : null;
     return new ParticipantNoticePage(items, next);
   }
 
   public ParticipantNoticeDetail detail(ParticipantSelf self, UUID noticeId) {
-    NoticeRow row = queries.find(self.spaceId(), self.eventId(), noticeId);
-    if (row == null || !row.isPublished()) {
-      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
-    }
+    ParticipantAudience.Viewer viewer = audience.viewer(self);
+    NoticeRow row = visible(self, viewer, noticeId);
     Audience stored = Audience.read(json, row.audience());
-    if (!audience.viewer(self).sees(stored)) {
-      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
-    }
     boolean unread =
         notifications.hasUnread(
-            NotificationRecipient.participant(self), NoticeService.TARGET_TYPE, row.id());
+                NotificationRecipient.participant(self), NoticeService.TARGET_TYPE, row.id())
+            || !familyUnread(self, viewer, List.of(row)).isEmpty();
     return new ParticipantNoticeDetail(
         row.id(),
         row.title(),
@@ -111,7 +115,60 @@ public class ParticipantNoticeService {
         stored.leadersOnly(),
         row.publishedAt(),
         row.editedAt(),
-        unread);
+        unread,
+        photos.ids(self.spaceId(), self.eventId(), row.id()));
+  }
+
+  /** One photo (DEC-185): 404 unless the participant can see the notice right now. */
+  public NoticePhoto photo(ParticipantSelf self, UUID noticeId, UUID photoId) {
+    visible(self, audience.viewer(self), noticeId);
+    return photos.find(self.spaceId(), self.eventId(), noticeId, photoId);
+  }
+
+  private NoticeRow visible(
+      ParticipantSelf self, ParticipantAudience.Viewer viewer, UUID noticeId) {
+    NoticeRow row = queries.find(self.spaceId(), self.eventId(), noticeId);
+    if (row == null || !row.isPublished() || !viewer.sees(Audience.read(json, row.audience()))) {
+      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
+    }
+    return row;
+  }
+
+  /** Notices that reached another person of the family (DEC-178) and are unread for them. */
+  private Set<UUID> familyUnread(
+      ParticipantSelf self, ParticipantAudience.Viewer viewer, List<NoticeRow> rows) {
+    Map<UUID, List<UUID>> byPerson = new LinkedHashMap<>();
+    for (NoticeRow row : rows) {
+      for (UUID person : viewer.throughFamily(Audience.read(json, row.audience()))) {
+        byPerson.computeIfAbsent(person, id -> new ArrayList<>()).add(row.id());
+      }
+    }
+    Set<UUID> out = new HashSet<>();
+    byPerson.forEach(
+        (person, ids) ->
+            out.addAll(
+                notifications.unreadTargets(
+                    NotificationRecipient.participant(self.spaceId(), self.eventId(), person),
+                    NoticeService.TARGET_TYPE,
+                    ids)));
+    return out;
+  }
+
+  /** A notice every participant reads. */
+  public record Open(String title, String body) {}
+
+  /**
+   * The published notices for every participant (DEC-188), pinned first and then the newest, with
+   * the first {@code bodyMax} characters of each. One for leaders, operators or picked people is
+   * left out. The caller has checked who asks.
+   */
+  public List<Open> openToAll(UUID spaceId, UUID eventId, int limit, int bodyMax) {
+    return queries.findPublishedHeads(spaceId, eventId, bodyMax).stream()
+        .filter(row -> Audience.read(json, row.audience()).has(AudienceType.ALL))
+        .sorted((a, b) -> NoticeCursor.ORDER.compare(key(a), key(b)))
+        .limit(limit)
+        .map(row -> new Open(row.title(), row.body()))
+        .toList();
   }
 
   private static NoticeCursor key(NoticeRow row) {

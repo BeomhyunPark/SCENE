@@ -20,6 +20,7 @@ import {
 import { readParticipantSettings, saveParticipantSettings } from "../participantSettingsStore";
 import { leaderPairRefused, mayManageSeparations } from "../groupSeparationStore";
 import { problem } from "../problem";
+import { publishedVehiclesOf } from "../rideBoardStore";
 import { currentOperator } from "./session";
 
 /** Shaped like GroupController (#299), the publish of #300 and the operator published read (#288). */
@@ -51,7 +52,8 @@ export const groupHandlers = [
   http.get(`${base}/printout`, ({ params }) => {
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
-    return reply(readPrintout(String(params.eventId), operator.userId));
+    const printout = readPrintout(String(params.eventId), operator.userId);
+    return reply("status" in printout ? printout : { ...printout, rides: publishedVehiclesOf(String(params.eventId)) });
   }),
   http.get(`${base}/groups/published`, ({ params }) => {
     const operator = currentOperator();

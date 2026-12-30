@@ -32,3 +32,36 @@ export function previousLines(item: ParticipantScheduleItem, days: readonly Sche
   }
   return lines;
 }
+
+/** What one item says about 선택 특강 (DEC-189). An item with nothing to pick keeps its own title and place. */
+export type PickedView = {
+  /** The picked 특강 takes the item's place on the timetable; a family keeps the item, with a line per child. */
+  title: string;
+  speaker: string | null;
+  place: string | null;
+  lines: string[];
+  /** Null while there is nothing to press. */
+  action: "고르기" | "바꾸기" | null;
+};
+
+export function pickedView(item: ParticipantScheduleItem, family: readonly { member: { name: string }; items: readonly ParticipantScheduleItem[] }[]): PickedView {
+  if (family.length === 0) {
+    const picked = item.choice?.picked;
+    return {
+      title: picked?.title ?? item.title,
+      speaker: picked?.speaker ?? null,
+      place: picked?.place ?? item.place,
+      lines: [],
+      action: item.choice?.open ? (picked ? "바꾸기" : "고르기") : null,
+    };
+  }
+  const each = family.map(({ member, items }) => ({ name: member.name, choice: items.find((entry) => entry.itemId === item.itemId)?.choice ?? null }));
+  const open = each.filter(({ choice }) => choice?.open);
+  return {
+    title: item.title,
+    speaker: null,
+    place: item.place,
+    lines: each.flatMap(({ name, choice }) => (choice?.picked ? [[name, choice.picked.title, choice.picked.place].filter(Boolean).join(" · ")] : [])),
+    action: open.length === 0 ? null : open.some(({ choice }) => !choice?.picked) ? "고르기" : "바꾸기",
+  };
+}

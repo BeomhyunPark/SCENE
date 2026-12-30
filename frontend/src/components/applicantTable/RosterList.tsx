@@ -2,8 +2,10 @@ import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router";
 import type { TableRow } from "../../api/applications";
 import { PhoneIcon, SortableIcon, SortDirectionIcon } from "../Icon";
-import { editedText, isAdded, isEdited, type ColumnDef, type Sort } from "./model";
+import { CHECK, editedText, isAdded, isEdited, type ColumnDef, type Sort } from "./model";
 import { LeaderMark } from "./SheetGrid";
+import type { CheckState } from "../../api/attendanceCheck";
+import { Status, type StatusTone } from "../Status";
 import { StateStatus } from "./StateStatus";
 import "./RosterList.css";
 
@@ -74,6 +76,8 @@ export function RosterList({
   );
 }
 
+const CHECK_TONE: Record<CheckState, StatusTone> = { SAME: "success", EDITED: "info", CHANGING: "warning", NONE: "neutral" };
+
 /** Fixed list widths: wide enough for one line of the usual value, the rest ends in "…". */
 function listWidth(column: ColumnDef): number {
   if (column.type === "person") return 240;
@@ -120,6 +124,10 @@ function cell(column: ColumnDef, row: TableRow, eventId: string): ReactNode {
   }
   if (column.type === "status") {
     return <StateStatus row={row} label={text} />;
+  }
+  if (column.id === CHECK && text) {
+    const tone = CHECK_TONE[column.buckets(row)[0] as CheckState];
+    return <Status tone={tone} indicator={false} label={text} />;
   }
   if (column.type === "group") {
     return row.group ? (

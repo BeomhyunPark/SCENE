@@ -19,10 +19,20 @@ function mockRemaining(): number {
   }
 }
 
+function mockBalance() {
+  const remaining = mockRemaining();
+  const today = new Date();
+  const next = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return { limit: 3000, used: 3000 - remaining, remaining, resetsOn: `${next.getFullYear()}-${pad(next.getMonth() + 1)}-01` };
+}
+
 const EVENTS = ["2027년 청년부 겨울수련회", "2026년 성탄 발표회", "2027년 유치부 성경학교"];
 
 /** AI 사용 내역 rows, newest first: minutes ago, feature, credits, event, who (null: before names were kept). */
 const USAGE: [number, string, number, number, string | null][] = [
+  [2, "ASK", 2, 0, "박서연"],
+  [5, "ONE_LINE", 3, 0, "박서연"],
   [20, "TASK_SUGGEST", 18, 0, "김하늘"],
   [50, "NOTICE_POLISH", 4, 1, "이도윤"],
   [1440, "GROUP_AUTO", 42, 0, "김하늘"],
@@ -52,19 +62,12 @@ export const aiCreditHandlers = [
       .filter((item) => owner || item.userName === "박서연")
       .map((item) => (owner ? item : { ...item, userName: null }));
     return HttpResponse.json(
-      { items, balance: spaceId ? { remaining: mockRemaining() } : null, nextBefore: null },
+      { items, balance: spaceId ? mockBalance() : null, nextBefore: null },
       { headers: { "Cache-Control": "no-store" } },
     );
   }),
   http.get("/api/v1/operator/events/:eventId/ai-credits", () => {
     if (!currentOperator()) return problem(401, "AUTHENTICATION_REQUIRED");
-    const remaining = mockRemaining();
-    const today = new Date();
-    const next = new Date(today.getFullYear(), today.getMonth() + 1, 1);
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return HttpResponse.json(
-      { limit: 3000, used: 3000 - remaining, remaining, resetsOn: `${next.getFullYear()}-${pad(next.getMonth() + 1)}-01` },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    return HttpResponse.json(mockBalance(), { headers: { "Cache-Control": "no-store" } });
   }),
 ];

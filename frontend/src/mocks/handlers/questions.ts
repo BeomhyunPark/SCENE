@@ -66,6 +66,16 @@ export const questionHandlers = [
     }
     return HttpResponse.json({ question: operatorQuestion(row), faq });
   }),
+  // DEC-188. No AI here: drafts come from setAnswerDrafts. "실패" in the question answers 502.
+  http.post("/api/v1/operator/events/:eventId/questions/:questionId/answer-draft", async ({ request, params, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const gate = open(String(params.eventId), true);
+    if ("status" in gate) return problem(gate.status, gate.code, { detail: "hidden" });
+    const row = findQuestion(gate.eventId, String(params.questionId));
+    if (!row || !operatorQuestion(row).mayDraft) return problem(404, "RESOURCE_NOT_FOUND", { detail: "hidden" });
+    if (row.body.includes("실패")) return problem(502, "AI_FAILED");
+    return HttpResponse.json(mockDraft(row.body));
+  }),
   http.post("/api/v1/operator/events/:eventId/faqs", async ({ request, params, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
     const gate = open(String(params.eventId), true);
@@ -129,6 +139,18 @@ export const questionHandlers = [
     });
   }),
 ];
+
+const NO_DRAFT = { answer: null as string | null, sources: [] as { type: string; title: string; text: string }[] };
+let drafts: { word: string; draft: typeof NO_DRAFT }[] = [];
+
+/** Test and mock-click seam: a question containing `word` gets this draft; any other gets none. */
+export function setAnswerDrafts(next: typeof drafts): void {
+  drafts = next;
+}
+
+function mockDraft(body: string) {
+  return drafts.find((item) => body.includes(item.word))?.draft ?? NO_DRAFT;
+}
 
 function open(eventId: string, write = false): { eventId: string; actorName: string } | { status: number; code: string } {
   const operator = currentOperator();

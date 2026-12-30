@@ -42,16 +42,44 @@
   <!-- Items are stored by day, so they fit any start date. Days past the new period are left out.
        Copies restart at version 1, which slot fill reads as "untouched"; an auto item the operator
        edited (version > 1) is copied as the operator's own so a later setup change cannot delete it. -->
+  <!-- 큐시트 (DEC-177) and 선택 특강 (DEC-189) follow their item without 담당 or 강사: this year's people
+       are others. The copied classes are closed and nobody has picked. -->
   <insert id="copyScheduleItems">
+    WITH source AS MATERIALIZED (
+      SELECT gen_random_uuid() AS new_id, si.*
+      FROM schedule_items si
+      WHERE si.space_id = #{spaceId} AND si.event_id = #{sourceEventId} AND si.day &lt;= #{dayCount}
+    ),
+    sheets AS (
+      INSERT INTO schedule_cue_sheets (
+        item_id, space_id, event_id, cues, version, updated_by, updated_at)
+      SELECT source.new_id, source.space_id, #{eventId},
+             (SELECT jsonb_agg(cue - 'person' ORDER BY position)
+              FROM jsonb_array_elements(cs.cues) WITH ORDINALITY AS c (cue, position)),
+             1, #{actorId}, #{at}
+      FROM source
+      JOIN schedule_cue_sheets cs ON cs.item_id = source.id
+      WHERE jsonb_array_length(cs.cues) &gt; 0
+    ),
+    classes AS (
+      INSERT INTO schedule_choices (
+        item_id, space_id, event_id, choices, version, updated_by, updated_at)
+      SELECT source.new_id, source.space_id, #{eventId},
+             (SELECT jsonb_agg(choice - 'speaker' ORDER BY position)
+              FROM jsonb_array_elements(sc.choices) WITH ORDINALITY AS c (choice, position)),
+             1, #{actorId}, #{at}
+      FROM source
+      JOIN schedule_choices sc ON sc.item_id = source.id
+      WHERE jsonb_array_length(sc.choices) &gt; 0
+    )
     INSERT INTO schedule_items (
       id, space_id, event_id, day, start_time, end_time, title, place, description, category,
       audience, slot_id, sort_order, version, created_by, created_at, updated_by, updated_at,
       auto_filled, korea_time)
-    SELECT gen_random_uuid(), space_id, #{eventId}, day, start_time, end_time, title, place,
+    SELECT new_id, space_id, #{eventId}, day, start_time, end_time, title, place,
            description, category, audience, slot_id, sort_order, 1, #{actorId}, #{at},
            #{actorId}, #{at}, auto_filled AND version = 1, korea_time
-    FROM schedule_items
-    WHERE space_id = #{spaceId} AND event_id = #{sourceEventId} AND day &lt;= #{dayCount}
+    FROM source
   </insert>
 
   <insert id="copySlotDismissals">

@@ -97,7 +97,8 @@ class NoticeCostIT {
                             .cookie(people.get(0).session()))
                     .andExpect(status().isOk()));
     System.out.println("participant notice detail statements: " + detail.size());
-    assertThat(detail).hasSizeLessThanOrEqualTo(5);
+    // One more than the list: the photo ids of this one notice (DEC-185).
+    assertThat(detail).hasSizeLessThanOrEqualTo(6);
   }
 
   interface Call {

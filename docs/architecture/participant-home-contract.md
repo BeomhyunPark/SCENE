@@ -29,7 +29,8 @@
 | 행사 머리 | 늘 | `home` | 행사 이름·기간·장소, 완료 안내(있으면 접어서) |
 | 지금·다음 일정 | `features.schedule` | `schedule` | 지금 진행 중인 항목(없으면 생략)과 다음 항목 하나. 계산은 화면이 한다(§6) |
 | 최신 공지 | `features.notices` | `notices` | 고정 공지와 최신 공지 최대 2건 |
-| 도착 QR | 늘 | `check-in` | api.md "체크인"의 참가자 QR 그대로 |
+| 도착 QR | 행사가 끝나기 전까지 | `check-in` | api.md "체크인"의 참가자 QR 그대로 |
+| 간직할 추억 | 행사가 끝난 뒤(`ENDED`·`ARCHIVED`) 도착 QR 자리 | `home`, `group` | 행사 이름·날짜·장소·우리 조와 포스터를 휴대폰에서 그린 이미지, "이미지 저장"(DEC-184) |
 | 내 조 | `features.groups` | `group` | 조 이름·조장 이름. 조장이면 "조원 현황" 바로가기. `BEFORE_CHECK_IN`(DEC-110)이면 한 줄 "도착 체크인을 하면 조를 알려 드려요"이고, 숙소도 켜져 있으면 카드 제목 "조·숙소"에 "도착 체크인을 하면 조와 숙소를 알려 드려요" 한 줄로 숙소 카드를 대신한다 |
 | 숙소 | `features.rooms` | [`GET /participant/rooms`](../../backend/docs/api.md#get-apiv1participantrooms)(DEC-085, #457) | `ASSIGNED`면 방 이름·위치 메모와 같은 방 사람 이름(나 빼고 최대 5명 + "외 N명", `myRoom.members`가 `null`이면 생략). `rosterScope`가 `ALL`이면 "전체 방 배정표" 버튼(같은 응답의 `rooms`로 그린다). `UNASSIGNED`는 `notLodging`이면 "숙박하지 않는 것으로 신청했어요", 아니면 "숙소를 정하고 있어요". `NOT_PUBLISHED`는 빈 상태 "숙소가 정해지면 여기에 보여요". `BEFORE_CHECK_IN`(DEC-110)은 조장일 때만 카드 "도착 체크인을 하면 숙소를 알려 드려요", 아니면 조 카드가 함께 알린다. `NOT_ELIGIBLE`은 카드 없음 |
 | ~~다음 식사~~ | — | — | **1월에는 쓰지 않는다**(식사 순서 보류, 사용자 결정 2026-11-20, DEC-080 Follow-up 2026-11-20). 카드를 만들지 않는다. 보류 전 계획: `features.mealOrder`일 때 `schedule` + `meal-order`로 다음 식사 시각과 우리 조 순서 |

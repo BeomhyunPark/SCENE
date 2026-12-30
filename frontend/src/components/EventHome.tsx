@@ -113,10 +113,9 @@ function EventHomeCards({ event, team, closed }: { event: EventDetail; team: boo
         {/* 팀 (#1273): a team STAFF reads their team's work, not the event's counts. */}
         {team ? null : <SummaryCards event={event} />}
         {/* Figma 46:18315 Home Columns: 지금 할 일 wide on the left, 다가오는 일정 on the right. With nothing to do
-            the card is not there and 다가오는 일정 takes the row (EventHome.css :only-child). Keyed by the status
-            so an AI answer never outlives it. */}
+            the card is not there and 다가오는 일정 takes the row (EventHome.css :only-child). */}
         <div className="event-home__lead">
-          <NextSteps key={status} event={event} />
+          <NextSteps event={event} />
           {closed ? null : <UpcomingSchedule eventId={eventId} />}
         </div>
         <div className={`event-home__columns event-home__columns--${!closed && features.has("tasks") ? 2 : 1}`}>

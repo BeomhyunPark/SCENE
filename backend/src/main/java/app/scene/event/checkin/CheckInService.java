@@ -234,6 +234,52 @@ public class CheckInService {
     return ItemPage.of(items, request, total);
   }
 
+  /**
+   * Everyone on the roster at once, without phone, allergy or guardian, for AI에게 묻기 (DEC-193). The
+   * same access and the same standing as {@link #roster}.
+   */
+  @Transactional(readOnly = true)
+  public List<Standing> standings(UUID actorId, UUID eventId) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    if (!mayRead(opened, actorId)) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
+    UUID spaceId = opened.location().spaceId();
+    ArrivalRoster.Snapshot snapshot =
+        arrivals.read(spaceId, eventId, opened.location().zone(), readTime());
+    Instant now = clock.instant();
+    Instant since = since(spaceId, eventId, now);
+    Map<UUID, Departure> departed = departures.byParticipant(spaceId, eventId, since);
+    List<Standing> out = new ArrayList<>();
+    for (RosterRow row : checkIns.rosterAll(spaceId, eventId, null, false, null, since)) {
+      ArrivalRoster.Arrival arrival = snapshot.of(row.participantId());
+      RosterDeparture departure = departureOf(row, departed, snapshot, now, since);
+      out.add(
+          new Standing(
+              row.participantId(),
+              row.applicationId(),
+              row.name(),
+              row.cohort(),
+              CheckIn.CHECKED_IN.equals(row.status()),
+              arrival != null && arrival.status() == ArrivalStatus.COMING,
+              departure != null && RosterDeparture.DEPARTED.equals(departure.status())));
+    }
+    return out;
+  }
+
+  /**
+   * One person at the desk. {@code coming}: not here yet and not due yet (도착 예정); {@code left}:
+   * gone home.
+   */
+  public record Standing(
+      UUID participantId,
+      UUID applicationId,
+      String name,
+      String cohort,
+      boolean arrived,
+      boolean coming,
+      boolean left) {}
+
   @Transactional(readOnly = true)
   public ItemPage<CheckInLogItem> logs(
       UUID actorId, UUID eventId, String participantId, Integer page, Integer size) {

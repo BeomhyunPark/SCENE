@@ -72,9 +72,12 @@ const DEFAULT = ORDER[0];
 const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 
 let boards = new Map<string, Board>();
+/** 담당 by ride (DEC-176): `ride_leads`, outside the board version. */
+const leads = new Map<string, string>();
 
 export function resetRideBoardStore(): void {
   boards = new Map();
+  leads.clear();
 }
 
 const laneKey = (lane: Lane) => `${lane.leg}:${lane.kind}`;
@@ -214,9 +217,12 @@ function boardRide(eventId: string, ride: RideRow) {
   const memberCount = active(eventId).filter(
     (person) => placed(eventId, ride, person.participantId) === ride.rideId,
   ).length;
+  const lead = leads.get(ride.rideId) ?? null;
   return {
     ...ride,
     memberCount,
+    leadParticipantId:
+      lead !== null && placed(eventId, ride, lead) === ride.rideId ? lead : null,
     warnings:
       ride.capacity !== null && memberCount > ride.capacity
         ? [
@@ -785,9 +791,87 @@ export function publishRides(
   };
 }
 
+/** PUT /rides/{rideId}/lead (DEC-176): one of the people in the vehicle now, or null. */
+export function setRideLead(
+  eventId: string,
+  rideId: string,
+  actorId: string,
+  body: unknown,
+) {
+  const gate = writeGate(eventId, actorId);
+  if (gate) return gate;
+  if (!isRecord(body) || !("participantId" in body))
+    return invalid("participantId");
+  const state = stateGate(eventId);
+  if (state) return state;
+  const ride = boardOf(eventId).rides.find(
+    (item) => item.rideId === rideId && !item.carpool,
+  );
+  if (!ride) return { status: 404, code: "RESOURCE_NOT_FOUND" };
+  const id = body.participantId as string | null;
+  if (id === null) leads.delete(rideId);
+  else if (placed(eventId, ride, id) !== rideId)
+    return { status: 409, code: "CONFLICT" };
+  else leads.set(rideId, id);
+  return { rideId, participantId: id };
+}
+
+/** The published vehicles without 카풀 cars and their 담당, for the 인원 확인 mock. */
+export function countableRides(eventId: string) {
+  const known = new Set(active(eventId).map((person) => person.participantId));
+  return (boardOf(eventId).publications.at(-1)?.rides ?? [])
+    .filter((ride) => !ride.carpool)
+    .map((ride) => ({
+      rideId: ride.rideId,
+      name: ride.name,
+      memberIds: ride.memberIds.filter((id) => known.has(id)),
+      lead: leads.get(ride.rideId) ?? null,
+    }));
+}
+
+/** Who may read, or with `writing` change, the vehicles: the 인원 확인 mock asks the same. */
+export function rideGate(
+  eventId: string,
+  actorId: string,
+  writing: boolean,
+): RideFailure | null {
+  return writing
+    ? (writeGate(eventId, actorId) ?? stateGate(eventId))
+    : readGate(eventId, actorId);
+}
+
 /** Whether a ride publication exists (`features.rides`, DEC-118 §15). */
 export function ridesPublished(eventId: string): boolean {
   return boardOf(eventId).publications.length > 0;
+}
+
+/** 인쇄본의 차량 (DEC-187): the latest publication's vehicles, without flights and carpools. */
+export function publishedVehiclesOf(eventId: string) {
+  const latest = boardOf(eventId).publications.at(-1);
+  const names = new Map(active(eventId).map((person) => [person.participantId, person]));
+  return {
+    publishedAt: latest?.publishedAt ?? null,
+    rides: (latest?.rides ?? [])
+      .filter((ride) => ride.kind === "VEHICLE" && !ride.carpool)
+      .sort((a, b) => rank(a) - rank(b) || a.sortOrder - b.sortOrder)
+      .map((ride) => ({
+        rideId: ride.rideId,
+        leg: ride.leg,
+        name: ride.name,
+        meetingPoint: ride.meetingPoint,
+        departureDay: ride.departureDay,
+        departureTime: ride.departureTime,
+        members: ride.memberIds.flatMap((id) => {
+          const person = names.get(id);
+          return person ? [{ participantId: id, name: person.name, group: person.group?.name ?? null }] : [];
+        }),
+      })),
+  };
+}
+
+/** The latest publication's rides, own cars left out (DEC-170), for the notice mock's targets. */
+export function publishedRideList(eventId: string): { rideId: string; name: string; leg: Leg; memberIds: string[] }[] {
+  return (boardOf(eventId).publications.at(-1)?.rides ?? []).filter((ride) => !ride.carpool);
 }
 
 /** GET /participant/rides: every lane's ride in trip order, `myRide` the first. */
@@ -821,6 +905,7 @@ export function readParticipantRides(eventId: string, participantId: string) {
     .filter((ride) => ride.memberIds.includes(participantId))
     .sort((a, b) => rank(a) - rank(b))
     .map((ride) => ({
+      rideId: ride.rideId,
       name: ride.name,
       meetingPoint: ride.meetingPoint,
       departureDay: ride.departureDay,

@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { checkedInAtOf } from "../checkInStore";
 import { readGroupMember, readParticipantGroup } from "../groupStore";
+import { countOf, participantScope } from "../headcountStore";
 import { currentParticipant } from "../participantStore";
 import { problem } from "../problem";
 import { asMember } from "./asMember";
@@ -17,7 +18,9 @@ export const participantGroupHandlers = [
     asMember(request, () => {
       const participant = currentParticipant();
       if (!participant) return problem(401, "AUTHENTICATION_REQUIRED", { detail: "hidden" });
-      return HttpResponse.json(gate(participant.eventId, participant.participantId, readParticipantGroup(participant.eventId, participant.participantId)));
+      const body = gate(participant.eventId, participant.participantId, readParticipantGroup(participant.eventId, participant.participantId));
+      const scope = body.leaderView ? participantScope(participant.eventId, participant.participantId, null) : null;
+      return HttpResponse.json(scope ? { ...body, leaderView: { ...body.leaderView, headcount: countOf(scope) } } : body);
     })),
   http.get("/api/v1/participant/group/members/:participantId", ({ request, params }) =>
     asMember(request, () => {

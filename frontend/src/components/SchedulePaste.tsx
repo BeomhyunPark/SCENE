@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 import { isApiError } from "../api/errors";
@@ -18,8 +18,8 @@ import { ScheduleShell, type ScheduleNotice } from "./EventSchedule";
 import { commonFailure, useScheduleBoard, useSchedulePasteAvailable, useScheduleWrite, writeBlocked } from "./scheduleAccess";
 import { isLocalTime } from "./eventTimeZone";
 import { addItemOf, existingMatch, rowOf, rowProblems, type PasteRow } from "./schedulePasteRows";
-import { PhotoMaskEditor } from "./PhotoMaskEditor";
-import { PASTE_PHOTOS_MAX, preparePhoto, repaint, warmTextReader, type MaskBox, type PastePhoto } from "./schedulePastePhotos";
+import { PhotoPicker } from "./PhotoPicker";
+import { usePhotoPicker } from "./usePhotoPicker";
 import "./EventGroups.css";
 import "./EventSchedule.css";
 import "./SchedulePaste.css";
@@ -108,60 +108,14 @@ function PasteForm({ event, board }: { event: EventDetail; board: ScheduleBoard 
   /** The pasted timetable: what "그대로 옮기기" copies, and the earlier one "새로 짜기" follows. */
   const [text, setText] = useState("");
   const [earlierOpen, setEarlierOpen] = useState(false);
-  const [photos, setPhotos] = useState<PastePhoto[]>([]);
-  const [photoNote, setPhotoNote] = useState<string | null>(null);
-  const [shrinking, setShrinking] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const photoUrls = useRef<string[]>([]);
+  const pick = usePhotoPicker("사진");
+  const { photos, images, shrinking } = pick;
   const [reading, setReading] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [rows, setRows] = useState<PasteRow[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const refreshCredits = useRefreshAiCredits(eventId);
-
-  useEffect(() => {
-    photoUrls.current = photos.map((photo) => photo.url);
-  }, [photos]);
-  useEffect(() => () => photoUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
-
-  async function choosePhotos(files: File[]) {
-    const room = PASTE_PHOTOS_MAX - photos.length;
-    setPhotoNote(files.length > room ? `사진은 ${PASTE_PHOTOS_MAX}장까지예요.` : null);
-    if (room <= 0) return;
-    setShrinking(true);
-    const added: PastePhoto[] = [];
-    let unreadable = false;
-    for (const [index, file] of files.slice(0, room).entries()) {
-      try {
-        // Painted on this device before anything is sent (#884): a photo that cannot be read is not added.
-        added.push(await preparePhoto(file, `${Date.now()}-${index}`));
-      } catch {
-        unreadable = true;
-      }
-    }
-    if (unreadable) setPhotoNote("읽을 수 없는 사진이에요.");
-    setPhotos((current) => [...current, ...added]);
-    setShrinking(false);
-  }
-
-  async function saveBoxes(key: string, boxes: MaskBox[]) {
-    setEditing(null);
-    const photo = photos.find((p) => p.key === key);
-    if (!photo) return;
-    const next = await repaint(photo, boxes);
-    URL.revokeObjectURL(photo.url);
-    setPhotos((current) => current.map((p) => (p.key === key ? next : p)));
-  }
-
-  function removePhoto(key: string) {
-    setPhotos((current) => {
-      current.filter((photo) => photo.key === key).forEach((photo) => URL.revokeObjectURL(photo.url));
-      return current.filter((photo) => photo.key !== key);
-    });
-    setPhotoNote(null);
-  }
 
   function newRow(draft: PasteDraftRow, index: number): PasteRow {
     const row = rowOf(draft, `${Date.now()}-${index}`);
@@ -172,7 +126,6 @@ function PasteForm({ event, board }: { event: EventDetail; board: ScheduleBoard 
     setReading(true);
     setFailure(null);
     setAddError(null);
-    const images = photos.map((photo) => ({ mediaType: photo.mediaType, data: photo.data }));
     try {
       if (mode === "draft") {
         let count = 0;
@@ -283,76 +236,13 @@ function PasteForm({ event, board }: { event: EventDetail; board: ScheduleBoard 
             </label>
           ) : null}
           {tooLong ? <span className="event-schedule__field-error">{PASTE_TEXT_MAX.toLocaleString()}자까지 넣을 수 있어요.</span> : null}
-          <div className="schedule-paste__photos">
-            {photos.length > 0 ? (
-              <ul className="schedule-paste__thumbs" aria-label="고른 사진">
-                {photos.map((photo, index) => (
-                  <li key={photo.key} className="schedule-paste__thumb">
-                    <button
-                      type="button"
-                      className="schedule-paste__thumb-open scene-press"
-                      aria-label={`사진 ${index + 1} 크게 보기`}
-                      disabled={reading}
-                      onClick={() => setEditing(photo.key)}
-                    >
-                      <img src={photo.url} alt={`사진 ${index + 1}`} />
-                    </button>
-                    <button
-                      type="button"
-                      className="schedule-paste__thumb-remove scene-press"
-                      aria-label={`사진 ${index + 1} 빼기`}
-                      disabled={reading}
-                      onClick={() => removePhoto(photo.key)}
-                    >
-                      ×
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <input
-              ref={fileInput}
-              className="event-groups__visually-hidden"
-              type="file"
-              accept="image/*"
-              multiple
-              tabIndex={-1}
-              aria-hidden="true"
-              onChange={(event) => {
-                const files = Array.from(event.target.files ?? []);
-                event.target.value = "";
-                if (files.length > 0) void choosePhotos(files);
-              }}
-            />
+          <PhotoPicker pick={pick} disabled={reading}>
             {showEarlier ? null : (
               <Button type="button" variant="secondary" size={40} disabled={reading} onClick={() => setEarlierOpen(true)}>
                 예전 일정표 붙여넣기
               </Button>
             )}
-            <Button
-              type="button"
-              variant="secondary"
-              size={40}
-              loading={shrinking}
-              disabled={reading || shrinking || photos.length >= PASTE_PHOTOS_MAX}
-              onClick={() => {
-                warmTextReader();
-                fileInput.current?.click();
-              }}
-            >
-              사진 고르기
-            </Button>
-            <span className="schedule-paste__hint">이름, 연락처 등 개인정보는 가리고 올려 주세요.</span>
-            {photoNote ? <span className="event-schedule__field-error">{photoNote}</span> : null}
-          </div>
-          {editing
-            ? (() => {
-                const index = photos.findIndex((p) => p.key === editing);
-                return index < 0 ? null : (
-                  <PhotoMaskEditor photo={photos[index]} index={index} onClose={() => setEditing(null)} onDone={(boxes) => void saveBoxes(editing, boxes)} />
-                );
-              })()
-            : null}
+          </PhotoPicker>
           {failure ? (
             <p className="event-groups__notice event-groups__notice--error" role="alert">
               {sentenceLines(

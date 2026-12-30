@@ -1,0 +1,850 @@
+/*
+ * 어느 화면에서나 묻기 (DEC-193). 둥근 아이콘은 앱 아이콘(짙은 청록 바탕에 흰 심볼)을 공처럼 만든 것이고,
+ * 둘레는 다른 AI 버튼과 같은 빛이다. 휴대폰에서는 하단 메뉴 오른쪽 끝에 얹혀 화면의 버튼을 덮지 않는다.
+ */
+.ask-orb {
+  --ask-ring: conic-gradient(from 210deg, #7ad7ff, #b79cff, #ff9ad5, #ffd88a, #7ad7ff);
+  --ask-ball: radial-gradient(circle at 32% 22%, #2ba0b1 0%, #0e6a7a 38%, #084652 72%, #06343d 100%);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ask-ring);
+  box-shadow:
+    0 10px 24px -4px rgb(8 70 82 / 42%),
+    0 2px 6px rgb(8 70 82 / 22%);
+  color: #fff;
+  cursor: pointer;
+}
+
+/* 둘레 빛이 바깥으로 옅게 번진다. */
+.ask-orb::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--ask-ring);
+  filter: blur(9px);
+  opacity: 0.55;
+}
+
+.ask-orb--busy::before {
+  animation: ask-orb-turn 1.6s linear infinite;
+  filter: blur(6px);
+  opacity: 0.95;
+}
+
+@keyframes ask-orb-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.ask-orb__ball {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(100% - 5px);
+  height: calc(100% - 5px);
+  border-radius: 50%;
+  background: var(--ask-ball);
+  box-shadow: inset 0 -6px 12px rgb(3 28 34 / 45%);
+}
+
+.ask-orb__ball::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 18%;
+  width: 64%;
+  height: 40%;
+  border-radius: 50%;
+  background: linear-gradient(rgb(255 255 255 / 34%), rgb(255 255 255 / 0%));
+}
+
+.ask-orb:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 4px;
+}
+
+.ask-orb--corner {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  z-index: 13;
+}
+
+[data-theme="dark"] .ask-orb {
+  --ask-ring: conic-gradient(from 210deg, #4fc0d0, #93e6cf, #bdb4f6, #93e6cf, #4fc0d0);
+  --ask-ball: linear-gradient(135deg, #4fc0d0 0%, #93e6cf 50%, #bdb4f6 100%);
+  box-shadow: 0 10px 26px -4px rgb(0 0 0 / 60%);
+  color: #05252b;
+}
+
+[data-theme="dark"] .ask-orb__ball {
+  box-shadow: inset 0 -6px 12px rgb(20 60 80 / 22%);
+}
+
+.ask-panel__scrim {
+  display: none;
+}
+
+.ask-panel {
+  position: fixed;
+  right: 28px;
+  bottom: 100px;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 400px;
+  height: min(660px, calc(100dvh - 128px));
+  overflow: hidden;
+  border: 1px solid var(--color-border-default);
+  border-radius: 20px;
+  background: var(--color-bg-surface);
+  box-shadow:
+    0 24px 60px -12px rgb(8 40 48 / 32%),
+    0 4px 14px rgb(8 40 48 / 10%);
+  color: var(--color-text-primary);
+}
+
+.ask-panel--opening {
+  animation: ask-panel-open 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: calc(100% - 28px) 100%;
+}
+
+@keyframes ask-panel-open {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.94);
+  }
+}
+
+/* 창 위쪽에 번지는 빛: 둥근 아이콘의 둘레와 같은 색. */
+.ask-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 190px;
+  background:
+    radial-gradient(220px 130px at 12% -12%, rgb(122 215 255 / 42%), transparent 72%),
+    radial-gradient(240px 130px at 52% -22%, rgb(183 156 255 / 38%), transparent 72%),
+    radial-gradient(220px 130px at 96% -14%, rgb(255 154 213 / 30%), transparent 72%);
+  pointer-events: none;
+}
+
+[data-theme="dark"] .ask-panel::before {
+  background:
+    radial-gradient(220px 130px at 12% -12%, rgb(79 192 208 / 30%), transparent 72%),
+    radial-gradient(240px 130px at 52% -22%, rgb(147 230 207 / 20%), transparent 72%),
+    radial-gradient(220px 130px at 96% -14%, rgb(189 180 246 / 26%), transparent 72%);
+}
+
+.ask-panel__head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 12px 10px 20px;
+}
+
+.ask-panel__title {
+  margin: 0;
+  font: var(--scene-title);
+}
+
+.ask-panel__tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ask-panel__body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 20px 12px;
+}
+
+.ask-panel__start {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  margin-top: auto;
+}
+
+.ask-panel__mark {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 22%, #2ba0b1 0%, #0e6a7a 38%, #084652 72%, #06343d 100%);
+  color: #fff;
+}
+
+.ask-panel__chips {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-panel__chip {
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid var(--color-border-button);
+  border-radius: 20px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  font: var(--scene-label-m);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ask-panel__turns {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ask-turn__ask {
+  align-self: flex-end;
+  max-width: 84%;
+  margin: 0;
+  padding: 9px 14px;
+  border-radius: 18px 18px 4px;
+  background: var(--color-action-primary-bg);
+  color: var(--color-action-primary-on);
+  font: 400 15px/22px "Noto Sans KR", sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.ask-turn__answer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ask-turn__say {
+  margin: 0;
+  font: 500 15px/23px "Noto Sans KR", sans-serif;
+  white-space: pre-line;
+}
+
+.ask-turn__card {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+  list-style: none;
+}
+
+.ask-turn__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-turn__rows > li + li,
+.ask-turn__rows + .ask-turn__link,
+.ask-turn__table + .ask-turn__link {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.ask-turn__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 14px;
+  color: var(--color-text-primary);
+  font: 500 14px/20px "Noto Sans KR", sans-serif;
+  text-decoration: none;
+}
+
+a.ask-turn__link:hover,
+button.ask-turn__link:hover,
+a.ask-turn__fact:hover {
+  background: var(--color-bg-hover-row);
+}
+
+.ask-turn__link:focus-visible,
+a.ask-turn__fact:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+/* 사람·할 일 한 줄은 이름이 곧 링크라 화살표를 따로 두지 않는다. */
+.ask-turn__go.ask-turn__link .scene-icon {
+  display: none;
+}
+
+.ask-turn__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-turn__meta {
+  flex: none;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.ask-turn__meta--late {
+  color: var(--color-danger-fg);
+}
+
+.ask-turn__link--more {
+  box-sizing: border-box;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-brand);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ask-turn__link--head {
+  font-weight: 700;
+}
+
+.ask-turn__lines {
+  margin: 0;
+  padding: 2px 14px 6px;
+}
+
+.ask-turn__lines > div {
+  display: flex;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--color-border-default);
+  font: var(--scene-body-m);
+}
+
+.ask-turn__lines dt {
+  flex: none;
+  width: 68px;
+  color: var(--color-text-secondary);
+}
+
+.ask-turn__lines dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 지금 할 일: 할 일과 까닭, 그 화면으로 가는 버튼. */
+.ask-turn__step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.ask-turn__step p {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  font: 500 14px/20px "Noto Sans KR", sans-serif;
+}
+
+.ask-turn__step small {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.ask-turn__step > :last-child {
+  flex: none;
+}
+
+.ask-turn__failure,
+.ask-panel__failure {
+  margin: 0;
+  color: var(--color-danger-fg);
+  font: var(--scene-body-s);
+}
+
+li.ask-turn__failure {
+  padding: 8px 14px;
+}
+
+.ask-panel__failure {
+  margin: 0 4px 8px;
+}
+
+.ask-turn__fact {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 14px 16px;
+  color: var(--color-text-primary);
+  font: 500 15px/24px "Noto Sans KR", sans-serif;
+  text-decoration: none;
+}
+
+.ask-turn__fact strong {
+  margin-right: 8px;
+  font: 700 26px/34px "Noto Sans KR", sans-serif;
+}
+
+.ask-turn__fact small {
+  grid-row: 2;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.ask-turn__fact .scene-icon {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  color: var(--color-text-tertiary);
+}
+
+.ask-turn__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ask-turn__actions--start {
+  justify-content: flex-start;
+}
+
+/* 참가자 빠른 수정: 사람마다 바뀌는 것 한 줄씩. */
+.ask-change {
+  padding: 14px 16px;
+}
+
+.ask-change > .ask-turn__actions,
+.ask-change__person > .ask-turn__actions {
+  margin-top: 12px;
+}
+
+.ask-change__person + .ask-change__person {
+  margin-top: 18px;
+}
+
+.ask-change__name {
+  margin: 0 0 6px;
+  font: var(--scene-title);
+}
+
+.ask-change__name span {
+  margin-left: 8px;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.ask-change__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-change__row {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.ask-change__row label {
+  display: grid;
+  grid-template-columns: 18px 72px minmax(0, 1fr);
+  align-items: start;
+  gap: 0 8px;
+  padding: 9px 0;
+}
+
+.ask-change__check {
+  display: flex;
+  align-items: center;
+  height: 22px;
+}
+
+.ask-change__check input {
+  margin: 0;
+}
+
+.ask-change__label {
+  color: var(--color-text-secondary);
+  font: 400 14px/22px "Noto Sans KR", sans-serif;
+}
+
+.ask-change__value {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  font: 400 14px/22px "Noto Sans KR", sans-serif;
+}
+
+.ask-change__before,
+.ask-change__arrow,
+.ask-change__same {
+  color: var(--color-text-secondary);
+}
+
+/* The arrow stays with what it points at when a long "전" fills the line. */
+.ask-change__to {
+  display: flex;
+  gap: 6px;
+}
+
+.ask-change__to strong {
+  font-weight: 700;
+}
+
+.ask-change__blocked,
+.ask-change__warning {
+  flex-basis: 100%;
+  color: var(--color-danger-fg);
+  font: var(--scene-body-s);
+}
+
+.ask-change__warning {
+  color: var(--color-warning-fg);
+}
+
+.ask-change__note {
+  margin: 8px 0 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.ask-change__done {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ask-change__done-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 시트에 넣을 표·열·탭. */
+.ask-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.ask-sheet__label {
+  margin: 0;
+  font: 500 14px/20px "Noto Sans KR", sans-serif;
+}
+
+/* A wide tab preview (#869) scrolls sideways; its cells keep one line. */
+.ask-sheet__scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.ask-sheet__preview {
+  width: 100%;
+  border-collapse: collapse;
+  font: 400 13px/18px "Noto Sans KR", sans-serif;
+}
+
+.ask-sheet__preview td {
+  padding: 6px 8px;
+  border: 1px solid var(--color-border-default);
+  white-space: nowrap;
+}
+
+.ask-sheet__value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  text-align: right;
+}
+
+.ask-sheet__more summary {
+  color: var(--color-text-secondary);
+  font: 400 13px/18px "Noto Sans KR", sans-serif;
+  cursor: pointer;
+}
+
+.ask-sheet__formulas {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 0;
+  color: var(--color-text-secondary);
+  font: 400 12px/17px "Noto Sans KR", sans-serif;
+  list-style: none;
+}
+
+.ask-sheet__formulas code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+
+.ask-sheet__done {
+  color: var(--color-success-fg);
+  font: 400 13px/20px "Noto Sans KR", sans-serif;
+}
+
+.ask-turn__table {
+  width: 100%;
+  border-spacing: 0;
+  font: var(--scene-body-m);
+}
+
+.ask-turn__table :is(th, td) {
+  padding: 7px 14px;
+  text-align: left;
+}
+
+.ask-turn__table td {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.ask-turn__table :is(th, td) + :is(th, td) {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ask-turn__table td + td {
+  font-weight: 500;
+}
+
+.ask-turn__table th {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font: var(--scene-label-s);
+}
+
+.ask-turn__wait {
+  display: inline-flex;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 2px;
+}
+
+.ask-turn__wait i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #7ad7ff;
+  animation: ask-wait 1.1s ease-in-out infinite;
+}
+
+.ask-turn__wait i:nth-child(2) {
+  background: #b79cff;
+  animation-delay: 0.14s;
+}
+
+.ask-turn__wait i:nth-child(3) {
+  background: #ff9ad5;
+  animation-delay: 0.28s;
+}
+
+@keyframes ask-wait {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+
+  30% {
+    transform: translateY(-5px);
+  }
+}
+
+.ask-panel__foot {
+  position: relative;
+  padding: 8px 16px 14px;
+}
+
+.ask-panel__field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 0 5px 0 18px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 24px;
+  background: var(--color-bg-surface);
+}
+
+.ask-panel__field:focus-within {
+  border-color: var(--color-border-selected);
+}
+
+.ask-panel__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: 400 15px/22px "Noto Sans KR", sans-serif;
+}
+
+.ask-panel__input::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.ask-panel__send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-action-primary-bg);
+  color: var(--color-action-primary-on);
+}
+
+.ask-panel__send:not(:disabled) {
+  cursor: pointer;
+}
+
+.ask-panel__send:disabled {
+  background: var(--color-action-primary-bg-disabled);
+  color: var(--color-action-primary-on-disabled);
+}
+
+.ask-panel__foot .ai-credit-line {
+  margin: 8px 4px 0;
+}
+
+.ask-orb--bar {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .ask-orb--corner {
+    display: none;
+  }
+
+  .ask-orb--bar {
+    display: grid;
+    flex: none;
+    width: 54px;
+    height: 54px;
+    margin: -10px 12px 0 4px;
+  }
+
+  .operator-bottom-nav__row {
+    display: flex;
+    align-items: center;
+  }
+
+  .operator-bottom-nav__row .operator-bottom-nav__list {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ask-panel__scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 24;
+    display: block;
+    background: var(--color-overlay-scrim);
+  }
+
+  .operator-shell .ask-panel {
+    inset: 64px 0 0;
+    z-index: 25;
+    width: 100%;
+    height: auto;
+    border: 0;
+    border-radius: 20px 20px 0 0;
+    outline: 0;
+    animation: ask-panel-rise 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* 16px보다 작으면 아이폰이 칸을 누를 때 화면을 키운다. */
+  .ask-panel__input {
+    font-size: 16px;
+  }
+
+  .ask-panel__foot {
+    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@keyframes ask-panel-rise {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+
+/* 긴 화면은 끝까지 내리면 마지막 줄이 아이콘 위로 올라온다. */
+@media (min-width: 1024px) {
+  .operator-shell:has(.ask-orb--corner) .operator-shell__main:not(.operator-shell__main--wide) {
+    padding-bottom: 84px;
+  }
+}
+
+/* 화면 아래에 붙는 버튼 줄이나 시트 탭이 있으면 그 위에 뜬다. */
+@media (min-width: 1024px) {
+  .operator-shell:has(.event-schedule__actions, .notice-form__actions, .event-field__pick-bar, .event-groups__bar--float, .sheet-tabs) .ask-orb--corner {
+    bottom: 92px;
+  }
+
+  .operator-shell:has(.event-schedule__actions, .notice-form__actions, .event-field__pick-bar, .event-groups__bar--float, .sheet-tabs) .ask-panel {
+    bottom: 164px;
+    height: min(660px, calc(100dvh - 192px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-orb--busy::before,
+  .ask-panel--opening,
+  .operator-shell .ask-panel,
+  .ask-turn__wait i {
+    animation: none;
+  }
+}
+
+@media print {
+  .ask-orb,
+  .ask-panel,
+  .ask-panel__scrim {
+    display: none !important;
+  }
+}

@@ -9,7 +9,10 @@ public final class QuestionViews {
 
   private QuestionViews() {}
 
-  /** One question as an operator sees it: who asked, and the answer once there is one. */
+  /**
+   * One question as an operator sees it: who asked, and the answer once there is one. {@code
+   * mayDraft}: "AI로 답변 쓰기" is offered (DEC-188).
+   */
   public record Question(
       UUID questionId,
       UUID participantId,
@@ -20,9 +23,10 @@ public final class QuestionViews {
       Instant askedAt,
       Instant answeredAt,
       String answeredByName,
-      UUID faqId) {
+      UUID faqId,
+      boolean mayDraft) {
 
-    static Question of(QuestionRow row) {
+    static Question of(QuestionRow row, boolean ai) {
       return new Question(
           row.id(),
           row.participantId(),
@@ -33,7 +37,8 @@ public final class QuestionViews {
           row.createdAt(),
           row.answeredAt(),
           row.answeredByName(),
-          row.faqId());
+          row.faqId(),
+          ai && !QuestionPrivacy.aboutHealth(row.body()));
     }
   }
 

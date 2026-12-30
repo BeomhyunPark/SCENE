@@ -1,5 +1,6 @@
 package app.scene.event.ride;
 
+import app.scene.event.headcount.HeadcountViews.RideCount;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -25,7 +26,8 @@ public record ParticipantRides(
   /**
    * {@code departureDate} is the event's first day plus {@code departureDay − 1}, or null; {@code
    * arrivalDate} likewise. For a flight {@code meetingPoint} is the departure airport and {@code
-   * arrival*} the arrival airport and local time; a vehicle has them null.
+   * arrival*} the arrival airport and local time; a vehicle has them null. {@code headcount} is set
+   * only for the 담당 of the ride and a 조장 who has members in it (DEC-176).
    */
   public record MyRide(
       String name,
@@ -38,5 +40,6 @@ public record ParticipantRides(
       String arrivalPoint,
       Integer arrivalDay,
       LocalDate arrivalDate,
-      String arrivalTime) {}
+      String arrivalTime,
+      RideCount headcount) {}
 }

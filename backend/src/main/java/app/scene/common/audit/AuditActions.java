@@ -167,6 +167,12 @@ public final class AuditActions {
    */
   public static final String EMERGENCY_CONTACTS_UPDATED = "EMERGENCY_CONTACTS_UPDATED";
 
+  /** 포스터 put or changed (DEC-174). No details. */
+  public static final String EVENT_POSTER_SAVED = "EVENT_POSTER_SAVED";
+
+  /** 포스터 taken away (DEC-174). No details. */
+  public static final String EVENT_POSTER_REMOVED = "EVENT_POSTER_REMOVED";
+
   /**
    * 입금 확인 turned on or off for one participant (DEC-132). Details are {@code participantId} and the
    * new {@code version}. Shown in the event history only to readers with {@code FINANCE_READ}. No
@@ -270,11 +276,14 @@ public final class AuditActions {
    * version}, {@code audienceTypes}, {@code important}, {@code notifiedCount}; {@code
    * NOTICE_UPDATED} (a published notice's content changed) {@code noticeId}, {@code version},
    * {@code fields}, {@code notify}, {@code notifiedCount}; archive and unarchive {@code noticeId}
-   * and {@code version}. Never the title or body.
+   * and {@code version}; {@code NOTICE_REMINDED} (안 읽은 사람에게 다시 알리기, DEC-178) {@code noticeId} and
+   * {@code notifiedCount}. Never the title or body.
    */
   public static final String NOTICE_PUBLISHED = "NOTICE_PUBLISHED";
 
   public static final String NOTICE_UPDATED = "NOTICE_UPDATED";
+
+  public static final String NOTICE_REMINDED = "NOTICE_REMINDED";
 
   public static final String NOTICE_ARCHIVED = "NOTICE_ARCHIVED";
 
@@ -315,6 +324,16 @@ public final class AuditActions {
 
   /** An operator seated one waiting person (DEC-158). Details are the {@code participantId}. */
   public static final String SEAT_CONFIRMED = "SEAT_CONFIRMED";
+
+  /** 참석 확인 started (DEC-180). Details are {@code closesOn}, its last day. */
+  public static final String ATTENDANCE_CHECK_STARTED = "ATTENDANCE_CHECK_STARTED";
+
+  /** The last day of 참석 확인 moved (DEC-180). Details are the new {@code closesOn}. */
+  public static final String ATTENDANCE_CHECK_CLOSES_ON_CHANGED =
+      "ATTENDANCE_CHECK_CLOSES_ON_CHANGED";
+
+  /** People with no answer were told again (DEC-180). Details are how many ({@code count}). */
+  public static final String ATTENDANCE_CHECK_REMINDED = "ATTENDANCE_CHECK_REMINDED";
 
   private AuditActions() {}
 }

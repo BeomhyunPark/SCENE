@@ -1,0 +1,218 @@
+/* 책자 한 쪽 (DEC-181). 종이에 찍히는 것이라 어두운 화면에서도 흰 바탕에 검정이고, 크기는 모두 mm·pt다. */
+.bk-page {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 148mm;
+  height: 210mm;
+  padding: 14mm 12mm 16mm;
+  overflow: hidden;
+  background: #fff;
+  color: #111;
+  font: 400 9.5pt/1.45 "Noto Sans KR", sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.bk-page :is(h3, h4, p, ol, ul, dl, dd, dt) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bk-page > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4mm;
+  flex: none;
+  height: 12mm;
+}
+
+.bk-page > header h3 {
+  font-size: 15pt;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.bk-page > header span {
+  color: #555;
+  white-space: nowrap;
+}
+
+.bk-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.bk-folio {
+  position: absolute;
+  right: 12mm;
+  bottom: 8mm;
+  color: #555;
+  font-size: 8pt;
+}
+
+.bk-folio--left {
+  right: auto;
+  left: 12mm;
+}
+
+/* 앞뒤 표지. 바탕이 종이 끝까지 가고, 글자 자리는 앞뒤가 같다. */
+.bk-cover {
+  --spine: 0;
+  padding: 26mm 14mm 14mm;
+  /* 포스터가 없을 때: 큰 원 하나가 등을 지나 앞뒤에 반씩 걸린다. */
+  background: radial-gradient(circle at var(--spine) 114mm, #11707f 0 57mm, transparent 57.1mm) #0b5866;
+  color: #fff;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.bk-cover--back {
+  --spine: 100%;
+}
+
+/* 포스터 뒤로 기본 색이 비쳐 등에 가는 줄이 생기지 않게 한다. */
+.bk-cover:has(img) {
+  background: none;
+}
+
+.bk-cover--light {
+  color: #111;
+}
+
+.bk-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.bk-cover h3 {
+  font-size: 34pt;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.bk-cover .bk-cover__name--mid {
+  font-size: 26pt;
+}
+
+.bk-cover .bk-cover__name--long {
+  font-size: 18pt;
+}
+
+.bk-cover__foot {
+  position: relative;
+  margin-top: auto !important;
+  font-size: 11pt;
+}
+
+.bk-cover__foot b {
+  display: block;
+  font-size: 14pt;
+}
+
+/* 일정표 */
+.bk-day {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  font-size: 10.5pt;
+}
+
+.bk-day li {
+  display: grid;
+  grid-template-columns: 30mm 1fr 34mm;
+  /* 13mm로 넉넉히 벌리되, 일정이 많으면 글 높이까지 줄고 두 줄짜리는 그만큼 늘어난다. */
+  flex: 0 1 13mm;
+  align-content: center;
+  align-items: baseline;
+  gap: 3mm;
+  padding: 1.7mm 0;
+  border-top: 0.2mm solid #ccc;
+}
+
+.bk-day__time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bk-day__time small {
+  color: #555;
+  font-size: 1em;
+  font-weight: 400;
+}
+
+.bk-day__title small {
+  color: #555;
+  font-size: 0.9em;
+}
+
+.bk-day__place {
+  color: #555;
+  text-align: right;
+}
+
+/* 나눔 질문·메모 */
+.bk-sharing {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6mm;
+}
+
+.bk-sharing li {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.bk-sharing p {
+  display: grid;
+  grid-template-columns: 6mm 1fr;
+  font-size: 11pt;
+  font-weight: 500;
+}
+
+.bk-lines {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.bk-lines i {
+  display: block;
+  box-sizing: border-box;
+  height: 9mm;
+  border-bottom: 0.2mm solid #bbb;
+}
+
+/* 비상 연락 */
+.bk-contacts {
+  font-size: 10.5pt;
+}
+
+.bk-contacts > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5mm 4mm;
+  padding: 3mm 0;
+  border-top: 0.2mm solid #ccc;
+}
+
+.bk-contacts dt,
+.bk-contacts__phone {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-contacts dd:not(.bk-contacts__phone) {
+  grid-column: 1 / -1;
+  color: #555;
+}

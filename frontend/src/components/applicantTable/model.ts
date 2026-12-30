@@ -1,5 +1,6 @@
 import type { ApplicationAnswer, ApplicationTable, TableColumn, TableRow, TableSlot } from "../../api/applications";
 import { cohortSortKey, compareCohort } from "../cohort";
+import { CHECK_LABELS, type AttendanceCheck, type CheckState } from "../../api/attendanceCheck";
 import type { AnswerType, FieldOption } from "../../api/forms";
 import { formatAnswer, HIDDEN_MARK } from "../answerDisplay";
 import { participantLabel } from "../participantLabel";
@@ -17,6 +18,9 @@ import { plain, type Say } from "../../api/eventWords";
 export const NONE = "__none";
 export const OTHER = "__other";
 export const NONE_LABEL = "응답 없음";
+
+/** Id of the 참석 확인 column (DEC-180). */
+export const CHECK = "attendanceCheck";
 
 export type ColumnType =
   | "person"
@@ -153,7 +157,7 @@ const STATE_LABEL = new Map(FIELD_STATE_LABELS);
  * (everyone's answer is the same) and a question the operator took off the form. 이름 lives in the 참가자
  * column and is not repeated.
  */
-export function buildColumns(table: ApplicationTable, t: Say = plain): ColumnDef[] {
+export function buildColumns(table: ApplicationTable, t: Say = plain, check: AttendanceCheck | null = null): ColumnDef[] {
   const bySystem = (key: string) => table.columns.find((column) => column.systemKey === key);
   const byPreset = (key: string) => table.columns.find((column) => column.presetKey === key);
   const name = bySystem("NAME");
@@ -203,6 +207,22 @@ export function buildColumns(table: ApplicationTable, t: Say = plain): ColumnDef
     buckets: (row) => [rowState(row)],
     sortValue: (row) => FIELD_STATE_LABELS.findIndex(([key]) => key === rowState(row)),
   });
+  if (check?.closesOn) {
+    const labels = new Map(CHECK_LABELS);
+    // Someone who applied after it began is not asked: an empty cell.
+    const state = (row: TableRow): CheckState | undefined => check.states[row.participantId];
+    columns.push({
+      id: CHECK,
+      label: "참석 확인",
+      type: "choice",
+      defaultVisible: true,
+      countable: true,
+      options: CHECK_LABELS.map(([key, label]) => ({ key, label })),
+      text: (row) => labels.get(state(row)!) ?? "",
+      buckets: (row) => (state(row) ? [state(row)!] : []),
+      sortValue: (row) => (state(row) ? CHECK_LABELS.findIndex(([key]) => key === state(row)) : null),
+    });
+  }
   if (table.groupVisible) {
     const groups = new Map<string, string>();
     for (const row of table.rows) if (row.group) groups.set(row.group.groupId, row.group.name);

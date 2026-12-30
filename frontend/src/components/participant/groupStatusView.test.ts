@@ -39,7 +39,7 @@ function member(id: string, slotIds: string[] | null, extra: Partial<GroupAttend
 }
 
 function view(members: LeaderViewMember[]): LeaderView {
-  return { activeCount: members.length, checkedInCount: 0, slots: SLOTS, members };
+  return { activeCount: members.length, checkedInCount: 0, slots: SLOTS, members, headcount: null };
 }
 
 describe("조원 현황 counts (F3)", () => {

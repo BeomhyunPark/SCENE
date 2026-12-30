@@ -23,9 +23,11 @@ public class QuestionController {
   private static final String BASE = "/api/v1/operator/events/{eventId}";
 
   private final QuestionService questions;
+  private final AnswerDrafts drafts;
 
-  public QuestionController(QuestionService questions) {
+  public QuestionController(QuestionService questions, AnswerDrafts drafts) {
     this.questions = questions;
+    this.drafts = drafts;
   }
 
   @GetMapping(BASE + "/questions")
@@ -39,6 +41,12 @@ public class QuestionController {
       @PathVariable UUID questionId,
       @RequestBody(required = false) JsonNode body) {
     return questions.answer(actor(), eventId, questionId, body);
+  }
+
+  /** "AI로 답변 쓰기" (DEC-188). No body; nothing is saved, so no audit. */
+  @PostMapping(BASE + "/questions/{questionId}/answer-draft")
+  AnswerDrafts.Result draft(@PathVariable UUID eventId, @PathVariable UUID questionId) {
+    return drafts.draft(actor(), eventId, questionId);
   }
 
   @PostMapping(BASE + "/faqs")

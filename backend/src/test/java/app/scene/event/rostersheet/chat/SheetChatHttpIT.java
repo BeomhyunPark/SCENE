@@ -139,6 +139,34 @@ class SheetChatHttpIT {
   }
 
   @Test
+  void namesAndContactsInTheAskStayHereAndComeBackInTheFormula() throws Exception {
+    Held e = openEvent();
+    operator(e.spaceId, e.eventId, user("김은혜"), "MANAGER");
+    model.answer =
+        r ->
+            cells(
+                List.of(
+                    List.of("[사람1] 담당", "=COUNTIF(H:H,\"[사람1]\")"), List.of("[연락처1]", "[사람9]")));
+
+    ask(
+            e.owner,
+            e.eventId,
+            body("은혜 간사 담당 인원 표, 아래에 010-1234-5678")
+                .replaceFirst(
+                    "\\{",
+                    "{\"history\":[{\"ask\":\"김은혜 담당만\",\"kind\":\"ANSWER\",\"summary\":\"김은혜 담당을 셀게요.\"}],"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.cells[0][0]").value("은혜 담당"))
+        .andExpect(jsonPath("$.cells[0][1]").value("=COUNTIF(H:H,\"은혜\")"))
+        .andExpect(jsonPath("$.cells[1][0]").value("010-1234-5678"))
+        .andExpect(jsonPath("$.cells[1][1]").value("[사람9]"));
+
+    SheetChatModel.Request sent = model.requests.getFirst();
+    assertThat(sent.message()).isEqualTo("[사람1] 간사 담당 인원 표, 아래에 [연락처1]");
+    assertThat(sent.toString()).doesNotContain("은혜", "5678");
+  }
+
+  @Test
   void onlyAWriterOfAnOpenEventMayAskAndBadInputNeverReachesTheModel() throws Exception {
     Held e = openEvent();
     model.answer =

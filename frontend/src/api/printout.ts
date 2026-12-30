@@ -2,7 +2,7 @@ import { apiRequest } from "./client";
 import { ApiError } from "./errors";
 
 /**
- * GET …/printout (J11 #960, backend/docs/api.md "인쇄본"): the latest group and room publications for paper.
+ * GET …/printout (J11 #960, backend/docs/api.md "인쇄본"): the latest group, room and vehicle publications for paper.
  * Needs PARTICIPANT_READ; `phoneLast4` is null without PARTICIPANT_CONTACT_READ (`contactIncluded` false).
  */
 export type PrintMember = {
@@ -18,9 +18,20 @@ export type PrintMember = {
 export type PrintGroup = { groupId: string; name: string; members: PrintMember[] };
 export type PrintRoomMember = { participantId: string; name: string; group: string | null };
 export type PrintRoom = { roomId: string; name: string; locationNote: string | null; members: PrintRoomMember[] };
+/** 공개한 차량 (DEC-187). 항공편과 카풀은 없다. `departureDay`는 행사 며칠째인지, `departureTime`은 `HH:mm`. */
+export type PrintRide = {
+  rideId: string;
+  leg: "OUTBOUND" | "RETURN";
+  name: string;
+  meetingPoint: string | null;
+  departureDay: number | null;
+  departureTime: string | null;
+  members: PrintRoomMember[];
+};
 export type Printout = {
   groups: { publishedAt: string | null; contactIncluded: boolean; groups: PrintGroup[] };
   rooms: { publishedAt: string | null; rooms: PrintRoom[] };
+  rides: { publishedAt: string | null; rides: PrintRide[] };
 };
 
 export function getPrintout(eventId: string, signal?: AbortSignal): Promise<Printout> {
@@ -31,6 +42,8 @@ function parse(value: unknown): Printout {
   if (!isRecord(value) || !isRecord(value.groups) || !isRecord(value.rooms)) throw unexpected();
   const groups = value.groups;
   const rooms = value.rooms;
+  // A server from before DEC-187 sends no rides.
+  const rides = isRecord(value.rides) ? value.rides : { publishedAt: null, rides: [] };
   return {
     groups: {
       publishedAt: text(groups.publishedAt),
@@ -56,14 +69,26 @@ function parse(value: unknown): Printout {
         roomId: String(room.roomId),
         name: String(room.name),
         locationNote: text(room.locationNote),
-        members: list(room.members).map((member) => ({
-          participantId: String(member.participantId),
-          name: String(member.name),
-          group: text(member.group),
-        })),
+        members: namesOf(room.members),
+      })),
+    },
+    rides: {
+      publishedAt: text(rides.publishedAt),
+      rides: list(rides.rides).map((ride) => ({
+        rideId: String(ride.rideId),
+        leg: ride.leg === "RETURN" ? "RETURN" : "OUTBOUND",
+        name: String(ride.name),
+        meetingPoint: text(ride.meetingPoint),
+        departureDay: typeof ride.departureDay === "number" ? ride.departureDay : null,
+        departureTime: text(ride.departureTime),
+        members: namesOf(ride.members),
       })),
     },
   };
+}
+
+function namesOf(value: unknown): PrintRoomMember[] {
+  return list(value).map((member) => ({ participantId: String(member.participantId), name: String(member.name), group: text(member.group) }));
 }
 
 function list(value: unknown): Record<string, unknown>[] {

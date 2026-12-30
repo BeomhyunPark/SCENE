@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.schedule.mapper.CueSheetMapper">
+
+  <select id="find" resultType="app.scene.event.schedule.CueSheetRow">
+    SELECT cues::text AS cues, started::text AS started, version
+    FROM schedule_cue_sheets
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND item_id = #{itemId}
+  </select>
+
+  <select id="counts" resultType="app.scene.event.schedule.CueCountRow">
+    SELECT item_id, jsonb_array_length(cues) AS cues
+    FROM schedule_cue_sheets
+    WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
+  <insert id="save">
+    INSERT INTO schedule_cue_sheets (
+      item_id, space_id, event_id, cues, started, version, updated_by, updated_at)
+    VALUES (
+      #{itemId}, #{spaceId}, #{eventId}, CAST(#{cues} AS jsonb), CAST(#{started} AS jsonb), 1,
+      #{actorUserId}, #{at})
+    ON CONFLICT (item_id)
+    DO UPDATE SET cues = excluded.cues, started = excluded.started,
+                  version = schedule_cue_sheets.version + 1, updated_by = excluded.updated_by,
+                  updated_at = excluded.updated_at
+  </insert>
+
+  <update id="saveStarted">
+    UPDATE schedule_cue_sheets
+    SET started = CAST(#{started} AS jsonb)
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND item_id = #{itemId}
+  </update>
+</mapper>

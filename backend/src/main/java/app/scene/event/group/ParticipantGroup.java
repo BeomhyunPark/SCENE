@@ -1,5 +1,6 @@
 package app.scene.event.group;
 
+import app.scene.event.headcount.HeadcountViews.Count;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -44,10 +45,14 @@ public record ParticipantGroup(
 
   /**
    * What a leader sees of their group. {@code slots} is the group board's slot list, or null when
-   * the form has no setup.
+   * the form has no setup. {@code headcount} is 인원 확인 of the group (DEC-176).
    */
   public record LeaderView(
-      long activeCount, long checkedInCount, List<BoardSlot> slots, List<LeaderMember> members) {}
+      long activeCount,
+      long checkedInCount,
+      List<BoardSlot> slots,
+      List<LeaderMember> members,
+      Count headcount) {}
 
   /**
    * One member in the leader view. {@code room} is the member's room in the latest room

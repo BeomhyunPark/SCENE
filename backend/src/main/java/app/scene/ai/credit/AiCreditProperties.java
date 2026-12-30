@@ -23,12 +23,18 @@ public record AiCreditProperties(Integer monthlyLimit, Map<String, Rate> rates) 
   public static final int DEFAULT_MONTHLY_LIMIT = 3000;
   public static final Rate DEFAULT_RATE = new Rate(1000, 5000);
 
-  /** Per model id, at one credit ≈ 0.004 USD (Sonnet 5.5 2 / 10, Haiku 5.5 0.10 / 0.50 USD). */
+  /**
+   * Per model id, at one credit ≈ 0.004 USD (Sonnet 2 / 10, Haiku 5.5 0.10 / 0.50 USD; GPT Image
+   * 2.5 8 / 30 USD for pictures in and out, DEC-190).
+   */
   public static final Map<String, Rate> KNOWN_RATES =
       Map.of(
+          "claude-opus-5-6", DEFAULT_RATE,
           "claude-opus-5-5", DEFAULT_RATE,
+          "claude-sonnet-5-6", new Rate(500, 2500),
           "claude-sonnet-5-5", new Rate(500, 2500),
-          "claude-haiku-5-5", new Rate(25, 125));
+          "claude-haiku-5-5", new Rate(25, 125),
+          "gpt-image-2.5-sunburst", new Rate(2000, 7500));
 
   /** Credits per million tokens. */
   public record Rate(long input, long output) {

@@ -17,10 +17,15 @@ import {
   patchNotice,
   pinLimitIds,
   audienceFromGroups,
+  hasPicks,
+  NO_PICKS,
   noticeGroups,
+  noticePhotoUrl,
   type NoticeAudienceType,
   type NoticeGroup,
   type NoticeInput,
+  type NoticePhotoInput,
+  type NoticePicks,
   type OperatorNotice,
 } from "../../api/notices";
 import { reloadQuery } from "../../api/queryClient";
@@ -28,7 +33,9 @@ import { queryKeys } from "../../api/queryKeys";
 import { Button } from "../Button";
 import { EventScreen } from "../EventScreen";
 import { NoticeShell } from "./EventNotices";
+import { NoticePhotoField } from "./NoticePhotos";
 import { NoticePolish } from "./NoticePolish";
+import { NoticeReach, NoticeTargets, UnpaidChoice } from "./NoticeTargets";
 import { noticesHref } from "./noticeCopy";
 import { useNoticeAccess } from "./noticeAccess";
 import { addSentence, type ScheduleNoticeDraftState } from "../scheduleNoticeDraft";
@@ -37,7 +44,7 @@ import { RetryButton } from "../RetryButton";
 import { sentenceLines } from "../sentenceLines";
 import { useSay } from "../eventWordsContext";
 
-const EMPTY: NoticeInput = { title: "", body: "", important: false, pinned: false, audience: "EVERYONE" };
+const EMPTY: NoticeInput = { title: "", body: "", important: false, pinned: false, audience: "EVERYONE", picks: NO_PICKS };
 const GROUPS: { group: NoticeGroup; label: string }[] = [
   { group: "ALL", label: "참가자" },
   { group: "LEADERS", label: `조장` },
@@ -132,7 +139,9 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
         important: notice.important,
         pinned: notice.pinned,
         audience: notice.audience,
+        picks: notice.picks,
         teamIds: notice.teamIds,
+        photos: photosOf(eventId, notice),
       }
     : scheduleDraft
       ? { ...EMPTY, title: scheduleDraft.title, body: scheduleDraft.body }
@@ -158,12 +167,22 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
     (value.title.trim() !== notice.title ||
       value.body.trim() !== notice.body ||
       value.important !== notice.important ||
-      value.audience !== notice.audience);
+      audienceChanged(notice, value) ||
+      photosChanged(notice, value));
 
   const set = <K extends keyof NoticeInput>(key: K, next: NoticeInput[K]) => {
     setValue((current) => ({ ...current, [key]: next }));
     if (key === "title" || key === "body") setMissing(null);
   };
+
+  // 골라 보내기 (DEC-178) narrows: 전체·참가자 already hold everyone, so a pick takes their place.
+  function onPicks(picks: NoticePicks) {
+    const groups = noAudience ? [] : noticeGroups(value.audience).filter((group) => group !== "ALL");
+    const kept = hasPicks(value.picks) || value.audience !== "EVERYONE" ? groups : [];
+    const next = audienceFromGroups(kept) ?? (hasPicks(picks) ? "PICKED" : null);
+    setNoAudience(next === null);
+    setValue((current) => ({ ...current, picks, ...(next ? { audience: next } : {}) }));
+  }
 
   function invalidate() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.notices(eventId) });
@@ -185,7 +204,9 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
               important: latest.important,
               pinned: latest.pinned,
               audience: latest.audience,
+              picks: latest.picks,
               teamIds: latest.teamIds,
+              photos: photosOf(eventId, latest),
             });
             setNotify(false);
           })
@@ -331,17 +352,23 @@ function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: Ope
           setMissing(null);
         }}
       />
+      <NoticePhotoField value={value.photos ?? []} disabled={pending !== null} onChange={(photos) => set("photos", photos)} />
       <fieldset className="notice-form__field notice-form__audience">
         <legend>공개 대상</legend>
         <AudienceChoice
           value={noAudience ? null : value.audience}
           onChange={(audience) => {
-            setNoAudience(audience === null);
-            if (audience) set("audience", audience);
+            const picks = audience && noticeGroups(audience).includes("ALL") ? NO_PICKS : value.picks;
+            const next = audience ?? (hasPicks(picks) ? "PICKED" : null);
+            setNoAudience(next === null);
+            setValue((current) => ({ ...current, picks, ...(next ? { audience: next } : {}) }));
           }}
         >
+          <UnpaidChoice event={event} value={value.picks} onChange={onPicks} />
           <NoticeTeams event={event} value={value.teamIds ?? []} onChange={(teamIds) => set("teamIds", teamIds)} />
         </AudienceChoice>
+        <NoticeTargets event={event} value={value.picks} onChange={onPicks} />
+        <NoticeReach event={event} audience={noAudience ? null : value.audience} picks={value.picks} />
       </fieldset>
       <label className="notice-form__toggle">
         <input type="checkbox" checked={value.important} onChange={(change) => set("important", change.target.checked)} />
@@ -461,15 +488,33 @@ function AudienceChoice({
   );
 }
 
+function photosOf(eventId: string, notice: OperatorNotice): NoticePhotoInput[] {
+  return notice.photoIds.map((photoId) => ({ photoId, url: noticePhotoUrl(eventId, notice.noticeId, photoId) }));
+}
+
+function photosChanged(notice: OperatorNotice, input: NoticeInput): boolean {
+  const photos = input.photos ?? [];
+  return photos.length !== notice.photoIds.length || photos.some((photo, index) => photo.photoId !== notice.photoIds[index]);
+}
+
+function audienceChanged(notice: OperatorNotice, input: NoticeInput): boolean {
+  const ids = (picks: NoticePicks) => [...picks.items.map((one) => `${one.kind}:${one.id}`), String(picks.unpaid)].sort().join();
+  return input.audience !== notice.audience || ids(input.picks) !== ids(notice.picks);
+}
+
 function changedKeys(notice: OperatorNotice, input: NoticeInput): Partial<NoticeInput> {
   const out: Partial<NoticeInput> = {};
   if (input.title !== notice.title) out.title = input.title;
   if (input.body !== notice.body) out.body = input.body;
   if (input.important !== notice.important) out.important = input.important;
   if (input.pinned !== notice.pinned) out.pinned = input.pinned;
-  if (input.audience !== notice.audience) out.audience = input.audience;
+  if (audienceChanged(notice, input)) {
+    out.audience = input.audience;
+    out.picks = input.picks;
+  }
   const teams = input.teamIds ?? [];
   if (teams.length !== notice.teamIds.length || teams.some((one) => !notice.teamIds.includes(one))) out.teamIds = teams;
+  if (photosChanged(notice, input)) out.photos = input.photos ?? [];
   return out;
 }
 

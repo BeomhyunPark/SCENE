@@ -14,6 +14,7 @@ import java.util.UUID;
  * (DEC-120). {@code timeZone} is the event's zone (DEC-131). {@code feeSet} is whether a 회비 amount
  * is saved (DEC-132). The three words are the stored columns, NULL for 또래·집회·조 (#1302). {@code
  * capacitySet} is whether the event has seats, so a home without them reads no line (DEC-158).
+ * {@code posterId} is the event's poster, or null (DEC-174).
  */
 public record HomeRow(
     UUID eventId,
@@ -37,7 +38,8 @@ public record HomeRow(
     String meetingWord,
     String groupWord,
     String eventDates,
-    boolean capacitySet) {
+    boolean capacitySet,
+    UUID posterId) {
 
   /** The event days (#1324). */
   public EventDays days() {

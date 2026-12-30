@@ -18,7 +18,8 @@ export const UPDATE_TARGETS: Record<
   FeedKey,
   (eventId: string) => readonly QueryKey[]
 > = {
-  home: (eventId) => [queryKeys.participantHome(eventId)],
+  // 참석 확인 starting or moving its last day opens the application for changes (DEC-180).
+  home: (eventId) => [queryKeys.participantHome(eventId), queryKeys.participantApplication(eventId)],
   schedule: (eventId) => [queryKeys.participantSchedule(eventId)],
   notices: (eventId) => [queryKeys.participantNotices(eventId)],
   // Becoming or leaving a leader is a group publication; leader-only notices and items change with it.
@@ -31,9 +32,15 @@ export const UPDATE_TARGETS: Record<
   rooms: (eventId) => [
     queryKeys.participantRooms(eventId),
     queryKeys.participantGroup(eventId),
+    // A notice can be for some rooms, rides or 회비 미납자 (DEC-178): moving in or out shows or hides it.
+    queryKeys.participantNotices(eventId),
   ],
   // 내 차량 (DEC-118): the first publication turns `features.rides` on, so home is read again with the card.
-  rides: (eventId) => [queryKeys.participantRides(eventId), queryKeys.participantHome(eventId)],
+  rides: (eventId) => [
+    queryKeys.participantRides(eventId),
+    queryKeys.participantHome(eventId),
+    queryKeys.participantNotices(eventId),
+  ],
   // A check-in or its cancel opens or closes 내 조·숙소 (DEC-110).
   checkIn: (eventId) => [
     queryKeys.participantCheckIn(eventId),
@@ -42,7 +49,7 @@ export const UPDATE_TARGETS: Record<
   ],
   application: (eventId) => [queryKeys.participantApplication(eventId)],
   // 회비 (DEC-132): the settings or the person's own 입금 확인 changed.
-  fee: (eventId) => [queryKeys.participantFee(eventId)],
+  fee: (eventId) => [queryKeys.participantFee(eventId), queryKeys.participantNotices(eventId)],
 };
 
 /** Notifications (B5): a new item or a read changes the list and the badge. */

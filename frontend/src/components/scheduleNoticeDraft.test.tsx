@@ -16,7 +16,7 @@ const DAYS = [
 ];
 
 function item(itemId: string, patch: Partial<PublishedScheduleItem> = {}): PublishedScheduleItem {
-  return { itemId, day: 2, startTime: "09:30", endTime: "11:00", endsNextDay: false, title: "오전 집회", place: "소강당", audience: "ALL", ...patch };
+  return { itemId, day: 2, startTime: "09:30", endTime: "11:00", endsNextDay: false, title: "오전 집회", place: "소강당", audience: "ALL", category: "WORSHIP", description: null, koreaTime: false, ...patch };
 }
 
 function snapshot(items: PublishedScheduleItem[]): PublishedSchedule {

@@ -1,6 +1,7 @@
 import { memberQuery } from "./participant";
 import { apiRequest } from "./client";
 import { ApiError } from "./errors";
+import { parseHeadcountNumbers, type HeadcountNumbers } from "./headcounts";
 
 /**
  * The participant's own group from the latest publication (#300, #303, DEC-072, DEC-083 · #452).
@@ -71,6 +72,8 @@ export type LeaderView = {
   checkedInCount: number;
   slots: GroupSlot[] | null;
   members: LeaderViewMember[];
+  /** 인원 확인 of the group (DEC-176); null from an older server. */
+  headcount: HeadcountNumbers | null;
 };
 
 export type ParticipantGroup = {
@@ -197,6 +200,7 @@ function parseLeaderView(value: unknown): LeaderView | null {
     checkedInCount: count(value.checkedInCount) ?? members.filter((member) => member.checkIn.checkedIn).length,
     slots: parseSlots(value.slots),
     members,
+    headcount: parseHeadcountNumbers(value.headcount),
   };
 }
 

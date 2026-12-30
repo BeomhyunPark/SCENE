@@ -3,7 +3,7 @@ import type { NextStep, NextStepAction } from "../../api/nextSteps";
 import type { EventFeature } from "../../api/eventFeatures";
 import { applicationSummary } from "../applicationSummary";
 import { readSummary } from "../checkInStore";
-import { csrfMatches } from "../csrf";
+import { checkClosesOn } from "../attendanceCheckStore";
 import { eventFormDetail, requireEventRead } from "../formStore";
 import { eventById } from "../operatorStore";
 import { problem } from "../problem";
@@ -104,6 +104,8 @@ function candidates(eventId: string, actorId: string): NextStep[] {
     if (eventOperatorIds(eventId).length <= 1 && Array.isArray(pending) && pending.length === 0) {
       add("INVITE_OPERATORS", null);
     }
+    // DEC-180: the last 7 days before the start, until the check begins.
+    if (total > 0 && start && today < start && today >= addDays(start, -7) && checkClosesOn(eventId) === null) add("CHECK_ATTENDANCE", total);
     if (total > 0) {
       if (!on.has("groups")) add("ASSIGN_GROUPS", total);
       const summary = applicationSummary(eventId);
@@ -148,6 +150,14 @@ function candidates(eventId: string, actorId: string): NextStep[] {
   return steps;
 }
 
+/** For AI에게 묻기 (DEC-193). The mock calls no AI: it puts the last candidate first, with a fixed reason per line. */
+export function nextStepsInOrder(eventId: string, actorId: string): NextStep[] {
+  return [...candidates(eventId, actorId)]
+    .reverse()
+    .slice(0, 3)
+    .map((step, index) => ({ ...step, reason: MOCK_REASONS[index % MOCK_REASONS.length] }));
+}
+
 export const nextStepHandlers = [
   http.get("/api/v1/operator/events/:eventId/next-steps", ({ params }) => {
     const operator = currentOperator();
@@ -159,30 +169,14 @@ export const nextStepHandlers = [
     return HttpResponse.json(
       {
         eventStatus: event.lifecycleStatus,
-        askAvailable: true,
-        askAllowed: eventRoleOf(eventId, operator.userId) === "OWNER",
         steps: candidates(eventId, operator.userId).slice(0, 3),
       },
       { headers: { "Cache-Control": "no-store" } },
     );
   }),
-  // The mock calls no AI: it puts the last candidate first, with a fixed reason per line.
-  http.post("/api/v1/operator/events/:eventId/next-steps/ask", ({ params, request, cookies }) => {
-    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
-    const operator = currentOperator();
-    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
-    const eventId = String(params.eventId);
-    const gate = requireEventRead(eventId, operator.userId);
-    if (gate) return problem(gate.status, gate.code);
-    if (eventRoleOf(eventId, operator.userId) !== "OWNER") return problem(403, "FORBIDDEN");
-    const steps = [...candidates(eventId, operator.userId)].reverse().slice(0, 3);
-    return HttpResponse.json({
-      steps: steps.map((step, index) => ({ ...step, reason: MOCK_REASONS[index % MOCK_REASONS.length] })),
-    });
-  }),
 ];
 
-export const MOCK_REASONS = [
+const MOCK_REASONS = [
   "참가자가 미리 알아야 해서 먼저 해 두면 좋아요",
   "인원이 정해진 뒤에 하면 다시 고칠 일이 줄어요",
   "행사 전에만 하면 돼요",

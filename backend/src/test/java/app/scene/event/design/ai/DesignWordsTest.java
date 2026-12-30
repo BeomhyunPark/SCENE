@@ -1,0 +1,151 @@
+package app.scene.event.design.ai;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import app.scene.event.lifecycle.EventDays;
+import java.time.LocalDate;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/** The words of a design: what the app lays, what goes to the picture model, what comes back. */
+class DesignWordsTest {
+
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+
+  private static LocalDate day(int month, int day) {
+    return LocalDate.of(2027, month, day);
+  }
+
+  @Test
+  void datesReadAsOnAPoster() {
+    EventDays days = EventDays.range(day(2, 25), day(2, 27));
+    assertThat(DesignFacts.dates(days)).isEqualTo("2.25 – 27");
+    assertThat(DesignFacts.weekdays(days)).isEqualTo("목 – 토");
+    assertThat(DesignFacts.dates(EventDays.range(day(1, 30), day(2, 2)))).isEqualTo("1.30 – 2.2");
+    assertThat(DesignFacts.dates(EventDays.range(day(5, 5), null))).isEqualTo("5.5");
+    assertThat(DesignFacts.weekdays(EventDays.range(day(5, 5), null))).isEqualTo("수");
+    assertThat(DesignFacts.dates(EventDays.none())).isEmpty();
+    assertThat(DesignFacts.weekdays(EventDays.none())).isEmpty();
+  }
+
+  @Test
+  void theSceneLosesNamesNumbersAndContacts() {
+    String sent =
+        DesignScene.portrait(
+            "A lake at dawn for 한빛교회, 2027.2.25, call 010-1234-5678 or a@b.kr, 3 small boats");
+    assertThat(sent)
+        .startsWith("Vertical poster illustration, no text")
+        .contains("A lake at dawn for")
+        .contains("3 small boats")
+        .doesNotContain("한빛")
+        .doesNotContain("2027")
+        .doesNotContain("5678")
+        .doesNotContain("@");
+    assertThat(DesignScene.clean("word ".repeat(1000)).length()).isLessThanOrEqualTo(2400);
+  }
+
+  private static JsonNode poster(String slots) {
+    return JSON.readTree(
+        "{\"font\":\"brush\",\"palette\":{\"paper\":\"#fafafa\",\"ink\":\"red\",\"color\":\"#123456\"},"
+            + "\"poster\":["
+            + slots
+            + "]}");
+  }
+
+  private static String slot(String name, String text, String more) {
+    return "{\"slot\":\""
+        + name
+        + "\",\"text\":\""
+        + text
+        + "\",\"x\":100,\"y\":300,\"size\":200"
+        + more
+        + "}";
+  }
+
+  @Test
+  void keepsKnownSlotsAndPutsNumbersInRange() {
+    ObjectNode letters =
+        DesignLetters.poster(
+            poster(
+                slot(
+                        "title",
+                        "첫 소리",
+                        ",\"rotate\":400,\"tracking\":-3,\"font\":\"comic\",\"weight\":650,"
+                            + "\"color\":\"url(x)\",\"align\":\"middle\",\"extra\":1")
+                    + ","
+                    + slot("dates", "3.1", ",\"x\":9000")
+                    + ","
+                    + slot("speaker", "김목사", "")
+                    + ",{\"slot\":\"place\",\"size\":\"big\"}"),
+            "첫 소리");
+    assertThat(letters.at("/font").asString()).isEqualTo("brush");
+    assertThat(letters.at("/palette/ink").asString()).isEqualTo("#111111");
+    assertThat(letters.at("/palette/onArt").asString()).isEqualTo("#ffffff");
+    assertThat(letters.at("/poster").size()).isEqualTo(2);
+    JsonNode title = letters.at("/poster/0");
+    assertThat(title.get("text").asString()).isEqualTo("첫 소리");
+    assertThat(title.get("rotate").asDouble()).isEqualTo(90);
+    assertThat(title.get("tracking").asDouble()).isEqualTo(-0.1);
+    assertThat(title.get("font").asString()).isEqualTo("gothic");
+    assertThat(title.get("weight").asInt()).isEqualTo(700);
+    assertThat(title.get("color").asString()).isEqualTo("#ffffff");
+    assertThat(title.get("align").asString()).isEqualTo("left");
+    assertThat(title.has("extra")).isFalse();
+    // the app lays the event's own words; what the model wrote there is dropped
+    assertThat(letters.at("/poster/1/text").asString()).isEmpty();
+    assertThat(letters.at("/poster/1/x").asDouble()).isEqualTo(1000);
+  }
+
+  @Test
+  void theTitleLinesAlwaysSayTheTitle() {
+    // split differently, still the title: kept
+    JsonNode kept =
+        DesignLetters.poster(
+            poster(slot("title", "모든 것을", "") + "," + slot("title", "새롭게", "")), "모든 것을 새롭게");
+    assertThat(kept.at("/poster/0/text").asString()).isEqualTo("모든 것을");
+    // another word: the title over the same lines
+    JsonNode put =
+        DesignLetters.poster(
+            poster(
+                slot("title", "모두", "")
+                    + ","
+                    + slot("title", "새로", "")
+                    + ","
+                    + slot("title", "!", "")
+                    + ","
+                    + slot("title", "!!", "")),
+            "모든 것을 새롭게");
+    assertThat(put.at("/poster").size()).isEqualTo(3);
+    assertThat(put.at("/poster/0/text").asString()).isEqualTo("모든");
+    assertThat(put.at("/poster/2/text").asString()).isEqualTo("새롭게");
+    assertThat(DesignLetters.lines("하나 둘 셋 넷 다섯", 2)).isEqualTo(List.of("하나 둘 셋", "넷 다섯"));
+  }
+
+  @Test
+  void aShapeWithoutATitleIsNoDesign() {
+    assertThat(DesignLetters.poster(poster(slot("dates", "", "")), "첫 소리")).isNull();
+    assertThat(DesignLetters.poster(JSON.readTree("[]"), "첫 소리")).isNull();
+    String title = slot("title", "첫 소리", "");
+    assertThat(
+            DesignLetters.wide(
+                JSON.readTree("{\"card\":[" + title + "],\"tag\":[" + title + "],\"banner\":[]}"),
+                "첫 소리"))
+        .isNull();
+    JsonNode wide =
+        DesignLetters.wide(
+            JSON.readTree(
+                "{\"card\":["
+                    + title
+                    + "],\"tag\":["
+                    + title
+                    + "],\"banner\":["
+                    + title
+                    + "],\"bannerColor\":\"#0a0b0c\",\"bannerY\":7}"),
+            "첫 소리");
+    assertThat(wide.get("bannerColor").asString()).isEqualTo("#0a0b0c");
+    assertThat(wide.get("bannerY").asDouble()).isEqualTo(1);
+  }
+}

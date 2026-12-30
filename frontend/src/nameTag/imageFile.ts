@@ -21,6 +21,11 @@ export async function readImage(file: File): Promise<string> {
   return shrink(original, file.type === "image/png" ? "image/png" : "image/jpeg");
 }
 
+/** A picture the page already shows (the event's poster), as a data URL a template can keep. */
+export function embedImage(url: string): Promise<string> {
+  return shrink(url, "image/jpeg");
+}
+
 /** Base64 length → bytes. */
 export function dataUrlBytes(url: string): number {
   const comma = url.indexOf(",");

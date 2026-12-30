@@ -5,6 +5,7 @@ import {
   deleteField,
   pinnedConsents,
   putSetup,
+  putStartNotice,
   reorderFields,
   updateField,
   type FieldInput,
@@ -52,13 +53,17 @@ export type FormExample = {
   gender?: boolean;
   /** `false` turns the 또래 question off; otherwise it may be worded for the example. */
   cohort?: false | { label?: string; placeholder: string | null };
-  /** The list to pick one's own 소속 from, 새가족 at its end. */
-  units?: { word: string; names: readonly string[] };
+  /** Other words for the two questions every form has: "아이 이름". */
+  labels?: { NAME: string; PHONE: string };
+  /** The list to pick one's own 소속 from, 새가족 at its end unless `newcomer` is false. */
+  units?: { word: string; names: readonly string[]; newcomer?: boolean };
   partial?: boolean;
   lodging?: boolean;
   transport?: Partial<Pick<FormSetup["transport"], "groupBus" | "car" | "publicTransit">>;
   bundles?: readonly BundleKey[];
   questions?: readonly ExampleQuestion[];
+  /** The 시작 안내. Missing leaves the form's own as it is. */
+  notice?: string;
 };
 
 const text = (label: string, required = true): BundleQuestion =>
@@ -272,7 +277,7 @@ export function exampleSetup(example: FormExample, event: ExampleEvent): FormSet
     version: 2,
     gender: example.gender ?? base.gender,
     roles: example.roles ?? false,
-    ...(example.units ? { middleGroup: true, middleGroupWord: example.units.word, middleGroups: [...example.units.names] } : {}),
+    ...(example.units ? { middleGroup: true, middleGroupWord: example.units.word, middleGroups: [...example.units.names], newcomerOption: example.units.newcomer ?? base.newcomerOption } : {}),
     attendance: {
       ...base.attendance,
       partial: (example.partial ?? false) && base.schedule.length <= OPTIONS_MAX,
@@ -297,8 +302,8 @@ function systemWording(example: FormExample, words: EventWords): Record<string, 
   const cohort = cohortQuestion(words.keys.cohort);
   const own = example.cohort === false ? undefined : example.cohort;
   return {
-    NAME: { label: "이름", description: null, placeholder: null, hidden: false },
-    PHONE: { label: "전화", description: null, placeholder: null, hidden: false },
+    NAME: { label: example.labels?.NAME ?? "이름", description: null, placeholder: null, hidden: false },
+    PHONE: { label: example.labels?.PHONE ?? "전화", description: null, placeholder: null, hidden: false },
     COHORT: {
       label: own?.label ?? cohort.label,
       description: cohort.description,
@@ -466,6 +471,9 @@ export async function applyExample(
   const ids = arranged(inOrder(detail.fields)).map((field) => field.fieldId);
   if (ids.join() !== inOrder(detail.fields).map((field) => field.fieldId).join()) {
     step(await reorderFields(eventId, form.formId, ids));
+  }
+  if (example.notice !== undefined && example.notice !== (detail.startNotice ?? "")) {
+    step(await putStartNotice(eventId, form.formId, example.notice));
   }
   return detail;
 }

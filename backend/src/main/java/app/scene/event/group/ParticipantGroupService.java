@@ -19,6 +19,7 @@ import app.scene.event.group.ParticipantGroup.Mate;
 import app.scene.event.group.ParticipantGroup.MyGroup;
 import app.scene.event.group.Snapshot.Placement;
 import app.scene.event.group.Snapshot.SnapshotMember;
+import app.scene.event.headcount.HeadcountService;
 import app.scene.event.participant.ParticipantSelf;
 import app.scene.event.participantsettings.ParticipantSettingsRepository;
 import app.scene.event.privacy.PrivacyLogs;
@@ -69,6 +70,7 @@ public class ParticipantGroupService {
   private final PlacementReveal reveal;
   private final DepartureRepository departures;
   private final CheckInToday today;
+  private final HeadcountService headcounts;
   private final JsonMapper json;
 
   public ParticipantGroupService(
@@ -81,6 +83,7 @@ public class ParticipantGroupService {
       PlacementReveal reveal,
       DepartureRepository departures,
       CheckInToday today,
+      HeadcountService headcounts,
       JsonMapper json) {
     this.groups = groups;
     this.board = board;
@@ -91,6 +94,7 @@ public class ParticipantGroupService {
     this.reveal = reveal;
     this.departures = departures;
     this.today = today;
+    this.headcounts = headcounts;
     this.json = json;
   }
 
@@ -304,7 +308,12 @@ public class ParticipantGroupService {
               revisedAt(row),
               row.participantId().equals(selfId)));
     }
-    return new LeaderView(members.size(), checkedIn, GroupService.slots(days), out);
+    return new LeaderView(
+        members.size(),
+        checkedIn,
+        GroupService.slots(days),
+        out,
+        headcounts.groupCount(spaceId, eventId, selfId));
   }
 
   /**

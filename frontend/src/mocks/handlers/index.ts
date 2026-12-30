@@ -4,6 +4,7 @@ import { entryHandlers } from "./entry";
 import { eventHandlers } from "./events";
 import { feeHandlers } from "./fees";
 import { questionHandlers } from "./questions";
+import { attendanceCheckHandlers } from "./attendanceCheck";
 import { capacityHandlers } from "./capacity";
 import { expenseHandlers } from "./expenses";
 import { emergencyContactHandlers } from "./emergencyContacts";
@@ -13,6 +14,8 @@ import { historyHandlers } from "./history";
 import { invitationHandlers } from "./invitations";
 import { lifecycleHandlers } from "./lifecycle";
 import { mealCountHandlers } from "./mealCounts";
+import { designAiHandlers } from "./designAi";
+import { eventDesignHandlers } from "./eventDesigns";
 import { nameTagHandlers } from "./nameTags";
 import { notificationHandlers } from "./notifications";
 import { retrospectiveHandlers } from "./retrospective";
@@ -20,8 +23,10 @@ import { privacyCleanupHandlers } from "./privacyCleanup";
 import { surveyHandlers } from "./survey";
 import { rosterSheetHandlers } from "./rosterSheet";
 import { roomBoardHandlers } from "./roomBoard";
+import { headcountHandlers } from "./headcounts";
 import { rideHandlers } from "./rides";
 import { scheduleHandlers } from "./schedule";
+import { formImportHandlers } from "./formImport";
 import { schedulePasteHandlers } from "./schedulePaste";
 import { sheetChatHandlers } from "./sheetChat";
 import { noticeHandlers } from "./notices";
@@ -31,8 +36,12 @@ import { groupSeparationHandlers } from "./groupSeparations";
 import { groupTogetherHandlers } from "./groupTogethers";
 import { retrospectiveDraftHandlers } from "./retrospectiveDraft";
 import { taskSuggestHandlers } from "./taskSuggest";
+import { shareCardHandlers } from "./shareCard";
+import { eventPlanHandlers } from "./eventPlan";
 import { eventOverviewHandlers } from "./eventOverview";
 import { nextStepHandlers } from "./nextSteps";
+import { oneLineHandlers } from "./oneLine";
+import { askHandlers } from "./ask";
 import { aiCreditHandlers } from "./aiCredits";
 import { operatorHandlers } from "./operators";
 import { ownNameHandlers } from "./ownName";
@@ -56,6 +65,7 @@ export const handlers = [
   ...feeHandlers,
   ...questionHandlers,
   ...capacityHandlers,
+  ...attendanceCheckHandlers,
   ...expenseHandlers,
   ...emergencyContactHandlers,
   ...operatorHandlers,
@@ -67,6 +77,7 @@ export const handlers = [
   ...teamHandlers,
   ...formHandlers,
   ...entryHandlers,
+  ...shareCardHandlers,
   ...participantHandlers,
   ...participantCheckInHandlers,
   ...participantGroupHandlers,
@@ -75,6 +86,8 @@ export const handlers = [
   ...participantRoomHandlers,
   ...applicationHandlers,
   ...mealCountHandlers,
+  ...designAiHandlers,
+  ...eventDesignHandlers,
   ...nameTagHandlers,
   ...lifecycleHandlers,
   ...retrospectiveHandlers,
@@ -88,15 +101,21 @@ export const handlers = [
   ...groupTogetherHandlers,
   ...retrospectiveDraftHandlers,
   ...taskSuggestHandlers,
+  ...eventPlanHandlers,
   ...eventOverviewHandlers,
   ...nextStepHandlers,
+  ...oneLineHandlers,
+  ...askHandlers,
   ...aiCreditHandlers,
   ...checkInHandlers,
   ...groupHandlers,
   ...roomBoardHandlers,
+  // Before rides: `rides/:rideId/lead`.
+  ...headcountHandlers,
   ...rideHandlers,
   ...scheduleHandlers,
   ...schedulePasteHandlers,
+  ...formImportHandlers,
   ...sheetChatHandlers,
   ...notificationHandlers,
   ...historyHandlers,

@@ -1,12 +1,15 @@
+import { AttendanceCheckCard } from "./cards/AttendanceCheckCard";
+import { ChoiceCard } from "./cards/ChoiceCard";
 import { CheckInCard } from "./cards/CheckInCard";
 import { EmergencyCard } from "./cards/EmergencyCard";
 import { FamilyCheckInCard } from "./cards/FamilyCheckInCard";
 import { EventHeadCard } from "./cards/EventHeadCard";
-import { EachMember } from "./family";
+import { EachMember, ForMember } from "./family";
 import { useFamily } from "./familyContext";
 import { FeeCard } from "./cards/FeeCard";
 import { GroupCard } from "./cards/GroupCard";
 import { InstallHint } from "./InstallHint";
+import { KeepsakeCard } from "./cards/KeepsakeCard";
 import { LatestNoticesCard } from "./cards/LatestNoticesCard";
 import { NowNextCard } from "./cards/NowNextCard";
 import { RideCard } from "./cards/RideCard";
@@ -14,6 +17,7 @@ import { RoomCard } from "./cards/RoomCard";
 import { SeatGate } from "./cards/SeatCard";
 import { SurveyCard } from "./cards/SurveyCard";
 import { useParticipantFeed } from "./participantFeed";
+import { useFamilySchedules } from "./scheduleQuery";
 
 /**
  * The home cards in the contract's order (§1). An area that is off has no card, and so is 도착 QR when
@@ -24,25 +28,38 @@ import { useParticipantFeed } from "./participantFeed";
  * `features.mealOrder` and `updates.mealOrder` are ignored even if the server sends them.
  */
 export function HomeTab() {
-  const { features, home } = useParticipantFeed();
+  const { eventId, features, home, participantId } = useParticipantFeed();
   const waiting = Object.keys(home?.seats ?? {}).length > 0;
   const family = useFamily();
+  const asked = useFamilySchedules(eventId, features?.schedule === true).some(({ items }) => items.some((item) => item.choice?.asked));
+  const ended = home?.event.status === "ENDED" || home?.event.status === "ARCHIVED";
+  const seated = family.some((member) => !home?.seats[member.participantId]);
   if (family.length > 0) {
     // DEC-130 §5: a guardian's children. Shared cards once, then each child's own cards under the name.
     return (
       <div className="participant-home">
         <InstallHint />
         <EventHeadCard />
+        {/* Not EachMember: a child who is not asked has no name header either (DEC-180). */}
+        {family.map((member) => (
+          <ForMember key={member.participantId} memberId={member.participantId === participantId ? null : member.participantId}>
+            <AttendanceCheckCard name={member.name} />
+          </ForMember>
+        ))}
         {features?.wrapup === false ? null : <SurveyCard />}
         {features?.schedule ? <NowNextCard /> : null}
         {features?.notices ? <LatestNoticesCard /> : null}
         {/* DEC-135: one 도착 QR for the whole family; each child's own QR opens from its line. */}
-        {features?.checkin === false ? null : <FamilyCheckInCard />}
-        {features?.rides || features?.fees || features?.groups || features?.rooms || waiting ? (
+        {ended || features?.checkin === false ? null : <FamilyCheckInCard />}
+        {/* DEC-184: one per child when each has a group on it, else one for the family. */}
+        {ended && !features?.groups && seated ? <KeepsakeCard /> : null}
+        {features?.rides || features?.fees || features?.groups || features?.rooms || waiting || asked ? (
           <EachMember>
             <SeatGate>
+              {asked ? <ChoiceCard /> : null}
               {features?.rides ? <RideCard /> : null}
               {features?.fees ? <FeeCard /> : null}
+              {ended && features?.groups ? <KeepsakeCard /> : null}
               {features?.groups ? <GroupCard /> : null}
               {features?.rooms ? <RoomCard /> : null}
             </SeatGate>
@@ -56,15 +73,18 @@ export function HomeTab() {
     <div className="participant-home">
       <InstallHint />
       <EventHeadCard />
+      <AttendanceCheckCard />
       {/* DEC-116: after the event, the open survey comes first. */}
       {features?.wrapup === false ? null : <SurveyCard />}
+      {features?.schedule ? <ChoiceCard /> : null}
       {features?.schedule ? <NowNextCard /> : null}
       {features?.notices ? <LatestNoticesCard /> : null}
       {/* DEC-158: a person waiting for a seat sees 내 자리 in place of their own cards. */}
       <SeatGate>
         {features?.rides ? <RideCard /> : null}
         {features?.fees ? <FeeCard /> : null}
-        {features?.checkin === false ? null : <CheckInCard />}
+        {/* DEC-184: after the event the picture to keep takes the QR's place. */}
+        {ended ? <KeepsakeCard /> : features?.checkin === false ? null : <CheckInCard />}
         {features?.groups ? <GroupCard /> : null}
         {features?.rooms ? <RoomCard /> : null}
       </SeatGate>

@@ -42,7 +42,17 @@ export type TimetableElement = Box & {
   stroke: string;
 };
 export const TIMETABLE_COLORS = { fill: "#f3f3f3", headFill: "#eeeeee", stroke: "#999999" } as const;
-export type Element = TextElement | ImageElement | LineElement | RectElement | TimetableElement;
+/** 안내 표지(DEC-187)에만 있는 요소: 명단은 상자에 꽉 차게 줄 수와 크기를 맞추고, 화살표 방향은 표지마다 다르다. */
+export type RosterElement = Box & { type: "roster"; font: FontKey; weight: 400 | 700 | 900; size: number; color: string; align: Align; group: boolean };
+export type ArrowElement = Box & { type: "arrow"; color: string };
+/** 글자 없는 배경 그림. 앱이 색 하나로 그린다 (SignArt). */
+export const ARTS = ["sunrise", "night", "leaf", "rainbow", "ridge"] as const;
+export type ArtKey = (typeof ARTS)[number];
+export const ART_LABEL: Record<ArtKey, string> = { sunrise: "해돋이", night: "밤하늘", leaf: "잎사귀", rainbow: "무지개", ridge: "산 능선" };
+export type ArtElement = Box & { type: "art"; art: ArtKey; color: string };
+export type ArrowWay = "left" | "up" | "right" | "down";
+export type SignExtra = { roster: { name: string; group: string | null }[]; arrow: ArrowWay | null };
+export type Element = RosterElement | ArrowElement | ArtElement | TextElement | ImageElement | LineElement | RectElement | TimetableElement;
 export type ElementType = Element["type"];
 
 export type Side = { background: string; elements: Element[] };
@@ -74,6 +84,8 @@ export const VARIABLES = ["이름", "조", "역할", "조 역할", "또래", "�
 export type Variable = (typeof VARIABLES)[number];
 
 export type TagValues = Record<Variable, string>;
+/** What the variables of any design say: the name tag's, or another one's (큰 화면, DEC-186). */
+export type DesignValues = Readonly<Record<string, string>>;
 
 /** What the variables say for one participant (or a made-up one in the editor). */
 export function valuesOf(
@@ -98,9 +110,9 @@ export function valuesOf(
 const VARIABLE = /\{([^{}]*)\}/g;
 
 /** Fills `{이름}` and the like. An unknown `{…}` stays as typed (the server refuses to save it). */
-export function fill(text: string, values: TagValues | null): string {
+export function fill(text: string, values: DesignValues | null): string {
   if (!values) return text;
-  return text.replace(VARIABLE, (whole, name: string) => (name in values ? values[name as Variable] : whole));
+  return text.replace(VARIABLE, (whole, name: string) => values[name] ?? whole);
 }
 
 export function unknownVariables(text: string): string[] {
@@ -134,6 +146,12 @@ export function createElement(type: ElementType, card: Template["card"], extra: 
       return { id, type, ...centred(Math.min(40, W - 10), Math.min(25, H - 10)), fill: "#e8f1f8", stroke: "none", strokeWidth: 0, radius: 2, ...(extra as Partial<RectElement>) };
     case "timetable":
       return { id, type, x: 3, y: 3, w: round(W - 6), h: round(H - 6), size: 6, color: "#000000", startHour: 7, endHour: 26, ...TIMETABLE_COLORS, headColor: "#000000", ...(extra as Partial<TimetableElement>) };
+    case "roster":
+      return { id, type, ...centred(W * 0.8, H * 0.4), font: "gothic", weight: 700, size: 34, color: "#111111", align: "center", group: true, ...(extra as Partial<RosterElement>) };
+    case "art":
+      return { id, type, x: 0, y: 0, w: W, h: H, art: "sunrise", color: "#0e6a7a", ...(extra as Partial<ArtElement>) };
+    case "arrow":
+      return { id, type, ...centred(80, 50), color: "#111111", ...(extra as Partial<ArrowElement>) };
   }
 }
 

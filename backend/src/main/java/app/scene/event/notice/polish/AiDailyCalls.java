@@ -60,11 +60,36 @@ public class AiDailyCalls {
     if (!free) {
       credits.ensureLeft(spaceId);
     }
+    count(feature, spaceId, eventId, 1);
+  }
+
+  /**
+   * {@code times} as many calls a day as other features have, for a conversation of short asks
+   * (DEC-193). The space's credits still bound it.
+   */
+  @Transactional
+  public void takeOften(String feature, UUID spaceId, UUID eventId, int times) {
+    credits.ensureLeft(spaceId);
+    count(feature, spaceId, eventId, times);
+  }
+
+  private void count(String feature, UUID spaceId, UUID eventId, int times) {
     LocalDate day = LocalDate.now(clock.withZone(ZONE));
-    if (mapper.take(feature, "EVENT", eventId, day, properties.eventDailyLimit()) == 0) {
+    if (mapper.take(feature, "EVENT", eventId, day, properties.eventDailyLimit() * times) == 0) {
       throw new SceneException(ErrorCode.AI_DAILY_LIMIT, Map.of("scope", "EVENT"));
     }
-    if (mapper.take(feature, "SPACE", spaceId, day, properties.spaceDailyLimit()) == 0) {
+    countSpace(feature, spaceId, day, times);
+  }
+
+  /** As above for a call before there is an event (DEC-191): only the space's count. */
+  @Transactional
+  public void take(String feature, UUID spaceId) {
+    credits.ensureLeft(spaceId);
+    countSpace(feature, spaceId, LocalDate.now(clock.withZone(ZONE)), 1);
+  }
+
+  private void countSpace(String feature, UUID spaceId, LocalDate day, int times) {
+    if (mapper.take(feature, "SPACE", spaceId, day, properties.spaceDailyLimit() * times) == 0) {
       throw new SceneException(ErrorCode.AI_DAILY_LIMIT, Map.of("scope", "SPACE"));
     }
   }
@@ -72,7 +97,8 @@ public class AiDailyCalls {
   /**
    * Charges an answered call to the space's monthly credits, at the configured model. Called right
    * after the model answers, also when the answer is then not used: the tokens were spent. A
-   * failure to write the charge is logged and does not take the answer from the operator.
+   * failure to write the charge is logged and does not take the answer from the operator. {@code
+   * eventId} is null for a call before there is an event.
    */
   public void used(
       String feature,
@@ -84,6 +110,18 @@ public class AiDailyCalls {
     used(feature, spaceId, eventId, actorId, inputTokens, outputTokens, false);
   }
 
+  /** As {@link #used}, for a call another model answered than Claude's (DEC-190). */
+  public void used(
+      String feature,
+      String model,
+      UUID spaceId,
+      UUID eventId,
+      UUID actorId,
+      long inputTokens,
+      long outputTokens) {
+    charge(feature, model, spaceId, eventId, actorId, inputTokens, outputTokens, false);
+  }
+
   /** As {@link #used}; {@code free} keeps the call's tokens with 0 credits (#1185). */
   public void used(
       String feature,
@@ -93,20 +131,32 @@ public class AiDailyCalls {
       long inputTokens,
       long outputTokens,
       boolean free) {
+    charge(
+        feature,
+        properties.model(feature),
+        spaceId,
+        eventId,
+        actorId,
+        inputTokens,
+        outputTokens,
+        free);
+  }
+
+  private void charge(
+      String feature,
+      String model,
+      UUID spaceId,
+      UUID eventId,
+      UUID actorId,
+      long inputTokens,
+      long outputTokens,
+      boolean free) {
     try {
       if (free) {
-        credits.recordFree(
-            spaceId,
-            eventId,
-            actorId,
-            feature,
-            properties.model(feature),
-            inputTokens,
-            outputTokens);
+        credits.recordFree(spaceId, eventId, actorId, feature, model, inputTokens, outputTokens);
         return;
       }
-      credits.charge(
-          spaceId, eventId, actorId, feature, properties.model(feature), inputTokens, outputTokens);
+      credits.charge(spaceId, eventId, actorId, feature, model, inputTokens, outputTokens);
     } catch (RuntimeException e) {
       log.error(
           "ai credit charge failed feature={} space={} event={} inputTokens={} outputTokens={}",

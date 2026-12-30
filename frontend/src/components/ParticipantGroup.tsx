@@ -6,6 +6,7 @@ import type { ParticipantGroup as GroupState, LeaderView, LeaderViewMember, Part
 import { reloadQuery } from "../api/queryClient";
 import { formatPublishedAt } from "./eventFormat";
 import { participantLabel } from "./participantLabel";
+import { HeadcountLink } from "./participant/HeadcountLink";
 import { useParticipantGroupQuery } from "./participant/groupQuery";
 import { koreaDate, slotCounts, spanText, todayMovements, type Movement } from "./participant/groupStatusView";
 import { participantPath } from "./participant/participantTabs";
@@ -122,6 +123,9 @@ function GroupBody({ eventId, data, name, now }: { eventId: string; data: GroupS
           </p>
         ) : null}
       </div>
+      {data.leaderView?.headcount ? (
+        <HeadcountLink to={participantPath(eventId, "group", "headcount")} count={data.leaderView.headcount} name={data.group.name} />
+      ) : null}
       {data.leaderView ? (
         <LeaderStatus eventId={eventId} view={data.leaderView} today={koreaDate(now)} />
       ) : data.rosterVisible && data.members ? (

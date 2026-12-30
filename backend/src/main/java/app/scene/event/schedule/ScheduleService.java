@@ -9,11 +9,13 @@ import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
 import app.scene.common.web.RequestBodies;
+import app.scene.event.application.AttendedDays;
 import app.scene.event.audience.Audience;
 import app.scene.event.audience.AudienceType;
 import app.scene.event.audience.ParticipantAudience;
 import app.scene.event.feed.FeedArea;
 import app.scene.event.feed.ParticipantFeedVersions;
+import app.scene.event.form.FormPreset;
 import app.scene.event.form.MealSlots;
 import app.scene.event.lifecycle.EventAccessGate;
 import app.scene.event.lifecycle.EventDays;
@@ -28,6 +30,7 @@ import app.scene.event.schedule.ScheduleRepository.LatestPublication;
 import app.scene.event.schedule.ScheduleResponses.Board;
 import app.scene.event.schedule.ScheduleResponses.ItemDeleted;
 import app.scene.event.schedule.ScheduleResponses.ItemWritten;
+import app.scene.event.schedule.ScheduleResponses.OpenItem;
 import app.scene.event.schedule.ScheduleResponses.OperatorItem;
 import app.scene.event.schedule.ScheduleResponses.ParticipantItem;
 import app.scene.event.schedule.ScheduleResponses.ParticipantRemoved;
@@ -39,6 +42,7 @@ import app.scene.event.schedule.ScheduleResponses.Published;
 import app.scene.event.schedule.ScheduleResponses.PublishedItem;
 import app.scene.event.schedule.ScheduleResponses.PublishedRemoved;
 import app.scene.event.schedule.ScheduleResponses.Slot;
+import app.scene.event.schedule.mapper.CueSheetMapper;
 import app.scene.event.team.TeamSchedule;
 import app.scene.event.team.TeamScope;
 import app.scene.space.EventUserPermissionRepository;
@@ -104,6 +108,9 @@ public class ScheduleService {
   private final ScheduleSlotFill slotFill;
   private final TeamScope teamScope;
   private final TeamSchedule teamSchedule;
+  private final CueSheetMapper cueSheets;
+  private final ScheduleChoiceStore choices;
+  private final AttendedDays attendedDays;
 
   public ScheduleService(
       EventAccessGate gate,
@@ -118,7 +125,10 @@ public class ScheduleService {
       Notifications notifications,
       ScheduleSlotFill slotFill,
       TeamScope teamScope,
-      TeamSchedule teamSchedule) {
+      TeamSchedule teamSchedule,
+      CueSheetMapper cueSheets,
+      ScheduleChoiceStore choices,
+      AttendedDays attendedDays) {
     this.gate = gate;
     this.events = events;
     this.schedule = schedule;
@@ -132,6 +142,9 @@ public class ScheduleService {
     this.slotFill = slotFill;
     this.teamScope = teamScope;
     this.teamSchedule = teamSchedule;
+    this.cueSheets = cueSheets;
+    this.choices = choices;
+    this.attendedDays = attendedDays;
   }
 
   // ---------------------------------------------------------------- operator reads
@@ -158,9 +171,11 @@ public class ScheduleService {
     List<ScheduleItemRow> rows = schedule.items(spaceId, eventId);
     Map<UUID, List<UUID>> itemTeams =
         withTeams ? teamSchedule.itemTeams(spaceId, eventId) : Map.of();
+    Map<UUID, Integer> cues = withTeams ? cueCounts(spaceId, eventId) : Map.of();
+    Map<UUID, Integer> choiceCounts = withTeams ? choices.counts(spaceId, eventId) : Map.of();
     UUID team = withTeams ? teamScope.memberTeam(spaceId, eventId, actorId) : null;
     if (team != null) {
-      return teamBoard(profile, dayCount, rows, itemTeams, team, spaceId, eventId);
+      return teamBoard(profile, dayCount, rows, itemTeams, cues, team, spaceId, eventId);
     }
     Optional<LatestPublication> latest = schedule.latestPublication(spaceId, eventId);
     ScheduleSnapshot previous = latest.map(LatestPublication::snapshot).orElse(null);
@@ -176,7 +191,9 @@ public class ScheduleService {
               profile.zone(),
               previous,
               published,
-              itemTeams.getOrDefault(row.itemId(), List.of())));
+              itemTeams.getOrDefault(row.itemId(), List.of()),
+              cues.getOrDefault(row.itemId(), 0),
+              choiceCounts.getOrDefault(row.itemId(), 0)));
     }
     ScheduleChanges pending = pending(rows, previous);
     Publication publication =
@@ -640,7 +657,9 @@ public class ScheduleService {
             locked.zone(),
             snapshot,
             publishedContent(snapshot),
-            teamSchedule.itemTeams(spaceId, eventId).getOrDefault(itemId, List.of()));
+            teamSchedule.itemTeams(spaceId, eventId).getOrDefault(itemId, List.of()),
+            cueCounts(spaceId, eventId).getOrDefault(itemId, 0),
+            choices.counts(spaceId, eventId).getOrDefault(itemId, 0));
     return new ItemWritten(item, boardVersion, publication);
   }
 
@@ -940,7 +959,10 @@ public class ScheduleService {
 
   // ---------------------------------------------------------------- participant
 
-  /** {@code GET /participant/schedule}: three statements after the session check. */
+  /**
+   * {@code GET /participant/schedule}: four statements after the session check, and a few more
+   * while an open 선택 특강 waits for this person's pick.
+   */
   @Transactional(readOnly = true)
   public ParticipantSchedule participant(ParticipantSelf self) {
     ParticipantAudience.Viewer viewer = audiences.viewer(self);
@@ -961,6 +983,7 @@ public class ScheduleService {
           ParticipantSchedule.NOT_PUBLISHED, null, zone.getId(), now, days, List.of(), List.of());
     }
     ScheduleSnapshot snapshot = schedule.snapshot(row.snapshot());
+    Map<UUID, ScheduleChoiceViews.OnItem> onItems = onItems(self, snapshot, start, zone, now);
     List<ParticipantItem> items = new ArrayList<>();
     for (ScheduleSnapshot.Item item : snapshot.items()) {
       Audience audience = schedule.audience(item.audience());
@@ -991,7 +1014,8 @@ public class ScheduleService {
               item.sortOrder(),
               audience.leadersOnly(),
               visibleChange(item.change(), now),
-              item.inKorea()));
+              item.inKorea(),
+              onItems.get(item.itemId())));
     }
     List<ParticipantRemoved> removed = new ArrayList<>();
     for (ScheduleSnapshot.Removed item : recent(snapshot.removedItems(), now)) {
@@ -1008,6 +1032,85 @@ public class ScheduleService {
     }
     return new ParticipantSchedule(
         ParticipantSchedule.PUBLISHED, row.publishedAt(), zone.getId(), now, days, items, removed);
+  }
+
+  /** 선택 특강 (DEC-189) of the published items this person can pick from or has picked on. */
+  private Map<UUID, ScheduleChoiceViews.OnItem> onItems(
+      ParticipantSelf self, ScheduleSnapshot snapshot, EventDays days, ZoneId zone, Instant now) {
+    Map<UUID, ScheduleChoiceStore.Own> own =
+        choices.own(self.spaceId(), self.eventId(), self.participantId());
+    if (own.isEmpty()) {
+      return Map.of();
+    }
+    Map<UUID, Integer> waiting = new HashMap<>();
+    Set<UUID> open = new HashSet<>();
+    for (ScheduleSnapshot.Item item : snapshot.items()) {
+      ScheduleChoiceStore.Own one = own.get(item.itemId());
+      if (one != null
+          && one.stored()
+              .openNow(
+                  ScheduleViews.startsAt(
+                      days, item.day(), item.startTime(), ScheduleViews.zone(zone, item.inKorea())),
+                  now)) {
+        open.add(item.itemId());
+        if (one.picked() == null) {
+          waiting.put(item.itemId(), item.day());
+        }
+      }
+    }
+    Set<Integer> away =
+        waiting.isEmpty()
+            ? Set.of()
+            : attendedDays.awayDays(
+                self.spaceId(),
+                self.eventId(),
+                self.participantId(),
+                new HashSet<>(waiting.values()));
+    Map<UUID, ScheduleChoiceViews.OnItem> out = new HashMap<>();
+    own.forEach(
+        (itemId, one) -> {
+          ScheduleChoiceStore.Choice picked = one.picked();
+          if (picked == null && !open.contains(itemId)) {
+            return;
+          }
+          out.put(
+              itemId,
+              new ScheduleChoiceViews.OnItem(
+                  open.contains(itemId),
+                  waiting.containsKey(itemId) && !away.contains(waiting.get(itemId)),
+                  picked == null
+                      ? null
+                      : new ScheduleChoiceViews.Picked(
+                          picked.title(), picked.speaker(), picked.place())));
+        });
+    return out;
+  }
+
+  /**
+   * The latest publication's items every participant sees, in order (DEC-188); empty before the
+   * first. The caller has checked who asks.
+   */
+  @Transactional(readOnly = true)
+  public List<OpenItem> openToAll(UUID spaceId, UUID eventId) {
+    ParticipantScheduleRow row = schedule.participantView(spaceId, eventId);
+    if (row == null || row.snapshot() == null) {
+      return List.of();
+    }
+    List<ScheduleViews.Day> days = ScheduleViews.days(row.days());
+    return schedule.snapshot(row.snapshot()).items().stream()
+        .filter(item -> schedule.audience(item.audience()).has(AudienceType.ALL))
+        .map(
+            item ->
+                new OpenItem(
+                    item.day(),
+                    item.day() <= days.size() ? days.get(item.day() - 1).dayLabel() : null,
+                    item.startTime(),
+                    item.endTime(),
+                    item.inKorea(),
+                    item.title(),
+                    item.place(),
+                    item.description()))
+        .toList();
   }
 
   // ---------------------------------------------------------------- comparison
@@ -1103,7 +1206,9 @@ public class ScheduleService {
       ZoneId zone,
       ScheduleSnapshot snapshot,
       Map<UUID, ItemContent> published,
-      List<UUID> teamIds) {
+      List<UUID> teamIds,
+      int cueCount,
+      int choiceCount) {
     ItemContent content = schedule.content(row);
     String state;
     if (snapshot == null || !published.containsKey(row.itemId())) {
@@ -1143,7 +1248,9 @@ public class ScheduleService {
         row.day() > dayCount,
         row.autoFilled(),
         List.copyOf(teamIds),
-        row.koreaTime());
+        row.koreaTime(),
+        cueCount,
+        choiceCount);
   }
 
   /**
@@ -1156,6 +1263,7 @@ public class ScheduleService {
       int dayCount,
       List<ScheduleItemRow> rows,
       Map<UUID, List<UUID>> itemTeams,
+      Map<UUID, Integer> cues,
       UUID team,
       UUID spaceId,
       UUID eventId) {
@@ -1198,7 +1306,10 @@ public class ScheduleService {
               false,
               false,
               List.of(team),
-              row.koreaTime()));
+              row.koreaTime(),
+              cues.getOrDefault(row.itemId(), 0),
+              // 선택 특강 (DEC-189) is the 준비팀's: a team cannot open it, so it has no count.
+              0));
     }
     return new Board(
         profile.lifecycleStatus(),
@@ -1243,7 +1354,9 @@ public class ScheduleService {
         publishedContent(snapshot),
         teamSchedule
             .itemTeams(locked.spaceId(), locked.eventId())
-            .getOrDefault(row.itemId(), List.of()));
+            .getOrDefault(row.itemId(), List.of()),
+        cueCounts(locked.spaceId(), locked.eventId()).getOrDefault(row.itemId(), 0),
+        choices.counts(locked.spaceId(), locked.eventId()).getOrDefault(row.itemId(), 0));
   }
 
   private static List<Slot> slots(List<MealSlots.Day> days, List<ScheduleItemRow> rows) {
@@ -1275,6 +1388,165 @@ public class ScheduleService {
   }
 
   // ---------------------------------------------------------------- access and rules
+
+  /** The item a 큐시트 (DEC-177) belongs to: its start with the offset, null without a period. */
+  record CueTarget(UUID spaceId, String startsAt, Instant now) {}
+
+  /** The checks of a sheet read: a team opens only the sheets of items shared with it. */
+  CueTarget openCuesForRead(UUID actorId, UUID eventId, UUID itemId) {
+    UUID spaceId = openForRead(actorId, eventId);
+    UUID team = teamScope.memberTeam(spaceId, eventId, actorId);
+    if (team != null
+        && !teamSchedule
+            .itemTeams(spaceId, eventId)
+            .getOrDefault(itemId, List.of())
+            .contains(team)) {
+      throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
+    }
+    return cueTarget(spaceId, eventId, itemId);
+  }
+
+  /** The checks and the event lock of an item write, for its sheet. */
+  CueTarget openCuesForWrite(UUID actorId, UUID eventId, UUID itemId) {
+    UUID spaceId = openForWrite(actorId, eventId);
+    lockWritable(spaceId, eventId);
+    return cueTarget(spaceId, eventId, itemId);
+  }
+
+  private CueTarget cueTarget(UUID spaceId, UUID eventId, UUID itemId) {
+    ScheduleItemRow row = target(spaceId, eventId, itemId);
+    EventProfile profile = profile(eventId);
+    return new CueTarget(
+        spaceId,
+        ScheduleViews.startsAt(
+            profile.days(),
+            row.day(),
+            row.startTime(),
+            ScheduleViews.zone(profile.zone(), row.koreaTime())),
+        now());
+  }
+
+  /** The item the 집회장 큰 화면 (DEC-186) counts down to. */
+  record HallTarget(
+      UUID spaceId,
+      ScheduleItemRow item,
+      String startsAt,
+      String eventName,
+      String spaceName,
+      Instant now) {}
+
+  /** The checks of the item's 큐시트: a team opens only what is shared with it. */
+  HallTarget openHallScreen(UUID actorId, UUID eventId, UUID itemId) {
+    CueTarget cue = openCuesForRead(actorId, eventId, itemId);
+    EventProfile profile = profile(eventId);
+    return new HallTarget(
+        cue.spaceId(),
+        target(cue.spaceId(), eventId, itemId),
+        cue.startsAt(),
+        profile.name(),
+        profile.spaceName(),
+        cue.now());
+  }
+
+  /**
+   * The item 선택 특강 (DEC-189) belong to, as participants have it: the published time, title and
+   * audience once it is out, the working copy's before.
+   */
+  record ChoiceTarget(
+      UUID spaceId,
+      UUID eventId,
+      UUID itemId,
+      String title,
+      int day,
+      String when,
+      String startsAt,
+      Audience audience,
+      boolean published,
+      Instant now) {
+
+    boolean started() {
+      return ScheduleChoiceStore.started(startsAt, now);
+    }
+  }
+
+  /** The checks of an operator read. A team has no part in it ({@code TeamMemberGuard}). */
+  ChoiceTarget openChoicesForRead(UUID actorId, UUID eventId, UUID itemId, Permission permission) {
+    EventAccessGate.Opened opened = gate.open(actorId, eventId);
+    if (!allows(opened, actorId, permission)
+        && !(permission == Permission.EVENT_READ && opened.membership().seesEveryEvent())) {
+      throw new SceneException(ErrorCode.FORBIDDEN);
+    }
+    return choiceTarget(opened.location().spaceId(), eventId, itemId);
+  }
+
+  /** The checks and the event lock of an item write. */
+  ChoiceTarget openChoicesForWrite(UUID actorId, UUID eventId, UUID itemId) {
+    UUID spaceId = openForWrite(actorId, eventId);
+    lockWritable(spaceId, eventId);
+    return choiceTarget(spaceId, eventId, itemId);
+  }
+
+  private ChoiceTarget choiceTarget(UUID spaceId, UUID eventId, UUID itemId) {
+    ScheduleItemRow row = target(spaceId, eventId, itemId);
+    EventProfile profile = profile(eventId);
+    ScheduleSnapshot snapshot = snapshotOf(schedule.latestPublication(spaceId, eventId));
+    ItemContent published = publishedContent(snapshot).get(itemId);
+    return choiceTarget(
+        spaceId,
+        eventId,
+        itemId,
+        published == null ? schedule.content(row) : published,
+        published != null,
+        profile.days(),
+        profile.zone());
+  }
+
+  /** The item as this participant has it; {@code 404} when it is not on their timetable. */
+  ChoiceTarget choicesOf(ParticipantSelf self, UUID itemId) {
+    ParticipantScheduleRow row = schedule.participantView(self.spaceId(), self.eventId());
+    if (row != null) {
+      ItemContent content = publishedContent(schedule.snapshot(row.snapshot())).get(itemId);
+      if (content != null && audiences.viewer(self).sees(content.audience())) {
+        return choiceTarget(
+            self.spaceId(), self.eventId(), itemId, content, true, row.days(), row.zone());
+      }
+    }
+    throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
+  }
+
+  private ChoiceTarget choiceTarget(
+      UUID spaceId,
+      UUID eventId,
+      UUID itemId,
+      ItemContent content,
+      boolean published,
+      EventDays days,
+      ZoneId zone) {
+    String label = days.isEmpty() ? "" : FormPreset.dayLabel(days.date(content.day())) + " ";
+    return new ChoiceTarget(
+        spaceId,
+        eventId,
+        itemId,
+        content.title(),
+        content.day(),
+        label + content.startTime(),
+        ScheduleViews.startsAt(
+            days,
+            content.day(),
+            content.startTime(),
+            ScheduleViews.zone(zone, content.koreaTime())),
+        content.audience(),
+        published,
+        now());
+  }
+
+  private Map<UUID, Integer> cueCounts(UUID spaceId, UUID eventId) {
+    Map<UUID, Integer> out = new HashMap<>();
+    for (CueCountRow row : cueSheets.counts(spaceId, eventId)) {
+      out.put(row.itemId(), row.cues());
+    }
+    return out;
+  }
 
   /** The locked event: its state is writable and its period is read under the lock. */
   private record Locked(UUID spaceId, UUID eventId, EventDays days, int dayCount, ZoneId zone) {}

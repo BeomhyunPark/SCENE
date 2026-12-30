@@ -136,11 +136,25 @@ public class OperatorEventCommandService {
     this.clock = clock;
   }
 
-  @Transactional
-  public EventDetail create(UUID actorId, UUID spaceId, JsonNode body) {
+  /**
+   * Who may create an event, and whether the plan has room for one: {@link #create}'s own refusals,
+   * asked before the AI reads a plan for it (DEC-191).
+   */
+  @Transactional(readOnly = true)
+  public void ensureMayCreate(UUID actorId, UUID spaceId) {
+    requireCreator(actorId, spaceId);
+    plans.ensureCanCreateEvent(spaceId);
+  }
+
+  private void requireCreator(UUID actorId, UUID spaceId) {
     if (!requireActiveMember(actorId, spaceId).mayCreateEvents()) {
       throw new SceneException(ErrorCode.FORBIDDEN);
     }
+  }
+
+  @Transactional
+  public EventDetail create(UUID actorId, UUID spaceId, JsonNode body) {
+    requireCreator(actorId, spaceId);
     ParsedCreate parsed = parseCreate(body);
     plans.ensureCanCreateEvent(spaceId);
     UUID eventId = UUID.randomUUID();

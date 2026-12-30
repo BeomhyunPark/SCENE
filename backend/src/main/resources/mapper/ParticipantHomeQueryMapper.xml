@@ -28,7 +28,9 @@
            array_to_string(e.event_dates, ',') AS event_dates,
            EXISTS (
              SELECT 1 FROM event_capacities c
-             WHERE c.space_id = e.space_id AND c.event_id = e.id) AS capacity_set
+             WHERE c.space_id = e.space_id AND c.event_id = e.id) AS capacity_set,
+           (SELECT ep.id FROM event_posters ep
+            WHERE ep.space_id = e.space_id AND ep.event_id = e.id) AS poster_id
     FROM events e
     LEFT JOIN forms f ON f.space_id = e.space_id AND f.event_id = e.id
     WHERE e.id = #{eventId} AND e.space_id = #{spaceId} AND e.deleted_at IS NULL

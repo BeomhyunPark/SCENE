@@ -8,24 +8,51 @@ importers:
 
   .:
     dependencies:
+      '@fontsource/bagel-fat-one':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource/black-han-sans':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/east-sea-dokdo':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource/gasoek-one':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource/geist-sans':
         specifier: ^5.3.0
         version: 5.3.0
+      '@fontsource/gowun-batang':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource/hahmlet':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource/jua':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource/nanum-brush-script':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource/noto-sans-kr':
         specifier: ^5.3.0
         version: 5.3.0
       '@fontsource/noto-serif-kr':
         specifier: ^5.3.2
         version: 5.3.2
+      '@fontsource/song-myung':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@tanstack/react-query':
         specifier: ^5.104.1
         version: 5.104.1(react@19.3.0)
       '@tesseract.js-data/eng':
         specifier: 1.0.0
         version: 1.0.0
+      pdfjs-dist:
+        specifier: 6.5.438
+        version: 6.5.438
       qr-scanner:
         specifier: 1.4.2
         version: 1.4.2
@@ -299,17 +326,41 @@ packages:
       '@noble/hashes':
         optional: true
 
+  '@fontsource/bagel-fat-one@6.0.1':
+    resolution: {integrity: sha512-xCZfeAQYPfZaJkfEWliBnusmTdk5YRwzoZc55MSagQuAQDxmrDN9qaFQFL0qYiIVEHpLpr1PfuVaAtuSF5zGiQ==}
+
   '@fontsource/black-han-sans@5.3.1':
     resolution: {integrity: sha512-r7N4JnFJOYI1hVV/94w0qwfd2/jVlOHho17d89sy/houc6xxYMvhUs7lLiMruw3MoYV56aysHhqptdzXP4Hfyg==}
 
+  '@fontsource/east-sea-dokdo@6.0.1':
+    resolution: {integrity: sha512-hjLkqPEV6Xfg+ePV0tagwPfy+7OIRFjCYYKxt29TWobbL0w9Y8lBcK8ta3oWyslC+uAFNTGqNAgf9Unk9LS0tA==}
+
+  '@fontsource/gasoek-one@6.0.1':
+    resolution: {integrity: sha512-dVYS0T4o/bRJPZ++QqBmBlUs//RGZABiPs/fIs/A+C4JGFa1jOq+JlUSqZWOU5VzLY6hHGMDUqYwSM9Dxhwp5g==}
+
   '@fontsource/geist-sans@5.3.0':
     resolution: {integrity: sha512-AmG7cE1AvE4NHROPaOl1sN+a02cB5xy6pA/ZV76HXqWTCsJTV2SCBc9DTFHfJqnVOODm7HhXIYtUIb75NP5QXQ==}
+
+  '@fontsource/gowun-batang@6.0.1':
+    resolution: {integrity: sha512-jPg1ol+sU3Iaq8KlK6eHik0vMP4xz8Uma6Regt/TqRnSTIhL40pY1itcbD2xHXwAJTr50Yb5jdwF5qmaokPaXg==}
+
+  '@fontsource/hahmlet@6.0.1':
+    resolution: {integrity: sha512-e1079SoyMBYY5Ka7+mSjcL4C7DYV+3l6xvHD7XM2MTiZoYnJ7XuAW968sLoVN68B0ajCi+dXqOI5NQhgeUUldg==}
+
+  '@fontsource/jua@6.0.1':
+    resolution: {integrity: sha512-+Uxpd8zYd+WX7f/f4D3T+4PdECbyQ3k5aBN0C/0tJHVg7lNXAOeuqDo0t7zvbEgpAqJ1oCtQwCBPk7wutpt5eQ==}
+
+  '@fontsource/nanum-brush-script@6.0.1':
+    resolution: {integrity: sha512-D4HvoMXc4BPDMbCEPoDbPS7MTutLmGLetZpq5osjnX89fn9IbyDNNKfYPcj09SQVy/t0gVCXm/wFG1CptaJcqw==}
 
   '@fontsource/noto-sans-kr@5.3.0':
     resolution: {integrity: sha512-/JnpTjaCOXW7xUoqOyCVYSr05VOkDy5Yla9O+WAEiS7u+yYLsmHoqj6v1W0bf91G8G3XA2+NnRS3CX2Tf/FVZg==}
 
   '@fontsource/noto-serif-kr@5.3.2':
     resolution: {integrity: sha512-Pn8CYcIFEA6LWzTlCobFuG2S50Ok4zVigM33DGl8Eo9FRSQQLaXRlj0DvjJyLkMOrsPshJr9VRn2Msa05iZYig==}
+
+  '@fontsource/song-myung@6.0.1':
+    resolution: {integrity: sha512-m/6wG7x9lzhpU/ikD+wbXk7rqisAS/CxpSChVqlqnux83G8Jd4+JNjeLrfzHyV6LbRoxaxNbUpkh+o/xpYZWTQ==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1411,6 +1462,10 @@ packages:
     resolution: {integrity: sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q==}
     engines: {node: '>=8'}
 
+  pdfjs-dist@6.5.438:
+    resolution: {integrity: sha512-vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA==}
+    engines: {node: '>=22.13.0 || >=24'}
+
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
 
@@ -1812,6 +1867,9 @@ packages:
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
+ignoredOptionalDependencies:
+  - '@napi-rs/canvas'
+
 snapshots:
 
   '@adobe/css-tools@4.5.0': {}
@@ -2019,13 +2077,29 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
+  '@fontsource/bagel-fat-one@6.0.1': {}
+
   '@fontsource/black-han-sans@5.3.1': {}
 
+  '@fontsource/east-sea-dokdo@6.0.1': {}
+
+  '@fontsource/gasoek-one@6.0.1': {}
+
   '@fontsource/geist-sans@5.3.0': {}
+
+  '@fontsource/gowun-batang@6.0.1': {}
+
+  '@fontsource/hahmlet@6.0.1': {}
+
+  '@fontsource/jua@6.0.1': {}
+
+  '@fontsource/nanum-brush-script@6.0.1': {}
 
   '@fontsource/noto-sans-kr@5.3.0': {}
 
   '@fontsource/noto-serif-kr@5.3.2': {}
+
+  '@fontsource/song-myung@6.0.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -2984,6 +3058,8 @@ snapshots:
   path-exists@4.0.0: {}
 
   path-key@3.1.1: {}
+
+  pdfjs-dist@6.5.438: {}
 
   picocolors@1.1.1: {}
 

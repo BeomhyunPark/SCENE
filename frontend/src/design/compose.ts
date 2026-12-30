@@ -1,0 +1,171 @@
+import type { DesignDraft, DesignFacts, Slot } from "../api/eventDesignAi";
+import { luminance, readable, rgb } from "./color";
+import { cssFont, faceOf, loadFaces } from "./faces";
+import { SHAPES, layOut, stackStep, wordsOf, type Box, type Ground, type Laid, type Measure, type Placed, type Shape } from "./layout";
+
+/**
+ * 그림과 글자를 한 장으로 그린다 (DEC-190). 화면에 보이는 것, 저장하는 것, 내려받는 것이 모두 이 캔버스 하나에서 나온다.
+ */
+export type Pictures = { portrait: HTMLImageElement; landscape: HTMLImageElement | null };
+export type Design = { draft: DesignDraft; facts: DesignFacts; pictures: Pictures };
+
+/** 현수막에서 가로 그림의 높이(현수막 높이의 배수)와, 왼쪽이 색으로 스며드는 폭(그림 폭의 배수). */
+const BANNER_PICTURE = 1.45;
+const BANNER_FADE = 0.42;
+
+export function canvasOf(width: number, height: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width);
+  canvas.height = Math.round(height);
+  const context = canvas.getContext("2d", { willReadFrequently: false });
+  if (!context) throw new Error("no canvas");
+  context.imageSmoothingQuality = "high";
+  return { canvas, context };
+}
+
+export async function loadPicture(url: string): Promise<HTMLImageElement> {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  return image;
+}
+
+let pen: CanvasRenderingContext2D | null = null;
+export const measure: Measure = (text, font, weight) => {
+  pen ??= canvasOf(8, 8).context;
+  pen.font = cssFont(font, weight, 100);
+  return pen.measureText(text).width;
+};
+
+function slotsOf(draft: DesignDraft, shape: Shape): Slot[] {
+  return (shape === "poster" ? draft.letters?.poster : draft.wideLetters?.[shape]) ?? [];
+}
+
+/** 이 디자인에 쓰는 글꼴을 모두 받아 둔다. 그리기 전에 한 번. */
+export async function readyDesign(draft: DesignDraft, facts: DesignFacts): Promise<void> {
+  const slots = (Object.keys(SHAPES) as Shape[]).flatMap((shape) => slotsOf(draft, shape));
+  await loadFaces(slots.map((slot) => ({ font: slot.font, weight: slot.weight, text: wordsOf(slot, facts, draft.verse) })));
+}
+
+function cover(context: CanvasRenderingContext2D, image: HTMLImageElement, w: number, h: number) {
+  const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
+  const [iw, ih] = [image.naturalWidth * scale, image.naturalHeight * scale];
+  context.drawImage(image, (w - iw) / 2, (h - ih) / 2, iw, ih);
+}
+
+/** 글자 없는 그림만. */
+export function drawArt(shape: Shape, { draft, pictures }: Pick<Design, "draft" | "pictures">, width: number): HTMLCanvasElement {
+  const { w, h } = SHAPES[shape];
+  const { canvas, context } = canvasOf(width, (width * h) / w);
+  const [cw, ch] = [canvas.width, canvas.height];
+  if (shape === "poster") cover(context, pictures.portrait, cw, ch);
+  else if (shape !== "banner") cover(context, pictures.landscape!, cw, ch);
+  else {
+    const image = pictures.landscape!;
+    const color = draft.wideLetters?.bannerColor ?? "#ffffff";
+    const ih = ch * BANNER_PICTURE;
+    const iw = (ih * image.naturalWidth) / image.naturalHeight;
+    const part = canvasOf(iw, ch);
+    part.context.drawImage(image, 0, -(ih - ch) * (draft.wideLetters?.bannerY ?? 0.5), iw, ih);
+    const fade = part.context.createLinearGradient(0, 0, iw * BANNER_FADE, 0);
+    // 직선으로 옅어지면 이음매가 보여서 부드러운 곡선으로 지운다.
+    for (let i = 0; i <= 8; i++) fade.addColorStop(i / 8, `rgb(0 0 0 / ${(i / 8) ** 2 * (3 - (2 * i) / 8)})`);
+    part.context.globalCompositeOperation = "destination-in";
+    part.context.fillStyle = fade;
+    part.context.fillRect(0, 0, iw, ch);
+    context.fillStyle = color;
+    context.fillRect(0, 0, cw, ch);
+    context.drawImage(part.canvas, cw - part.canvas.width, 0);
+  }
+  return canvas;
+}
+
+/** 집회장 큰 화면의 바탕. 이름과 시간은 큰 화면이 스스로 놓는다. */
+export function drawHall({ pictures }: Pick<Design, "pictures">, width: number): HTMLCanvasElement {
+  const { canvas, context } = canvasOf(width, (width * 9) / 16);
+  cover(context, pictures.landscape!, canvas.width, canvas.height);
+  return canvas;
+}
+
+/** 글자를 놓기 전에 그림의 밝기를 읽어 둔다. 짧은 변 200이면 글자 뒤의 무늬까지 충분히 보인다. */
+export function groundOf(art: HTMLCanvasElement, { w, h }: { w: number; h: number }): Ground {
+  const scale = 200 / 1000;
+  const small = canvasOf(w * scale, h * scale);
+  small.context.drawImage(art, 0, 0, small.canvas.width, small.canvas.height);
+  const { data, width, height } = small.context.getImageData(0, 0, small.canvas.width, small.canvas.height);
+  return (box: Box) => {
+    const [x0, x1] = [Math.max(0, Math.floor(box.x0 * scale)), Math.min(width, Math.ceil(box.x1 * scale))];
+    const [y0, y1] = [Math.max(0, Math.floor(box.y0 * scale)), Math.min(height, Math.ceil(box.y1 * scale))];
+    const seen: number[] = [];
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) seen.push(luminance([data[(y * width + x) * 4], data[(y * width + x) * 4 + 1], data[(y * width + x) * 4 + 2]]));
+    if (seen.length === 0) return { dark: 0, light: 0 };
+    seen.sort((a, b) => a - b);
+    // 별이나 잎 하나쯤은 글자를 가리지 않으므로 양끝 12%는 뺀다.
+    return { dark: seen[Math.floor(seen.length * 0.12)], light: seen[Math.floor(seen.length * 0.88)] };
+  };
+}
+
+/** 한 모양의 글자 자리를 실제 글과 글꼴로 맞춘다. */
+export function laidOut(design: Design, shape: Shape): Laid {
+  const { draft, facts } = design;
+  return layOut(shape, slotsOf(draft, shape), facts, draft.verse, draft.letters!.palette, measure, groundOf(drawArt(shape, design, SHAPES[shape].w / 4), SHAPES[shape]));
+}
+
+function drawLetters(context: CanvasRenderingContext2D, placed: Placed[], scale: number) {
+  for (const slot of placed) {
+    context.save();
+    context.scale(scale, scale);
+    context.translate(slot.x, slot.y);
+    context.rotate((slot.rotate * Math.PI) / 180);
+    context.font = cssFont(slot.font, slot.weight, slot.size);
+    context.textBaseline = "alphabetic";
+    context.fillStyle = slot.color;
+    if (slot.calm) {
+      const [r, g, b] = rgb(readable(slot.color, "#ffffff", "#000000"));
+      context.shadowColor = `rgb(${r} ${g} ${b} / 55%)`;
+      context.shadowBlur = slot.size * 0.45 * scale;
+    }
+    write(context, slot);
+    context.restore();
+  }
+}
+
+function write(context: CanvasRenderingContext2D, slot: Placed) {
+  const { size, text, tracking } = slot;
+  if (slot.vertical) {
+    context.textAlign = "center";
+    let y = 0;
+    for (const letter of text) {
+      const mark = /[.,]/.test(letter);
+      context.fillText(letter, mark ? size * 0.3 : 0, y + size * (mark ? 0.24 : faceOf(slot.font).up + 0.02));
+      y += stackStep(letter) * size;
+    }
+    return;
+  }
+  if (!tracking) {
+    context.textAlign = slot.align;
+    context.fillText(text, 0, 0);
+    return;
+  }
+  // 캔버스의 letterSpacing은 Safari에 없어서 글자마다 자리를 셈한다.
+  context.textAlign = "left";
+  const letters = [...text];
+  const width = context.measureText(text).width + tracking * size * (letters.length - 1);
+  const start = slot.align === "left" ? 0 : slot.align === "right" ? -width : -width / 2;
+  letters.forEach((letter, i) => context.fillText(letter, start + context.measureText(letters.slice(0, i).join("")).width + tracking * size * i, 0));
+}
+
+/** 완성된 한 장. `width`는 픽셀. */
+export function draw(design: Design, shape: Shape, width: number, laid: Laid = laidOut(design, shape)): HTMLCanvasElement {
+  const canvas = drawArt(shape, design, width);
+  drawLetters(canvas.getContext("2d")!, laid.placed, canvas.width / SHAPES[shape].w);
+  return canvas;
+}
+
+export function jpegUrl(canvas: HTMLCanvasElement, quality = 0.88): string {
+  const url = canvas.toDataURL("image/jpeg", quality);
+  if (!url.startsWith("data:image/jpeg")) throw new Error("no jpeg");
+  return url;
+}
+
+export const base64Of = (url: string) => url.slice(url.indexOf(",") + 1);

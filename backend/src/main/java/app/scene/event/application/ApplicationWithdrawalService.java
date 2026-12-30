@@ -6,12 +6,12 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.permission.Permission;
 import app.scene.common.permission.PermissionEvaluator;
+import app.scene.event.attendancecheck.AttendanceCheckWindow;
 import app.scene.event.capacity.CapacityService;
 import app.scene.event.checkin.CheckInRepository;
 import app.scene.event.checkin.WithdrawnCheckIns;
 import app.scene.event.form.FormRepository;
 import app.scene.event.form.FormRow;
-import app.scene.event.form.RegistrationWindow;
 import app.scene.event.group.GroupService;
 import app.scene.event.group.separation.GroupSeparationService;
 import app.scene.event.lifecycle.EventAccessGate;
@@ -23,6 +23,7 @@ import app.scene.event.participant.ParticipantSelf;
 import app.scene.event.participant.ParticipantSessionRepository;
 import app.scene.event.ride.RideService;
 import app.scene.event.room.RoomService;
+import app.scene.event.schedule.ScheduleChoiceStore;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -80,10 +81,12 @@ public class ApplicationWithdrawalService {
   private final GroupSeparationService separations;
   private final RoomService rooms;
   private final RideService rides;
+  private final ScheduleChoiceStore scheduleChoices;
   private final ParticipantRepository participants;
   private final ParticipantSessionRepository sessions;
   private final EventUserPermissionRepository permissions;
   private final AuditLogRepository auditLogs;
+  private final AttendanceCheckWindow checkWindow;
   private final Clock clock;
   private final CapacityService capacity;
 
@@ -100,10 +103,12 @@ public class ApplicationWithdrawalService {
       GroupSeparationService separations,
       RoomService rooms,
       RideService rides,
+      ScheduleChoiceStore scheduleChoices,
       ParticipantRepository participants,
       ParticipantSessionRepository sessions,
       EventUserPermissionRepository permissions,
       AuditLogRepository auditLogs,
+      AttendanceCheckWindow checkWindow,
       Clock clock,
       CapacityService capacity) {
     this.gate = gate;
@@ -118,10 +123,12 @@ public class ApplicationWithdrawalService {
     this.separations = separations;
     this.rooms = rooms;
     this.rides = rides;
+    this.scheduleChoices = scheduleChoices;
     this.participants = participants;
     this.sessions = sessions;
     this.permissions = permissions;
     this.auditLogs = auditLogs;
+    this.checkWindow = checkWindow;
     this.clock = clock;
     this.capacity = capacity;
   }
@@ -223,7 +230,7 @@ public class ApplicationWithdrawalService {
 
   /**
    * The signed-in participant withdraws their own current application (DEC-084 Follow-up
-   * 2026-12-08, #817). Open only while edits are open ({@link RegistrationWindow#editsOpen}: the
+   * 2026-12-08, #817). Open only while edits are open ({@link AttendanceCheckWindow#editsOpen}: the
    * event is {@code ACTIVE}, before its end date, the form accepts edits), else {@code
    * EDITS_CLOSED}; refused with {@code INVALID_STATE_TRANSITION} ({@code reason: CHECKED_IN}) after
    * the arrival check-in. The order is 400 → 409 edits → 409 check-in. The side effects are the
@@ -250,7 +257,7 @@ public class ApplicationWithdrawalService {
     boolean acceptingEdits =
         forms.find(spaceId, eventId, latest.formId()).map(FormRow::acceptingEdits).orElse(false);
     Instant now = now();
-    if (!RegistrationWindow.editsOpen(location, acceptingEdits, now)) {
+    if (!checkWindow.editsOpen(location, acceptingEdits, now)) {
       throw new SceneException(ErrorCode.EDITS_CLOSED);
     }
     if (checkedIn(spaceId, eventId, participantId)) {
@@ -287,10 +294,10 @@ public class ApplicationWithdrawalService {
   /**
    * The side effects of a withdraw, the same for an operator and the participant (DEC-084 §4, §10):
    * the status flip, the group, room and vehicle assignments with a {@code WITHDRAWN} history row
-   * each, the person's pairs kept apart in groups (DEC-125, no history), every session of the
-   * participant, the optional unusable number, and the history row with the event. The caller holds
-   * the event lock and the participant lock, and has checked the row is {@code SUBMITTED} or {@code
-   * WAITING} ({@code from}). Returns the removed group assignment.
+   * each, the person's pairs kept apart in groups (DEC-125) and 선택 특강 (DEC-189, no history), every
+   * session of the participant, the optional unusable number, and the history row with the event.
+   * The caller holds the event lock and the participant lock, and has checked the row is {@code
+   * SUBMITTED} or {@code WAITING} ({@code from}). Returns the removed group assignment.
    */
   private Optional<GroupService.RemovedAssignment> apply(
       ApplicationStatusChanged change, String reason, boolean blockReapply, String from) {
@@ -306,6 +313,7 @@ public class ApplicationWithdrawalService {
     separations.removeWithdrawn(spaceId, eventId, participantId);
     rooms.removeWithdrawn(spaceId, eventId, participantId, change.actorUserId(), now);
     rides.removeWithdrawn(spaceId, eventId, participantId, change.actorUserId(), now);
+    scheduleChoices.removeWithdrawn(spaceId, eventId, participantId);
     sessions.deleteByParticipant(spaceId, eventId, participantId, null);
     if (blockReapply) {
       // DEC-121 §7: no Kakao link and no birth date, so nobody comes back as this participant.

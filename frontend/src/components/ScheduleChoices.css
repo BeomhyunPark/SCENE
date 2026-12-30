@@ -1,0 +1,231 @@
+/* 선택 특강 (DEC-189). The table is laid out like the 큐시트: cells look like text until they are used. */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 920px;
+  word-break: keep-all;
+}
+.choices__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.choices__title {
+  margin: 0;
+  font: var(--scene-heading-m);
+}
+.choices__when {
+  margin: 2px 0 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+  font-variant-numeric: tabular-nums;
+}
+.choices__box {
+  overflow: hidden;
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+}
+.choices__list,
+.choices__persons {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.choices__row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.6fr) minmax(110px, 0.8fr) minmax(110px, 0.8fr) 72px 148px;
+  align-items: center;
+  gap: 0 16px;
+  min-height: 56px;
+  padding: 0 8px 0 20px;
+}
+.choices__list > .choices__row + .choices__row {
+  border-top: 1px solid var(--color-border-default);
+}
+.choices__row--labels {
+  min-height: 40px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font: var(--scene-label-s);
+}
+.choices__row--labels .choices__number:last-child {
+  padding-right: 52px;
+}
+.choices__number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.choices__name {
+  font: var(--scene-body-l-strong);
+}
+.choices__speaker,
+.choices__place,
+.choices__seats {
+  font: var(--scene-body-m);
+}
+.choices__cell {
+  box-sizing: border-box;
+  width: calc(100% + 16px);
+  min-height: 36px;
+  margin: 0 -8px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-primary);
+  text-overflow: ellipsis;
+}
+.choices__cell::placeholder {
+  color: var(--color-text-tertiary);
+  font-weight: 400;
+}
+.choices__cell:hover {
+  border-color: var(--color-border-default);
+}
+.choices__cell:focus {
+  border-color: var(--color-border-field);
+  background: var(--color-bg-surface);
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+.choices__seats .choices__cell {
+  width: 52px;
+  margin: 0;
+  padding: 4px 3px 4px 6px;
+  font: inherit;
+  text-align: right;
+}
+.choices__picked {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.choices__people {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 36px;
+  padding: 0 4px 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-text-primary);
+  font: var(--scene-body-m-strong);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.choices__full {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font: var(--scene-label-s);
+}
+.choices__people--rest {
+  margin-left: -8px;
+}
+.choices__remove {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  opacity: 0;
+}
+.choices__row:hover .choices__remove,
+.choices__row:focus-within .choices__remove {
+  opacity: 1;
+}
+@media (hover: none) {
+  .choices__remove {
+    opacity: 1;
+  }
+}
+.choices__add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-top: 1px solid var(--color-border-default);
+  background: none;
+  color: var(--color-text-brand);
+  font: var(--scene-label-m);
+  cursor: pointer;
+}
+.choices__closed {
+  color: var(--color-text-secondary);
+  font: var(--scene-label-m);
+}
+.choices__list:empty + .choices__add {
+  border-top: 0;
+}
+.choices__people:focus-visible,
+.choices__remove:focus-visible,
+.choices__add:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+.choices__rest {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.choices__sent,
+.choices__dialog-sub {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-m);
+  font-variant-numeric: tabular-nums;
+}
+.choices__persons > li {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 200px);
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+}
+.choices__persons > li + li {
+  border-top: 1px solid var(--color-border-default);
+}
+.choices__cohort {
+  margin-left: 6px;
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+@media (max-width: 767px) {
+  .choices__row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 12px;
+    padding: 10px 8px 10px 16px;
+  }
+  .choices__name {
+    grid-column: 1 / -1;
+  }
+  .choices__picked {
+    grid-column: 2;
+  }
+  .choices__seats {
+    grid-column: 1;
+    color: var(--color-text-secondary);
+    text-align: left;
+  }
+  .choices__seats::before {
+    content: "정원 ";
+  }
+  .choices__seats .choices__cell {
+    width: calc(var(--digits) * 1ch + 11px);
+  }
+}

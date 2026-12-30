@@ -1,0 +1,48 @@
+/* The card a messenger makes from the address (DEC-174), drawn small under the QR. */
+.share-card {
+  overflow: hidden;
+  width: min(100%, 280px);
+  border: 1px solid var(--color-border-default);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+}
+
+.share-card__image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+}
+
+.share-card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 12px;
+}
+
+.share-card__title {
+  color: var(--color-text-primary);
+  font: var(--scene-body-m-strong);
+  overflow-wrap: anywhere;
+}
+
+.share-card__description,
+.share-card__host {
+  color: var(--color-text-secondary);
+  font: var(--scene-body-s);
+}
+
+.share-card__host {
+  color: var(--color-text-tertiary);
+}
+
+.share-card__file {
+  display: none;
+}
+
+.share-card__problem {
+  margin: 0;
+  color: var(--color-danger-fg, #b42318);
+  font: var(--scene-body-s);
+}
