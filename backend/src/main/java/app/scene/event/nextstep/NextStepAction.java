@@ -21,6 +21,7 @@ public enum NextStepAction {
   ADD_SCHEDULE(null, Permission.SCHEDULE_WRITE, "일정표에 일정 넣기"),
   PUBLISH_SCHEDULE(null, Permission.SCHEDULE_WRITE, "일정표 변경을 참가자에게 공개"),
   INVITE_OPERATORS(null, Permission.EVENT_USER_MANAGE, "함께 준비할 운영진 초대(지금 운영진이 Owner 혼자)"),
+  CHECK_ATTENDANCE(null, Permission.PARTICIPANT_WRITE, "참석 확인 시작(신청자에게 신청 내용에 변경이 있는지 다시 묻기)"),
   SEND_NOTICE(null, Permission.NOTICE_WRITE, "참가자 안내 공지 발행(행사 7일 전 안에 낸 공지가 없음)"),
   ASSIGN_GROUPS(EventFeature.GROUPS, Permission.GROUP_WRITE, "조 편성(미배정 참가자를 조에 넣기)"),
   PUBLISH_GROUPS(EventFeature.GROUPS, Permission.GROUP_WRITE, "조 편성 결과 공개"),

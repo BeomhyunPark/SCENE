@@ -74,6 +74,8 @@ final class EventPurge {
           "event_surveys",
           "notifications",
           "privacy_logs",
+          "attendance_check_answers",
+          "event_attendance_checks",
           "participant_push_subscriptions",
           "participant_sessions",
           "participant_access",

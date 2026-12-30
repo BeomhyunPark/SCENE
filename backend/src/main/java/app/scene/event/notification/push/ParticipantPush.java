@@ -54,7 +54,8 @@ public class ParticipantPush implements DisposableBean {
           "SCHEDULE_PUBLISHED",
           "SCHEDULE_CHANGED",
           "QUESTION_ANSWERED",
-          "SEAT_CONFIRMED");
+          "SEAT_CONFIRMED",
+          "ATTENDANCE_CHECK");
 
   static final int QUERY_CHUNK = 1000;
   static final int TITLE_MAX = 60;
