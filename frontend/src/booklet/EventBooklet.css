@@ -130,6 +130,11 @@
   scale: tan(atan2(var(--leaf), 148mm));
 }
 
+/* 두 쪽을 살짝 겹쳐 표지 가운데에 가는 줄이 비치지 않게 한다. */
+.booklet__leaf + .booklet__leaf {
+  margin-left: -1px;
+}
+
 .booklet-paper {
   display: none;
 }
@@ -182,5 +187,10 @@
   /* A4 가로는 A5 두 쪽보다 1mm 넓다. 앞뒤 표지 사이에 흰 줄이 남지 않게 나눠 갖는다. */
   .booklet-paper--fold .bk-page {
     width: 148.5mm;
+  }
+
+  .booklet-paper--fold .bk-page + .bk-page {
+    width: 148.8mm;
+    margin-left: -0.3mm;
   }
 }
