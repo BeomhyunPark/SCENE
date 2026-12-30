@@ -101,7 +101,7 @@ operator 경로는 운영자 세션이 필요하다. public 경로는 세션을 
 | `RESOURCE_NOT_FOUND` | 404 | 행사가 없거나, 테넌트 밖에 있거나, 그 사람에게 존재를 보여 주지 않는다 |
 | `FORM_NOT_FOUND` | 404 | 그 행사의 신청서가 아니다 |
 | `FORM_CLOSED` | 409 | 신청을 받지 않는 신청서다(스위치가 꺼졌거나 신청 기간 밖이거나 행사 종료일이 지났다). 여는 시각 전이면 `opensAt`이 붙는다(DEC-095, DEC-109) |
-| `CONFLICT` | 409 | 행사에 신청서가 이미 있거나, SYSTEM 필드를 지울 수 없거나, 이미 조직에 속한 사람이 조직을 만들려 한다 |
+| `CONFLICT` | 409 | 행사에 신청서가 이미 있거나, SYSTEM 필드를 지울 수 없거나, 이미 대표 관리자(`OWNER`)인 조직이 있는 사람이 조직을 만들려 한다 |
 | `INVITATION_NOT_FOUND` | 404 | 토큰에 해당하는 초대가 없다 |
 | `INVITATION_REVOKED` | 410 | 초대가 취소되었다 |
 | `INVITATION_EXPIRED` | 410 | 초대 시각이 지났다 |
@@ -488,7 +488,7 @@ curl -sS \
 
 ## 조직 만들기와 조직 정보
 
-어느 조직에도 활성 멤버가 아닌 사람이 조직 하나를 만들고 첫 `OWNER`가 된다(DEC-097, #584). SCENE은 심사하지 않고(DEC-036), 만드는 사람이 만들 권한이 있다고 확인한다. 조직 정보 네 가지(이름·지역·대표 연락처·대표자 성명)는 조직 설정 한 곳에서만 고친다. 클래스는 `space/organization/SpaceProfileController`다.
+활성 `OWNER`로 있는 조직이 없는 사람이 조직 하나를 만들고 첫 `OWNER`가 된다(DEC-097, DEC-172). 다른 조직의 `ADMIN`·`MEMBER`여도 된다. SCENE은 심사하지 않고(DEC-036), 만드는 사람이 만들 권한이 있다고 확인한다. 조직 정보 네 가지(이름·지역·대표 연락처·대표자 성명)는 조직 설정 한 곳에서만 고친다. 클래스는 `space/organization/SpaceProfileController`다.
 
 ### `POST /api/v1/operator/spaces`
 
@@ -503,7 +503,7 @@ curl -sS \
 }
 ```
 
-판정 순서: 세션 없음 `401 AUTHENTICATION_REQUIRED` → 세션에 검증된 이메일 없음 `403 EMAIL_NOT_VERIFIED` → 이미 어느 조직의 `ACTIVE` 멤버 `409 CONFLICT` → 본문 검증 `400 VALIDATION_FAILED`. `LEFT` 멤버십만 있으면 만들 수 있다. 멤버십 판정은 사용자별 잠금(`pg_advisory_xact_lock`) 안에서 하므로 같은 계정이 동시에 여러 번 보내도 조직은 하나만 생기고 나머지는 `409 CONFLICT`다.
+판정 순서: 세션 없음 `401 AUTHENTICATION_REQUIRED` → 세션에 검증된 이메일 없음 `403 EMAIL_NOT_VERIFIED` → 이미 어느 조직의 `ACTIVE` `OWNER` `409 CONFLICT` → 본문 검증 `400 VALIDATION_FAILED`. `LEFT` 멤버십만 있으면 만들 수 있다. 멤버십 판정은 사용자별 잠금(`pg_advisory_xact_lock`) 안에서 하므로 같은 계정이 동시에 여러 번 보내도 조직은 하나만 생기고 나머지는 `409 CONFLICT`다.
 
 | 필드 | 규칙 |
 | --- | --- |

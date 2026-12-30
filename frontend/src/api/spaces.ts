@@ -19,6 +19,11 @@ export function mayCreateEvents(role: SpaceRole | undefined): boolean {
   return role === "OWNER" || role === "ADMIN";
 }
 
+/** Someone owns at most one organization they made; being a member elsewhere is fine (DEC-172). */
+export function mayRegisterSpace(items: SpaceListItem[]): boolean {
+  return items.every((item) => item.role !== "OWNER");
+}
+
 export function listMySpaces(): Promise<ItemPage<SpaceListItem>> {
   return apiRequest<ItemPage<SpaceListItem>>("/api/v1/operator/spaces");
 }
@@ -40,7 +45,7 @@ export type SpaceProfile = {
   leaderName: string | null;
 };
 
-/** Only someone with no active membership makes one; they become its OWNER (DEC-097). */
+/** Only someone who owns no organization makes one; they become its OWNER (DEC-097, DEC-172). */
 export function createSpace(values: SpaceProfileValues): Promise<SpaceListItem> {
   return apiRequest<SpaceListItem>("/api/v1/operator/spaces", {
     method: "POST",
