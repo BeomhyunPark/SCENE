@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="app.scene.event.sharecard.mapper.PosterMapper">
+
+  <!-- 포스터 (DEC-174). The public reads go by the picture's id; an event in the trash shows none. -->
+  <select id="findId" resultType="java.util.UUID">
+    SELECT id FROM event_posters WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </select>
+
+  <sql id="live">
+    FROM event_posters p
+    JOIN events e ON e.id = p.event_id AND e.space_id = p.space_id AND e.deleted_at IS NULL
+    WHERE p.id = #{id}
+  </sql>
+
+  <resultMap id="image" type="app.scene.event.sharecard.PosterImage">
+    <constructor>
+      <arg column="data" javaType="[B"/>
+    </constructor>
+  </resultMap>
+
+  <select id="findPoster" resultMap="image">
+    SELECT p.poster AS data <include refid="live"/>
+  </select>
+
+  <select id="findCard" resultMap="image">
+    SELECT p.card AS data <include refid="live"/>
+  </select>
+
+  <insert id="upsert">
+    INSERT INTO event_posters (space_id, event_id, id, poster, card, updated_by, updated_at)
+    VALUES (#{spaceId}, #{eventId}, #{id}, #{poster}, #{card}, #{actorUserId}, #{at})
+    ON CONFLICT (space_id, event_id) DO UPDATE
+    SET id = excluded.id, poster = excluded.poster, card = excluded.card,
+        updated_by = excluded.updated_by, updated_at = excluded.updated_at
+  </insert>
+
+  <delete id="delete">
+    DELETE FROM event_posters WHERE space_id = #{spaceId} AND event_id = #{eventId}
+  </delete>
+
+</mapper>

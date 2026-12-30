@@ -6,6 +6,7 @@ import app.scene.event.capacity.CapacityService;
 import app.scene.event.lifecycle.EventLocation;
 import app.scene.event.lifecycle.EventProfile;
 import app.scene.event.lifecycle.EventRepository;
+import app.scene.event.sharecard.mapper.PosterMapper;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -32,18 +33,21 @@ public class PublicFormService {
   private final JsonMapper json;
   private final Clock clock;
   private final CapacityService capacity;
+  private final PosterMapper posters;
 
   public PublicFormService(
       EventRepository events,
       FormRepository forms,
       JsonMapper json,
       Clock clock,
-      CapacityService capacity) {
+      CapacityService capacity,
+      PosterMapper posters) {
     this.events = events;
     this.forms = forms;
     this.json = json;
     this.clock = clock;
     this.capacity = capacity;
+    this.posters = posters;
   }
 
   /**
@@ -98,7 +102,8 @@ public class PublicFormService {
                         profile.startDate(),
                         profile.endDate(),
                         profile.place(),
-                        profile.days().apartDates()))
+                        profile.days().apartDates(),
+                        posters.findId(spaceId, eventId)))
             .orElse(new PublicForm.Event(location.name(), null, location.endDate(), null));
     int retentionMonths = stored.map(EventProfile::privacyRetentionMonths).orElse(12);
     return new PublicForm(
