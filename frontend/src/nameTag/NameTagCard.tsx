@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { FONT_FAMILY, TIMETABLE_COLORS, fill, type Element, type Side, type TagValues, type Template, type TextElement, type TimetableElement, type SignExtra, type RosterElement } from "./template";
 import { hourLabels, layoutTimetable, visibleHours, type TimetableData } from "./timetableLayout";
+import { SignArt } from "./SignArt";
 import "./NameTagCard.css";
 
 /**
@@ -87,6 +88,8 @@ function ElementView({ element, values, timetable, editing, extra }: { extra?: S
       );
     case "timetable":
       return <TimetableView element={element} data={timetable} />;
+    case "art":
+      return <SignArt art={element.art} color={element.color} />;
     case "roster":
       return <RosterView element={element} people={extra?.roster ?? []} />;
     case "arrow":

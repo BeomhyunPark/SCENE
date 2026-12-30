@@ -45,9 +45,13 @@ export const TIMETABLE_COLORS = { fill: "#f3f3f3", headFill: "#eeeeee", stroke: 
 /** 안내 표지(DEC-187)에만 있는 요소: 명단은 상자에 꽉 차게 줄 수와 크기를 맞추고, 화살표 방향은 표지마다 다르다. */
 export type RosterElement = Box & { type: "roster"; font: FontKey; weight: 400 | 700 | 900; size: number; color: string; group: boolean };
 export type ArrowElement = Box & { type: "arrow"; color: string };
+/** 글자 없는 배경 그림. 앱이 색 하나로 그린다 (SignArt). */
+export const ARTS = ["sunrise", "night", "leaf", "rainbow", "ridge"] as const;
+export type ArtKey = (typeof ARTS)[number];
+export type ArtElement = Box & { type: "art"; art: ArtKey; color: string };
 export type ArrowWay = "left" | "up" | "right" | "down";
 export type SignExtra = { roster: { name: string; group: string | null }[]; arrow: ArrowWay | null };
-export type Element = RosterElement | ArrowElement | TextElement | ImageElement | LineElement | RectElement | TimetableElement;
+export type Element = RosterElement | ArrowElement | ArtElement | TextElement | ImageElement | LineElement | RectElement | TimetableElement;
 export type ElementType = Element["type"];
 
 export type Side = { background: string; elements: Element[] };
@@ -141,6 +145,8 @@ export function createElement(type: ElementType, card: Template["card"], extra: 
       return { id, type, x: 3, y: 3, w: round(W - 6), h: round(H - 6), size: 6, color: "#000000", startHour: 7, endHour: 26, ...TIMETABLE_COLORS, headColor: "#000000", ...(extra as Partial<TimetableElement>) };
     case "roster":
       return { id, type, ...centred(W * 0.8, H * 0.4), font: "gothic", weight: 700, size: 34, color: "#111111", group: true, ...(extra as Partial<RosterElement>) };
+    case "art":
+      return { id, type, x: 0, y: 0, w: W, h: H, art: "sunrise", color: "#0e6a7a", ...(extra as Partial<ArtElement>) };
     case "arrow":
       return { id, type, ...centred(80, 50), color: "#111111", ...(extra as Partial<ArrowElement>) };
   }
