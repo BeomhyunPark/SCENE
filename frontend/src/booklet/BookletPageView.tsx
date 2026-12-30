@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { CoverArt } from "./coverArt";
-import type { BookletPage } from "./bookletPages";
+import { KOREA_TIME, type BookletPage } from "./bookletPages";
 import "./bookletPage.css";
 
 export type BookletCover = { eventName: string; period: string | null; place: string | null; spaceName?: string; /** 포스터가 없으면 null: 한 가지 색 표지에 행사 이름을 쓴다. */
@@ -29,7 +29,10 @@ export function BookletPageView({
                   {item.startTime}
                   {item.endTime ? <small>–{item.endTime}</small> : null}
                 </span>
-                <span className="bk-day__title">{item.title}</span>
+                <span className="bk-day__title">
+                  {item.title}
+                  {item.koreaTime ? <small>{KOREA_TIME}</small> : null}
+                </span>
                 <span className="bk-day__place">{item.place}</span>
               </li>
             ))}
@@ -93,13 +96,19 @@ function CoverPage({ cover }: { cover: BookletCover }) {
   }
   return (
     <section className="bk-page bk-cover" aria-label="표지">
-      <h3>{cover.eventName}</h3>
+      <h3 className={nameSize(cover.eventName)}>{cover.eventName}</h3>
       <p className="bk-cover__foot">
         <b>{cover.period}</b>
         {cover.place}
       </p>
     </section>
   );
+}
+
+/** 긴 행사 이름이 날짜와 부딪히지 않게 두 단계로 줄인다. */
+function nameSize(name: string): string | undefined {
+  if (name.length > 48) return "bk-cover__name--long";
+  return name.length > 22 ? "bk-cover__name--mid" : undefined;
 }
 
 function Page({ number, title, sub, children }: { number: number; title: string; sub?: string; children: ReactNode }) {

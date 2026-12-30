@@ -197,6 +197,8 @@ export type PublishedScheduleItem = {
   /** For the 책자 (DEC-181): a 조 모임 item's description is its 나눔 질문. */
   category: ScheduleCategory;
   description: string | null;
+  /** #1411: the times are Korea's. */
+  koreaTime: boolean;
 };
 
 export type PublishedSchedule = {
@@ -230,6 +232,7 @@ export function getPublishedSchedule(eventId: string, signal?: AbortSignal): Pro
             audience: audienceOf(item.audience),
             category: SCHEDULE_CATEGORIES.find((category) => category === item.category) ?? "OTHER",
             description: stringOrNull(item.description),
+            koreaTime: item.koreaTime === true,
           },
         ];
       }),

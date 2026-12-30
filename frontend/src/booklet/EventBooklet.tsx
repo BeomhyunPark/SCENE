@@ -4,12 +4,14 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { getEmergencyContacts } from "../api/emergencyContacts";
 import type { EventDetail } from "../api/events";
+import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import type { PublishedSchedule } from "../api/schedule";
 import { getShareCard, posterUrl } from "../api/shareCard";
 import { eventPeriod } from "../components/apply/eventPeriod";
 import { Button } from "../components/Button";
 import { AddressButton } from "../components/ParticipantAddress";
+import { RetryButton } from "../components/RetryButton";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { BookletPageView, type BookletCover } from "./BookletPageView";
 import { buildPages, foldSides, questionsOf, sharingItems, type BookletPage, type BookletSection } from "./bookletPages";
@@ -21,7 +23,8 @@ const ALL: readonly BookletSection[] = ["schedule", "sharing", "contacts"];
 
 /**
  * 책자 (DEC-181): 참가자에게 나눠 주는 A5 책자. 공개한 일정과 비상 연락을 그대로 옮기고, 표지는 주소·QR 창의
- * 포스터다. 조와 숙소는 넣지 않는다(사용자 결정 2026-12-30: 휴대폰에 나오고 막판에 바뀐다). 나눔 질문은 조 모임 일정의 설명이라 따로 적는 칸이 없다.
+ * 포스터다. 조와 숙소는 넣지 않는다(사용자 결정 2026-12-30: 휴대폰에 나오고 막판에 바뀐다).
+ * 나눔 질문은 조 모임 일정의 설명이라 따로 적는 칸이 없다.
  */
 export function EventBooklet({
   event,
@@ -45,6 +48,10 @@ export function EventBooklet({
   });
   const [off, setOff] = useState<ReadonlySet<BookletSection>>(new Set());
   const [fold, setFold] = useState<Fold>("fold");
+
+  const parts = [contacts, card, ...(posterId ? [art] : [])];
+  const failed = parts.filter((part) => part.isError);
+  const loaded = parts.every((part) => part.isSuccess);
 
   const sharing = sharingItems(schedule);
   const ready: Record<BookletSection, boolean> = {
@@ -86,13 +93,49 @@ export function EventBooklet({
     );
   }
 
+  const preview = (
+    <>
+      <div className="booklet__preview">
+        {spreads(pages.length).map(([left, right]) => (
+          <div key={right} className="booklet__spread">
+            <div className="booklet__leaf">{view(left)}</div>
+            <div className="booklet__leaf">{view(right)}</div>
+          </div>
+        ))}
+      </div>
+      {createPortal(
+        <div className={`booklet-paper booklet-paper--${fold}`} aria-hidden="true">
+          {/* 종이 크기는 고른 방식마다 달라서 CSS 파일이 아니라 여기서 정한다. 이름 붙인 @page로는 크기가 바뀌지 않는다. */}
+          <style>{`@page { size: ${fold === "fold" ? "297mm 210mm" : "148mm 210mm"}; margin: 0; }`}</style>
+          {fold === "fold"
+            ? foldSides(pages.length).map(([left, right]) => (
+                <div key={left} className="booklet-paper__sheet">
+                  {view(left)}
+                  {view(right)}
+                </div>
+              ))
+            : pages.map((_, index) => (
+                <div key={index} className="booklet-paper__sheet">
+                  {view(index)}
+                </div>
+              ))}
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+
   return (
     <div className="booklet">
       <div className="booklet__side">
         <ul className="booklet__choices" aria-label="책자에 넣을 것">
           <li>
             <span className="booklet__cover">표지</span>
-            {posterId ? <span className="booklet__count">포스터</span> : <AddressButton eventId={eventId} size={32} variant="tertiary" label="포스터 넣기" />}
+            {card.data?.canEdit && !posterId ? (
+              <AddressButton eventId={eventId} size={32} variant="tertiary" label="포스터 넣기" />
+            ) : (
+              <span className="booklet__count">{posterId ? "포스터" : "행사 이름"}</span>
+            )}
           </li>
           {row("schedule", "일정표", <Link to={`${href}/schedule`}>공개 전</Link>)}
           {sharing.length > 0 ? row("sharing", "나눔 질문", null) : null}
@@ -128,38 +171,19 @@ export function EventBooklet({
             ]}
           />
           <p>{fold === "fold" ? `${pages.length}쪽 · A4 ${pages.length / 4}장 · 양면, 짧은 쪽 넘김` : `${pages.length}쪽 · A5`}</p>
-          <Button variant="primary" size={40} onClick={() => window.print()}>
+          <Button variant="primary" size={40} disabled={!loaded} onClick={() => window.print()}>
             인쇄
           </Button>
         </div>
       </div>
-      <div className="booklet__preview">
-        {spreads(pages.length).map(([left, right]) => (
-          <div key={right} className="booklet__spread">
-            <div className="booklet__leaf">{view(left)}</div>
-            <div className="booklet__leaf">{view(right)}</div>
-          </div>
-        ))}
-      </div>
-      {createPortal(
-        <div className={`booklet-paper booklet-paper--${fold}`} aria-hidden="true">
-          {/* 종이 크기는 고른 방식마다 달라서 CSS 파일이 아니라 여기서 정한다. 이름 붙인 @page로는 크기가 바뀌지 않는다. */}
-          <style>{`@page { size: ${fold === "fold" ? "297mm 210mm" : "148mm 210mm"}; margin: 0; }`}</style>
-          {fold === "fold"
-            ? foldSides(pages.length).map(([left, right]) => (
-                <div key={left} className="booklet-paper__sheet">
-                  {view(left)}
-                  {view(right)}
-                </div>
-              ))
-            : pages.map((_, index) => (
-                <div key={index} className="booklet-paper__sheet">
-                  {view(index)}
-                </div>
-              ))}
-        </div>,
-        document.body,
-      )}
+      {failed.length > 0 ? (
+        <div className="print-sheets__error">
+          <p role="alert">불러오지 못했어요.</p>
+          <RetryButton onClick={() => failed.forEach((part) => reloadQuery(part))}>다시 시도</RetryButton>
+        </div>
+      ) : null}
+      {failed.length === 0 && !loaded ? <p role="status">불러오는 중이에요.</p> : null}
+      {loaded ? preview : null}
     </div>
   );
 }
