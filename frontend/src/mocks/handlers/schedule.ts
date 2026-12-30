@@ -6,10 +6,13 @@ import {
   addScheduleItems,
   createScheduleItem,
   deleteScheduleItem,
+  moveCurrentCue,
   publishSchedule,
+  readCueSheet,
   readParticipantSchedule,
   readPublishedSchedule,
   readScheduleBoard,
+  saveCueSheet,
   updateScheduleItem,
   setScheduleItemTeams,
   type ScheduleFailure,
@@ -55,6 +58,23 @@ export const scheduleHandlers = [
     const operator = currentOperator();
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     return reply(setScheduleItemTeams(String(params.eventId), String(params.itemId), operator.userId, await readJson(request)));
+  }),
+  http.get(`${base}/items/:itemId/cues`, ({ params }) => {
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    return reply(readCueSheet(String(params.eventId), String(params.itemId), operator.userId));
+  }),
+  http.put(`${base}/items/:itemId/cues`, async ({ params, request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    return reply(saveCueSheet(String(params.eventId), String(params.itemId), operator.userId, await readJson(request)));
+  }),
+  http.post(`${base}/items/:itemId/cues/current`, async ({ params, request, cookies }) => {
+    if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");
+    const operator = currentOperator();
+    if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
+    return reply(moveCurrentCue(String(params.eventId), String(params.itemId), operator.userId, await readJson(request)));
   }),
   http.delete(`${base}/items/:itemId`, ({ params, request, cookies }) => {
     if (!csrfMatches(request, cookies)) return problem(403, "FORBIDDEN");

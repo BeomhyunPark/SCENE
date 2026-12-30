@@ -60,6 +60,8 @@ export type ScheduleItem = {
   teamIds?: string[];
   /** #1411: the times are Korea's (공항 집합, 인천 도착 on an event abroad), and so are `startsAt`·`endsAt`. */
   koreaTime: boolean;
+  /** How many cues its 큐시트 holds (DEC-177). */
+  cueCount: number;
 };
 
 export type ScheduleSlot = {
@@ -368,6 +370,7 @@ function parseItem(value: unknown): ScheduleItem | null {
     publishState: value.publishState === "ADDED" || value.publishState === "CHANGED" ? value.publishState : "UNCHANGED",
     outOfPeriod: value.outOfPeriod === true,
     koreaTime: value.koreaTime === true,
+    cueCount: isCount(value.cueCount) ? value.cueCount : 0,
     ...(Array.isArray(value.teamIds) && value.teamIds.length > 0
       ? { teamIds: value.teamIds.filter((one): one is string => typeof one === "string") }
       : {}),

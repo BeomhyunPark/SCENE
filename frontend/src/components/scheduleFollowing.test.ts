@@ -26,6 +26,7 @@ function item(title: string, startTime: string, endTime: string | null, more: Pa
     publishState: "UNCHANGED",
     outOfPeriod: false,
     koreaTime: false,
+    cueCount: 0,
     ...more,
   };
 }

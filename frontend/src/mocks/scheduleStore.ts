@@ -51,11 +51,16 @@ let boards = new Map<string, Board>();
 let dismissed = new Map<string, Set<string>>();
 /** 팀 (#1273): the teams that see an item, by item id. No entry is the 준비팀 only. */
 let itemTeams = new Map<string, string[]>();
+/** 큐시트 (DEC-177), by item id. */
+type MockCue = { cueId: string; title: string; person: string | null; minutes: number; note: string | null };
+type MockSheet = { version: number; cues: MockCue[]; started: Record<string, string> };
+let cueSheets = new Map<string, MockSheet>();
 
 export function resetScheduleStore(): void {
   boards = new Map();
   dismissed = new Map();
   itemTeams = new Map();
+  cueSheets = new Map();
 }
 
 function dismissedOf(eventId: string): Set<string> {
@@ -272,6 +277,7 @@ function operatorItem(eventId: string, board: Board, item: Item) {
     publishState: !published ? "ADDED" : sameContent(published, item) ? "UNCHANGED" : "CHANGED",
     outOfPeriod: outOfPeriod(eventId, item.day),
     autoFilled: item.autoFilled === true,
+    cueCount: cueSheets.get(item.itemId)?.cues.length ?? 0,
     ...(itemTeams.get(item.itemId)?.length ? { teamIds: itemTeams.get(item.itemId) } : {}),
   };
 }
@@ -420,6 +426,71 @@ export function setScheduleItemTeams(eventId: string, itemId: string, actorId: s
   if (teamIds.length > 0) itemTeams.set(itemId, teamIds);
   else itemTeams.delete(itemId);
   return { status: 200, body: { itemId, teamIds } };
+}
+
+const RUN_WINDOW_MS = 12 * 60 * 60 * 1000;
+
+/** The sheet with only the starts of this run, as CueSheetService reads it. */
+function sheetOf(eventId: string, item: Item): MockSheet {
+  const sheet = cueSheets.get(item.itemId) ?? { version: 0, cues: [], started: {} };
+  const startsAt = Date.parse(times(eventId, item).startsAt ?? "");
+  const on = (at: number) => Math.abs(at - startsAt) <= RUN_WINDOW_MS;
+  return { ...sheet, started: on(Date.now()) ? Object.fromEntries(Object.entries(sheet.started).filter(([, at]) => on(Date.parse(at)))) : {} };
+}
+
+function sheetBody(itemId: string, sheet: MockSheet) {
+  return {
+    status: 200,
+    body: { itemId, version: sheet.version, cues: sheet.cues.map((cue) => ({ ...cue, startedAt: sheet.started[cue.cueId] ?? null })), serverTime: new Date().toISOString() },
+  };
+}
+
+const NOT_FOUND = { status: 404, code: "RESOURCE_NOT_FOUND" } as ScheduleFailure;
+
+export function readCueSheet(eventId: string, itemId: string, actorId: string) {
+  const gate = requireEventRead(eventId, actorId);
+  if (gate) return gate as ScheduleFailure;
+  const item = boardOf(eventId).items.find((entry) => entry.itemId === itemId);
+  const team = teamOfOperator(eventId, actorId);
+  if (!item || (team && !(itemTeams.get(itemId) ?? []).includes(team))) return NOT_FOUND;
+  return sheetBody(itemId, sheetOf(eventId, item));
+}
+
+export function saveCueSheet(eventId: string, itemId: string, actorId: string, body: unknown) {
+  const gate = writeGate(eventId, actorId) ?? stateGate(eventId);
+  if (gate) return gate;
+  const item = boardOf(eventId).items.find((entry) => entry.itemId === itemId);
+  if (!item) return NOT_FOUND;
+  const { expectedVersion, cues } = body as { expectedVersion: number; cues: MockCue[] };
+  const sheet = sheetOf(eventId, item);
+  if (sheet.version !== expectedVersion) return { status: 409, code: "CONCURRENT_MODIFICATION" } as ScheduleFailure;
+  const clean = cues.map((cue) => ({ ...cue, title: cue.title.trim(), person: cue.person?.trim() || null, note: cue.note?.trim() || null }));
+  if (clean.some((cue) => !cue.title)) return field("title");
+  const next = { version: sheet.version + 1, cues: clean, started: sheet.started };
+  cueSheets.set(itemId, next);
+  return sheetBody(itemId, next);
+}
+
+export function moveCurrentCue(eventId: string, itemId: string, actorId: string, body: unknown) {
+  const gate = writeGate(eventId, actorId) ?? stateGate(eventId);
+  if (gate) return gate;
+  const item = boardOf(eventId).items.find((entry) => entry.itemId === itemId);
+  if (!item) return NOT_FOUND;
+  const { from, to } = body as { from: string | null; to: string | null };
+  const sheet = sheetOf(eventId, item);
+  const current = Object.entries(sheet.started).sort(([, a], [, b]) => b.localeCompare(a))[0]?.[0] ?? null;
+  if (current === to) return sheetBody(itemId, sheet);
+  if (current !== from) return { status: 409, code: "CONCURRENT_MODIFICATION" } as ScheduleFailure;
+  const back = to ? sheet.started[to] : undefined;
+  const started = !to ? {} : back ? Object.fromEntries(Object.entries(sheet.started).filter(([, at]) => at <= back)) : { ...sheet.started, [to]: new Date().toISOString() };
+  const next = { ...sheet, started };
+  cueSheets.set(itemId, next);
+  return sheetBody(itemId, next);
+}
+
+/** Test and mock-click seam: a sheet as another operator left it. */
+export function seedCueSheet(itemId: string, cues: MockCue[], started: Record<string, string> = {}): void {
+  cueSheets.set(itemId, { version: (cueSheets.get(itemId)?.version ?? 0) + 1, cues, started });
 }
 
 type PublishFlags = { publish: boolean; confirmOtherChanges: boolean; notify: boolean };

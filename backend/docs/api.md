@@ -5178,7 +5178,8 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
   "publishState": "CHANGED",
   "outOfPeriod": false,
   "autoFilled": false,
-  "koreaTime": false
+  "koreaTime": false,
+  "cueCount": 0
 }
 ```
 
@@ -5317,6 +5318,33 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 ```json
 { "boardVersion": 33, "publication": null }
 ```
+
+### 큐시트
+
+[DEC-177](../../docs/product/PRODUCT_DECISIONS.md), [#1498](https://github.com/BeomhyunPark/SCENE/issues/1498). 일정 하나 안의 순서·담당·길이·메모다. 컨트롤러 `event/schedule/CueSheetController`, 표 `schedule_cue_sheets`(V98, 일정과 함께 지워진다). 작업본·공개와 별개다: 저장해도 `boardVersion`·항목 `version`·공개 상태가 바뀌지 않고, 알림이 없고, 참가자 응답과 공개본에 들어가지 않는다. 운영자 일정표 항목의 `cueCount`가 순서 수다(없으면 0).
+
+| 요청 | 권한 |
+| --- | --- |
+| `GET …/schedule/items/{itemId}/cues` | 일정표 보기와 같다. 팀 Staff는 자기 팀이 공개 대상인 일정만(그 밖은 `404`) |
+| `PUT …/schedule/items/{itemId}/cues` | `SCHEDULE_WRITE`, 행사 `DRAFT`·`ACTIVE`. 팀 Staff는 `403` |
+| `POST …/schedule/items/{itemId}/cues/current` | 위와 같다 |
+
+세 요청 모두 같은 본문을 `200`으로 준다. 저장한 적이 없으면 `version: 0`, `cues: []`다.
+
+```json
+{
+  "itemId": "…",
+  "version": 3,
+  "cues": [{ "cueId": "…", "title": "찬양", "person": "찬양팀", "minutes": 25, "note": null, "startedAt": "2027-02-25T10:32:00Z" }],
+  "serverTime": "2027-02-25T10:40:00Z"
+}
+```
+
+- 순서마다의 계획 시각은 저장하지도 주지도 않는다. 화면이 일정의 `startsAt`과 `minutes`로 계산하고, `startedAt`이 있으면 그 뒤를 실제 시작에서 다시 계산한다. 화면의 "지금"은 `serverTime`을 따른다.
+- `PUT` 본문은 `{ "expectedVersion": 3, "cues": [{ "cueId", "title", "person", "minutes", "note" }] }`이고 목록 전체를 순서대로 바꾼다. `cueId`는 화면이 만든 UUID다. 비운 `person`·`note`는 `null`로 준다. 60개까지, `title` 1–60자, `person` 40자, `note` 200자, `minutes` 0–300. 틀리면 `400`이고 `index`가 붙는다. 그사이 바뀌었으면 `409 CONCURRENT_MODIFICATION`. 남아 있는 순서의 `startedAt`은 그대로다.
+- `current` 본문은 `{ "from": "…", "to": "…" }`다. `from`은 누른 화면이 보던 지금 순서, `to`는 시작할 순서이고 둘 다 `null`일 수 있다(시작 전·처음으로 되돌리기). 앞으로 가면 `to`가 지금 시작하고, 이미 시작했던 순서로 돌아가면 그 뒤에 적힌 시각이 지워진다. 이미 `to`가 지금 순서면 그대로 `200`이고, 다른 사람이 먼저 옮겼으면 `409 CONCURRENT_MODIFICATION`이다. `version`은 오르지 않는다.
+- `startedAt`은 일정 시작 앞뒤 12시간 안에 눌린 것만 센다. 전날 연습하며 누른 시각은 집회 때 남지 않는다.
+- 행사 복사는 큐시트를 가져오되 `person`과 시작 시각은 비운다. 개인정보 정리는 큐시트를 지운다.
 
 ### 식사·집회 칸
 
