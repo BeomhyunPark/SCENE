@@ -1135,18 +1135,20 @@ function SetupBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           </div>
         ) : null}
       </div>
-      {examples === "pick" ? (
+      {examples ? (
         <ExampleDialog
           event={event}
           pending={pending}
-          error={exampleError}
+          error={examples === "pick" ? exampleError : ""}
           onClose={() => setExamples(null)}
           onUse={(example) => {
             if (form.data) setExamples(example);
             else void saveExample(example);
           }}
         />
-      ) : examples ? (
+      ) : null}
+      {/* Over the examples, so 닫기 goes back to what was picked or read there. */}
+      {examples && examples !== "pick" ? (
         <ConfirmDialog
           title="이 신청서로 바꿀까요?"
           onClose={() => setExamples("pick")}

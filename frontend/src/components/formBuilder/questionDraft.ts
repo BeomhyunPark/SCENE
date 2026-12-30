@@ -37,7 +37,7 @@ export const TYPE_ORDER: AnswerType[] = [
 /** What 답변 유형 offers: 전화번호 is stored as a 단답형 with `format: PHONE`. */
 export type TypeChoice = AnswerType | "PHONE";
 
-const PHONE_LABEL = "전화번호";
+export const PHONE_LABEL = "전화번호";
 
 export const TYPE_CHOICES: { value: TypeChoice; label: string }[] = TYPE_ORDER.flatMap((type) => {
   const choice = { value: type, label: TYPE_LABELS[type] };

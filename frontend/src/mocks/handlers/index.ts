@@ -22,6 +22,7 @@ import { rosterSheetHandlers } from "./rosterSheet";
 import { roomBoardHandlers } from "./roomBoard";
 import { rideHandlers } from "./rides";
 import { scheduleHandlers } from "./schedule";
+import { formImportHandlers } from "./formImport";
 import { schedulePasteHandlers } from "./schedulePaste";
 import { sheetChatHandlers } from "./sheetChat";
 import { noticeHandlers } from "./notices";
@@ -97,6 +98,7 @@ export const handlers = [
   ...rideHandlers,
   ...scheduleHandlers,
   ...schedulePasteHandlers,
+  ...formImportHandlers,
   ...sheetChatHandlers,
   ...notificationHandlers,
   ...historyHandlers,

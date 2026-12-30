@@ -7,15 +7,18 @@ import { AnswerFields } from "../apply/AnswerFields";
 import { SECTION_TITLES, applySections } from "../apply/applySections";
 import { useAnswerDraft } from "../apply/useAnswerDraft";
 import { exampleFields, examplesFor, type FormExample } from "./formExamples";
+import type { ImportedForm } from "../../api/formImport";
+import { usePhotoPicker } from "../usePhotoPicker";
 import { ImportPanel, ImportResult } from "./FormImport";
-import type { ImportedForm } from "./importedForm";
-import { importedExample, importedFields } from "./importedForm";
+import { useFormImportAvailable } from "./useFormImportAvailable";
+import { importRows, importedExample } from "./importedForm";
 import { SparkleIcon } from "../Icon";
 import "../ParticipantGate.css";
 import "./ExampleDialog.css";
 
 /**
  * 신청서 예시 (#1385): the ready-made forms of the event's kind, each shown as a participant will see it.
+ * The first line brings an old form in instead (DEC-175); what was put in and read stays until it closes.
  * On a phone the list comes first and picking one opens its preview.
  */
 export function ExampleDialog({
@@ -37,26 +40,38 @@ export function ExampleDialog({
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState<ImportedForm | null>(null);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
+  const [oldText, setOldText] = useState("");
+  const pick = usePhotoPicker("캡처");
+  const canImport = useFormImportAvailable();
   const { example, fields } = examples.find((item) => item.example.key === picked) ?? examples[0]!;
+  const warning = error ? (
+    <p className="form-examples__error" role="alert">
+      {error}
+    </p>
+  ) : null;
   if (imported) {
+    const old = importedExample(imported, off, event);
     return (
       <div className={`form-examples form-import${opened ? " form-examples--opened" : ""}`}>
         <ConfirmDialog
-          title="가져온 신청서"
+          title={old.name}
           onClose={onClose}
           dismiss="닫기"
           dismissDisabled={pending}
           scroll
           actions={
-            <DialogAction variant="primary" loading={pending} onClick={() => onUse(importedExample(imported, off))}>
+            <DialogAction variant="primary" loading={pending} onClick={() => onUse(old)}>
               확인
             </DialogAction>
           }
         >
+          {warning}
           <ImportResult
-            form={imported}
+            rows={importRows(imported, event)}
+            notice={imported.notice}
             off={off}
             onOff={setOff}
+            disabled={pending}
             onBack={() => {
               setImported(null);
               setOpened(true);
@@ -67,7 +82,7 @@ export function ExampleDialog({
             <button type="button" className="form-examples__back scene-press scene-press--text" onClick={() => setOpened(false)}>
               질문 목록
             </button>
-            <ExamplePreview key={[...off].join()} name="가져온 신청서" fields={importedFields(imported, off, event)} notice={imported.notice} />
+            <ExamplePreview key={[...off].join()} name={old.name} fields={exampleFields(old, event)} notice={old.notice} />
           </div>
         </ConfirmDialog>
       </div>
@@ -82,34 +97,34 @@ export function ExampleDialog({
         dismissDisabled={pending}
         scroll
         actions={
-          importing ? undefined : <DialogAction className="form-examples__use" variant="primary" loading={pending} onClick={() => onUse(example)}>
-            확인
-          </DialogAction>
+          importing ? undefined : (
+            <DialogAction className="form-examples__use" variant="primary" loading={pending} onClick={() => onUse(example)}>
+              확인
+            </DialogAction>
+          )
         }
       >
-        {error ? (
-          <p className="form-examples__error" role="alert">
-            {error}
-          </p>
-        ) : null}
+        {warning}
         <ul className="form-examples__list" aria-label="예시">
-          <li>
-            <button
-              type="button"
-              className="form-examples__item form-examples__item--import"
-              aria-pressed={importing}
-              onClick={() => {
-                setImporting(true);
-                setOpened(true);
-              }}
-            >
-              <span className="form-examples__name">
-                쓰던 구글 폼 옮기기
-                <SparkleIcon size={16} />
-              </span>
-              <span className="form-examples__summary">캡처나 복사한 글로</span>
-            </button>
-          </li>
+          {canImport ? (
+            <li>
+              <button
+                type="button"
+                className="form-examples__item form-examples__item--import"
+                aria-pressed={importing}
+                onClick={() => {
+                  setImporting(true);
+                  setOpened(true);
+                }}
+              >
+                <span className="form-examples__name">
+                  쓰던 구글 폼 옮기기
+                  <SparkleIcon size={16} />
+                </span>
+                <span className="form-examples__summary">캡처나 복사한 글로</span>
+              </button>
+            </li>
+          ) : null}
           {examples.map((item) => (
             <li key={item.example.key}>
               <button
@@ -138,6 +153,9 @@ export function ExampleDialog({
           {importing ? (
             <ImportPanel
               eventId={event.eventId}
+              text={oldText}
+              onText={setOldText}
+              pick={pick}
               onRead={(form) => {
                 setImported(form);
                 setOff(new Set());

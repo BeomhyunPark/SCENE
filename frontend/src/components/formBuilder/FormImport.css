@@ -121,6 +121,12 @@
   font: var(--scene-body-s);
 }
 
+.form-import__sub--line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .form-import__row .registration-setup__chip {
   flex: none;
 }
