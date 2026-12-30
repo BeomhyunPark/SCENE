@@ -5084,7 +5084,7 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 
 - `questions`는 새 것부터. 답이 없으면 `answer`·`answeredAt`·`answeredByName`이 `null`이다. `cohort`는 지금 `SUBMITTED` 신청의 기수 답이다.
 - `faqs`는 만든 순서다.
-- `mayDraft`가 `true`면 화면이 "AI로 답변 쓰기"를 보인다. 서버에 AI 키가 있고 질문에 건강 낱말이 없을 때다.
+- `mayDraft`가 `true`면 화면이 "AI로 답변 쓰기"를 보인다. 서버에 AI 키가 있고, 한국 날짜로 2027-01-07이 되었고, 질문에 건강 낱말이 없을 때다.
 
 ### `PUT /api/v1/operator/events/{eventId}/questions/{questionId}/answer`
 
@@ -5103,7 +5103,8 @@ audit `ROOMS_PUBLISHED`: detail은 `publicationId`, `boardVersion`, `assignedCou
 - `type`은 `EVENT`(날짜·장소)·`NOTICE`·`SCHEDULE`·`FAQ`다. 근거에서 답을 찾지 못하면 `answer`는 `null`, `sources`는 `[]`다. 모델이 준 근거 번호가 하나도 맞지 않아도 같다.
 - 근거는 참가자 모두가 앱에서 읽는 것뿐이다: 행사 날짜·장소, 게시한 공지 중 `ALL`이 든 것(20개, 하나 1,000자, 모두 8,000자), 마지막 공개본의 `ALL` 일정(80개), 자주 묻는 질문(30개). 조장·운영진·골라 보낸 공지와 공개하지 않은 일정은 쓰지 않는다. 근거가 하나도 없으면 모델을 부르지 않는다.
 - 보내는 질문: 명단의 이름은 `[이름]`, 10자리 이상 번호는 `[번호]`, 전화·이메일은 `[연락처1]`로 바꾼다. 질문한 사람은 보내지 않는다. 공지 속 연락처도 바꿔 보내고, 답에 있으면 서버가 되돌린다.
-- 판정 순서: 키 없음 `404` → 답하기와 같은 `404`·`403`·`409 EVENT_ARCHIVED` → 질문 없음·건강 낱말이 있는 질문 `404` → `429 AI_CREDITS_EXHAUSTED`·`AI_DAILY_LIMIT` → `502 AI_FAILED`.
+- 2027-01-07(한국 날짜)부터 저절로 켜진다. 처리방침에 7일 먼저 알리려고 둔 날이다(`QuestionService.DRAFTS_FROM`).
+- 판정 순서: 키 없음·시작 전 `404` → 답하기와 같은 `404`·`403`·`409 EVENT_ARCHIVED` → 질문 없음·건강 낱말이 있는 질문 `404` → `429 AI_CREDITS_EXHAUSTED`·`AI_DAILY_LIMIT` → `502 AI_FAILED`.
 - 하루 상한·크레딧은 공지 다듬기와 같은 설정이고 기능 이름 `ANSWER_DRAFT`로 따로 센다. 로그에는 행사 id·모델·근거 수·토큰 수·걸린 시간만 남는다.
 
 ### `POST /api/v1/operator/events/{eventId}/faqs`, `PUT …/faqs/{faqId}`, `DELETE …/faqs/{faqId}`

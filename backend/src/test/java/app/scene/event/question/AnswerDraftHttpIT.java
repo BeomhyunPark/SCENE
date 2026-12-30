@@ -11,12 +11,15 @@ import app.scene.common.web.RequestIdFilter;
 import app.scene.event.question.AnswerDraftModel.Reply;
 import app.scene.event.question.AnswerDraftModel.Request;
 import app.scene.event.question.AnswerDraftModel.Source;
+import app.scene.support.MovableClock;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -50,16 +53,20 @@ import tools.jackson.databind.json.JsonMapper;
       "scene.ai.event-daily-limit=2",
       "scene.ai.space-daily-limit=100"
     })
-@Import({PostgresTestcontainer.class, AnswerDraftHttpIT.Fake.class})
+@Import({PostgresTestcontainer.class, MovableClock.Config.class, AnswerDraftHttpIT.Fake.class})
 @ExtendWith(OutputCaptureExtension.class)
 class AnswerDraftHttpIT {
 
   private static final String CSRF = "csrf-token";
 
+  /** 2027-01-07 00:00 in Korea. */
+  private static final Instant START = Instant.parse("2027-01-06T15:00:00Z");
+
   @Autowired WebApplicationContext context;
   @Autowired JdbcTemplate jdbc;
   @Autowired JsonMapper json;
   @Autowired FakeModel model;
+  @Autowired MovableClock clock;
 
   MockMvc mvc;
   UUID spaceId;
@@ -70,6 +77,7 @@ class AnswerDraftHttpIT {
   @BeforeEach
   void setUp() throws Exception {
     model.reset();
+    clock.travelTo(START);
     mvc =
         MockMvcBuilders.webAppContextSetup(context)
             .addFilters(
@@ -93,6 +101,25 @@ class AnswerDraftHttpIT {
         eventId);
     asker = participant("김하늘");
     participant("이은혜");
+  }
+
+  @AfterEach
+  void realClock() {
+    clock.reset();
+  }
+
+  /** The privacy policy tells of it 7 days before: off until then, on by itself after. */
+  @Test
+  void startsByItselfOnItsDay() throws Exception {
+    UUID question = ask("수건 챙겨야 하나요?");
+    clock.now = START.minusSeconds(1);
+    assertThat(mayDraft(question)).isFalse();
+    refused(question, owner, 404, "RESOURCE_NOT_FOUND");
+    assertThat(model.requests).isEmpty();
+    clock.now = START;
+    assertThat(mayDraft(question)).isTrue();
+    none(question);
+    assertThat(model.requests).hasSize(1);
   }
 
   /** Only what every participant reads goes out, without the asker, names or contacts. */
@@ -180,17 +207,8 @@ class AnswerDraftHttpIT {
   void healthQuestionIsNeitherOfferedNorSent() throws Exception {
     UUID health = ask("땅콩 알레르기가 있는데 간식은 어떻게 하나요?");
     UUID other = ask("수건 챙겨야 하나요?");
-    JsonNode board =
-        json.readTree(
-            mvc.perform(get(path("/questions")).cookie(owner))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString());
-    for (JsonNode question : board.get("questions")) {
-      assertThat(question.get("mayDraft").asBoolean())
-          .isEqualTo(question.get("questionId").asString().equals(other.toString()));
-    }
+    assertThat(mayDraft(health)).isFalse();
+    assertThat(mayDraft(other)).isTrue();
     refused(health, owner, 404, "RESOURCE_NOT_FOUND");
     assertThat(model.requests).isEmpty();
   }
@@ -227,6 +245,23 @@ class AnswerDraftHttpIT {
   }
 
   // ---------------------------------------------------------------- helpers
+
+  /** What the operator's list says of the button on {@code question}. */
+  private boolean mayDraft(UUID question) throws Exception {
+    JsonNode board =
+        json.readTree(
+            mvc.perform(get(path("/questions")).cookie(owner))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    for (JsonNode row : board.get("questions")) {
+      if (row.get("questionId").asString().equals(question.toString())) {
+        return row.get("mayDraft").asBoolean();
+      }
+    }
+    throw new AssertionError("no such question");
+  }
 
   private void none(UUID question) throws Exception {
     JsonNode result = json.readTree(body(write(post(draft(question)), owner, null)));

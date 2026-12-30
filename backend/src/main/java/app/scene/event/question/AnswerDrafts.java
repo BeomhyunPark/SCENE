@@ -65,11 +65,11 @@ public class AnswerDrafts {
   }
 
   /**
-   * 404 without a key → 404/403/409 as answering → 404 for no such question or one that may not be
-   * sent → 429 credits or daily limit → 502 model → the draft.
+   * 404 without a key or before the start day → 404/403/409 as answering → 404 for no such question
+   * or one that may not be sent → 429 credits or daily limit → 502 model → the draft.
    */
   public Result draft(UUID actorId, UUID eventId, UUID questionId) {
-    if (!properties.enabled()) {
+    if (!questions.draftsOn()) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
     UUID spaceId = questions.openForDraft(actorId, eventId);

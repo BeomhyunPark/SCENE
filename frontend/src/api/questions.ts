@@ -22,7 +22,10 @@ export type OperatorQuestion = {
   answeredAt: string | null;
   answeredByName: string | null;
   faqId: string | null;
-  /** Whether "AI로 답변 쓰기" is offered (DEC-188): the server has a key and the question has no health words. */
+  /**
+   * Whether "AI로 답변 쓰기" is offered (DEC-188): the server has a key, January 7, 2027 has come, and the
+   * question has no health words.
+   */
   mayDraft: boolean;
 };
 

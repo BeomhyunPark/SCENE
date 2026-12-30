@@ -22,6 +22,8 @@ import app.scene.event.question.mapper.QuestionMapper;
 import app.scene.space.EventUserPermissionRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
@@ -49,6 +51,11 @@ public class QuestionService {
 
   /** Notification target of the operator list; one unread row per operator counts new questions. */
   public static final String TARGET_QUESTIONS = "QUESTIONS";
+
+  /** The day "AI로 답변 쓰기" starts in Korea, 7 days after the privacy policy told of it (DEC-188). */
+  static final LocalDate DRAFTS_FROM = LocalDate.of(2027, 1, 7);
+
+  private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
   private final EventAccessGate gate;
   private final EventRepository events;
@@ -81,9 +88,10 @@ public class QuestionService {
   @Transactional(readOnly = true)
   public QuestionViews.Board board(UUID actorId, UUID eventId) {
     UUID spaceId = open(actorId, eventId);
+    boolean drafts = draftsOn();
     return new QuestionViews.Board(
         questions.findQuestions(spaceId, eventId, null).stream()
-            .map(row -> QuestionViews.Question.of(row, ai.enabled()))
+            .map(row -> QuestionViews.Question.of(row, drafts))
             .toList(),
         faqs(spaceId, eventId));
   }
@@ -134,8 +142,7 @@ public class QuestionService {
               "QUESTION_ANSWERED", TARGET_QUESTION, questionId, "질문에 답변이 왔어요", null, false));
     }
     return new QuestionViews.Answered(
-        QuestionViews.Question.of(
-            questions.findQuestion(spaceId, eventId, questionId), ai.enabled()),
+        QuestionViews.Question.of(questions.findQuestion(spaceId, eventId, questionId), draftsOn()),
         madeFaq == null ? null : QuestionViews.Faq.of(madeFaq));
   }
 
@@ -192,6 +199,11 @@ public class QuestionService {
   private void audit(
       UUID spaceId, UUID eventId, UUID actorId, String action, String key, UUID id, Instant now) {
     auditLogs.save(spaceId, eventId, actorId, action, "{\"" + key + "\":\"" + id + "\"}", now);
+  }
+
+  /** Whether "AI로 답변 쓰기" is on: a key is set and {@link #DRAFTS_FROM} has come. */
+  boolean draftsOn() {
+    return ai.enabled() && !LocalDate.now(clock.withZone(SEOUL)).isBefore(DRAFTS_FROM);
   }
 
   /** The checks of answering, without the lock: a draft (DEC-188) writes nothing. */
