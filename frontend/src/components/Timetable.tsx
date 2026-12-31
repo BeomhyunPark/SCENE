@@ -99,12 +99,15 @@ export function Timetable<T extends TimedRow>({
   columns,
   block,
   scrollKey,
+  fromFirst = false,
   onPick,
   onMove,
 }: {
   columns: TimetableColumn<T>[];
   block: (placed: Placed<T>, column: TimetableColumn<T>) => TimetableBlock;
   scrollKey?: string;
+  /** Leave out the empty morning before the first item, also where items can be added. */
+  fromFirst?: boolean;
   /** Free time tapped or dragged on a column: day minutes, end past 1440 after midnight, and where it is on screen. */
   onPick?: (column: TimetableColumn<T>, start: number, end: number, spot: PickedSpot) => void;
   /** A block dragged to a new place, once on drop and only when it changed. */
@@ -115,12 +118,13 @@ export function Timetable<T extends TimedRow>({
   const axis = useMemo(() => {
     const stretches: [number, number][] = layouts.flat().map((entry) => [entry.start, Math.max(entry.end, entry.start + MIN_BLOCK_MINUTES)]);
     // Someone who only reads the day starts at its first item; the empty morning is there to add to.
-    if (editable || stretches.length === 0) stretches.push(BASE_RANGE);
+    if (stretches.length === 0 || (editable && !fromFirst)) stretches.push(BASE_RANGE);
+    else if (editable) stretches.push([Math.min(...stretches.map(([from]) => from)), BASE_RANGE[1]]);
     for (const column of columns) {
       if (column.nowMinute !== null) stretches.push([column.nowMinute, column.nowMinute + 1]);
     }
     return buildAxis(stretches);
-  }, [layouts, columns, editable]);
+  }, [layouts, columns, editable, fromFirst]);
   const lineRef = useRef<HTMLDivElement>(null);
   const scrolled = useRef<string | undefined>(undefined);
   const nowMinute = columns.find((column) => column.nowMinute !== null)?.nowMinute ?? null;

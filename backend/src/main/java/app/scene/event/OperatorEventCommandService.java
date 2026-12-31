@@ -8,6 +8,7 @@ import app.scene.common.tenant.OperatorAccess;
 import app.scene.common.tenant.SpaceMembership;
 import app.scene.common.web.ItemPage;
 import app.scene.common.web.PageRequest;
+import app.scene.common.web.SortOrder;
 import app.scene.common.web.Sorts;
 import app.scene.event.feature.EventFeature;
 import app.scene.event.feature.EventFeatureRepository;
@@ -194,11 +195,11 @@ public class OperatorEventCommandService {
       UUID actorId, UUID spaceId, Integer page, Integer size, List<String> sort) {
     SpaceMembership membership = requireActiveMember(actorId, spaceId);
     PageRequest request = PageRequest.of(page, size);
-    Sorts.parse(sort, Set.of());
+    List<SortOrder> order = Sorts.parse(sort, EventRepository.LIST_SORTS);
     UUID operatedBy = membership.seesEveryEvent() ? null : actorId;
     long total = events.countInSpace(spaceId, operatedBy);
     List<EventListItem> items = new ArrayList<>();
-    for (EventListRow row : events.listInSpace(spaceId, operatedBy, request)) {
+    for (EventListRow row : events.listInSpace(spaceId, operatedBy, request, order)) {
       items.add(
           new EventListItem(
               row.eventId(),
@@ -222,10 +223,10 @@ public class OperatorEventCommandService {
   public ItemPage<OperatedEventListItem> listOperated(
       UUID actorId, Integer page, Integer size, List<String> sort) {
     PageRequest request = PageRequest.of(page, size);
-    Sorts.parse(sort, Set.of());
+    List<SortOrder> order = Sorts.parse(sort, EventRepository.LIST_SORTS);
     long total = events.countOperated(actorId);
     List<OperatedEventListItem> items = new ArrayList<>();
-    for (OperatedEventRow row : events.listOperated(actorId, request)) {
+    for (OperatedEventRow row : events.listOperated(actorId, request, order)) {
       items.add(
           new OperatedEventListItem(
               row.eventId(),

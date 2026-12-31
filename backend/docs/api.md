@@ -322,7 +322,7 @@ curl -sS \
 
 ### `GET /api/v1/operator/spaces/{spaceId}/events`
 
-그 공간의 행사 목록이다. 활성 멤버만 연다. 공간 `OWNER`와 `ADMIN`은 공간의 행사를 모두 본다. 그 외는 자신이 `event_users`에 있는 행사만 본다. `sort` 허용 필드는 없다. 순서는 이름, 그다음 `eventId`다.
+그 공간의 행사 목록이다. 활성 멤버만 연다. 공간 `OWNER`와 `ADMIN`은 공간의 행사를 모두 본다. 그 외는 자신이 `event_users`에 있는 행사만 본다. `sort` 허용 필드는 `name`·`startDate`·`place`·`lifecycleStatus`다. 종료·보관한 행사는 `sort`와 관계없이 늘 뒤에 모인다. 생략하면 진행 중, 준비 중(시작일이 가까운 순, 그다음 날짜 없는 행사, 그다음 날짜가 지난 행사), 종료·보관(최근에 끝난 순)이다. 날짜가 지났는지는 행사 시간대로 본다. 비어 있는 값은 방향과 관계없이 뒤로 간다. 같으면 이름, 그다음 `eventId`다(#1534).
 
 항목은 `{ "eventId", "name", "lifecycleStatus", "startDate", "endDate", "place", "eventType" }`다. `lifecycleVersion`은 없다.
 
@@ -332,7 +332,7 @@ curl -sS \
 
 - 접근이 취소된 사람(탈퇴할 때 끊긴 행사, 운영자 빼기)은 `event_users` 행이 없으므로 나오지 않는다.
 - 공간 `OWNER`·`ADMIN`이 운영자 행 없이 읽을 수 있는 행사는 여기 나오지 않는다. 그 목록은 `GET /spaces/{spaceId}/events`다.
-- `sort` 허용 필드는 없다. 순서는 행사 이름, 그다음 `eventId`다. `page`는 0부터, `size`는 기본 50, 최대 100이다.
+- `sort`와 순서는 위 공간 행사 목록과 같다. `page`는 0부터, `size`는 기본 50, 최대 100이다.
 
 `200`
 

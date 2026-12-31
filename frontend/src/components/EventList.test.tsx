@@ -54,6 +54,30 @@ describe("EventList (#610)", () => {
     expect(within(closed).getByText("종료")).toHaveClass("event-list__status--neutral");
   });
 
+  it("puts the nearest event first and sorts by a pressed column (#1534)", async () => {
+    eventById(localEvent.eventId)!.lifecycleStatus = "ENDED";
+    const day = (offset: number) => new Date(Date.now() + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    seed("가 먼 행사", "DRAFT", day(60));
+    seed("나 날짜 없는 행사", "DRAFT");
+    seed("다 가까운 행사", "DRAFT", day(5));
+    await login({ userId: OWNER.userId });
+    const { container } = render(
+      <MemoryRouter initialEntries={["/events"]}>
+        <App />
+      </MemoryRouter>,
+    );
+    await screen.findByRole("link", { name: /가까운/ });
+    const names = () => [...container.querySelectorAll(".event-list__row-name")].map((name) => name.textContent);
+    expect(names()).toEqual(["다 가까운 행사", "가 먼 행사", "나 날짜 없는 행사", localEvent.name]);
+
+    fireEvent.click(screen.getByRole("button", { name: "행사" }));
+    await waitFor(() => expect(names()).toEqual(["가 먼 행사", "나 날짜 없는 행사", "다 가까운 행사", localEvent.name]));
+    fireEvent.click(screen.getByRole("button", { name: "행사 오름차순" }));
+    await waitFor(() => expect(names()).toEqual(["다 가까운 행사", "나 날짜 없는 행사", "가 먼 행사", localEvent.name]));
+    fireEvent.click(screen.getByRole("button", { name: "행사 내림차순" }));
+    await waitFor(() => expect(names()).toEqual(["다 가까운 행사", "가 먼 행사", "나 날짜 없는 행사", localEvent.name]));
+  });
+
   it("titles the list with the organization only when the operator belongs to two or more (#656)", async () => {
     const other = crypto.randomUUID();
     addSpace(other, "Zeta church");

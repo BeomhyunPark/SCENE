@@ -79,13 +79,16 @@ export type CreateEventInput = {
   timeZone?: string;
 };
 
+/** A picked column of the event list. Without one the server puts the nearest event first (#1534). */
+export type EventSort = { id: "name" | "startDate" | "place" | "lifecycleStatus"; dir: "asc" | "desc" };
+
 export function listEvents(
   spaceId: string,
-  query: { page: number; size: number },
+  query: { page: number; size: number; sort?: EventSort | null },
   signal?: AbortSignal,
 ): Promise<ItemPage<EventListItem>> {
   return apiRequest<ItemPage<EventListItem>>(`/api/v1/operator/spaces/${spaceId}/events`, {
-    query: { page: query.page, size: query.size },
+    query: { page: query.page, size: query.size, sort: sortParam(query.sort) },
     signal,
   });
 }
@@ -95,13 +98,17 @@ export const OPERATED_PAGE_SIZE = 100;
 
 /** Events I operate, whether or not I am a member of their organization (#387). */
 export function listOperatedEvents(
-  query: { page: number; size: number },
+  query: { page: number; size: number; sort?: EventSort | null },
   signal?: AbortSignal,
 ): Promise<ItemPage<OperatedEventItem>> {
   return apiRequest<ItemPage<OperatedEventItem>>("/api/v1/operator/events", {
-    query: { page: query.page, size: query.size },
+    query: { page: query.page, size: query.size, sort: sortParam(query.sort) },
     signal,
   });
+}
+
+function sortParam(sort?: EventSort | null): string | undefined {
+  return sort ? `${sort.id},${sort.dir}` : undefined;
 }
 
 export function createEvent(spaceId: string, input: CreateEventInput): Promise<EventDetail> {

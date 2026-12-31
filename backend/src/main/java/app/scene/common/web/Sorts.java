@@ -22,11 +22,20 @@ public final class Sorts {
     if (allowed == null) {
       throw new IllegalArgumentException("allowed sort fields are required");
     }
+    // Spring splits a single "name,desc" query value at its comma into ["name", "desc"].
+    List<String> values =
+        requested.size() == 2 && requested.stream().allMatch(Sorts::commaless)
+            ? List.of(requested.get(0) + "," + requested.get(1))
+            : requested;
     List<SortOrder> orders = new ArrayList<>();
-    for (String value : requested) {
+    for (String value : values) {
       orders.add(one(value, allowed));
     }
     return List.copyOf(orders);
+  }
+
+  private static boolean commaless(String value) {
+    return value != null && value.indexOf(',') < 0;
   }
 
   private static SortOrder one(String value, Set<String> allowed) {

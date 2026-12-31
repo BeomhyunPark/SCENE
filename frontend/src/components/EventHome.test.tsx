@@ -110,6 +110,9 @@ describe("event home dashboard", () => {
     expect(screen.getByRole("heading", { name: "종료한 행사예요" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "회고" })).toHaveLength(1);
     expect(screen.queryByText("회고를 남길 수 있어요.")).not.toBeInTheDocument();
+    const body = within(screen.getByRole("main"));
+    expect(body.getByRole("link", { name: "설문" })).toHaveAttribute("href", `/events/${EVENT}/survey`);
+    expect(body.getByRole("link", { name: "결과 보고서" })).toHaveAttribute("href", `/events/${EVENT}/report`);
     expect(screen.queryByRole("heading", { name: "할 일" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "다가오는 일정" })).not.toBeInTheDocument();
   });

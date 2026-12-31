@@ -13,6 +13,8 @@ import app.scene.common.invitation.InvitationMail;
 import app.scene.common.web.RequestIdFilter;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -68,14 +70,14 @@ class OperatedEventListHttpIT {
   }
 
   @Test
-  void anonymousIsUnauthorizedAndSortIsRejected() throws Exception {
+  void anonymousIsUnauthorizedAndUnknownSortIsRejected() throws Exception {
     mvc.perform(get(PATH).header("X-Request-Id", "req-anon"))
         .andExpect(status().isUnauthorized())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
 
     Cookie session = login(user("Caller"), null);
-    mvc.perform(get(PATH + "?sort=name,asc").cookie(session))
+    mvc.perform(get(PATH + "?sort=createdAt,asc").cookie(session))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
         .andExpect(jsonPath("$.errors[0].field").value("sort"));
@@ -194,6 +196,72 @@ class OperatedEventListHttpIT {
     List<String> ids = new ArrayList<>();
     list(login(person, null)).get("items").forEach(item -> ids.add(item.get("eventId").asString()));
     assertThat(ids).containsExactly(active.toString(), draft.toString(), ended.toString());
+  }
+
+  /** #1534: nearest first without a sort, a picked column otherwise; ended events stay last. */
+  @Test
+  void operatedListPutsTheNearestEventFirstAndSortsByAPickedColumn() throws Exception {
+    UUID person = user("Dated person");
+    UUID home = space("Epsilon church");
+    dated(home, person, "A far", "DRAFT", 60);
+    dated(home, person, "B undated", "DRAFT", null);
+    dated(home, person, "C near", "DRAFT", 5);
+    dated(home, person, "D passed", "DRAFT", -30);
+    dated(home, person, "E running", "ACTIVE", 0);
+    dated(home, person, "F ended long ago", "ARCHIVED", -400);
+    dated(home, person, "G ended lately", "ENDED", -10);
+    Cookie session = login(person, null);
+
+    assertThat(names(session, ""))
+        .containsExactly(
+            "E running",
+            "C near",
+            "A far",
+            "B undated",
+            "D passed",
+            "G ended lately",
+            "F ended long ago");
+    assertThat(names(session, "?sort=name,desc"))
+        .containsExactly(
+            "E running",
+            "D passed",
+            "C near",
+            "B undated",
+            "A far",
+            "G ended lately",
+            "F ended long ago");
+    assertThat(names(session, "?sort=startDate,desc"))
+        .containsExactly(
+            "A far",
+            "C near",
+            "E running",
+            "D passed",
+            "B undated",
+            "G ended lately",
+            "F ended long ago");
+    assertThat(names(session, "?sort=lifecycleStatus,desc").getFirst()).isEqualTo("A far");
+  }
+
+  private void dated(UUID space, UUID person, String name, String status, Integer fromToday) {
+    UUID id = event(space, name);
+    jdbc.update("UPDATE events SET lifecycle_status = ? WHERE id = ?", status, id);
+    if (fromToday != null) {
+      LocalDate start = LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(fromToday);
+      jdbc.update("UPDATE events SET start_date = ?, end_date = ? WHERE id = ?", start, start, id);
+    }
+    operator(space, id, person, "OWNER");
+  }
+
+  private List<String> names(Cookie session, String query) throws Exception {
+    String body =
+        mvc.perform(get(PATH + query).cookie(session))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    List<String> names = new ArrayList<>();
+    json.readTree(body).get("items").forEach(item -> names.add(item.get("name").asString()));
+    return names;
   }
 
   /**

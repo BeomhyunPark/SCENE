@@ -134,6 +134,37 @@
   letter-spacing: 0;
 }
 
+.event-list__sort {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: 0;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.event-list__sort .scene-icon {
+  flex: none;
+  color: var(--color-text-tertiary);
+}
+
+.event-list__sort[aria-pressed="true"],
+.event-list__sort[aria-pressed="true"] .scene-icon {
+  color: var(--color-text-brand);
+}
+
+.event-list__sort:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
 .event-list__table {
   --event-list-columns: minmax(0, 1fr) 160px 160px 72px 16px;
   display: flex;
@@ -342,9 +373,10 @@
     white-space: normal;
   }
 
-  /* Dates and place fold under the name, so the column titles no longer fit (#888). */
+  /* Dates and place fold under the name (#888), so the titles are not over columns: one line of sort buttons. */
   .event-list__head {
-    display: none;
+    display: flex;
+    gap: 20px;
   }
 
   .event-list__table--menu .event-list__row {

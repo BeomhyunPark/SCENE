@@ -5,10 +5,10 @@ export const queryKeys = {
   watch: (key: string) => ["operator", "watch", key] as const,
   watchActivity: (key: string, spaceId: string) => ["operator", "watch", key, "activity", spaceId] as const,
   watchAccess: (key: string) => ["operator", "watch", key, "access"] as const,
-  events: (spaceId: string, page: number) => ["spaces", spaceId, "events", page] as const,
+  events: (spaceId: string, page: number, sort = "") => ["spaces", spaceId, "events", page, sort] as const,
   eventTrash: (spaceId: string) => ["spaces", spaceId, "event-trash"] as const,
   /** Events I operate in any organization (#387). Under "operator" so a login clear resets it. */
-  operatedEvents: (page: number) => ["operator", "operated-events", page] as const,
+  operatedEvents: (page: number, sort = "") => ["operator", "operated-events", page, sort] as const,
   allOperatedEvents: ["operator", "operated-events"] as const,
   eventNames: (spaceId: string) => ["spaces", spaceId, "event-names"] as const,
   leavePreview: (spaceId: string) => ["spaces", spaceId, "leave-preview"] as const,

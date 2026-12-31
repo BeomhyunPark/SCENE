@@ -35,17 +35,35 @@ import { notifyOwners } from "../spaceNotificationStore";
 
 const PAGE_SIZE = 50;
 
-/** The server's list order (#610): running, preparing, ended, archived; then name. */
+type Listed = { lifecycleStatus: string; name: string; eventId: string; startDate: string | null; endDate: string | null; place: string | null };
 const STATUS_RANK: Record<string, number> = { ACTIVE: 0, DRAFT: 1, ENDED: 2 };
-function byListOrder(
-  left: { lifecycleStatus: string; name: string; eventId: string },
-  right: { lifecycleStatus: string; name: string; eventId: string },
-): number {
-  return (
-    (STATUS_RANK[left.lifecycleStatus] ?? 3) - (STATUS_RANK[right.lifecycleStatus] ?? 3) ||
+const SORTS = ["name", "startDate", "place", "lifecycleStatus"];
+
+/** The server's list order (#610, #1534): a picked column, or the nearest event first; ended ones always last. */
+function listOrder(sort: string | null): ((left: Listed, right: Listed) => number) | null {
+  const [field, direction] = (sort ?? "").split(",");
+  if (sort !== null && (!SORTS.includes(field) || !["asc", "desc"].includes(direction))) return null;
+  const today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const rank = (event: Listed) => STATUS_RANK[event.lifecycleStatus] ?? 3;
+  const closed = (event: Listed) => (rank(event) >= 2 ? 1 : 0);
+  const last = (event: Listed) => event.endDate ?? event.startDate;
+  const nearness = (event: Listed) => (event.lifecycleStatus !== "DRAFT" ? 0 : !last(event) ? 2 : last(event)! >= today ? 1 : 3);
+  // An empty value goes last either way.
+  const compare = (left: string | null, right: string | null, sign: number) =>
+    !left || !right ? Number(!left) - Number(!right) : sign * left.localeCompare(right);
+  const picked = (left: Listed, right: Listed) => {
+    const sign = direction === "asc" ? 1 : -1;
+    if (field === "lifecycleStatus") return sign * (rank(left) - rank(right));
+    const key = field as "name" | "startDate" | "place";
+    return compare(left[key], right[key], sign);
+  };
+  const nearest = (left: Listed, right: Listed) =>
+    nearness(left) - nearness(right) || (closed(left) ? 0 : compare(left.startDate, right.startDate, 1)) || compare(last(left), last(right), -1);
+  return (left, right) =>
+    closed(left) - closed(right) ||
+    (sort === null ? nearest : picked)(left, right) ||
     left.name.localeCompare(right.name) ||
-    left.eventId.localeCompare(right.eventId)
-  );
+    left.eventId.localeCompare(right.eventId);
 }
 
 export const eventHandlers = [
@@ -64,9 +82,8 @@ export const eventHandlers = [
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     const url = new URL(request.url);
     operatorRequests.push({ method: "GET", url: url.pathname + url.search });
-    if (url.searchParams.has("sort")) {
-      return problem(400, "VALIDATION_FAILED", { errors: [{ field: "sort" }] });
-    }
+    const order = listOrder(url.searchParams.get("sort"));
+    if (!order) return problem(400, "VALIDATION_FAILED", { errors: [{ field: "sort" }] });
     const page = numberParam(url, "page");
     // Space OWNER and ADMIN see every event. Others see only events they operate (api.md).
     const spaceId = String(params.spaceId);
@@ -74,8 +91,8 @@ export const eventHandlers = [
     const seesEvery = spaceRole === "OWNER" || spaceRole === "ADMIN";
     const items = eventsFor(spaceId)
       .filter((event) => seesEvery || eventRoleOf(event.eventId, operator.userId) != null)
-      .sort(byListOrder)
-      .map(toListItem);
+      .map(toListItem)
+      .sort(order);
     const start = page * PAGE_SIZE;
     const slice = items.slice(start, start + PAGE_SIZE);
     const totalPages = items.length === 0 ? 0 : Math.ceil(items.length / PAGE_SIZE);
@@ -91,9 +108,8 @@ export const eventHandlers = [
     if (!operator) return problem(401, "AUTHENTICATION_REQUIRED");
     const url = new URL(request.url);
     operatorRequests.push({ method: "GET", url: url.pathname + url.search });
-    if (url.searchParams.has("sort")) {
-      return problem(400, "VALIDATION_FAILED", { errors: [{ field: "sort" }] });
-    }
+    const order = listOrder(url.searchParams.get("sort"));
+    if (!order) return problem(400, "VALIDATION_FAILED", { errors: [{ field: "sort" }] });
     const page = numberParam(url, "page");
     const size = numberParam(url, "size") || PAGE_SIZE;
     if (size > 100) return problem(400, "PAGE_SIZE_EXCEEDED");
@@ -111,7 +127,7 @@ export const eventHandlers = [
           },
         ];
       })
-      .sort(byListOrder);
+      .sort(order);
     const slice = items.slice(page * size, page * size + size);
     return HttpResponse.json({
       items: slice,

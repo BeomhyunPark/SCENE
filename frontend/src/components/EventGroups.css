@@ -1714,3 +1714,27 @@ body.event-groups--dragging {
     font-size: 16px;
   }
 }
+
+/* 휴대폰 (#1534): 편성판이 먼저 보이게 위쪽은 스위치가 바꾸는 한 문장과 "1 / 8"만 둔다. */
+.event-groups__roster-switch-more {
+  display: block;
+}
+
+@media (max-width: 719px) {
+  .event-groups__roster-switch-more {
+    display: none;
+  }
+
+  .event-groups__roster-switch-copy {
+    flex-basis: 200px;
+  }
+
+  .event-groups__range--paged {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
