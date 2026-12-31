@@ -70,8 +70,12 @@ describe("디자인 (DEC-190)", () => {
     fireEvent.click(await button("시안 1"));
     expect(drafts()).toHaveLength(3);
     expect(drafts().every((draft) => draft.wish === "시원하게" && draft.letters)).toBe(true);
-    // 고르지 않은 시안의 가로 그림은 만들지 않는다.
+    // 고르지 않은 시안의 가로 그림은 만들지 않고, 아직 만들지 않은 것은 빈칸으로도 보이지 않는다.
+    expect(await screen.findByRole("img", { name: "책자 표지" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "명찰" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "현수막" })).not.toBeInTheDocument();
     fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    expect(await screen.findByRole("heading", { name: "현수막" })).toBeInTheDocument();
     fireEvent.click(await enabled("이 디자인으로 바꾸기"));
     expect(await screen.findByText("이 디자인으로 바꿨어요.")).toBeInTheDocument();
     expect(drafts().map((draft) => draft.landscape)).toEqual([true, false, false]);

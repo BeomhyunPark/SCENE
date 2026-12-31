@@ -239,7 +239,7 @@ type Maker = ReturnType<typeof useDesignMaker>;
 
 /** 지금 어디쯤인가. `drafts`가 null이면 아직 장면을 짜는 중이다. */
 function progressOf(drafts: DesignDraft[] | null): { step: 0 | 1 | 2 | 3; left: string } {
-  if (!drafts) return { step: 0, left: "2분쯤 걸려요" };
+  if (!drafts) return { step: 0, left: "1~2분 걸려요" };
   if (drafts.some((draft) => !draft.portrait)) return { step: 1, left: "1분쯤 남았어요" };
   return drafts.some((draft) => !posterReady(draft)) ? { step: 2, left: "거의 다 됐어요" } : { step: 3, left: "" };
 }
@@ -270,7 +270,7 @@ function Pick({ eventId, data, drafts, maker, onPick }: { eventId: string; data:
       <ul className="ed__trio">
         {(drafts ?? [null, null, null]).map((draft, i) => (
           <li key={draft?.draftId ?? i}>
-            {draft ? <Tile eventId={eventId} data={data} draft={draft} maker={maker} label={`시안 ${i + 1}`} width={520} onPick={() => onPick(draft.draftId)} /> : <div className="ed__blank" />}
+            {draft ? <Tile eventId={eventId} data={data} draft={draft} maker={maker} label={`시안 ${i + 1}`} width={520} onPick={() => onPick(draft.draftId)} /> : <div className="ed__blank" data-live />}
           </li>
         ))}
       </ul>
@@ -414,7 +414,7 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
         </div>
         <AiCreditLine eventId={eventId} />
       </aside>
-      <Pieces event={event} data={data} design={open.data} upright={upright.data} wide={wide.data} making={busy && ready} />
+      <Pieces event={event} data={data} draft={draft} design={open.data} upright={upright.data} wide={wide.data} making={busy && ready} />
       {asking ? (
         <ConfirmDialog
           title={`직접 꾸민 ${asking.map((one) => OWN_LABEL[one]).join(", ")}도 바꿀까요?`}
@@ -452,10 +452,10 @@ const NO_TIMETABLE = timetableFrom(undefined);
 const NAMES = ["김하늘", "박지호", "이준서", "최시우", "정민재", "한도윤"];
 const extraOf = (count: number): SignExtra => ({ roster: NAMES.slice(0, count).map((name) => ({ name, group: null })), arrow: null });
 
-type PiecesProps = { event: EventDetail; data: DesignDrafts; design: Design | undefined; upright: ReturnType<typeof useUprightPieces>["data"]; wide: ReturnType<typeof useWidePieces>["data"]; making: boolean };
+type PiecesProps = { event: EventDetail; data: DesignDrafts; draft: DesignDraft; design: Design | undefined; upright: ReturnType<typeof useUprightPieces>["data"]; wide: ReturnType<typeof useWidePieces>["data"]; making: boolean };
 
-/** 이 디자인이 쓰이는 곳들. 저장될 것과 같은 템플릿을 같은 그리기로 보인다. */
-function Pieces({ event, data, design, upright, wide, making }: PiecesProps) {
+/** 이 디자인이 쓰이는 곳들. 저장될 것과 같은 템플릿을 같은 그리기로 보인다. 가로 그림에서 나오는 것은 만들기 시작하면 보인다. */
+function Pieces({ event, data, draft, design, upright, wide, making }: PiecesProps) {
   const at = `/events/${event.eventId}`;
   const words = useWords();
   const features = enabledFeatures(event);
@@ -480,47 +480,59 @@ function Pieces({ event, data, design, upright, wide, making }: PiecesProps) {
       <NameTagCard template={template} side={template[side]} values={values} timetable={side === "back" ? timetable : NO_TIMETABLE} extra={extra} label={label} />
     </FitCard>
   );
-  const blank = (ratio: number, live: boolean) => <div className="ed__blank" data-live={live || undefined} style={{ aspectRatio: ratio }} />;
-  const live = !upright;
+  const blank = (ratio: number) => <div className="ed__blank" data-live style={{ aspectRatio: ratio }} />;
+  const booklet = (
+    <Item key="책자" name="책자" action={<Open to={`${at}/print`} />} ratio={1.414}>
+      {upright ? (
+        <div className="ed__cover" role="img" aria-label="책자 표지">
+          <div className={`ed__cover-back${upright.cover.darkBack ? "" : " ed__cover-back--light"}`}>
+            <img src={upright.cover.back} alt="" data-photo />
+            <span>{data.facts.church}</span>
+          </div>
+          <img src={upright.cover.front} alt="" data-photo />
+        </div>
+      ) : (
+        blank(1.414)
+      )}
+    </Item>
+  );
+  const sheets = kinds.map((kind) => (
+    <Item key={kind.name} name={kind.name} action={<Open to={`${at}/print`} />} ratio={1.414}>
+      {signs ? card(signs[kind.template], "front", signValues(kind.title, kind.more), kind.extra, kind.name) : blank(1.414)}
+    </Item>
+  ));
+  if (!wide && !making && !wideReady(draft)) {
+    const made = [booklet, ...sheets];
+    const split = made.length === 4 ? 2 : made.length;
+    return (
+      <div className="ed__board">
+        <Row>{made.slice(0, split)}</Row>
+        {split < made.length ? <Row>{made.slice(split)}</Row> : null}
+      </div>
+    );
+  }
   return (
     <div className="ed__board">
       <Row>
         <Item name="명찰" action={<Open to={`${at}/participants/name-tags`} />} ratio={1.42}>
-          {wide ? card(wide.nameTag, "front", tag, undefined, "명찰 앞면") : blank(105 / 148, making)}
-          {wide ? card(wide.nameTag, "back", tag, undefined, "명찰 뒷면") : blank(105 / 148, making)}
+          {wide ? card(wide.nameTag, "front", tag, undefined, "명찰 앞면") : blank(105 / 148)}
+          {wide ? card(wide.nameTag, "back", tag, undefined, "명찰 뒷면") : blank(105 / 148)}
         </Item>
-        <Item name="책자" action={<Open to={`${at}/print`} />} ratio={1.414}>
-          {upright ? (
-            <div className="ed__cover" role="img" aria-label="책자 표지">
-              <div className={`ed__cover-back${upright.cover.darkBack ? "" : " ed__cover-back--light"}`}>
-                <img src={upright.cover.back} alt="" data-photo />
-                <span>{data.facts.church}</span>
-              </div>
-              <img src={upright.cover.front} alt="" data-photo />
-            </div>
-          ) : (
-            blank(1.414, live)
-          )}
-        </Item>
+        {booklet}
+        {sheets.length === 1 ? sheets : null}
       </Row>
-      <Row>
-        {kinds.map((kind) => (
-          <Item key={kind.name} name={kind.name} action={<Open to={`${at}/print`} />} ratio={1.414}>
-            {signs ? card(signs[kind.template], "front", signValues(kind.title, kind.more), kind.extra, kind.name) : blank(1.414, live)}
-          </Item>
-        ))}
-      </Row>
+      {sheets.length > 1 ? <Row>{sheets}</Row> : null}
       <Row>
         <Item name="카톡 카드" action={wide && design ? <Save onClick={() => savePicture(design, "card")} /> : null} ratio={2}>
-          {wide ? <img src={wide.card} alt="카톡 카드" data-photo /> : blank(2, making)}
+          {wide ? <img src={wide.card} alt="카톡 카드" data-photo /> : blank(2)}
         </Item>
         <Item name="큰 화면" action={<Open to={`${at}/schedule`} />} ratio={1.778}>
-          {wide ? card(wide.hall, "front", hall, undefined, "큰 화면") : blank(1.778, making)}
+          {wide ? card(wide.hall, "front", hall, undefined, "큰 화면") : blank(1.778)}
         </Item>
       </Row>
       <Row>
         <Item name="현수막" action={wide && design ? <Save onClick={() => savePicture(design, "banner")} /> : null} ratio={5.556}>
-          {wide ? <img src={wide.banner} alt="현수막" data-photo /> : blank(5.556, making)}
+          {wide ? <img src={wide.banner} alt="현수막" data-photo /> : blank(5.556)}
         </Item>
       </Row>
     </div>

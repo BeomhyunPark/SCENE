@@ -219,7 +219,9 @@
 }
 
 .ed__field textarea {
+  min-height: 112px;
   resize: vertical;
+  field-sizing: content;
 }
 
 .ed__pair {
