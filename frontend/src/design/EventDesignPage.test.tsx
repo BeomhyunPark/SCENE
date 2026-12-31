@@ -102,12 +102,12 @@ describe("디자인 (DEC-190)", () => {
 
   it("포스터와 현수막은 인쇄소에 보낼 크기와 파일을 골라 받는다", async () => {
     await openBoard();
-    fireEvent.click(await enabled("포스터 받기"));
-    fireEvent.click(within(await screen.findByRole("dialog", { name: "포스터 받기" })).getByRole("button", { name: "취소" }));
+    fireEvent.click(await enabled("포스터 다운로드"));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "포스터 다운로드" })).getByRole("button", { name: "취소" }));
     fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "받기" })).toHaveLength(2));
-    fireEvent.click(screen.getAllByRole("button", { name: "받기" })[1]);
-    expect(await screen.findByRole("dialog", { name: "현수막 받기" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "다운로드" })).toHaveLength(2));
+    fireEvent.click(screen.getAllByRole("button", { name: "다운로드" })[1]);
+    expect(await screen.findByRole("dialog", { name: "현수막 다운로드" })).toBeInTheDocument();
   });
 
   it("가로 그림을 만드는 동안 보던 포스터와 책자는 그대로 있다", async () => {

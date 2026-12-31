@@ -51,12 +51,12 @@ export function PrintDialog({ design, shape, onClose }: { design: Design; shape:
   const making = state === "making";
   return (
     <ConfirmDialog
-      title={`${NAME[shape]} 받기`}
+      title={`${NAME[shape]} 다운로드`}
       dismiss="취소"
       onClose={onClose}
       actions={
         <DialogAction variant="primary" loading={making} onClick={() => void make()}>
-          {making ? `만드는 중 ${Math.round(grown * 90)}%` : "받기"}
+          {making ? `만드는 중 ${Math.round(grown * 90)}%` : "다운로드"}
         </DialogAction>
       }
     >

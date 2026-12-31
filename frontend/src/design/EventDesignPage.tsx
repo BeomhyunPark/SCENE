@@ -442,7 +442,7 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
             </p>
           ) : null}
           <Button type="button" variant="tertiary" size={40} disabled={!open.data} onClick={() => setPrinting("poster")}>
-            포스터 받기
+            포스터 다운로드
           </Button>
         </div>
         <AiCreditLine eventId={eventId} />
@@ -599,7 +599,7 @@ function Open({ to }: { to: string }) {
 function Save({ onClick }: { onClick: () => void }) {
   return (
     <Button type="button" variant="tertiary" size={32} onClick={onClick}>
-      받기
+      다운로드
     </Button>
   );
 }
