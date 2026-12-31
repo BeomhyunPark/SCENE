@@ -1,6 +1,6 @@
 import * as fontkit from "fontkit";
-import { faceOf } from "./faces";
-import { stackStep, type Placed } from "./layout";
+import { faceOf } from "../faces";
+import { stackStep, type Placed } from "../layout";
 
 /**
  * 놓인 글자를 화면이 쓰는 바로 그 글꼴 파일에서 외곽선으로 뽑는다. 인쇄소에 글꼴이 없어도 되고, 아무리 크게 뽑아도 끝이 선명하다.

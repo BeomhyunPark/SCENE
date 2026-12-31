@@ -41,7 +41,8 @@ export function boxesOf(placed: readonly Placed[]): Map<SlotName, Box> {
 
 const safeOf = (shape: Shape): Box => {
   const { w, h, edge } = SHAPES[shape];
-  return { x0: edge, y0: edge, x1: w - edge, y1: h - edge };
+  const [left, top] = edge;
+  return { x0: left, y0: top, x1: w - left, y1: h - top };
 };
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
 

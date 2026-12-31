@@ -2,14 +2,18 @@ import type { DesignFacts, Palette, Slot } from "../api/eventDesignAi";
 import { faceOf } from "./faces";
 import { contrast, luminance, rgb } from "./color";
 
-/** 짧은 변이 1000인 모양들. 서버의 글자 자리(`DesignLetters`)와 같다. */
+/**
+ * 짧은 변이 1000인 모양들. 서버의 글자 자리(`DesignLetters`)와 같다. `edge`는 글자를 두지 않는 가장자리(가로, 세로)이고, 현수막은 끈과
+ * 고리가 달리는 좌우 20cm, 위아래 10cm다(500×90cm 기준).
+ */
 export const SHAPES = {
-  poster: { w: 1000, h: 1414, edge: 44, least: 24 },
-  card: { w: 2000, h: 1000, edge: 60, least: 46 },
-  tag: { w: 1590, h: 1000, edge: 56, least: 60 },
-  banner: { w: 5556, h: 1000, edge: 70, least: 96 },
+  poster: { w: 1000, h: 1414, edge: [44, 44], least: 24 },
+  card: { w: 2000, h: 1000, edge: [60, 60], least: 46 },
+  tag: { w: 1590, h: 1000, edge: [56, 56], least: 60 },
+  banner: { w: 5556, h: 1000, edge: [222, 111], least: 96 },
 } as const;
 export type Shape = keyof typeof SHAPES;
+type Edge = readonly [number, number];
 
 /** 100px 글자의 폭을 잰다. 화면에서는 캔버스, 시험에서는 어림값. */
 export type Measure = (text: string, font: string, weight: number) => number;
@@ -84,17 +88,17 @@ export function stackStep(letter: string): number {
 }
 
 /** 자리 안에 들어가려면 몇 배로 줄여야 하는가. 옆으로 옮겨서 들어가면 줄이지 않는다. */
-function room(slot: Slot, w: number, h: number, edge: number, width: number): number {
+function room(slot: Slot, w: number, h: number, [left, top]: Edge, width: number): number {
   const turned = Math.abs(slot.rotate) > 45;
-  const long = slot.vertical || turned ? h - edge * 2 : w - edge * 2;
+  const long = slot.vertical || turned ? h - top * 2 : w - left * 2;
   return Math.min(1, long / Math.max(1, width));
 }
 
 /** 화면 밖으로 나간 만큼 안으로 옮긴다. */
-function inside<T extends Slot>(slot: T, w: number, h: number, edge: number, measure: Measure): T & { box: Box } {
+function inside<T extends Slot>(slot: T, w: number, h: number, [left, top]: Edge, measure: Measure): T & { box: Box } {
   const box = boxOf(slot, measure);
-  const dx = box.x0 < edge ? edge - box.x0 : box.x1 > w - edge ? w - edge - box.x1 : 0;
-  const dy = box.y0 < edge ? edge - box.y0 : box.y1 > h - edge ? h - edge - box.y1 : 0;
+  const dx = box.x0 < left ? left - box.x0 : box.x1 > w - left ? w - left - box.x1 : 0;
+  const dy = box.y0 < top ? top - box.y0 : box.y1 > h - top ? h - top - box.y1 : 0;
   return { ...slot, x: slot.x + dx, y: slot.y + dy, box: { x0: box.x0 + dx, x1: box.x1 + dx, y0: box.y0 + dy, y1: box.y1 + dy } };
 }
 

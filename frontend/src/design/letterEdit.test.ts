@@ -16,7 +16,7 @@ describe("글자를 직접 옮기기 (DEC-190)", () => {
     const to = moved("poster", title, [], -900, 0, 0);
     const [a, b, dates] = shift(poster, "title", to.dx, to.dy);
     expect(b.x - a.x).toBe(40);
-    expect(boxesOf(placedOf([a, b, dates])).get("title")!.x0).toBeCloseTo(SHAPES.poster.edge);
+    expect(boxesOf(placedOf([a, b, dates])).get("title")!.x0).toBeCloseTo(SHAPES.poster.edge[0]);
     expect(dates).toEqual(poster[2]);
   });
 

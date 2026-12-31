@@ -53,6 +53,32 @@ function cover(context: CanvasRenderingContext2D, image: HTMLImageElement, w: nu
   context.drawImage(image, (w - iw) / 2, (h - ih) / 2, iw, ih);
 }
 
+export const bannerColor = (draft: DesignDraft) => draft.wideLetters?.bannerColor ?? "#ffffff";
+
+/** 현수막 오른쪽에 놓는 그림의 폭. `grow`는 더 긴 현수막에서 그림을 키우는 배수. */
+export const bannerReach = ({ landscape }: Pictures, height: number, grow = 1) => (height * BANNER_PICTURE * grow * landscape!.naturalWidth) / landscape!.naturalHeight;
+
+/** 현수막의 바탕: 오른쪽에 그림, 왼쪽으로 갈수록 바탕색에 스며든다. 인쇄할 때는 띠로 나눠 여러 번 그린다. */
+export function paintBanner(context: CanvasRenderingContext2D, { draft, pictures }: Pick<Design, "draft" | "pictures">, w: number, h: number, grow = 1) {
+  const color = bannerColor(draft);
+  const [iw, ih] = [bannerReach(pictures, h, grow), h * BANNER_PICTURE * grow];
+  context.save();
+  context.beginPath();
+  context.rect(0, 0, w, h);
+  context.clip();
+  context.fillStyle = color;
+  context.fillRect(0, 0, w, h);
+  context.drawImage(pictures.landscape!, w - iw, -(ih - h) * (draft.wideLetters?.bannerY ?? 0.5), iw, ih);
+  const fade = context.createLinearGradient(w - iw, 0, w - iw * (1 - BANNER_FADE), 0);
+  const [r, g, b] = rgb(color);
+  // 직선으로 옅어지면 이음매가 보여서 부드러운 곡선으로 지운다.
+  for (let i = 0; i <= 8; i++) fade.addColorStop(i / 8, `rgb(${r} ${g} ${b} / ${1 - (i / 8) ** 2 * (3 - (2 * i) / 8)})`);
+  context.fillStyle = fade;
+  // 그림의 왼쪽 끝이 반 칸 비쳐 보이지 않게 조금 넓게 덮는다.
+  context.fillRect(w - iw - h * 0.01, 0, iw * BANNER_FADE + h * 0.01, h);
+  context.restore();
+}
+
 /** 글자 없는 그림만. */
 export function drawArt(shape: Shape, { draft, pictures }: Pick<Design, "draft" | "pictures">, width: number): HTMLCanvasElement {
   const { w, h } = SHAPES[shape];
@@ -60,23 +86,7 @@ export function drawArt(shape: Shape, { draft, pictures }: Pick<Design, "draft" 
   const [cw, ch] = [canvas.width, canvas.height];
   if (shape === "poster") cover(context, pictures.portrait, cw, ch);
   else if (shape !== "banner") cover(context, pictures.landscape!, cw, ch);
-  else {
-    const image = pictures.landscape!;
-    const color = draft.wideLetters?.bannerColor ?? "#ffffff";
-    const ih = ch * BANNER_PICTURE;
-    const iw = (ih * image.naturalWidth) / image.naturalHeight;
-    const part = canvasOf(iw, ch);
-    part.context.drawImage(image, 0, -(ih - ch) * (draft.wideLetters?.bannerY ?? 0.5), iw, ih);
-    const fade = part.context.createLinearGradient(0, 0, iw * BANNER_FADE, 0);
-    // 직선으로 옅어지면 이음매가 보여서 부드러운 곡선으로 지운다.
-    for (let i = 0; i <= 8; i++) fade.addColorStop(i / 8, `rgb(0 0 0 / ${(i / 8) ** 2 * (3 - (2 * i) / 8)})`);
-    part.context.globalCompositeOperation = "destination-in";
-    part.context.fillStyle = fade;
-    part.context.fillRect(0, 0, iw, ch);
-    context.fillStyle = color;
-    context.fillRect(0, 0, cw, ch);
-    context.drawImage(part.canvas, cw - part.canvas.width, 0);
-  }
+  else paintBanner(context, { draft, pictures }, cw, ch);
   return canvas;
 }
 
