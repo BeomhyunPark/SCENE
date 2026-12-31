@@ -73,6 +73,30 @@ final class DesignLetters {
     return letters;
   }
 
+  /**
+   * {@code before} with the poster's words where the operator put them; the font and the palette
+   * stay. {@code own} tells the screen to keep the colours as they are. Null when no title is left.
+   */
+  static ObjectNode posterByHand(JsonNode before, JsonNode given, String title) {
+    ArrayNode slots = slots(given.path("poster"), title, 1000, 1414, "#ffffff");
+    if (slots.isEmpty()) {
+      return null;
+    }
+    ObjectNode letters = (ObjectNode) before.deepCopy();
+    letters.set("poster", slots);
+    letters.put("own", true);
+    return letters;
+  }
+
+  /** The same for the card, the name tag and the banner, which come together. */
+  static ObjectNode wideByHand(JsonNode before, JsonNode given, String title) {
+    ObjectNode shapes = (ObjectNode) given.deepCopy();
+    shapes.set("bannerColor", before.path("bannerColor"));
+    shapes.set("bannerY", before.path("bannerY"));
+    ObjectNode letters = wide(shapes, title);
+    return letters == null ? null : letters.put("own", true);
+  }
+
   private static ArrayNode slots(
       JsonNode value, String title, double width, double height, String ink) {
     ArrayNode slots = JsonNodeFactory.instance.arrayNode();

@@ -100,6 +100,8 @@ function ocrAssets(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), participantServiceWorker(), ocrAssets()],
+  // Pre-bundling moves the ONNX runtime away from its .wasm file.
+  optimizeDeps: { exclude: ["onnxruntime-web"] },
   build: {
     // One stylesheet as before #1170: split CSS loads in fetch order, so rules shared by screens could
     // override each other differently depending on which screen opened first.

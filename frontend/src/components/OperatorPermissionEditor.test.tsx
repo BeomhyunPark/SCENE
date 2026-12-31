@@ -58,7 +58,7 @@ describe("event owner edits an operator's permissions (DEC-079, #395)", () => {
     const checkIn = await within(dialog).findByRole("checkbox", { name: "체크인" });
     expect(checkIn).toBeChecked();
     expect(checkIn.closest("div")).toHaveTextContent("역할 기본");
-    const exportKey = within(dialog).getByRole("checkbox", { name: "명단 내려받기" });
+    const exportKey = within(dialog).getByRole("checkbox", { name: "명단 다운로드" });
     expect(exportKey).toBeChecked();
     expect(exportKey.closest("div")).toHaveTextContent("개별로 더함");
     expect(within(dialog).getByRole("checkbox", { name: "조 편성" })).not.toBeChecked();
@@ -75,7 +75,7 @@ describe("event owner edits an operator's permissions (DEC-079, #395)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Local manager님의 권한" });
     expect(await within(dialog).findByRole("checkbox", { name: "일정 쓰기" })).toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: "공지 쓰기" })).toBeChecked();
-    for (const name of ["조 편성", "참가자 명단 보기", "연락처 보기", "참가자 정보 수정", "명단 내려받기", "신청서 수정", "행사 정보 수정"]) {
+    for (const name of ["조 편성", "참가자 명단 보기", "연락처 보기", "참가자 정보 수정", "명단 다운로드", "신청서 수정", "행사 정보 수정"]) {
       expect(within(dialog).getByRole("checkbox", { name })).toBeChecked();
     }
     expect(dialog).toHaveTextContent("Manager는 기본으로 행사 시작·종료, 운영 멤버 관리, 같은 조 피하기만 빼고 모두 할 수 있어요.");
@@ -144,7 +144,7 @@ describe("event owner edits an operator's permissions (DEC-079, #395)", () => {
     await choose(region, "Local staff", "권한");
     const dialog = await screen.findByRole("dialog", { name: "Local staff님의 권한" });
     expect(await within(dialog).findByRole("checkbox", { name: "조 편성" })).toBeDisabled();
-    const exportKey = within(dialog).getByRole("checkbox", { name: "명단 내려받기" });
+    const exportKey = within(dialog).getByRole("checkbox", { name: "명단 다운로드" });
     expect(exportKey).toBeEnabled();
     fireEvent.click(exportKey);
     fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));

@@ -121,6 +121,13 @@ export async function apiDownload(
   return { blob: await response.blob(), fileName: fileNameFrom(response.headers.get("Content-Disposition")) };
 }
 
+/** A file the app itself ships (a font, a color table), as bytes. Not an API call: no session, no error body. */
+export async function assetBytes(url: string, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(`asset ${response.status}`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
 export type ApiEvent = { event: string; data: unknown };
 
 /**

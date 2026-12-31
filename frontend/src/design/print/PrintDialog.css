@@ -1,0 +1,10 @@
+.ed-print {
+  display: grid;
+  gap: 12px;
+}
+.ed-print .scene-segmented {
+  width: 100%;
+}
+.ed-print .scene-segmented__item {
+  flex: 1 1 auto;
+}

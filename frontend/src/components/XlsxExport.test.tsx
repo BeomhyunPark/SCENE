@@ -64,7 +64,7 @@ function openApp() {
 }
 
 
-const BUTTON = "엑셀로 내려받기";
+const BUTTON = "엑셀로 다운로드";
 
 describe("참가현황 .xlsx download", () => {
   it("asks what it is for and a file password, then the server sends the screen's cells", async () => {
@@ -76,9 +76,9 @@ describe("참가현황 .xlsx download", () => {
     expect(button).toBeEnabled();
     fireEvent.click(button);
 
-    const dialog = await screen.findByRole("dialog", { name: "지금 보이는 명단을 내려받을까요?" });
+    const dialog = await screen.findByRole("dialog", { name: "지금 보이는 명단을 다운로드할까요?" });
     expect(dialog).toHaveTextContent("2명");
-    const action = within(dialog).getByRole("button", { name: "내려받기" });
+    const action = within(dialog).getByRole("button", { name: "다운로드" });
     expect(action).toBeDisabled();
     fireEvent.change(within(dialog).getByLabelText("용도"), { target: { value: "방 배정" } });
     fireEvent.change(within(dialog).getByLabelText("파일 암호"), { target: { value: "12345" } });

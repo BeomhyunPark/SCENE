@@ -216,6 +216,54 @@ class EventDesignAiHttpIT {
   }
 
   @Test
+  void theOperatorMovesTheWordsByHandWithoutAnyModel() throws Exception {
+    String id = poster();
+    int asked = writer.letters.size();
+    String title =
+        "{\"slot\":\"title\",\"text\":\"다른 제목\",\"x\":%d,\"y\":400,\"size\":210,"
+            + "\"font\":\"brush\",\"weight\":400,\"color\":\"#ff0000\",\"align\":\"left\"}";
+    String poster = "{\"poster\":[" + title.formatted(120) + ",{\"slot\":\"phone\",\"size\":40}]}";
+    JsonNode saved = read(place(id, poster)).at("/drafts/0");
+    assertThat(saved.at("/letters/own").asBoolean()).isTrue();
+    assertThat(saved.at("/letters/palette").isObject()).isTrue();
+    assertThat(saved.at("/letters/poster").size()).isEqualTo(1);
+    assertThat(saved.at("/letters/poster/0/x").asDouble()).isEqualTo(120);
+    assertThat(saved.at("/letters/poster/0/color").asString()).isEqualTo("#ff0000");
+    // the words stay the event's: only where they stand is the operator's
+    assertThat(saved.at("/letters/poster/0/text").asString()).isEqualTo("첫째 빛");
+    assertThat(saved.at("/working").asBoolean()).isFalse();
+
+    read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
+    JsonNode wide = read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
+    int laid = writer.letters.size();
+    String one = "[" + title.formatted(300) + "]";
+    JsonNode all =
+        read(place(
+                id,
+                "{\"poster\":%s,\"card\":%s,\"tag\":%s,\"banner\":%s}"
+                    .formatted(one, one, one, one)))
+            .at("/drafts/0/wideLetters");
+    assertThat(all.at("/banner/0/x").asDouble()).isEqualTo(300);
+    assertThat(all.get("bannerColor")).isEqualTo(wide.at("/wideLetters/bannerColor"));
+    assertThat(all.get("own").asBoolean()).isTrue();
+    assertThat(asked).isEqualTo(1);
+    assertThat(writer.letters).hasSize(laid);
+
+    place(id, "{\"poster\":[]}").andExpect(status().isBadRequest());
+    place(id, "[]").andExpect(status().isBadRequest());
+    place(start("{}"), poster).andExpect(status().isConflict());
+    w.mvc
+        .perform(
+            write(put(drafts() + "/" + id + "/letters"), w.operator("Staff", "STAFF"))
+                .content(poster))
+        .andExpect(status().isForbidden());
+  }
+
+  private ResultActions place(String id, String body) throws Exception {
+    return w.mvc.perform(write(put(drafts() + "/" + id + "/letters"), w.owner).content(body));
+  }
+
+  @Test
   void aStepAtWorkIsNotStartedTwiceAndAnOldClaimIsTakenOver() throws Exception {
     String id = start("{}");
     jdbc.update("UPDATE event_design_drafts SET working_since = now() WHERE id = ?::uuid", id);

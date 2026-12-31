@@ -162,7 +162,7 @@ export function QrIcon(props: IconProps) {
   return <Svg {...props} d="M3.5 3.5H8V8H3.5ZM12 3.5H16.5V8H12ZM3.5 12H8V16.5H3.5ZM12 12H13.5M16.5 12V13.5M12 15V16.5H13.5M16.5 15.5V16.5H15.5M14.25 13.75V14.25" />;
 }
 
-/** 아래 화살표와 바닥: 파일로 내려받기. */
+/** 아래 화살표와 바닥: 파일로 다운로드. */
 export function DownloadIcon(props: IconProps) {
   return <Svg {...props} d="M10 3.25V12.25M6.5 8.75L10 12.25L13.5 8.75M3.75 16.25H16.25" />;
 }

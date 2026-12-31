@@ -220,7 +220,7 @@ IP는 nginx가 넘기는 `CF-Connecting-IP`(→ `X-Forwarded-For`, `SERVER_FORWA
 
 1. **키를 만든다.** [OpenAI Platform](https://platform.openai.com) → Billing에서 금액을 채우고 → API keys → Create new secret key. 이미지 모델은 조직 본인 확인(Settings → Organization → General → Verify)을 요구할 수 있다. 키는 `.env`에만 둔다. 저장소·대화·메신저·PR에 붙여 넣지 않는다.
 2. `~/scene/deploy/home/.env`에 `OPENAI_API_KEY=`(키)를 채운다. `ANTHROPIC_API_KEY`도 있어야 한다.
-3. `cd ~/scene/deploy/home && docker compose up -d backend`. 빌드나 배포는 필요 없고 1분 안팎 끊긴다.
+3. `cd ~/scene/deploy/home && docker compose up -d --wait backend && docker compose restart web`. 빌드나 배포는 필요 없고 1~2분 끊긴다. `web`의 nginx는 시작할 때 찾은 backend 주소를 계속 쓰므로 함께 다시 켠다.
 4. 확인: 운영자로 행사 → 디자인 → "AI로 디자인하기" → 시안 세 개가 차례로 채워지면 된다. 실패하면 `docker compose logs backend | grep "design ai"`에 단계와 이유(`http 401`, `http 429 insufficient_quota`, `http 403`은 본인 확인)만 남는다.
 
 - **밖으로 나가는 연결이 생긴다:** `api.openai.com`(443). 영어로 쓴 장면 설명과 앞서 그린 그림만 간다. 행사 이름·날짜·장소·사람 이름은 가지 않는다.

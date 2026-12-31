@@ -2,14 +2,18 @@ import type { DesignFacts, Palette, Slot } from "../api/eventDesignAi";
 import { faceOf } from "./faces";
 import { contrast, luminance, rgb } from "./color";
 
-/** 짧은 변이 1000인 모양들. 서버의 글자 자리(`DesignLetters`)와 같다. */
+/**
+ * 짧은 변이 1000인 모양들. 서버의 글자 자리(`DesignLetters`)와 같다. `edge`는 글자를 두지 않는 가장자리(가로, 세로)이고, 현수막은 끈과
+ * 고리가 달리는 좌우 20cm, 위아래 10cm다(500×90cm 기준).
+ */
 export const SHAPES = {
-  poster: { w: 1000, h: 1414, edge: 44, least: 24 },
-  card: { w: 2000, h: 1000, edge: 60, least: 46 },
-  tag: { w: 1590, h: 1000, edge: 56, least: 60 },
-  banner: { w: 5556, h: 1000, edge: 70, least: 96 },
+  poster: { w: 1000, h: 1414, edge: [44, 44], least: 24 },
+  card: { w: 2000, h: 1000, edge: [60, 60], least: 46 },
+  tag: { w: 1590, h: 1000, edge: [56, 56], least: 60 },
+  banner: { w: 5556, h: 1000, edge: [222, 111], least: 96 },
 } as const;
 export type Shape = keyof typeof SHAPES;
+type Edge = readonly [number, number];
 
 /** 100px 글자의 폭을 잰다. 화면에서는 캔버스, 시험에서는 어림값. */
 export type Measure = (text: string, font: string, weight: number) => number;
@@ -29,9 +33,10 @@ const round = Math.round;
 
 /**
  * AI가 정한 자리에 실제 글을 놓고 진짜 글꼴로 재어 맞춘다: 넘치면 줄이고, 가장자리에서 떼고, 읽히지 않으면 이 디자인의 다른 색으로
- * 바꾼다. 앱이 스스로 못 고치는 것(겹침, 빠진 글, 많이 줄어든 제목)은 `notes`에 적어 AI가 다시 놓게 한다.
+ * 바꾼다. 앱이 스스로 못 고치는 것(겹침, 빠진 글, 많이 줄어든 제목)은 `notes`에 적어 AI가 다시 놓게 한다. 운영자가 직접 고친 것(`own`)은
+ * 고른 색을 그대로 둔다.
  */
-export function layOut(shape: Shape, slots: Slot[], facts: DesignFacts, verse: string, palette: Palette, measure: Measure, ground: Ground): Laid {
+export function layOut(shape: Shape, slots: Slot[], facts: DesignFacts, verse: string, palette: Palette, measure: Measure, ground: Ground, own = false): Laid {
   const { w, h, edge, least } = SHAPES[shape];
   const notes: string[] = [];
   const said = slots.map((slot) => ({ ...slot, text: wordsOf(slot, facts, verse) })).filter((slot) => slot.text);
@@ -46,7 +51,7 @@ export function layOut(shape: Shape, slots: Slot[], facts: DesignFacts, verse: s
     if (k < 0.8) notes.push(`${name(slot)}이 자리를 넘어서 ${round(k * 100)}%로 줄었다. 폭이 ${round(widthOf(slot, measure))}이다.`);
     const size = Math.max(slot.slot === "title" ? least * 2 : least, slot.size * k);
     const fitted = inside({ ...slot, size }, w, h, edge, measure);
-    return { ...fitted, ...ink(fitted, palette, ground) };
+    return { ...fitted, ...ink(fitted, palette, ground, own) };
   });
 
   for (const [i, a] of placed.entries()) {
@@ -83,17 +88,17 @@ export function stackStep(letter: string): number {
 }
 
 /** 자리 안에 들어가려면 몇 배로 줄여야 하는가. 옆으로 옮겨서 들어가면 줄이지 않는다. */
-function room(slot: Slot, w: number, h: number, edge: number, width: number): number {
+function room(slot: Slot, w: number, h: number, [left, top]: Edge, width: number): number {
   const turned = Math.abs(slot.rotate) > 45;
-  const long = slot.vertical || turned ? h - edge * 2 : w - edge * 2;
+  const long = slot.vertical || turned ? h - top * 2 : w - left * 2;
   return Math.min(1, long / Math.max(1, width));
 }
 
 /** 화면 밖으로 나간 만큼 안으로 옮긴다. */
-function inside<T extends Slot>(slot: T, w: number, h: number, edge: number, measure: Measure): T & { box: Box } {
+function inside<T extends Slot>(slot: T, w: number, h: number, [left, top]: Edge, measure: Measure): T & { box: Box } {
   const box = boxOf(slot, measure);
-  const dx = box.x0 < edge ? edge - box.x0 : box.x1 > w - edge ? w - edge - box.x1 : 0;
-  const dy = box.y0 < edge ? edge - box.y0 : box.y1 > h - edge ? h - edge - box.y1 : 0;
+  const dx = box.x0 < left ? left - box.x0 : box.x1 > w - left ? w - left - box.x1 : 0;
+  const dy = box.y0 < top ? top - box.y0 : box.y1 > h - top ? h - top - box.y1 : 0;
   return { ...slot, x: slot.x + dx, y: slot.y + dy, box: { x0: box.x0 + dx, x1: box.x1 + dx, y0: box.y0 + dy, y1: box.y1 + dy } };
 }
 
@@ -123,14 +128,14 @@ export function overlap(a: Box, b: Box): number {
 const ENOUGH = { title: 2, small: 3 } as const;
 
 /** 고른 색이 그림 위에서 읽히면 그대로, 아니면 이 디자인의 다른 색으로. */
-function ink(slot: Slot & { box: Box }, palette: Palette, ground: Ground): { color: string; calm: boolean } {
+function ink(slot: Slot & { box: Box }, palette: Palette, ground: Ground, own: boolean): { color: string; calm: boolean } {
   const under = ground(slot.box);
   const enough = slot.slot === "title" ? ENOUGH.title : ENOUGH.small;
   const score = (color: string) => {
     const own = luminance(rgb(color));
     return Math.min(contrast(own, under.dark), contrast(own, under.light));
   };
-  if (score(slot.color) >= enough) return { color: slot.color, calm: false };
+  if (own || score(slot.color) >= enough) return { color: slot.color, calm: score(slot.color) < enough * 0.8 };
   const best = [palette.onArt, palette.ink, palette.paper, "#ffffff", "#111111"].map((color) => ({ color, score: score(color) })).sort((a, b) => b.score - a.score)[0];
   return best.score > score(slot.color) * 1.15 ? { color: best.color, calm: best.score < enough * 0.8 } : { color: slot.color, calm: score(slot.color) < enough * 0.8 };
 }

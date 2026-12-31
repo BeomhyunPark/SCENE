@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { Navigate, useParams } from "react-router";
 import { isApiError } from "../api/errors";
-import { fixDesign, getDesignAiAvailable, getDesignDrafts, startDesigns, type DesignDraft, type DesignDrafts, type DesignWish } from "../api/eventDesignAi";
+import { fixDesign, getDesignAiAvailable, getDesignDrafts, saveLetters, startDesigns, type DesignDraft, type DesignDrafts, type DesignWish } from "../api/eventDesignAi";
 import { enabledFeatures } from "../api/eventFeatures";
 import { eventKind } from "../api/eventKinds";
 import type { EventDetail } from "../api/events";
@@ -24,6 +24,8 @@ import { withJosa } from "../components/josa";
 import { posterImages } from "../components/posterImages";
 import { saveFile } from "../components/saveFile";
 import { hallValues } from "../hallScreen/hallDesign";
+import { LetterEditor } from "./LetterEditor";
+import type { Sheets } from "./letterEdit";
 import { NameTagCard } from "../nameTag/NameTagCard";
 import { sampleTag, valuesOf, type SignExtra, type Template } from "../nameTag/template";
 import { timetableFrom } from "../nameTag/timetableLayout";
@@ -33,6 +35,8 @@ import { PosterView } from "./PosterView";
 import { applyDesign, OWN_LABEL, ownPieces, readSaved, type OwnPiece } from "./applyDesign";
 import { forWhite } from "./color";
 import { draw, type Design } from "./compose";
+import { PrintDialog } from "./print/PrintDialog";
+import type { PrintShape } from "./print/sizes";
 import { posterReady, useDesignMaker, wideReady } from "./useDesignMaker";
 import { useOpenDesign, useUprightPieces, useWidePieces } from "./usePieces";
 import "../components/EventHome.css";
@@ -41,9 +45,7 @@ import "./EventDesignPage.css";
 /** 다 만들지 못한 시안은 이만큼까지 저절로 잇는다. 그 뒤에는 누를 때만. */
 const RESUME_MS = 60 * 60_000;
 const DRAFTS_SHOWN = 6;
-/** A4 300dpi와, 5m 현수막을 멀리서 봐도 흐리지 않은 크기. */
-const POSTER_SAVE = 2480;
-const BANNER_SAVE = 7778;
+const CARD_SAVE = 1200;
 
 /**
  * 디자인 (DEC-190): 한 줄을 적으면 AI가 이 행사만의 포스터를 새로 그리고, 명찰·책자·안내 표지·카드·큰 화면·현수막까지 같은 디자인으로
@@ -239,7 +241,7 @@ type Maker = ReturnType<typeof useDesignMaker>;
 
 /** 지금 어디쯤인가. `drafts`가 null이면 아직 장면을 짜는 중이다. */
 function progressOf(drafts: DesignDraft[] | null): { step: 0 | 1 | 2 | 3; left: string } {
-  if (!drafts) return { step: 0, left: "2분쯤 걸려요" };
+  if (!drafts) return { step: 0, left: "1~2분 걸려요" };
   if (drafts.some((draft) => !draft.portrait)) return { step: 1, left: "1분쯤 남았어요" };
   return drafts.some((draft) => !posterReady(draft)) ? { step: 2, left: "거의 다 됐어요" } : { step: 3, left: "" };
 }
@@ -270,7 +272,7 @@ function Pick({ eventId, data, drafts, maker, onPick }: { eventId: string; data:
       <ul className="ed__trio">
         {(drafts ?? [null, null, null]).map((draft, i) => (
           <li key={draft?.draftId ?? i}>
-            {draft ? <Tile eventId={eventId} data={data} draft={draft} maker={maker} label={`시안 ${i + 1}`} width={520} onPick={() => onPick(draft.draftId)} /> : <div className="ed__blank" />}
+            {draft ? <Tile eventId={eventId} data={data} draft={draft} maker={maker} label={`시안 ${i + 1}`} width={520} onPick={() => onPick(draft.draftId)} /> : <div className="ed__blank" data-live />}
           </li>
         ))}
       </ul>
@@ -306,7 +308,9 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
   const eventId = event.eventId;
   const queryClient = useQueryClient();
   const [wish, setWish] = useState("");
+  const [printing, setPrinting] = useState<PrintShape | null>(null);
   const [asking, setAsking] = useState<OwnPiece[] | null>(null);
+  const [byHand, setByHand] = useState(false);
   const ready = posterReady(draft);
   const open = useOpenDesign(eventId, draft, data.facts);
   const upright = useUprightPieces(open.data);
@@ -324,6 +328,14 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
     },
   });
 
+  const hand = useMutation({
+    mutationFn: (sheets: Sheets) => saveLetters(eventId, draft.draftId, sheets),
+    onSuccess: (made) => {
+      queryClient.setQueryData(queryKeys.designDrafts(eventId), made);
+      setByHand(false);
+    },
+  });
+
   const use = useMutation({
     mutationFn: async (keep: OwnPiece[] | null) => {
       const saved = await readSaved(eventId);
@@ -338,10 +350,23 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
     onSuccess: (result) => setAsking(Array.isArray(result) ? result : null),
     onError: () => setAsking(null),
   });
-  const drawn = !!upright.data && !!wide.data;
+  const drawn = !!upright.data && !!wide.data && !open.isPlaceholderData && !upright.isPlaceholderData;
   const shown = data.drafts.slice(0, DRAFTS_SHOWN);
   if (!shown.includes(draft)) shown.splice(-1, 1, draft);
 
+  if (byHand && open.data && !open.isPlaceholderData)
+    return (
+      <LetterEditor
+        design={open.data}
+        saving={hand.isPending}
+        problem={hand.isError ? "저장하지 못했어요. 다시 시도해 주세요." : null}
+        onSave={(sheets) => hand.mutate(sheets)}
+        onClose={() => {
+          hand.reset();
+          setByHand(false);
+        }}
+      />
+    );
   return (
     <div className="event-home ed ed--board">
       <aside className="ed__side">
@@ -363,6 +388,9 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
             </button>
           </li>
         </ul>
+        <Button type="button" variant="secondary" size={40} disabled={!open.data || busy} onClick={() => setByHand(true)}>
+          직접 수정하기
+        </Button>
         <form
           className="ed__fix"
           onSubmit={(form) => {
@@ -393,6 +421,11 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
               명찰·카드·현수막까지 만들기
             </AiButton>
           )}
+          {ready && busy ? (
+            <p className="ed__left" role="status">
+              1분쯤 걸려요
+            </p>
+          ) : null}
           {ready && problem ? (
             <p className="ed__error" role="alert">
               {failureText(problem)}
@@ -408,13 +441,14 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
               바꾸지 못했어요. 다시 시도해 주세요.
             </p>
           ) : null}
-          <Button type="button" variant="tertiary" size={40} disabled={!open.data} onClick={() => savePicture(open.data!, "poster")}>
-            포스터 받기
+          <Button type="button" variant="tertiary" size={40} disabled={!open.data} onClick={() => setPrinting("poster")}>
+            포스터 다운로드
           </Button>
         </div>
         <AiCreditLine eventId={eventId} />
       </aside>
-      <Pieces event={event} data={data} design={open.data} upright={upright.data} wide={wide.data} making={busy && ready} />
+      <Pieces event={event} data={data} draft={draft} design={open.data} upright={upright.data} wide={wide.data} making={busy && ready} onPrintBanner={() => setPrinting("banner")} />
+      {printing && open.data ? <PrintDialog design={open.data} shape={printing} onClose={() => setPrinting(null)} /> : null}
       {asking ? (
         <ConfirmDialog
           title={`직접 꾸민 ${asking.map((one) => OWN_LABEL[one]).join(", ")}도 바꿀까요?`}
@@ -438,11 +472,8 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
   );
 }
 
-const FILE = { poster: ["포스터", POSTER_SAVE], card: ["카톡 카드", 1200], banner: ["현수막", BANNER_SAVE] } as const;
-
-function savePicture(design: Design, shape: keyof typeof FILE) {
-  const [name, width] = FILE[shape];
-  draw(design, shape, width).toBlob((blob) => (blob ? saveFile(blob, `${design.facts.event} ${name}.jpg`) : undefined), "image/jpeg", 0.92);
+function saveCard(design: Design) {
+  draw(design, "card", CARD_SAVE).toBlob((blob) => (blob ? saveFile(blob, `${design.facts.event} 카톡 카드.jpg`) : undefined), "image/jpeg", 0.92);
 }
 
 /** 아이 행사는 문 앞에 이름을 붙이지 않는다 (DEC-187). */
@@ -452,10 +483,10 @@ const NO_TIMETABLE = timetableFrom(undefined);
 const NAMES = ["김하늘", "박지호", "이준서", "최시우", "정민재", "한도윤"];
 const extraOf = (count: number): SignExtra => ({ roster: NAMES.slice(0, count).map((name) => ({ name, group: null })), arrow: null });
 
-type PiecesProps = { event: EventDetail; data: DesignDrafts; design: Design | undefined; upright: ReturnType<typeof useUprightPieces>["data"]; wide: ReturnType<typeof useWidePieces>["data"]; making: boolean };
+type PiecesProps = { event: EventDetail; data: DesignDrafts; draft: DesignDraft; design: Design | undefined; upright: ReturnType<typeof useUprightPieces>["data"]; wide: ReturnType<typeof useWidePieces>["data"]; making: boolean; onPrintBanner: () => void };
 
-/** 이 디자인이 쓰이는 곳들. 저장될 것과 같은 템플릿을 같은 그리기로 보인다. */
-function Pieces({ event, data, design, upright, wide, making }: PiecesProps) {
+/** 이 디자인이 쓰이는 곳들. 저장될 것과 같은 템플릿을 같은 그리기로 보인다. 가로 그림에서 나오는 것은 만들기 시작하면 보인다. */
+function Pieces({ event, data, draft, design, upright, wide, making, onPrintBanner }: PiecesProps) {
   const at = `/events/${event.eventId}`;
   const words = useWords();
   const features = enabledFeatures(event);
@@ -480,47 +511,61 @@ function Pieces({ event, data, design, upright, wide, making }: PiecesProps) {
       <NameTagCard template={template} side={template[side]} values={values} timetable={side === "back" ? timetable : NO_TIMETABLE} extra={extra} label={label} />
     </FitCard>
   );
-  const blank = (ratio: number, live: boolean) => <div className="ed__blank" data-live={live || undefined} style={{ aspectRatio: ratio }} />;
-  const live = !upright;
+  const blank = (ratio: number) => <div className="ed__blank" data-live style={{ aspectRatio: ratio }} />;
+  // 뒷면은 공개한 일정표다. 공개하기 전에는 보일 것이 없다.
+  const twoSided = timetable.days.length > 0;
+  const booklet = (
+    <Item key="책자" name="책자" action={<Open to={`${at}/print`} />} ratio={1.414}>
+      {upright ? (
+        <div className="ed__cover" role="img" aria-label="책자 표지">
+          <div className={`ed__cover-back${upright.cover.darkBack ? "" : " ed__cover-back--light"}`}>
+            <img src={upright.cover.back} alt="" data-photo />
+            <span>{data.facts.church}</span>
+          </div>
+          <img src={upright.cover.front} alt="" data-photo />
+        </div>
+      ) : (
+        blank(1.414)
+      )}
+    </Item>
+  );
+  const sheets = kinds.map((kind) => (
+    <Item key={kind.name} name={kind.name} action={<Open to={`${at}/print`} />} ratio={1.414}>
+      {signs ? card(signs[kind.template], "front", signValues(kind.title, kind.more), kind.extra, kind.name) : blank(1.414)}
+    </Item>
+  ));
+  if (!wide && !making && !wideReady(draft)) {
+    const made = [booklet, ...sheets];
+    const split = made.length === 4 ? 2 : made.length;
+    return (
+      <div className="ed__board">
+        <Row>{made.slice(0, split)}</Row>
+        {split < made.length ? <Row>{made.slice(split)}</Row> : null}
+      </div>
+    );
+  }
   return (
     <div className="ed__board">
       <Row>
-        <Item name="명찰" action={<Open to={`${at}/participants/name-tags`} />} ratio={1.42}>
-          {wide ? card(wide.nameTag, "front", tag, undefined, "명찰 앞면") : blank(105 / 148, making)}
-          {wide ? card(wide.nameTag, "back", tag, undefined, "명찰 뒷면") : blank(105 / 148, making)}
+        <Item name="명찰" action={<Open to={`${at}/participants/name-tags`} />} ratio={twoSided ? 1.42 : 0.71} narrow={!twoSided}>
+          {wide ? card(wide.nameTag, "front", tag, undefined, "명찰 앞면") : blank(105 / 148)}
+          {!twoSided ? null : wide ? card(wide.nameTag, "back", tag, undefined, "명찰 뒷면") : blank(105 / 148)}
         </Item>
-        <Item name="책자" action={<Open to={`${at}/print`} />} ratio={1.414}>
-          {upright ? (
-            <div className="ed__cover" role="img" aria-label="책자 표지">
-              <div className={`ed__cover-back${upright.cover.darkBack ? "" : " ed__cover-back--light"}`}>
-                <img src={upright.cover.back} alt="" data-photo />
-                <span>{data.facts.church}</span>
-              </div>
-              <img src={upright.cover.front} alt="" data-photo />
-            </div>
-          ) : (
-            blank(1.414, live)
-          )}
-        </Item>
+        {booklet}
+        {sheets.length === 1 ? sheets : null}
       </Row>
+      {sheets.length > 1 ? <Row>{sheets}</Row> : null}
       <Row>
-        {kinds.map((kind) => (
-          <Item key={kind.name} name={kind.name} action={<Open to={`${at}/print`} />} ratio={1.414}>
-            {signs ? card(signs[kind.template], "front", signValues(kind.title, kind.more), kind.extra, kind.name) : blank(1.414, live)}
-          </Item>
-        ))}
-      </Row>
-      <Row>
-        <Item name="카톡 카드" action={wide && design ? <Save onClick={() => savePicture(design, "card")} /> : null} ratio={2}>
-          {wide ? <img src={wide.card} alt="카톡 카드" data-photo /> : blank(2, making)}
+        <Item name="카톡 카드" action={wide && design ? <Save onClick={() => saveCard(design)} /> : null} ratio={2}>
+          {wide ? <img src={wide.card} alt="카톡 카드" data-photo /> : blank(2)}
         </Item>
         <Item name="큰 화면" action={<Open to={`${at}/schedule`} />} ratio={1.778}>
-          {wide ? card(wide.hall, "front", hall, undefined, "큰 화면") : blank(1.778, making)}
+          {wide ? card(wide.hall, "front", hall, undefined, "큰 화면") : blank(1.778)}
         </Item>
       </Row>
       <Row>
-        <Item name="현수막" action={wide && design ? <Save onClick={() => savePicture(design, "banner")} /> : null} ratio={5.556}>
-          {wide ? <img src={wide.banner} alt="현수막" data-photo /> : blank(5.556, making)}
+        <Item name="현수막" action={wide && design ? <Save onClick={onPrintBanner} /> : null} ratio={5.556}>
+          {wide ? <img src={wide.banner} alt="현수막" data-photo /> : blank(5.556)}
         </Item>
       </Row>
     </div>
@@ -531,9 +576,9 @@ function Row({ children }: { children: ReactNode }) {
   return <ul className="ed__pieces">{children}</ul>;
 }
 
-function Item({ name, action, ratio, children }: { name: string; action: ReactNode; ratio: number; children: ReactNode }) {
+function Item({ name, action, ratio, narrow, children }: { name: string; action: ReactNode; ratio: number; narrow?: boolean; children: ReactNode }) {
   return (
-    <li className="ed__piece" style={{ flexGrow: ratio }}>
+    <li className={narrow ? "ed__piece ed__piece--narrow" : "ed__piece"} style={{ flexGrow: ratio }}>
       <div className="ed__caption">
         <h3>{name}</h3>
         {action}
@@ -554,7 +599,7 @@ function Open({ to }: { to: string }) {
 function Save({ onClick }: { onClick: () => void }) {
   return (
     <Button type="button" variant="tertiary" size={32} onClick={onClick}>
-      받기
+      다운로드
     </Button>
   );
 }

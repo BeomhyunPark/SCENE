@@ -125,7 +125,7 @@ function Expenses({ eventId, board, mayWrite, withFee }: { eventId: string; boar
         {tab === "settlement" ? (
           <span className="expenses__downloads">
             <a className="expenses__download" href={expenseSheetUrl(eventId)} download>
-              엑셀로 내려받기
+              엑셀로 다운로드
             </a>
             {board.items.some((item) => item.hasPhoto) ? (
               <a className="expenses__download" href={expensePhotosUrl(eventId)} download>
