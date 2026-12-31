@@ -6,5 +6,5 @@
   width: 100%;
 }
 .ed-print .scene-segmented__item {
-  flex: 1;
+  flex: 1 1 auto;
 }
