@@ -303,6 +303,41 @@ public class EventDesignAi {
     return view(found(target, draftId));
   }
 
+  /**
+   * {@code {poster, card, tag, banner}}: the words where the operator put them by hand. No model is
+   * asked and nothing is charged. The last three come together, once the draft has them.
+   */
+  public Drafts place(UUID actorId, UUID eventId, UUID draftId, JsonNode body) {
+    Target target = open(actorId, eventId, true);
+    if (body == null || !body.isObject()) {
+      throw new SceneException(ErrorCode.VALIDATION_FAILED);
+    }
+    claim(target, draftId);
+    try {
+      DesignDraftRow row = found(target, draftId);
+      if (row.letters() == null) {
+        throw new SceneException(ErrorCode.CONFLICT);
+      }
+      boolean wide = row.wideLetters() != null && body.has("banner");
+      ObjectNode poster =
+          DesignLetters.posterByHand(json.readTree(row.letters()), body, row.title());
+      ObjectNode shapes =
+          wide
+              ? DesignLetters.wideByHand(json.readTree(row.wideLetters()), body, row.title())
+              : null;
+      if (poster == null || (wide && shapes == null)) {
+        throw new SceneException(ErrorCode.VALIDATION_FAILED);
+      }
+      drafts.saveLetters(draftId, json.writeValueAsString(poster), row.tries());
+      if (wide) {
+        drafts.saveWideLetters(draftId, json.writeValueAsString(shapes), row.tries());
+      }
+    } finally {
+      drafts.release(draftId);
+    }
+    return list(actorId, eventId);
+  }
+
   /** The draft now in use, so it is kept and opens first. */
   public Drafts choose(UUID actorId, UUID eventId, UUID draftId) {
     Target target = open(actorId, eventId, true);
