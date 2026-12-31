@@ -481,7 +481,7 @@ function Board({
                 </button>
               ))}
             </div>
-            <h2 id="groups-board-title" className="event-groups__range">
+            <h2 id="groups-board-title" className={`event-groups__range${!overview && board.groups.length > pageSize ? " event-groups__range--paged" : ""}`}>
               {rangeText}
             </h2>
           </div>

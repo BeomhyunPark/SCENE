@@ -94,19 +94,27 @@ function EventHomeCards({ event, team, closed }: { event: EventDetail; team: boo
     <>
         {/* 바로가기 (#1118): each operator's own way to the screens they open most, kept in this browser. */}
         {team ? null : <HomeShortcuts event={event} />}
-        {/* An ended event's 회고 is a 지금 할 일 line now (#1077), so this band only says where the event stands;
-            an archived one, with no steps, keeps its way into 회고. */}
+        {/* An ended event's 회고 is a 지금 할 일 line now (#1077), so this band says where the event stands
+            and leads to its 설문 and 결과 보고서 (#1534); an archived one, with no steps, keeps its way into 회고. */}
         {closed && features.has("wrapup") && !team ? (
           <section className="event-home__ended">
             <div>
               <h2 className="event-home__section-title">{status === "ARCHIVED" ? "보관한 행사예요" : "종료한 행사예요"}</h2>
               {status === "ARCHIVED" ? <p className="event-home__support">보기만 할 수 있어요.</p> : null}
             </div>
-            {status === "ARCHIVED" ? (
-              <ButtonLink variant="primary" size={40} to={`/events/${eventId}/retrospective`}>
-                회고
+            <div className="event-home__ended-links">
+              {status === "ARCHIVED" ? (
+                <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/retrospective`}>
+                  회고
+                </ButtonLink>
+              ) : null}
+              <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/survey`}>
+                설문
               </ButtonLink>
-            ) : null}
+              <ButtonLink variant="secondary" size={40} to={`/events/${eventId}/report`}>
+                결과 보고서
+              </ButtonLink>
+            </div>
           </section>
         ) : null}
         {/* One strip of counts that are also the ways in: the sidebar hides under 1024px (#286, C4). */}

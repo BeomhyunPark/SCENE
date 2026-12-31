@@ -445,7 +445,7 @@ describe("adding from the timetable (#466)", () => {
     await openAs(0);
     expect(await screen.findByText("이날은 일정이 없어요.", {}, WAIT)).toBeInTheDocument();
     // Free time opens once the write permission is known.
-    await screen.findByText("빈 시간을 누르거나 끌어서 일정을 추가할 수 있어요.", {}, WAIT);
+    await waitFor(() => expect(document.querySelector(".timetable__column--pick")).not.toBeNull(), WAIT);
     const list = screen.getByRole("list", { name: "1월 22일 (금)" });
     const column = list.parentElement!;
     // jsdom has no layout: the top of the column is the top of the day (07:00).
@@ -457,11 +457,21 @@ describe("adding from the timetable (#466)", () => {
     expect(within(form).getByLabelText("끝 (선택)")).toHaveValue("07:30");
   });
 
+  it("starts the day at its first item on a phone (#1534)", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    period();
+    seedScheduleItem(EVENT, { day: 1, startTime: "18:00", endTime: "19:00", title: "저녁" });
+    await openAs(0);
+    await waitFor(() => expect(document.querySelector(".timetable__column--pick")).not.toBeNull(), WAIT);
+    const hours = [...document.querySelectorAll(".timetable__tick")].map((tick) => tick.textContent);
+    expect(hours[0]).toBe("18:00");
+    expect(hours.at(-1)).toBe("00:00");
+  });
+
   it("does not offer free time to someone who cannot write", async () => {
     period();
     await openAs(2);
     await screen.findByText(/일정 쓰기 권한이 없어 일정표만 볼 수 있어요/, {}, WAIT);
-    expect(screen.queryByText("빈 시간을 누르거나 끌어서 일정을 추가할 수 있어요.")).not.toBeInTheDocument();
     expect(document.querySelector(".timetable__column--pick")).toBeNull();
     expect(screen.getByRole("list", { name: "1월 22일 (금)" })).toBeInTheDocument();
   });
@@ -693,7 +703,7 @@ describe("operator schedule: dragging blocks (#1114)", () => {
 
   async function blockOf(name: string) {
     const link = await screen.findByRole("link", { name }, WAIT);
-    await screen.findByText("빈 시간을 누르거나 끌어서 일정을 추가할 수 있어요.", {}, WAIT);
+    await waitFor(() => expect(document.querySelector(".timetable__column--pick")).not.toBeNull(), WAIT);
     return { link, block: link.closest("li")! };
   }
 

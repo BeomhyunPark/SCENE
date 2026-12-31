@@ -956,6 +956,12 @@
   background: var(--color-bg-brand-subtle);
 }
 
+.event-home__ended-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .event-home__start-note {
   margin: 0;
   padding: 12px 16px;

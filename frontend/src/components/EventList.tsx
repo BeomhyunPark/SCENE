@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
-import { Link } from "react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import calendarPlus from "../assets/event-nav/calendar-plus.svg";
 import {
   listEvents,
@@ -9,6 +9,7 @@ import {
   listTrashedEvents,
   restoreEvent,
   trashEvent,
+  type EventSort,
   type OperatedEventItem,
   type TrashedEvent,
 } from "../api/events";
@@ -21,7 +22,7 @@ import { Button } from "./Button";
 import { ButtonLink } from "./ButtonLink";
 import { ConfirmDialog, DialogAction } from "./ConfirmDialog";
 import { INVITE_ONLY_LINES, signOutFailed, useInviteOnlySignOut } from "./inviteOnly";
-import { PlusIcon, RestoreIcon } from "./Icon";
+import { PlusIcon, RestoreIcon, SortableIcon, SortDirectionIcon } from "./Icon";
 import { pickJosa } from "./josa";
 import { Pagination } from "./Pagination";
 import { eventDateRange, lifecycleClosed, trashDaysLeft, lifecycleLabel, lifecycleTone, operatorRoleLabel, spaceRoleLabel } from "./eventFormat";
@@ -34,6 +35,35 @@ import { RowMenu } from "./RowMenu";
 
 const PAGE_SIZE = 50;
 
+const COLUMNS: { id: EventSort["id"]; label: string }[] = [
+  { id: "name", label: "행사" },
+  { id: "startDate", label: "기간" },
+  { id: "place", label: "장소" },
+  { id: "lifecycleStatus", label: "상태" },
+];
+
+/** The picked column, in the address so coming back from an event keeps it. */
+function useEventSort() {
+  const [params, setParams] = useSearchParams();
+  const raw = params.get("sort") ?? "";
+  const [id, dir] = raw.split(",");
+  const column = COLUMNS.find((item) => item.id === id);
+  const sort: EventSort | null = column && (dir === "asc" || dir === "desc") ? { id: column.id, dir } : null;
+  /** One press ascending, the next descending, the third back to the nearest first, like 참가 현황. */
+  const press = (next: EventSort["id"]) =>
+    setParams(
+      (current) => {
+        const to = new URLSearchParams(current);
+        if (sort?.id !== next) to.set("sort", `${next},asc`);
+        else if (sort.dir === "asc") to.set("sort", `${next},desc`);
+        else to.delete("sort");
+        return to;
+      },
+      { replace: true },
+    );
+  return { sort, key: sort ? `${sort.id},${sort.dir}` : "", press };
+}
+
 /**
  * The event list. A member sees their organization's events; anyone also sees "협력 중인 행사", the
  * events they operate in an organization they are not shown here for (#387): an event-only
@@ -43,9 +73,11 @@ const PAGE_SIZE = 50;
 export function EventList() {
   const spaces = useCurrentSpace();
   const [operatedPage, setOperatedPage] = useState(0);
+  const sorting = useEventSort();
   const operated = useQuery({
-    queryKey: queryKeys.operatedEvents(operatedPage),
-    queryFn: ({ signal }) => listOperatedEvents({ page: operatedPage, size: OPERATED_PAGE_SIZE }, signal),
+    queryKey: queryKeys.operatedEvents(operatedPage, sorting.key),
+    queryFn: ({ signal }) => listOperatedEvents({ page: operatedPage, size: OPERATED_PAGE_SIZE, sort: sorting.sort }, signal),
+    placeholderData: keepPreviousData,
   });
 
   if (spaces.isPending || (!spaces.space && operated.isPending)) {
@@ -72,6 +104,11 @@ export function EventList() {
       failed={operated.isError}
       onRetry={() => reloadQuery(operated)}
       lead={!spaces.space}
+      sort={sorting.sort}
+      onSort={(id) => {
+        setOperatedPage(0);
+        sorting.press(id);
+      }}
     />
   );
   if (!spaces.space && (operated.data?.page.totalItems ?? 0) > 0) {
@@ -162,6 +199,8 @@ function Collaborations({
   failed,
   onRetry,
   lead,
+  sort,
+  onSort,
 }: {
   items: OperatedEventItem[];
   totalPages: number;
@@ -170,6 +209,8 @@ function Collaborations({
   failed: boolean;
   onRetry: () => void;
   lead: boolean;
+  sort: EventSort | null;
+  onSort: (id: EventSort["id"]) => void;
 }) {
   if (failed) {
     return (
@@ -201,6 +242,8 @@ function Collaborations({
       </div>
       <GroupedRows
         items={items}
+        sort={sort}
+        onSort={onSort}
         row={(event) => <EventRow event={event} org={`${event.spaceName} · ${operatorRoleLabel(event.eventRole)}`} />}
       />
       <Pagination className="event-list__pages" page={page} totalPages={totalPages} onPage={onPage} />
@@ -214,10 +257,14 @@ function Collaborations({
  */
 function GroupedRows<T extends { eventId: string; lifecycleStatus: string; name: string }>({
   items,
+  sort,
+  onSort,
   row,
   onDelete,
 }: {
   items: T[];
+  sort: EventSort | null;
+  onSort: (id: EventSort["id"]) => void;
   row: (event: T) => ReactNode;
   /** Organization admins only (#888): a "⋯" menu with 삭제 on each row that is not running: preparing (#905), ended or archived. */
   onDelete?: (event: T) => void;
@@ -241,12 +288,24 @@ function GroupedRows<T extends { eventId: string; lifecycleStatus: string; name:
   );
   return (
     <div className={onDelete ? "event-list__table event-list__table--menu" : "event-list__table"}>
-      {/* Venture Companies 머리줄(Figma 20:6821). 정렬은 없어 화살표를 두지 않고, 종료한 행사 묶음은 같은 열을 따른다(#888). */}
-      <div className="event-list__head" aria-hidden="true">
-        <span>행사</span>
-        <span>기간</span>
-        <span>장소</span>
-        <span>상태</span>
+      {/* Venture Companies 머리줄(Figma 20:6821). 누르면 그 열로 정렬하고, 종료한 행사 묶음도 같은 열과 정렬을 따른다(#888, #1534). */}
+      <div className="event-list__head" role="group" aria-label="정렬">
+        {COLUMNS.map((column) => {
+          const dir = sort?.id === column.id ? sort.dir : null;
+          return (
+            <button
+              key={column.id}
+              type="button"
+              className="event-list__sort scene-press scene-press--text"
+              aria-pressed={dir !== null}
+              aria-label={dir ? `${column.label} ${dir === "asc" ? "오름차순" : "내림차순"}` : column.label}
+              onClick={() => onSort(column.id)}
+            >
+              {column.label}
+              {dir ? <SortDirectionIcon dir={dir} /> : <SortableIcon />}
+            </button>
+          );
+        })}
       </div>
       {open.length > 0 ? renderRows(open) : null}
       {closed.length > 0 ? (
@@ -326,9 +385,12 @@ function EventRows({
   const [page, setPage] = useState(0);
   const [deleting, setDeleting] = useState<{ eventId: string; name: string } | null>(null);
   const queryClient = useQueryClient();
+  const sorting = useEventSort();
   const events = useQuery({
-    queryKey: queryKeys.events(spaceId, page),
-    queryFn: () => listEvents(spaceId, { page, size: PAGE_SIZE }),
+    queryKey: queryKeys.events(spaceId, page, sorting.key),
+    queryFn: () => listEvents(spaceId, { page, size: PAGE_SIZE, sort: sorting.sort }),
+    // Rows of the same organization stay while the new order loads.
+    placeholderData: (previous, query) => (query?.queryKey[1] === spaceId ? previous : undefined),
   });
   // Only an organization owner or admin, who may create events, may trash and restore them (#888).
   const trash = useQuery({
@@ -406,6 +468,11 @@ function EventRows({
         {events.data && events.data.items.length > 0 ? (
           <GroupedRows
             items={events.data.items}
+            sort={sorting.sort}
+            onSort={(id) => {
+              setPage(0);
+              sorting.press(id);
+            }}
             row={(event) => <EventRow event={event} />}
             onDelete={mayCreate ? (event) => setDeleting({ eventId: event.eventId, name: event.name }) : undefined}
           />

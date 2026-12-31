@@ -262,7 +262,7 @@ class EventCommandHttpIT {
     assertField(
         "sort",
         problem(
-            read(member, events(spaceId) + "?sort=name,asc", "req-sort"),
+            read(member, events(spaceId) + "?sort=createdAt,asc", "req-sort"),
             400,
             "VALIDATION_FAILED",
             "req-sort"),

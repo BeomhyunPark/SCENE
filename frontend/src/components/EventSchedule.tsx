@@ -224,6 +224,7 @@ function Board({ eventId, context, board, fetching, team = false }: { eventId: s
 
   const now = useMinuteClock();
   const wideScreen = useWideTimetable();
+  const phone = useWideTimetable("(max-width: 767px)") && !wideScreen;
   // 행사 전체 / 하루 보기 (SCENE 시간표 frame 172:3): every day side by side on wide screens, or one day.
   // Remembered per event for this tab, so coming back from 일정 추가·수정하기 keeps the picked view.
   const [allDays, setAllDays] = useState(() => readAllDays(eventId));
@@ -467,7 +468,6 @@ function Board({ eventId, context, board, fetching, team = false }: { eventId: s
       {board.days.length > 0 ? (
         <>
           {!wide && dayItems.length === 0 ? <p className="event-schedule__day-note">이날은 일정이 없어요.</p> : null}
-          {editable ? <p className="event-schedule__day-note">빈 시간을 누르거나 끌어서 일정을 추가할 수 있어요.</p> : null}
           <BoardTimetable
             board={board}
             items={timetableItems}
@@ -478,6 +478,7 @@ function Board({ eventId, context, board, fetching, team = false }: { eventId: s
             nextId={nextItem?.itemId}
             eventHref={eventHref}
             editable={editable}
+            fromFirst={phone}
             scrollKey={`${wide ? "all" : day}:${jumps}`}
             onOpen={(item, rect, opener) => setOpened({ kind: "edit", item, anchor: { rect, side: "beside" }, opener })}
             onPick={
@@ -554,6 +555,7 @@ function BoardTimetable({
   nextId,
   eventHref,
   editable,
+  fromFirst,
   scrollKey,
   onPick,
   onMove,
@@ -568,6 +570,8 @@ function BoardTimetable({
   nextId?: string;
   eventHref: string;
   editable: boolean;
+  /** A phone opens the day at its first item, not at an empty morning (#1534). */
+  fromFirst: boolean;
   scrollKey: string;
   onPick?: (day: number, start: number, end: number, spot: PickedSpot) => void;
   /** A block tapped or clicked without moving: open it in the popover (#1113). */
@@ -613,6 +617,7 @@ function BoardTimetable({
   return (
     <Timetable
       columns={columns}
+      fromFirst={fromFirst}
       scrollKey={scrollKey}
       onPick={onPick ? (column, start, end, spot) => onPick(Number(column.key), start, end, spot) : undefined}
       onMove={

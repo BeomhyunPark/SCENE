@@ -4,6 +4,7 @@ import app.scene.common.error.ErrorCode;
 import app.scene.common.error.SceneException;
 import app.scene.common.mybatis.PageParam;
 import app.scene.common.web.PageRequest;
+import app.scene.common.web.SortOrder;
 import app.scene.event.lifecycle.mapper.EventLifecycleTransitionMapper;
 import app.scene.event.lifecycle.mapper.EventLifecycleTransitionQueryMapper;
 import app.scene.event.lifecycle.mapper.EventMapper;
@@ -22,6 +23,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,17 +32,36 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class EventRepository {
 
+  /** The columns the event list may be sorted by, as API names. */
+  public static final Set<String> LIST_SORTS =
+      Set.of("name", "startDate", "place", "lifecycleStatus");
+
+  /** Ended and archived events stay together at the end, whatever the sort (#610). */
+  private static final String CLOSED_LAST =
+      "CASE WHEN e.lifecycle_status IN ('ENDED', 'ARCHIVED') THEN 1 ELSE 0 END";
+
+  private static final String STATUS_RANK =
+      "CASE e.lifecycle_status WHEN 'ACTIVE' THEN 0 WHEN 'DRAFT' THEN 1 WHEN 'ENDED' THEN 2"
+          + " ELSE 3 END";
+
+  private static final String TIE = ", e.name ASC, e.id ASC";
+
   /**
-   * Running events first, then those being prepared, then ended and archived ones, so the list can
-   * keep ended events together at the end (#610). Name order within each status. Events have no
-   * created-at column. Client sort is rejected before this clause is used.
+   * Without a sort (#1534): the running event, then those being prepared with the nearest first,
+   * then the ones without dates and the ones whose dates have passed. Ended events follow, the
+   * latest first. "Passed" is judged by each event's own time zone.
    */
   static final String LIST_ORDER =
-      "CASE e.lifecycle_status WHEN 'ACTIVE' THEN 0 WHEN 'DRAFT' THEN 1 WHEN 'ENDED' THEN 2"
-          + " ELSE 3 END, e.name ASC, e.id ASC";
-
-  /** The cross-space list (#387) keeps the same order as one space's list. */
-  static final String OPERATED_ORDER = LIST_ORDER;
+      CLOSED_LAST
+          + ", CASE WHEN e.lifecycle_status <> 'DRAFT' THEN 0"
+          + " WHEN COALESCE(e.end_date, e.start_date) IS NULL THEN 2"
+          + " WHEN COALESCE(e.end_date, e.start_date) >= (now() AT TIME ZONE e.time_zone)::date"
+          + " THEN 1 ELSE 3 END"
+          + ", CASE WHEN e.lifecycle_status IN ('ACTIVE', 'DRAFT') THEN e.start_date END"
+          + " ASC NULLS LAST"
+          + ", COALESCE(e.end_date, e.start_date) DESC NULLS LAST, "
+          + STATUS_RANK
+          + TIE;
 
   private final EventMapper events;
   private final EventQueryMapper eventQueries;
@@ -105,14 +126,36 @@ public class EventRepository {
     return eventQueries.count(EventListQuery.of(spaceId, operatorUserId, null));
   }
 
-  public List<EventListRow> listInSpace(UUID spaceId, UUID operatorUserId, PageRequest request) {
+  public List<EventListRow> listInSpace(
+      UUID spaceId, UUID operatorUserId, PageRequest request, List<SortOrder> sort) {
     long offset = request.offset();
     if (offset > Integer.MAX_VALUE) {
       throw new IllegalArgumentException("page offset does not fit an int");
     }
     return eventQueries.findPage(
         EventListQuery.of(
-            spaceId, operatorUserId, PageParam.of((int) offset, request.size(), LIST_ORDER)));
+            spaceId, operatorUserId, PageParam.of((int) offset, request.size(), listOrder(sort))));
+  }
+
+  /** Only constants reach the SQL: a field outside {@link #LIST_SORTS} never gets here. */
+  static String listOrder(List<SortOrder> sort) {
+    if (sort.isEmpty()) {
+      return LIST_ORDER;
+    }
+    StringBuilder clause = new StringBuilder(CLOSED_LAST);
+    for (SortOrder order : sort) {
+      String column =
+          switch (order.field()) {
+            case "name" -> "e.name";
+            case "startDate" -> "e.start_date";
+            case "place" -> "NULLIF(e.place, '')";
+            case "lifecycleStatus" -> STATUS_RANK;
+            default -> throw new IllegalArgumentException("unknown event list sort");
+          };
+      clause.append(", ").append(column).append(' ').append(order.direction().name());
+      clause.append(" NULLS LAST");
+    }
+    return clause.append(TIE).toString();
   }
 
   /** Events the person operates in any space, through an {@code event_users} row (#387). */
@@ -120,14 +163,15 @@ public class EventRepository {
     return eventQueries.countOperated(OperatedEventListQuery.of(userId, null));
   }
 
-  public List<OperatedEventRow> listOperated(UUID userId, PageRequest request) {
+  public List<OperatedEventRow> listOperated(
+      UUID userId, PageRequest request, List<SortOrder> sort) {
     long offset = request.offset();
     if (offset > Integer.MAX_VALUE) {
       throw new IllegalArgumentException("page offset does not fit an int");
     }
     return eventQueries.findOperatedPage(
         OperatedEventListQuery.of(
-            userId, PageParam.of((int) offset, request.size(), OPERATED_ORDER)));
+            userId, PageParam.of((int) offset, request.size(), listOrder(sort))));
   }
 
   @Transactional
