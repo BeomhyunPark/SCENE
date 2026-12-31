@@ -29,9 +29,10 @@ const round = Math.round;
 
 /**
  * AI가 정한 자리에 실제 글을 놓고 진짜 글꼴로 재어 맞춘다: 넘치면 줄이고, 가장자리에서 떼고, 읽히지 않으면 이 디자인의 다른 색으로
- * 바꾼다. 앱이 스스로 못 고치는 것(겹침, 빠진 글, 많이 줄어든 제목)은 `notes`에 적어 AI가 다시 놓게 한다.
+ * 바꾼다. 앱이 스스로 못 고치는 것(겹침, 빠진 글, 많이 줄어든 제목)은 `notes`에 적어 AI가 다시 놓게 한다. 운영자가 직접 고친 것(`own`)은
+ * 고른 색을 그대로 둔다.
  */
-export function layOut(shape: Shape, slots: Slot[], facts: DesignFacts, verse: string, palette: Palette, measure: Measure, ground: Ground): Laid {
+export function layOut(shape: Shape, slots: Slot[], facts: DesignFacts, verse: string, palette: Palette, measure: Measure, ground: Ground, own = false): Laid {
   const { w, h, edge, least } = SHAPES[shape];
   const notes: string[] = [];
   const said = slots.map((slot) => ({ ...slot, text: wordsOf(slot, facts, verse) })).filter((slot) => slot.text);
@@ -46,7 +47,7 @@ export function layOut(shape: Shape, slots: Slot[], facts: DesignFacts, verse: s
     if (k < 0.8) notes.push(`${name(slot)}이 자리를 넘어서 ${round(k * 100)}%로 줄었다. 폭이 ${round(widthOf(slot, measure))}이다.`);
     const size = Math.max(slot.slot === "title" ? least * 2 : least, slot.size * k);
     const fitted = inside({ ...slot, size }, w, h, edge, measure);
-    return { ...fitted, ...ink(fitted, palette, ground) };
+    return { ...fitted, ...ink(fitted, palette, ground, own) };
   });
 
   for (const [i, a] of placed.entries()) {
@@ -123,14 +124,14 @@ export function overlap(a: Box, b: Box): number {
 const ENOUGH = { title: 2, small: 3 } as const;
 
 /** 고른 색이 그림 위에서 읽히면 그대로, 아니면 이 디자인의 다른 색으로. */
-function ink(slot: Slot & { box: Box }, palette: Palette, ground: Ground): { color: string; calm: boolean } {
+function ink(slot: Slot & { box: Box }, palette: Palette, ground: Ground, own: boolean): { color: string; calm: boolean } {
   const under = ground(slot.box);
   const enough = slot.slot === "title" ? ENOUGH.title : ENOUGH.small;
   const score = (color: string) => {
     const own = luminance(rgb(color));
     return Math.min(contrast(own, under.dark), contrast(own, under.light));
   };
-  if (score(slot.color) >= enough) return { color: slot.color, calm: false };
+  if (own || score(slot.color) >= enough) return { color: slot.color, calm: score(slot.color) < enough * 0.8 };
   const best = [palette.onArt, palette.ink, palette.paper, "#ffffff", "#111111"].map((color) => ({ color, score: score(color) })).sort((a, b) => b.score - a.score)[0];
   return best.score > score(slot.color) * 1.15 ? { color: best.color, calm: best.score < enough * 0.8 } : { color: slot.color, calm: score(slot.color) < enough * 0.8 };
 }

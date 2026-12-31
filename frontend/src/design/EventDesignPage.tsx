@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { Navigate, useParams } from "react-router";
 import { isApiError } from "../api/errors";
-import { fixDesign, getDesignAiAvailable, getDesignDrafts, startDesigns, type DesignDraft, type DesignDrafts, type DesignWish } from "../api/eventDesignAi";
+import { fixDesign, getDesignAiAvailable, getDesignDrafts, saveLetters, startDesigns, type DesignDraft, type DesignDrafts, type DesignWish } from "../api/eventDesignAi";
 import { enabledFeatures } from "../api/eventFeatures";
 import { eventKind } from "../api/eventKinds";
 import type { EventDetail } from "../api/events";
@@ -24,6 +24,8 @@ import { withJosa } from "../components/josa";
 import { posterImages } from "../components/posterImages";
 import { saveFile } from "../components/saveFile";
 import { hallValues } from "../hallScreen/hallDesign";
+import { LetterEditor } from "./LetterEditor";
+import type { Sheets } from "./letterEdit";
 import { NameTagCard } from "../nameTag/NameTagCard";
 import { sampleTag, valuesOf, type SignExtra, type Template } from "../nameTag/template";
 import { timetableFrom } from "../nameTag/timetableLayout";
@@ -307,6 +309,7 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
   const queryClient = useQueryClient();
   const [wish, setWish] = useState("");
   const [asking, setAsking] = useState<OwnPiece[] | null>(null);
+  const [byHand, setByHand] = useState(false);
   const ready = posterReady(draft);
   const open = useOpenDesign(eventId, draft, data.facts);
   const upright = useUprightPieces(open.data);
@@ -321,6 +324,14 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
       const [fresh] = made.drafts;
       void maker.make(fresh, false);
       onPick(fresh.draftId);
+    },
+  });
+
+  const hand = useMutation({
+    mutationFn: (sheets: Sheets) => saveLetters(eventId, draft.draftId, sheets),
+    onSuccess: (made) => {
+      queryClient.setQueryData(queryKeys.designDrafts(eventId), made);
+      setByHand(false);
     },
   });
 
@@ -342,6 +353,19 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
   const shown = data.drafts.slice(0, DRAFTS_SHOWN);
   if (!shown.includes(draft)) shown.splice(-1, 1, draft);
 
+  if (byHand && open.data && !open.isPlaceholderData)
+    return (
+      <LetterEditor
+        design={open.data}
+        saving={hand.isPending}
+        problem={hand.isError ? "저장하지 못했어요. 다시 시도해 주세요." : null}
+        onSave={(sheets) => hand.mutate(sheets)}
+        onClose={() => {
+          hand.reset();
+          setByHand(false);
+        }}
+      />
+    );
   return (
     <div className="event-home ed ed--board">
       <aside className="ed__side">
@@ -363,6 +387,9 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
             </button>
           </li>
         </ul>
+        <Button type="button" variant="secondary" size={40} disabled={!open.data || busy} onClick={() => setByHand(true)}>
+          직접 수정하기
+        </Button>
         <form
           className="ed__fix"
           onSubmit={(form) => {

@@ -108,10 +108,11 @@ export function groundOf(art: HTMLCanvasElement, { w, h }: { w: number; h: numbe
 /** 한 모양의 글자 자리를 실제 글과 글꼴로 맞춘다. */
 export function laidOut(design: Design, shape: Shape): Laid {
   const { draft, facts } = design;
-  return layOut(shape, slotsOf(draft, shape), facts, draft.verse, draft.letters!.palette, measure, groundOf(drawArt(shape, design, SHAPES[shape].w / 4), SHAPES[shape]));
+  const own = (shape === "poster" ? draft.letters : draft.wideLetters)?.own === true;
+  return layOut(shape, slotsOf(draft, shape), facts, draft.verse, draft.letters!.palette, measure, groundOf(drawArt(shape, design, SHAPES[shape].w / 4), SHAPES[shape]), own);
 }
 
-function drawLetters(context: CanvasRenderingContext2D, placed: Placed[], scale: number) {
+export function drawLetters(context: CanvasRenderingContext2D, placed: Placed[], scale: number) {
   for (const slot of placed) {
     context.save();
     context.scale(scale, scale);
