@@ -14,6 +14,7 @@ import { posterIdOf } from "../mocks/shareCardStore";
 import { emptyTemplate, type Template } from "../nameTag/template";
 import { RETREAT, seedRetreat } from "../test/summarySeed";
 import * as compose from "./compose";
+import { layOut } from "./layout";
 
 const OWNER = localUsers[0].userId;
 const JPEG = "data:image/jpeg;base64,/9j/";
@@ -25,6 +26,9 @@ vi.mock("./compose", async (original) => ({
   readyDesign: vi.fn(() => Promise.resolve()),
   laidOut: vi.fn(() => ({ placed: [], notes: [] })),
   draw: vi.fn(() => document.createElement("canvas")),
+  drawArt: vi.fn(() => document.createElement("canvas")),
+  drawLetters: vi.fn(),
+  measure: (text: string) => [...text].length * 90,
   drawHall: vi.fn(() => document.createElement("canvas")),
   groundOf: vi.fn(() => () => ({ dark: 0, light: 0 })),
   jpegUrl: vi.fn(() => JPEG),
@@ -138,6 +142,55 @@ describe("디자인 (DEC-190)", () => {
     expect(drafts()[0].wish).toBe("날짜를 더 크게");
     expect(await button("시안 4")).toBeInTheDocument();
     expect(await button("시안 1")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("글자를 직접 옮기고 바꿔 저장하면 AI를 부르지 않고 모든 곳에 이어진다", async () => {
+    await openBoard();
+    fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    await enabled("이 디자인으로 바꾸기");
+    vi.mocked(compose.laidOut).mockImplementation(({ draft, facts }, shape) =>
+      layOut(shape, shape === "poster" ? draft.letters!.poster : draft.wideLetters![shape], facts, draft.verse, draft.letters!.palette, compose.measure, () => ({ dark: 0, light: 0 }), true),
+    );
+    const at = (shape: "poster" | "banner", slot: string) => {
+      const [first] = drafts();
+      return (shape === "poster" ? first.letters!.poster : first.wideLetters!.banner).find((one) => one.slot === slot);
+    };
+    const calls = vi.fn();
+    server.events.on("request:start", ({ request }) => void (request.method === "POST" && request.url.includes("design-ai") && calls()));
+
+    fireEvent.click(await enabled("직접 수정하기"));
+    expect(await button("저장")).toBeDisabled();
+    const before = at("poster", "dates")!;
+    const dates = await button("날짜 옮기기");
+    fireEvent.focus(dates);
+    fireEvent.keyDown(dates, { key: "ArrowDown" });
+    fireEvent.click(await button("색 #ffffff"));
+    fireEvent.click(await button("행사 이름 옮기기").then((name) => (fireEvent.focus(name), screen.getByRole("button", { name: "빼기" }))));
+    expect(screen.queryByRole("button", { name: "행사 이름 옮기기" })).not.toBeInTheDocument();
+    fireEvent.click(await button("저장"));
+
+    await button("직접 수정하기");
+    expect(at("poster", "dates")!.y).toBeCloseTo(before.y + 4, 0);
+    expect(at("poster", "dates")!.color).toBe("#ffffff");
+    expect(at("banner", "dates")!.color).toBe("#ffffff");
+    expect(at("poster", "event")).toBeUndefined();
+    expect(at("banner", "event")).toBeDefined();
+    expect(drafts()).toHaveLength(3);
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  it("직접 고친 것을 저장하지 못하면 고친 것이 남고, 되돌리면 처음으로 간다", async () => {
+    vi.mocked(compose.laidOut).mockImplementation(({ draft, facts }, shape) => layOut(shape, draft.letters!.poster, facts, "", draft.letters!.palette, compose.measure, () => ({ dark: 0, light: 0 }), true));
+    server.use(http.put("*/design-ai/drafts/:draftId/letters", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
+    await openBoard();
+    fireEvent.click(await enabled("직접 수정하기"));
+    const title = await button("제목 옮기기");
+    fireEvent.keyDown(title, { key: "ArrowRight" });
+    fireEvent.click(await enabled("저장"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("저장하지 못했어요");
+    expect(screen.getByRole("button", { name: "제목 옮기기" })).toBeInTheDocument();
+    fireEvent.click(await button("되돌리기"));
+    expect(await button("저장")).toBeDisabled();
   });
 
   it("글자가 겹치면 그린 결과와 문제를 보내 다시 놓게 한다", async () => {
