@@ -36,7 +36,7 @@ describe("AI 사용 내역 (DEC-164)", () => {
     expect(first).toHaveTextContent("18크레딧");
     expect(screen.getAllByText(/이도윤/)).toHaveLength(1);
     expect(screen.getByText("무료")).toBeInTheDocument();
-    expect(screen.getByText("2,340")).toBeInTheDocument();
+    expect(screen.getByText("1,240")).toBeInTheDocument();
   });
 
   it("shows anyone else only their own calls, without a name", async () => {
