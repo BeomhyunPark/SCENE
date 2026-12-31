@@ -132,7 +132,7 @@ describe("디자인 (DEC-190)", () => {
   it("고칠 점을 쓰면 고친 시안이 열리고 전의 것도 남는다", async () => {
     await openBoard();
     fireEvent.change(screen.getByLabelText("고칠 점"), { target: { value: "날짜를 더 크게" } });
-    fireEvent.click(await enabled("고치기"));
+    fireEvent.click(await enabled("수정하기"));
     await waitFor(() => expect(drafts()).toHaveLength(4));
     await waitFor(() => expect(drafts()[0].letters).not.toBeNull());
     expect(drafts()[0].wish).toBe("날짜를 더 크게");

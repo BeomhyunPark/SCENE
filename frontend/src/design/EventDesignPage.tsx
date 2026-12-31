@@ -375,7 +375,7 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
             <input maxLength={300} value={wish} placeholder="예: 날짜를 더 크게" onChange={(change) => setWish(change.target.value)} />
           </label>
           <AiButton type="submit" variant="secondary" size={40} disabled={!ready || !wish.trim()} loading={fix.isPending}>
-            고치기
+            수정하기
           </AiButton>
         </form>
         {fix.isError ? (
