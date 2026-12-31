@@ -32,6 +32,22 @@ class DesignWordsTest {
   }
 
   @Test
+  void aPlaceTheNameAlreadySaysIsNotWrittenAgain() {
+    assertThat(DesignFacts.place("2027 청년2부 캄보디아 비전트립", " 캄보디아 ")).isEmpty();
+    assertThat(DesignFacts.place("2027 푸른숲 수련회", "푸른 숲")).isEmpty();
+    assertThat(DesignFacts.place("2027 겨울수련회", " 가평 푸른숲수련원 ")).isEqualTo("가평 푸른숲수련원");
+    assertThat(DesignFacts.place("2027 겨울수련회", null)).isEmpty();
+  }
+
+  @Test
+  void everyPictureRunsToItsEdges() {
+    assertThat(
+            List.of(
+                DesignScene.portrait("x"), DesignScene.landscape("x"), DesignScene.repaint("x")))
+        .allSatisfy(sent -> assertThat(sent).contains("no border").endsWith("x"));
+  }
+
+  @Test
   void theSceneLosesNamesNumbersAndContacts() {
     String sent =
         DesignScene.portrait(

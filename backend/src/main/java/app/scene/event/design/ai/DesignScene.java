@@ -16,10 +16,17 @@ final class DesignScene {
   private static final Pattern CONTACT = Pattern.compile("\\S*@\\S+|https?://\\S+");
   private static final Pattern NUMBERS = Pattern.compile("\\d[\\d.,:/-]{2,}");
 
+  /**
+   * The booklet and the signs carry on from the picture's edge, so a printed border breaks them.
+   */
+  private static final String FULL_BLEED =
+      "Full bleed: the scene runs past all four edges, with no border, frame, margin or paper edge. ";
+
   private DesignScene() {}
 
   static String portrait(String scene) {
     return "Vertical poster illustration, no text, no letters, no numbers, no logo anywhere. "
+        + FULL_BLEED
         + clean(scene);
   }
 
@@ -27,6 +34,7 @@ final class DesignScene {
     return "Wide landscape illustration, no text, no letters, no numbers, no logo anywhere. "
         + "The reference picture is the poster of the same series: keep its subject, medium,"
         + " palette, light and texture, and compose a new wide scene of that world. "
+        + FULL_BLEED
         + clean(scene);
   }
 
@@ -34,6 +42,7 @@ final class DesignScene {
     return "Repaint the reference poster illustration with this change, and keep everything else of"
         + " its subject, medium, palette and composition. No text, no letters, no numbers, no logo"
         + " anywhere. "
+        + FULL_BLEED
         + clean(change);
   }
 

@@ -21,8 +21,20 @@ public record DesignFacts(String event, String dates, String days, String place,
         event.name().strip(),
         dates(event.days()),
         weekdays(event.days()),
-        event.place() == null ? "" : event.place().strip(),
+        place(event.name(), event.place()),
         event.spaceName() == null ? "" : event.spaceName().strip());
+  }
+
+  /** A place the name already says ("캄보디아 비전트립", 캄보디아) is not written again. */
+  static String place(String name, String place) {
+    if (place == null || squeezed(name).contains(squeezed(place))) {
+      return "";
+    }
+    return place.strip();
+  }
+
+  private static String squeezed(String words) {
+    return words.replaceAll("\\s+", "");
   }
 
   static String dates(EventDays days) {
