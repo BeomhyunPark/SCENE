@@ -8,14 +8,14 @@ import { currentOperator } from "./session";
  * `?mockAiCredits=0` to see the used-up month; the tab keeps it while the app navigates.
  */
 function mockRemaining(): number {
-  if (typeof window === "undefined") return 1240;
+  if (typeof window === "undefined") return 1340;
   try {
     const param = new URLSearchParams(window.location.search).get("mockAiCredits");
     if (param !== null) window.sessionStorage.setItem("mockAiCredits", param);
     const kept = window.sessionStorage.getItem("mockAiCredits");
-    return kept === null ? 1240 : Math.max(0, Number(kept) || 0);
+    return kept === null ? 1340 : Math.max(0, Number(kept) || 0);
   } catch {
-    return 1240;
+    return 1340;
   }
 }
 
@@ -24,7 +24,7 @@ function mockBalance() {
   const today = new Date();
   const next = new Date(today.getFullYear(), today.getMonth() + 1, 1);
   const pad = (n: number) => String(n).padStart(2, "0");
-  return { limit: 1900, used: 1900 - remaining, remaining, resetsOn: `${next.getFullYear()}-${pad(next.getMonth() + 1)}-01` };
+  return { limit: 2000, used: 2000 - remaining, remaining, resetsOn: `${next.getFullYear()}-${pad(next.getMonth() + 1)}-01` };
 }
 
 const EVENTS = ["2027년 청년부 겨울수련회", "2026년 성탄 발표회", "2027년 유치부 성경학교"];

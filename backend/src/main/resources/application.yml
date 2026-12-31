@@ -81,7 +81,7 @@ scene:
     # AI credits (#857): what one space may use per month from its billing day, all AI features together.
     # Rates (credits per million tokens) per model id default to input 1000 / output 5000.
     credits:
-      monthly-limit: ${SCENE_AI_CREDITS_MONTHLYLIMIT:1900}
+      monthly-limit: ${SCENE_AI_CREDITS_MONTHLYLIMIT:2000}
     # The picture model (DEC-190). Blank key (default): the design menu is hidden. Put the key in and
     # start the backend again to turn it on. quality: low, medium or high (dearer and slower).
     image:

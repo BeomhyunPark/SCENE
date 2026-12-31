@@ -9,9 +9,9 @@ import org.junit.jupiter.api.Test;
 class AiCreditPropertiesTest {
 
   @Test
-  void defaultsAreNineteenHundredAndOneToFive() {
+  void defaultsAreTwoThousandAndOneToFive() {
     AiCreditProperties properties = new AiCreditProperties(null, null);
-    assertThat(properties.monthlyLimit()).isEqualTo(1900);
+    assertThat(properties.monthlyLimit()).isEqualTo(2000);
     assertThat(properties.rate("anything")).isEqualTo(AiCreditProperties.DEFAULT_RATE);
     assertThat(properties.credits("anything", 1000, 1000)).isEqualTo(6);
   }
