@@ -66,7 +66,7 @@ describe("participant personal data deletion (DEC-113)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "개인정보 삭제" }));
 
     expect(await screen.findByRole("heading", { name: "참가자 12명의 개인정보를 지울까요?" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "명단 내려받기" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "명단 다운로드" })).toBeEnabled();
     const confirm = screen.getByRole("button", { name: "개인정보 삭제" });
     expect(confirm).toBeDisabled();
     fireEvent.change(screen.getByRole("textbox", { name: "행사 이름을 입력해 주세요" }), { target: { value: "2027 겨울" } });

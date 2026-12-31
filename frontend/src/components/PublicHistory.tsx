@@ -189,7 +189,7 @@ const SCENES: Scene[] = [
     version: "0.5",
     date: "2026년 12월 3일",
     title: "누구나 시작하고, AI가 도와요",
-    items: ["교회·단체 직접 만들기", "휴대폰 알림", "AI 공지 다듬기·조 편성·일정 정리", "엑셀로 내려받기"],
+    items: ["교회·단체 직접 만들기", "휴대폰 알림", "AI 공지 다듬기·조 편성·일정 정리", "엑셀로 다운로드"],
     picture: (
       <>
         <div className="history-ui__card">

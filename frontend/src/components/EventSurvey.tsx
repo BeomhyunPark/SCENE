@@ -281,7 +281,7 @@ function SurveyBody({ event, spaceName }: { event: EventDetail; spaceName?: stri
               </div>
               {downloading ? (
                 <ProtectedDownloadDialog
-                  title="설문 응답을 내려받을까요?"
+                  title="설문 응답을 다운로드할까요?"
                   onClose={() => setDownloading(false)}
                   onDownload={async (lock) => {
                     const file = await exportSurvey(eventId, lock);

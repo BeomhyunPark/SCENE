@@ -18,7 +18,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: "PARTICIPANT_READ", label: "참가자 명단 보기", hint: "참가 현황에서 신청자 명단을 볼 수 있어요" },
       { key: "PARTICIPANT_CONTACT_READ", label: "연락처 보기", hint: "신청 상세에서 전화번호를 볼 수 있어요" },
       { key: "PARTICIPANT_WRITE", label: "참가자 정보 수정", hint: "운영 메모를 쓰고 참가자 정보를 고쳐요" },
-      { key: "DATA_EXPORT", label: "명단 내려받기", hint: "신청자 명단을 엑셀로 내려받아요" },
+      { key: "DATA_EXPORT", label: "명단 다운로드", hint: "신청자 명단을 엑셀로 다운로드해요" },
     ],
   },
   {
