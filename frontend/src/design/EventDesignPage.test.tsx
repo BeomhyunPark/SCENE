@@ -33,6 +33,7 @@ vi.mock("./compose", async (original) => ({
   groundOf: vi.fn(() => () => ({ dark: 0, light: 0 })),
   jpegUrl: vi.fn(() => JPEG),
 }));
+vi.mock("./print/printSheet", () => ({ enlarged: vi.fn(() => new Promise(() => undefined)), printJpg: vi.fn(), printPdf: vi.fn() }));
 vi.mock("../booklet/coverArt", () => ({ coverArt: () => Promise.resolve({ front: JPEG, back: JPEG, darkBack: true }) }));
 
 const open = () =>
@@ -97,6 +98,16 @@ describe("디자인 (DEC-190)", () => {
     fireEvent.click(await enabled("이 디자인으로 바꾸기"));
     expect(await screen.findByText("이 디자인으로 바꿨어요.")).toBeInTheDocument();
     expect(readEventDesign(RETREAT, "signs", OWNER)).toMatchObject({ version: 2, document: { color: "#1c51ad" } });
+  });
+
+  it("포스터와 현수막은 인쇄소에 보낼 크기와 파일을 골라 받는다", async () => {
+    await openBoard();
+    fireEvent.click(await enabled("포스터 받기"));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "포스터 받기" })).getByRole("button", { name: "취소" }));
+    fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "받기" })).toHaveLength(2));
+    fireEvent.click(screen.getAllByRole("button", { name: "받기" })[1]);
+    expect(await screen.findByRole("dialog", { name: "현수막 받기" })).toBeInTheDocument();
   });
 
   it("가로 그림을 만드는 동안 보던 포스터와 책자는 그대로 있다", async () => {
