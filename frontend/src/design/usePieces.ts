@@ -18,12 +18,19 @@ export type WidePieces = { card: string; nameTag: Template; hall: Template; bann
 
 const keyOf = (draft: DesignDraft, facts: DesignFacts) => [draft.draftId, JSON.stringify([facts, draft.letters, draft.landscape, draft.wideLetters])];
 
+/** 같은 시안에 가로 그림이 더해지는 동안 보던 포스터를 지우지 않는다. */
+const sameDraft =
+  (draftId: string | undefined) =>
+  <T>(before: T | undefined, query: { queryKey: readonly unknown[] } | undefined): T | undefined =>
+    query?.queryKey[1] === draftId ? before : undefined;
+
 /** 그림과 글꼴까지 받아 그릴 준비가 된 시안. */
 export function useOpenDesign(eventId: string, draft: DesignDraft, facts: DesignFacts) {
   return useQuery({
     queryKey: ["design-open", ...keyOf(draft, facts)],
     queryFn: () => openDesign(eventId, draft, facts),
     enabled: posterReady(draft),
+    placeholderData: sameDraft(draft.draftId),
     staleTime: Infinity,
     gcTime: 60_000,
     retry: 1,
@@ -35,6 +42,7 @@ export function useUprightPieces(design: Design | undefined) {
     queryKey: ["design-upright", ...(design ? keyOf(design.draft, design.facts) : [])],
     queryFn: () => uprightPieces(design!),
     enabled: !!design,
+    placeholderData: sameDraft(design?.draft.draftId),
     staleTime: Infinity,
     gcTime: 60_000,
     retry: false,

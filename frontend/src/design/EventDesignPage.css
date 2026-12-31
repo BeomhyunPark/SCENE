@@ -352,6 +352,11 @@
   font: var(--scene-body-s);
 }
 
+.ed__actions > .ed__left {
+  margin: 0;
+  text-align: center;
+}
+
 .ed__drafts {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -422,6 +427,10 @@
 
   .ed__piece {
     flex: 1 1 100%;
+  }
+
+  .ed__piece--narrow > .ed__sheets {
+    width: 48%;
   }
 
   .ed__pieces > .ed__piece:nth-last-child(-n + 2):not(:only-child) {

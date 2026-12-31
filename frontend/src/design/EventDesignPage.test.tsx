@@ -59,6 +59,7 @@ beforeEach(async () => {
   seedRetreat();
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: () => undefined } as unknown as null);
   vi.mocked(compose.laidOut).mockReturnValue({ placed: [], notes: [] });
+  vi.mocked(compose.loadPicture).mockImplementation(() => Promise.resolve(new Image()));
   await login({ userId: OWNER });
 });
 
@@ -92,6 +93,17 @@ describe("디자인 (DEC-190)", () => {
     fireEvent.click(await enabled("이 디자인으로 바꾸기"));
     expect(await screen.findByText("이 디자인으로 바꿨어요.")).toBeInTheDocument();
     expect(readEventDesign(RETREAT, "signs", OWNER)).toMatchObject({ version: 2, document: { color: "#1c51ad" } });
+  });
+
+  it("가로 그림을 만드는 동안 보던 포스터와 책자는 그대로 있다", async () => {
+    await openBoard();
+    expect(await screen.findByRole("img", { name: "책자 표지" })).toBeInTheDocument();
+    vi.mocked(compose.loadPicture).mockImplementation((src) => (src.includes("landscape") ? new Promise(() => undefined) : Promise.resolve(new Image())));
+    fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    expect(await screen.findByText("1분쯤 걸려요")).toBeInTheDocument();
+    await waitFor(() => expect(vi.mocked(compose.loadPicture).mock.calls.some(([src]) => src.includes("landscape"))).toBe(true));
+    expect(screen.getByRole("img", { name: "책자 표지" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /포스터$/ })).toBeInTheDocument();
   });
 
   it("직접 꾸민 명찰은 묻고, 그대로 두기면 나머지만 바꾼다", async () => {

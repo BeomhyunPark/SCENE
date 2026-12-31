@@ -338,7 +338,7 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
     onSuccess: (result) => setAsking(Array.isArray(result) ? result : null),
     onError: () => setAsking(null),
   });
-  const drawn = !!upright.data && !!wide.data;
+  const drawn = !!upright.data && !!wide.data && !open.isPlaceholderData && !upright.isPlaceholderData;
   const shown = data.drafts.slice(0, DRAFTS_SHOWN);
   if (!shown.includes(draft)) shown.splice(-1, 1, draft);
 
@@ -393,6 +393,11 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
               명찰·카드·현수막까지 만들기
             </AiButton>
           )}
+          {ready && busy ? (
+            <p className="ed__left" role="status">
+              1분쯤 걸려요
+            </p>
+          ) : null}
           {ready && problem ? (
             <p className="ed__error" role="alert">
               {failureText(problem)}
@@ -481,6 +486,8 @@ function Pieces({ event, data, draft, design, upright, wide, making }: PiecesPro
     </FitCard>
   );
   const blank = (ratio: number) => <div className="ed__blank" data-live style={{ aspectRatio: ratio }} />;
+  // 뒷면은 공개한 일정표다. 공개하기 전에는 보일 것이 없다.
+  const twoSided = timetable.days.length > 0;
   const booklet = (
     <Item key="책자" name="책자" action={<Open to={`${at}/print`} />} ratio={1.414}>
       {upright ? (
@@ -514,9 +521,9 @@ function Pieces({ event, data, draft, design, upright, wide, making }: PiecesPro
   return (
     <div className="ed__board">
       <Row>
-        <Item name="명찰" action={<Open to={`${at}/participants/name-tags`} />} ratio={1.42}>
+        <Item name="명찰" action={<Open to={`${at}/participants/name-tags`} />} ratio={twoSided ? 1.42 : 0.71} narrow={!twoSided}>
           {wide ? card(wide.nameTag, "front", tag, undefined, "명찰 앞면") : blank(105 / 148)}
-          {wide ? card(wide.nameTag, "back", tag, undefined, "명찰 뒷면") : blank(105 / 148)}
+          {!twoSided ? null : wide ? card(wide.nameTag, "back", tag, undefined, "명찰 뒷면") : blank(105 / 148)}
         </Item>
         {booklet}
         {sheets.length === 1 ? sheets : null}
@@ -543,9 +550,9 @@ function Row({ children }: { children: ReactNode }) {
   return <ul className="ed__pieces">{children}</ul>;
 }
 
-function Item({ name, action, ratio, children }: { name: string; action: ReactNode; ratio: number; children: ReactNode }) {
+function Item({ name, action, ratio, narrow, children }: { name: string; action: ReactNode; ratio: number; narrow?: boolean; children: ReactNode }) {
   return (
-    <li className="ed__piece" style={{ flexGrow: ratio }}>
+    <li className={narrow ? "ed__piece ed__piece--narrow" : "ed__piece"} style={{ flexGrow: ratio }}>
       <div className="ed__caption">
         <h3>{name}</h3>
         {action}
