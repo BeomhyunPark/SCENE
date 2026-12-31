@@ -5685,6 +5685,7 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 | `POST /` `{ "from": "<draftId>", "wish": "날짜를 더 크게" }` | 고치기. 고친 시안 하나를 더한다. 글자만 바뀌는 말이면 그림을 그대로 이어받는다. 글자까지 끝나지 않은 시안은 `409 CONFLICT` |
 | `POST /{draftId}/next` `{ "wide": false }` | 한 걸음 나아간 시안. 그림 → 글자, `wide`면 이어서 가로 그림 → 가로 글자. 남은 걸음이 없으면 그대로 답한다 |
 | `POST /{draftId}/letters` `{ "wide", "picture", "notes" }` | 화면이 진짜 글꼴로 재어 보니 겹치거나 묻힐 때 글자를 다시 놓는다. `picture`는 그린 결과(JPEG base64, 2MB), `notes`는 문제 1~12줄(160자). 모양마다 두 번까지이고 그 뒤에는 그대로 답한다 |
+| `PUT /{draftId}/letters` `{ "poster", "card", "tag", "banner" }` | 운영자가 직접 옮긴 글자 자리를 저장하고 시안 목록을 답한다. 모델을 부르지 않고 크레딧도 들지 않는다. 뒤의 셋은 가로 글자가 있는 시안에서만, 함께 보낸다. 글꼴·색·좌표는 아래 범위로 맞추고 제목 글은 주제 그대로 둔다. 저장된 `letters`·`wideLetters`에는 `own: true`가 붙고, 화면은 고른 색을 바꾸지 않는다. 글자가 없는 시안은 `409 CONFLICT`, 제목이 없으면 `400` |
 | `PUT /{draftId}/chosen` | 쓰는 시안으로 표시 |
 | `GET /{draftId}/portrait.jpg`, `landscape.jpg` | 글자 없는 그림. 바뀌지 않으므로 하루 캐시(`private`) |
 
