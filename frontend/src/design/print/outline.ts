@@ -1,3 +1,4 @@
+import { assetBytes } from "../../api/client";
 import * as fontkit from "fontkit";
 import { faceOf } from "../faces";
 import { stackStep, type Placed } from "../layout";
@@ -44,9 +45,7 @@ export function within(range: string): (code: number) => boolean {
 const opened = new Map<string, Promise<fontkit.Font>>();
 function open(url: string): Promise<fontkit.Font> {
   if (!opened.has(url)) {
-    const font = fetch(url)
-      .then((response) => response.arrayBuffer())
-      .then((file) => fontkit.create(new Uint8Array(file) as never) as fontkit.Font);
+    const font = assetBytes(url).then((file) => fontkit.create(file as never) as fontkit.Font);
     font.catch(() => opened.delete(url));
     opened.set(url, font);
   }

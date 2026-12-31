@@ -1,3 +1,4 @@
+import { assetBytes } from "../../api/client";
 import { BANNER_PICTURE, bannerReach, canvasOf, cover, drawLetters, laidOut, paintBanner, roomy, type Design } from "../compose";
 import { rgb } from "../color";
 import { SHAPES, type Placed } from "../layout";
@@ -61,7 +62,7 @@ function paint(context: CanvasRenderingContext2D, design: Design, shape: PrintSh
  */
 export async function printPdf(design: Design, shape: PrintShape, size: PaperSize, scale: number, signal: AbortSignal): Promise<Blob> {
   const { bleed, dots } = PAPER[shape];
-  const table: Table = new Uint8Array(await (await fetch(tableUrl, { signal })).arrayBuffer());
+  const table: Table = await assetBytes(tableUrl, signal);
   const plan = planOf(design, shape, size);
   const inks: Ink[] = [];
   const drawn: Placed[] = [];
