@@ -47,13 +47,13 @@ function openApp(path: string) {
   );
 }
 
-describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
+describe("운영자 신청 수정하기·직접 추가 (DEC-088, A12)", () => {
   it("edits the answers after applications close and keeps the operator on the revision", async () => {
     const { people } = seed(["김하나"]);
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/participants/${people[0].applicationId}`);
 
-    fireEvent.click(await screen.findByRole("link", { name: "신청 고치기" }, WAIT));
+    fireEvent.click(await screen.findByRole("link", { name: "신청 수정하기" }, WAIT));
     const name = await screen.findByLabelText(/^이름/, {}, WAIT);
     // #497: one lead line. Edits are still open for the participant, so the DEC-088 line shows.
     expect(screen.getByText("참가자가 직접 고칠 수 있으면 참가자에게 맡겨 주세요.")).toBeInTheDocument();
@@ -162,7 +162,7 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/participants/${people[0].applicationId}`);
     expect(await screen.findByRole("heading", { name: "신청 내용" }, WAIT)).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("link", { name: "신청 고치기" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("link", { name: "신청 수정하기" })).not.toBeInTheDocument());
   });
 
   it("locks a withheld phone and keeps it while the rest is saved (#662)", async () => {
@@ -171,7 +171,7 @@ describe("운영자 신청 고치기·직접 추가 (DEC-088, A12)", () => {
     await login({ userId: OWNER });
     openApp(`/events/${EVENT}/participants/${people[0].applicationId}`);
 
-    fireEvent.click(await screen.findByRole("link", { name: "신청 고치기" }, WAIT));
+    fireEvent.click(await screen.findByRole("link", { name: "신청 수정하기" }, WAIT));
     const name = await screen.findByLabelText(/^이름/, {}, WAIT);
     const phone = screen.getByLabelText("전화");
     expect(phone).toBeDisabled();

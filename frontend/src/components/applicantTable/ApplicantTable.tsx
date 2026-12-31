@@ -82,7 +82,7 @@ export function ApplicantTable({
   exportXlsx,
 }: {
   eventId: string;
-  /** 엑셀로 내려받기 (#846): only for an operator with effective DATA_EXPORT. */
+  /** 엑셀로 다운로드 (#846): only for an operator with effective DATA_EXPORT. */
   exportXlsx?: boolean;
   table: ApplicationTable;
   /** Effective PARTICIPANT_WRITE on an event that is not archived: cells, columns and rows can change (#509). */
@@ -318,7 +318,7 @@ export function ApplicantTable({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-          {/* 도구 묶음 (#913 A-3): 신청서 설정·주소·QR·엑셀로 내려받기를 한 덩어리로. 권한에 따라 1~3개. */}
+          {/* 도구 묶음 (#913 A-3): 신청서 설정·주소·QR·엑셀로 다운로드를 한 덩어리로. 권한에 따라 1~3개. */}
           <ButtonGroup label="명단 도구" className="roster__tool-group">
             {actions}
             {exportXlsx ? (

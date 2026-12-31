@@ -194,3 +194,10 @@
 .question-editor__condition .question-editor__inline:has(.question-editor__condition-mode) {
   align-items: center;
 }
+
+/* The name sits inside the box, not across its top line. */
+.question-editor__condition > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}

@@ -129,7 +129,7 @@ describe("notice targets", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "선택" }));
     fireEvent.click(screen.getByRole("button", { name: "초안으로 저장" }));
     expect(await screen.findByText("받는 사람 · 올 때 3호차", {}, WAIT)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "고치기" }));
+    fireEvent.click(screen.getByRole("link", { name: "수정하기" }));
     expect(await screen.findByRole("button", { name: "올 때 3호차" }, WAIT)).toHaveAttribute("aria-pressed", "true");
   });
 

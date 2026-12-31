@@ -129,6 +129,7 @@ const colorTokens = [
   "group-over-capacity-border",
   "group-over-capacity-count",
   "overlay-scrim",
+  "overlay-dim",
   "shadow-raised-sm",
   "shadow-popover",
   "shadow-dialog",
@@ -170,7 +171,7 @@ describe("tokens", () => {
 
     expect(declarations(light).sort()).toEqual([...colorTokens].sort());
     expect(declarations(dark).sort()).toEqual([...colorTokens].sort());
-    expect(colorTokens).toHaveLength(122);
+    expect(colorTokens).toHaveLength(123);
 
     for (const style of sceneStyles) {
       expect(light).toContain(`--scene-${style}:`);

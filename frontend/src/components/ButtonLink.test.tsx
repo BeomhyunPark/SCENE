@@ -38,14 +38,14 @@ describe("navigation links (#559)", () => {
   it("has no address while disabled", () => {
     renderAt(
       <ButtonLink variant="secondary" disabled to="/events/e1/notices/n1/edit">
-        고치기
+        수정하기
       </ButtonLink>,
     );
-    const link = screen.getByRole("link", { name: "고치기" });
+    const link = screen.getByRole("link", { name: "수정하기" });
     expect(link).not.toHaveAttribute("href");
     expect(link).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(link);
-    expect(screen.getByRole("link", { name: "고치기" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "수정하기" })).toBeInTheDocument();
   });
 
   it("draws the back link as one arrow named by its label and runs its click before leaving", () => {

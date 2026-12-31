@@ -643,8 +643,25 @@
 
 .event-home__invite .event-home__address {
   width: 100%;
-  border-color: var(--color-border-default);
+  height: var(--scene-control-height);
+  padding: 0 12px;
+  border-color: var(--color-border-field);
   border-radius: 8px;
+  background: var(--color-bg-surface);
+}
+
+/* 창 안에서는 이름표가 칸 위에 온다. */
+.confirm-dialog .event-home__invite {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.confirm-dialog .event-home__invite > :is(p, div):has(+ label) {
+  margin-bottom: 8px;
+}
+
+.confirm-dialog .event-home__invite :is(.event-home__error, .event-home__role-summary, .scene-chips, .scene-button) {
+  grid-column: 1;
 }
 
 .event-home__apply .event-home__applicant-rows,
@@ -958,9 +975,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* 참가자 칸이 맨 위 한 줄을 다 쓰고 나머지는 둘씩. 짝이 없는 마지막 칸은 한 줄을 다 써서 빈 모서리가 없게 한다. */
-  .event-home__stats > :first-child,
-  .event-home__stats > :last-child:nth-child(even) {
+  /* 둘씩 놓는다. 홀수면 참가자 칸이 맨 위 한 줄을 다 써서 빈 모서리가 없게 한다. */
+  .event-home__stats > :first-child:nth-last-child(odd) {
     grid-column: 1 / -1;
   }
 
@@ -990,4 +1006,18 @@
 .event-home__plan {
   align-self: flex-start;
   margin-top: 12px;
+}
+
+/* 작은 글자 링크: 보이는 크기는 그대로 두고 손가락으로 누르는 자리만 넓힌다. */
+@media (pointer: coarse) {
+  .event-home__more {
+    position: relative;
+  }
+
+  .event-home__more::after,
+  .event-home__stat-extra::after {
+    position: absolute;
+    inset: -10px;
+    content: "";
+  }
 }

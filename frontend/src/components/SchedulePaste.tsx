@@ -298,7 +298,7 @@ function PasteForm({ event, board }: { event: EventDetail; board: ScheduleBoard 
                   setFailure(null);
                 }}
               >
-                {mode === "draft" ? "다시 짜기" : "글 고치기"}
+                {mode === "draft" ? "다시 짜기" : "글 수정하기"}
               </Button>
             </div>
           </div>

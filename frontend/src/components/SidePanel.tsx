@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import "./SidePanel.css";
 
 /**
- * 옆 창 (#1279, Figma P03 참가자 상세 · P11 일정 고치기): a screen that has its own address opens over the list
+ * 옆 창 (#1279, Figma P03 참가자 상세 · P11 일정 수정하기): a screen that has its own address opens over the list
  * it belongs to on a desktop, so the list stays where it was. The content brings its own heading. Esc, the ×
  * and the dimmed list close it; a dialog opened from inside (확인 창, 운영 정보 수정) takes the keys first.
  */

@@ -17,6 +17,7 @@ import { useFamilySchedules, useParticipantScheduleQuery } from "./scheduleQuery
 import { pickedView, previousLines, timeRange, type PickedView } from "./scheduleView";
 import { participantPath } from "./participantTabs";
 import { Link } from "react-router";
+import { useSeat } from "./cards/SeatCard";
 import "./ChoiceScreen.css";
 import "./ParticipantSchedule.css";
 import { sentenceLines } from "../sentenceLines";
@@ -41,6 +42,7 @@ export function ScheduleTab() {
   const { eventId } = feed;
   const query = useParticipantScheduleQuery(eventId);
   const family = useFamilySchedules(eventId);
+  const seat = useSeat();
   const data = query.data;
   const items = data?.items ?? NO_ITEMS;
   const days = data?.days ?? NO_DAYS;
@@ -125,7 +127,7 @@ export function ScheduleTab() {
   if (!data) {
     body = <EmptyNote>{query.isError ? sentenceLines("일정을 불러오지 못했어요. 잠시 후 다시 확인해 주세요.") : "불러오는 중이에요."}</EmptyNote>;
   } else if (data.status === "NOT_ELIGIBLE") {
-    body = <EmptyNote>신청한 사람만 일정을 볼 수 있어요.</EmptyNote>;
+    body = <EmptyNote>{seat ? "자리가 확정되면 일정이 보여요." : "신청한 사람만 일정을 볼 수 있어요."}</EmptyNote>;
   } else if (data.status === "NOT_PUBLISHED") {
     body = <EmptyNote>{sentenceLines("아직 일정표가 올라오지 않았어요. 올라오면 여기에 보여요.")}</EmptyNote>;
   } else {

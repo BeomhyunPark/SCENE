@@ -1,3 +1,4 @@
+import { SegmentedControl } from "./SegmentedControl";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { reloadQuery } from "../api/queryClient";
@@ -117,14 +118,15 @@ function ComparePlans({ plan, onChoose, pending }: { plan: SpacePlan; onChoose: 
         <h2 id="space-plan-compare" className="space-settings__title">
           플랜 비교
         </h2>
-        <div className="space-plan__period" role="group" aria-label="결제 주기">
-          <Button type="button" variant={yearly ? "secondary" : "primary"} size={32} aria-pressed={!yearly} onClick={() => setYearly(false)}>
-            월 결제
-          </Button>
-          <Button type="button" variant={yearly ? "primary" : "secondary"} size={32} aria-pressed={yearly} onClick={() => setYearly(true)}>
-            연 결제 · {plan.yearlyDiscountPercent}% 할인
-          </Button>
-        </div>
+        <SegmentedControl
+          label="결제 주기"
+          value={yearly ? "yearly" : "monthly"}
+          onChange={(next) => setYearly(next === "yearly")}
+          options={[
+            { value: "monthly", label: "월 결제" },
+            { value: "yearly", label: `연 결제 · ${plan.yearlyDiscountPercent}% 할인` },
+          ]}
+        />
       </div>
       <ul className="space-plan__cards" aria-label="플랜">
         {plan.plans.map((item) => {
@@ -165,7 +167,7 @@ function ComparePlans({ plan, onChoose, pending }: { plan: SpacePlan; onChoose: 
 }
 
 function won(value: number): string {
-  return `₩${value.toLocaleString("ko-KR")}`;
+  return `${value.toLocaleString("ko-KR")}원`;
 }
 
 /** "스탠다드로", "프로로", but a name ending in a final consonant other than ㄹ takes "으로". */

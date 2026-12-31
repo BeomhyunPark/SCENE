@@ -179,6 +179,10 @@
   font: var(--scene-label-m);
 }
 
+.app-summary__table thead th:first-child {
+  text-align: left;
+}
+
 .app-summary__table tbody th {
   text-align: left;
   white-space: nowrap;

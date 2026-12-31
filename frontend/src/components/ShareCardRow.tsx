@@ -58,7 +58,7 @@ export function ShareCardRow({ eventId }: { eventId: string }) {
         {card.data ? (
           <>
             <div className="share-card" data-testid="share-card">
-              <img className="share-card__image" src={card.data.posterId ? posterCardUrl(card.data.posterId) : DEFAULT_CARD} alt="" />
+              <img className="share-card__image" data-photo src={card.data.posterId ? posterCardUrl(card.data.posterId) : DEFAULT_CARD} alt="" />
               <div className="share-card__text">
                 <strong className="share-card__title">{card.data.title}</strong>
                 {card.data.description ? <span className="share-card__description">{card.data.description}</span> : null}

@@ -12,6 +12,16 @@ export function formatKoreanDate(iso: string): string {
   return `${year}년 ${Number(month)}월 ${Number(day)}일`;
 }
 
+/** "2027년 1월 22일 – 24일", "2027년 1월 30일 – 2월 2일": the end says only what differs from the start. */
+function koreanDateRange(startDate?: string | null, endDate?: string | null): string {
+  if (!startDate || !endDate || startDate === endDate) return formatKoreanDate(startDate || endDate || "");
+  const start = startDate.split("-");
+  const end = endDate.split("-");
+  const full = formatKoreanDate(endDate);
+  const till = start[0] !== end[0] ? full : full.split(" ").slice(start[1] !== end[1] ? 1 : 2).join(" ");
+  return `${formatKoreanDate(startDate)} – ${till}`;
+}
+
 export function eventContext(event: {
   startDate?: string | null;
   endDate?: string | null;
@@ -19,10 +29,7 @@ export function eventContext(event: {
   /** 띄엄띄엄 날짜 (#1324). */
   dates?: string[] | null;
 }): string {
-  const dates = [event.startDate, event.endDate]
-    .filter((iso): iso is string => Boolean(iso))
-    .map(formatKoreanDate);
-  const when = event.dates?.length ? apartKoreanDates(event.dates) : [...new Set(dates)].join(" – ");
+  const when = event.dates?.length ? apartKoreanDates(event.dates) : koreanDateRange(event.startDate, event.endDate);
   return [when, event.place ?? ""].filter((part) => part.length > 0).join(" · ");
 }
 

@@ -7,6 +7,7 @@ import { login } from "../api/session";
 import { mark, operatorScope } from "../mocks/headcountStore";
 import { seedBus } from "../mocks/fixtures/headcountBus";
 import { localEvent, localUsers } from "../mocks/fixtures/seed";
+import { setLifecycle } from "../mocks/operatorStore";
 import { enterAs } from "../mocks/participantStore";
 import { server } from "../mocks/server";
 
@@ -70,6 +71,14 @@ describe("인원 확인 (DEC-176)", () => {
     await waitFor(() => expect(screen.getByRole("heading", { name: "1조 2/10" })).toBeInTheDocument(), WAIT);
     fireEvent.click(screen.getByRole("link", { name: "홈으로" }));
     expect(await screen.findByRole("link", { name: "1호차 인원 확인, 40명 중 2명" }, WAIT)).toBeInTheDocument();
+  });
+
+  it("has no way in once the event has ended", async () => {
+    setLifecycle(EVENT, "ENDED", 3);
+    openAs(bus.leadId);
+    const card = await screen.findByRole("region", { name: "내 차량" }, WAIT);
+    expect(await within(card).findByText("1호차")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /인원 확인/ })).not.toBeInTheDocument();
   });
 
   it("has the last tap in the number when the list is closed before it was saved", async () => {

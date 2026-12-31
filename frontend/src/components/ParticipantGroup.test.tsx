@@ -201,7 +201,7 @@ describe("participant group", () => {
     openApp();
     const list = await screen.findByRole("list", { name: "우리 조 조원" });
     const items = within(list).getAllByRole("listitem");
-    expect(items.map((item) => item.textContent)).toEqual(["94 김하늘조장여", "95 김민수나남", "박지훈"]);
+    expect(items.map((item) => item.textContent)).toEqual(["94 김하늘 (여)조장", "95 김민수 (남)나", "박지훈"]);
     expect(within(groupRegion()).getByText("우리 조 3명")).toBeInTheDocument();
     // DEC-083 §1: members never open each other.
     expect(within(list).queryAllByRole("link")).toHaveLength(0);
@@ -233,13 +233,13 @@ describe("participant group", () => {
     expect(within(status).getByLabelText("도착 1명, 전체 3명")).toHaveTextContent("도착 1 / 3명");
     const absent = within(status).getByRole("list", { name: "미도착 조원" });
     expect(within(absent).getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "95 이수진1월 23일 (토) 저녁 ~ 1월 24일 (일) 점심",
+      "95 이수진 (여)1월 23일 (토) 저녁 ~ 1월 24일 (일) 점심",
       "박지훈",
     ]);
     const all = within(status).getByRole("list", { name: "우리 조 조원" });
     expect(within(all).getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "94 김민수조장나남도착 17:12",
-      "95 이수진여미도착최근 수정",
+      "94 김민수 (남)조장나도착 17:12",
+      "95 이수진 (여)미도착최근 수정",
       "박지훈미도착",
     ]);
     const slots = within(status).getByLabelText("식사별 조 인원");
@@ -269,8 +269,8 @@ describe("participant group", () => {
     const status = await screen.findByRole("region", { name: "조원 현황" });
     const all = within(status).getByRole("list", { name: "우리 조 조원" });
     expect(within(all).getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "94 김민수조장남도착 17:12",
-      "95 이수진부조장나여미도착최근 수정",
+      "94 김민수 (남)조장도착 17:12",
+      "95 이수진 (여)부조장나미도착최근 수정",
       "박지훈미도착",
     ]);
   });
@@ -428,8 +428,8 @@ describe("participant group", () => {
     fireEvent.click(within(card).getByRole("link", { name: "내 조 자세히 보기" }));
     const list = await screen.findByRole("list", { name: "우리 조 조원" });
     expect(within(list).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "94 김하늘조장여",
-      "95 김민수나남",
+      "94 김하늘 (여)조장",
+      "95 김민수 (남)나",
       "박지훈부조장",
     ]);
     const lines = [...groupRegion().querySelectorAll(".participant-group__leaders")].map((line) => line.textContent);

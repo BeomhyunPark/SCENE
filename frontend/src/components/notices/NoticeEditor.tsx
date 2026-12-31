@@ -72,7 +72,7 @@ function EditorBody({ event, spaceName, noticeId }: { event: EventDetail; spaceN
     enabled: Boolean(noticeId),
   });
   const back = noticeId ? noticesHref(eventId, noticeId) : noticesHref(eventId);
-  const title = noticeId ? "공지 고치기" : "공지 쓰기";
+  const title = noticeId ? "공지 수정하기" : "공지 쓰기";
 
   let content;
   if (noticeId && stored.isPending) content = <p className="notices__support">불러오는 중이에요.</p>;
@@ -123,7 +123,7 @@ type Failure =
 
 function NoticeForm({ event, notice: loaded }: { event: EventDetail; notice: OperatorNotice | null }) {
   const eventId = event.eventId;
-  // The notice as it was when 고치기 opened (#674). A background refresh may bring a newer version into
+  // The notice as it was when 수정하기 opened (#674). A background refresh may bring a newer version into
   // the cache, but the form still holds the old text, so saving keeps this version and the server
   // answers with "먼저 고쳤어요". Only a conflict reload moves it forward.
   const [notice, setNotice] = useState(loaded);

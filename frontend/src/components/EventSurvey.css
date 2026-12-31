@@ -67,3 +67,31 @@
   color: var(--color-text-primary);
   white-space: pre-wrap;
 }
+
+/* 문항 한 줄: 이름과 종류는 왼쪽, 위로·수정은 오른쪽. */
+.survey .registration-setup__question {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.survey .registration-setup__summary {
+  flex: 1;
+  min-width: 0;
+}
+
+.survey .registration-setup__actions {
+  flex: none;
+}
+
+.survey .registration-setup__label {
+  font: var(--scene-body-m-strong);
+}
+
+.survey .registration-setup__panel h3 {
+  font: var(--scene-heading-s);
+}
+
+.survey__results {
+  width: 100%;
+}

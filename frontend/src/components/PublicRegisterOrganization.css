@@ -238,3 +238,10 @@
   font: var(--scene-caption-m);
   letter-spacing: 0;
 }
+
+/* 16px on phones: iOS zooms the page into any field under 16px. */
+@media (max-width: 639px) {
+  .public-register__control input {
+    font-size: 16px;
+  }
+}

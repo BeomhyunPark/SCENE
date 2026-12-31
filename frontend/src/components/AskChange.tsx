@@ -231,7 +231,7 @@ export function AskChange({
               {only ? <WithdrawButton person={only} busy={busy} onPress={withdraw} /> : null}
               {anyRow ? (
                 <Button type="button" variant="primary" size={32} loading={busy === "apply"} disabled={busy !== null || kept.length === 0} onClick={() => void apply()}>
-                  고치기
+                  수정하기
                 </Button>
               ) : null}
             </div>

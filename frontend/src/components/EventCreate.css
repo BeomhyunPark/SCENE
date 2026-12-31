@@ -123,6 +123,16 @@
   outline: none;
 }
 
+/* 못 고치는 칸은 바깥 상자 하나만 회색이 된다. */
+.event-create__control:has(:is(input, .scene-select__trigger):disabled) {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-subtle);
+}
+
+.event-create__control .scene-select .scene-select__trigger:disabled {
+  background: transparent;
+}
+
 .event-create__select--empty {
   color: var(--color-text-tertiary);
 }
@@ -340,4 +350,11 @@
   color: var(--color-text-secondary);
   font: var(--scene-body-m);
   letter-spacing: 0;
+}
+
+/* 16px on phones: iOS zooms the page into any field under 16px. */
+@media (max-width: 639px) {
+  .event-create__control input {
+    font-size: 16px;
+  }
 }

@@ -220,8 +220,8 @@
 }
 
 .notice-badge--audience {
-  background: var(--color-warning-bg);
-  color: var(--color-warning-fg);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
 }
 
 .notice-badge--new {
@@ -449,6 +449,7 @@
   z-index: 1;
   margin: 0 -4px;
   padding: 12px 4px;
+  border-top: 1px solid var(--color-border-default);
   background: var(--color-bg-canvas);
 }
 
@@ -551,4 +552,12 @@
   margin: 6px 0 0;
   color: var(--color-text-primary);
   font: var(--scene-label-m);
+}
+
+/* 16px on phones: iOS zooms the page into any field under 16px. */
+@media (max-width: 639px) {
+  .notice-form__field input:not([type]),
+  .notice-form__field textarea {
+    font-size: 16px;
+  }
 }

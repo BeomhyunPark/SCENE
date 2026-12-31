@@ -10,7 +10,7 @@ import { HomeCard } from "../HomeCard";
 import { useParticipantFeed } from "../participantFeed";
 import { participantPath } from "../participantTabs";
 
-/** 참석 확인 (DEC-180): 변경 없음 / 변경 있음 until the last day. 변경 있음 opens 내 신청 with 고치기 and 취소. */
+/** 참석 확인 (DEC-180): 변경 없음 / 변경 있음 until the last day. 변경 있음 opens 내 신청 with 수정하기 and 취소. */
 export function AttendanceCheckCard({ name }: { /** In a family: whose answer it is, over the card. */ name?: string }) {
   const { eventId } = useParticipantFeed();
   const memberId = useMemberId();

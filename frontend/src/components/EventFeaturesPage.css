@@ -105,7 +105,9 @@
   flex: none;
   flex-direction: column;
   align-items: flex-end;
-  gap: 12px;
+  gap: 4px;
+  /* 열기의 누르는 자리(44px)가 카드 안쪽 여백에 겹쳐, 아래만 넓어 보이지 않는다. */
+  margin-bottom: -12px;
 }
 
 .event-features__state {

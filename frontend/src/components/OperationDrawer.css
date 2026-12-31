@@ -5,7 +5,7 @@
   z-index: 15;
   display: flex;
   justify-content: flex-end;
-  background: color-mix(in srgb, var(--color-text-primary) 32%, transparent);
+  background: var(--color-overlay-dim);
 }
 
 .operation-drawer__panel {

@@ -458,7 +458,7 @@ function isContactField(field: FormField): boolean {
 export type OperatorRevised = { applicationId: string; participantId: string; revision: number; revised: boolean };
 
 /**
- * 운영자 신청 고치기 (DEC-088 §2), like `OperatorApplicationEditService.revise`: no form or edit switch,
+ * 운영자 신청 수정하기 (DEC-088 §2), like `OperatorApplicationEditService.revise`: no form or edit switch,
  * only the name and phone required, consent and hidden answers carried over, the phone may change
  * but not to another participant's. Without 연락처 보기 (`contactVisible` false) the stored phone
  * answers stay whatever the body sends (#662).

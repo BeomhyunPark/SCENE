@@ -1,6 +1,7 @@
 import { delay, http, HttpResponse } from "msw";
+import type { HandLetters } from "../../api/eventDesignAi";
 import { csrfMatches } from "../csrf";
-import { chooseDesignDraft, designDraftPicture, findDesignDraft, fixDesignDraft, listDesignDrafts, startDesignDrafts, stepDesignDraft, viewOfDesignDraft } from "../designDraftStore";
+import { chooseDesignDraft, designDraftPicture, findDesignDraft, fixDesignDraft, listDesignDrafts, saveDesignLetters, startDesignDrafts, stepDesignDraft, viewOfDesignDraft } from "../designDraftStore";
 import { eventById } from "../operatorStore";
 import { problem } from "../problem";
 import { permissionsFor } from "../taskStore";
@@ -62,6 +63,16 @@ export const designAiHandlers = [
     if (refused) return refused;
     const row = findDesignDraft(eventId, String(params.draftId));
     return row ? HttpResponse.json(viewOfDesignDraft(row)) : problem(404, "RESOURCE_NOT_FOUND");
+  }),
+  http.put(`${BASE}/:draftId/letters`, async ({ params, request, cookies }) => {
+    const eventId = String(params.eventId);
+    const refused = refuse(eventId, "write", request, cookies);
+    if (refused) return refused;
+    const row = findDesignDraft(eventId, String(params.draftId));
+    if (!row) return problem(404, "RESOURCE_NOT_FOUND");
+    const given = (await request.json().catch(() => null)) as HandLetters | null;
+    if (!given || !Array.isArray(given.poster)) return problem(400, "VALIDATION_FAILED");
+    return saveDesignLetters(row, given) ? HttpResponse.json(listDesignDrafts(eventId)) : problem(409, "CONFLICT");
   }),
   http.put(`${BASE}/:draftId/chosen`, ({ params, request, cookies }) => {
     const eventId = String(params.eventId);

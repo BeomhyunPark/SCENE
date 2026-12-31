@@ -4,7 +4,7 @@
  */
 .nte {
   display: grid;
-  grid-template-columns: 184px minmax(0, 1fr) 280px;
+  grid-template-columns: 200px minmax(0, 1fr) 280px;
   gap: 16px;
   align-items: start;
   outline: none;

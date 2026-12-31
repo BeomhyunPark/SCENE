@@ -371,7 +371,7 @@ export function saveApplicationOperation(
 export type OperatorRevised = { applicationId: string; participantId: string; revision: number; revised: boolean };
 
 /**
- * 운영자 신청 고치기 (DEC-088 §2). Needs effective PARTICIPANT_WRITE. Works after applications and
+ * 운영자 신청 수정하기 (DEC-088 §2). Needs effective PARTICIPANT_WRITE. Works after applications and
  * edits close; only the name and phone are required; consent and hidden answers stay as they were.
  * A stale revision is `409 CONCURRENT_MODIFICATION` with the current `applicationId`·`revision`.
  */

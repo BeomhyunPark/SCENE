@@ -53,7 +53,7 @@ function AccessRows({ watchKey }: { watchKey: string }) {
         options={[
           { value: ALL, label: `최근 35일 ${rows.length}${more ? "+" : ""}` },
           { value: FAILED, label: `로그인 실패 ${failed.length}` },
-          { value: DATA, label: `연락처·내려받기 ${data.length}` },
+          { value: DATA, label: `연락처·다운로드 ${data.length}` },
         ]}
       />
       {list.length === 0 ? (

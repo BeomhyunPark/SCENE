@@ -21,7 +21,7 @@ import { eventTimeZone } from "./eventTimeZone";
 import { sentenceLines } from "./sentenceLines";
 
 /**
- * 신청 고치기 (DEC-088 §2, A12 #462, #339): an operator changes a participant's answers, also after
+ * 신청 수정하기 (DEC-088 §2, A12 #462, #339): an operator changes a participant's answers, also after
  * applications and edits close. The save is a new revision that keeps the operator; the summary,
  * group board, CSV, table, meal counts and leader view follow it.
  */
@@ -84,7 +84,7 @@ function Edit({ event, spaceName, applicationId }: { event: EventDetail; spaceNa
 
   return (
     <OperatorShell
-      title={`${name} 신청 고치기`}
+      title={`${name} 신청 수정하기`}
       spaceName={spaceName}
       eventName={event.name}
       eventHref={`/events/${eventId}`}

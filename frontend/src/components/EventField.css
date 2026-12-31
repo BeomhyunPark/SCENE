@@ -958,6 +958,11 @@ button.event-field__row-main {
     background: var(--color-bg-surface);
   }
 
+  /* 오른쪽 칸 첫 줄도 표 맨 위라 줄 사이 선이 필요 없다. */
+  .event-field__layout--two .event-field__list > :nth-child(2) {
+    border-top: 0;
+  }
+
   .event-field__side {
     position: sticky;
     top: 24px;

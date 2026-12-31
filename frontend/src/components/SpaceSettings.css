@@ -241,3 +241,10 @@
   margin: 0;
   font-weight: 600;
 }
+
+/* 16px on phones: iOS zooms the page into any field under 16px. */
+@media (max-width: 639px) {
+  .space-profile__control input {
+    font-size: 16px;
+  }
+}

@@ -1,4 +1,4 @@
-import type { DesignDraft, DesignFacts } from "../api/eventDesignAi";
+import type { DesignDraft, DesignFacts, HandLetters } from "../api/eventDesignAi";
 import { DESIGN_SAMPLES } from "./designDraftSamples";
 import { eventById, spaceNameOf } from "./operatorStore";
 
@@ -79,6 +79,15 @@ export function stepDesignDraft(row: Row, wide: boolean): DesignDraft {
   else if (wide && !row.landscape) row.landscape = true;
   else if (wide && !row.wideLetters) row.wideLetters = { ...sample.wide, card: titled(sample.wide.card), tag: titled(sample.wide.tag), banner: titled(sample.wide.banner) };
   return shown(row);
+}
+
+/** 직접 고친 글자 자리. 가로 그림의 글자는 이미 있는 시안에서만 바뀐다. */
+export function saveDesignLetters(row: Row, given: HandLetters): boolean {
+  if (!row.letters) return false;
+  row.letters = { ...row.letters, poster: given.poster, own: true };
+  const { card, tag, banner } = given;
+  if (row.wideLetters && card && tag && banner) row.wideLetters = { ...row.wideLetters, card, tag, banner, own: true };
+  return true;
 }
 
 export function chooseDesignDraft(eventId: string, draftId: string): void {

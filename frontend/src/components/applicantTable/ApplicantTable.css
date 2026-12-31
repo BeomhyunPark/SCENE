@@ -444,6 +444,12 @@ th[aria-sort="descending"] .roster__arrow {
   color: var(--color-warning-fg, var(--color-text-secondary));
 }
 
+/* 직접 추가는 살필 일이 아니라 정보라서 경고색을 쓰지 않는다. */
+.roster__tag--added {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+}
+
 .roster__tag--group {
   background: var(--color-chip-selected-bg);
   color: var(--color-chip-selected-text);
@@ -909,4 +915,11 @@ th[aria-sort="descending"] .roster__arrow {
   align-items: center;
   gap: 8px 16px;
   padding: 8px 0;
+}
+
+/* 16px on phones: iOS zooms the page into any field under 16px. */
+@media (max-width: 639px) {
+  .roster__search {
+    font-size: 16px;
+  }
 }

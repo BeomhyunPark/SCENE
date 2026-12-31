@@ -648,7 +648,7 @@ describe("group publish (#302)", () => {
 
     expect(await screen.findByText("참가자에게 공개했어요. 조가 바뀐 사람 2명 · 미배정 8명", {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByText(/^마지막 공개 .+ · Local owner\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^마지막 공개 .+ · Local owner$/)).toBeInTheDocument();
     expect(screen.queryByText(/참가자에게 아직 공개하지 않은 변경이 있어요/)).not.toBeInTheDocument();
     const seen = readParticipantGroup(EVENT, leader);
     expect(seen).toMatchObject({ status: "ASSIGNED", leader: true, group: { name: "1조", leaders: [{ name: "김하늘" }] } });

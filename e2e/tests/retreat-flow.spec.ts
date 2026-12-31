@@ -67,7 +67,7 @@ test("신청부터 참가자 확인까지 한 흐름", async ({ browser, baseURL
 
   await test.step("3. 수정: 휴대폰 B에서 또래를 고치고 휴대폰 A에도 보인다", async () => {
     await phoneB.getByRole("navigation", { name: "참가자 메뉴" }).getByRole("link", { name: "내 정보" }).click();
-    await phoneB.getByRole("region", { name: "내 신청" }).getByRole("link", { name: "고치기" }).click();
+    await phoneB.getByRole("region", { name: "내 신청" }).getByRole("link", { name: "수정하기" }).click();
     const cohort = phoneB.getByLabel(/^또래/);
     await cohort.fill("95");
     await phoneB.getByRole("button", { name: /저장/ }).click();

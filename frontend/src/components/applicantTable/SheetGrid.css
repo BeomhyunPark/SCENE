@@ -174,7 +174,8 @@ textarea.sheet-bar__input {
   background: var(--color-bg-surface);
 }
 
-.sheet .sheet-table {
+/* .roster__table too: the comfortable list's row gap must not reach the sheet. */
+.sheet .sheet-table.roster__table {
   border-spacing: 0;
   font: var(--scene-body-s, 14px/1.4 sans-serif);
 }

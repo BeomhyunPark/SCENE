@@ -235,13 +235,16 @@ function ChoiceList({
 }) {
   const name = `field-${field.fieldId}`;
   const multi = field.answerType === "MULTI_CHOICE";
-  const buttons = field.config.display === "BUTTONS" || field.answerType === "YES_NO";
+  // A 1–5 scale stands in one row whatever the form's display says.
+  const scale = !multi && !field.config.allowOther && options.length >= 3 && options.length <= 7 && options.every((option) => !option.group && option.label.length <= 2);
+  const buttons = scale || field.config.display === "BUTTONS" || field.answerType === "YES_NO";
   // Two or three short answers side by side read as one switch (성별, 참석 방식, 예·아니요).
   const segmented =
     buttons &&
     !multi &&
     !field.config.allowOther &&
-    (field.answerType === "YES_NO" ||
+    (scale ||
+      field.answerType === "YES_NO" ||
       (options.length >= 2 && options.length <= 3 && options.every((option) => !option.group && option.label.length <= 8)));
   const className = buttons
     ? `participant-gate__choices participant-gate__choices--buttons${segmented ? " participant-gate__choices--segmented" : ""}`

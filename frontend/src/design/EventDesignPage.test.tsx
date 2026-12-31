@@ -14,6 +14,7 @@ import { posterIdOf } from "../mocks/shareCardStore";
 import { emptyTemplate, type Template } from "../nameTag/template";
 import { RETREAT, seedRetreat } from "../test/summarySeed";
 import * as compose from "./compose";
+import { layOut } from "./layout";
 
 const OWNER = localUsers[0].userId;
 const JPEG = "data:image/jpeg;base64,/9j/";
@@ -25,10 +26,14 @@ vi.mock("./compose", async (original) => ({
   readyDesign: vi.fn(() => Promise.resolve()),
   laidOut: vi.fn(() => ({ placed: [], notes: [] })),
   draw: vi.fn(() => document.createElement("canvas")),
+  drawArt: vi.fn(() => document.createElement("canvas")),
+  drawLetters: vi.fn(),
+  measure: (text: string) => [...text].length * 90,
   drawHall: vi.fn(() => document.createElement("canvas")),
   groundOf: vi.fn(() => () => ({ dark: 0, light: 0 })),
   jpegUrl: vi.fn(() => JPEG),
 }));
+vi.mock("./print/printSheet", () => ({ enlarged: vi.fn(() => new Promise(() => undefined)), printJpg: vi.fn(), printPdf: vi.fn() }));
 vi.mock("../booklet/coverArt", () => ({ coverArt: () => Promise.resolve({ front: JPEG, back: JPEG, darkBack: true }) }));
 
 const open = () =>
@@ -59,6 +64,7 @@ beforeEach(async () => {
   seedRetreat();
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: () => undefined } as unknown as null);
   vi.mocked(compose.laidOut).mockReturnValue({ placed: [], notes: [] });
+  vi.mocked(compose.loadPicture).mockImplementation(() => Promise.resolve(new Image()));
   await login({ userId: OWNER });
 });
 
@@ -70,8 +76,12 @@ describe("디자인 (DEC-190)", () => {
     fireEvent.click(await button("시안 1"));
     expect(drafts()).toHaveLength(3);
     expect(drafts().every((draft) => draft.wish === "시원하게" && draft.letters)).toBe(true);
-    // 고르지 않은 시안의 가로 그림은 만들지 않는다.
+    // 고르지 않은 시안의 가로 그림은 만들지 않고, 아직 만들지 않은 것은 빈칸으로도 보이지 않는다.
+    expect(await screen.findByRole("img", { name: "책자 표지" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "명찰" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "현수막" })).not.toBeInTheDocument();
     fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    expect(await screen.findByRole("heading", { name: "현수막" })).toBeInTheDocument();
     fireEvent.click(await enabled("이 디자인으로 바꾸기"));
     expect(await screen.findByText("이 디자인으로 바꿨어요.")).toBeInTheDocument();
     expect(drafts().map((draft) => draft.landscape)).toEqual([true, false, false]);
@@ -88,6 +98,27 @@ describe("디자인 (DEC-190)", () => {
     fireEvent.click(await enabled("이 디자인으로 바꾸기"));
     expect(await screen.findByText("이 디자인으로 바꿨어요.")).toBeInTheDocument();
     expect(readEventDesign(RETREAT, "signs", OWNER)).toMatchObject({ version: 2, document: { color: "#1c51ad" } });
+  });
+
+  it("포스터와 현수막은 인쇄소에 보낼 크기와 파일을 골라 받는다", async () => {
+    await openBoard();
+    fireEvent.click(await enabled("포스터 다운로드"));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "포스터 다운로드" })).getByRole("button", { name: "취소" }));
+    fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "다운로드" })).toHaveLength(2));
+    fireEvent.click(screen.getAllByRole("button", { name: "다운로드" })[1]);
+    expect(await screen.findByRole("dialog", { name: "현수막 다운로드" })).toBeInTheDocument();
+  });
+
+  it("가로 그림을 만드는 동안 보던 포스터와 책자는 그대로 있다", async () => {
+    await openBoard();
+    expect(await screen.findByRole("img", { name: "책자 표지" })).toBeInTheDocument();
+    vi.mocked(compose.loadPicture).mockImplementation((src) => (src.includes("landscape") ? new Promise(() => undefined) : Promise.resolve(new Image())));
+    fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    expect(await screen.findByText("1분쯤 걸려요")).toBeInTheDocument();
+    await waitFor(() => expect(vi.mocked(compose.loadPicture).mock.calls.some(([src]) => src.includes("landscape"))).toBe(true));
+    expect(screen.getByRole("img", { name: "책자 표지" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /포스터$/ })).toBeInTheDocument();
   });
 
   it("직접 꾸민 명찰은 묻고, 그대로 두기면 나머지만 바꾼다", async () => {
@@ -116,12 +147,61 @@ describe("디자인 (DEC-190)", () => {
   it("고칠 점을 쓰면 고친 시안이 열리고 전의 것도 남는다", async () => {
     await openBoard();
     fireEvent.change(screen.getByLabelText("고칠 점"), { target: { value: "날짜를 더 크게" } });
-    fireEvent.click(await enabled("고치기"));
+    fireEvent.click(await enabled("수정하기"));
     await waitFor(() => expect(drafts()).toHaveLength(4));
     await waitFor(() => expect(drafts()[0].letters).not.toBeNull());
     expect(drafts()[0].wish).toBe("날짜를 더 크게");
     expect(await button("시안 4")).toBeInTheDocument();
     expect(await button("시안 1")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("글자를 직접 옮기고 바꿔 저장하면 AI를 부르지 않고 모든 곳에 이어진다", async () => {
+    await openBoard();
+    fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    await enabled("이 디자인으로 바꾸기");
+    vi.mocked(compose.laidOut).mockImplementation(({ draft, facts }, shape) =>
+      layOut(shape, shape === "poster" ? draft.letters!.poster : draft.wideLetters![shape], facts, draft.verse, draft.letters!.palette, compose.measure, () => ({ dark: 0, light: 0 }), true),
+    );
+    const at = (shape: "poster" | "banner", slot: string) => {
+      const [first] = drafts();
+      return (shape === "poster" ? first.letters!.poster : first.wideLetters!.banner).find((one) => one.slot === slot);
+    };
+    const calls = vi.fn();
+    server.events.on("request:start", ({ request }) => void (request.method === "POST" && request.url.includes("design-ai") && calls()));
+
+    fireEvent.click(await enabled("직접 수정하기"));
+    expect(await button("저장")).toBeDisabled();
+    const before = at("poster", "dates")!;
+    const dates = await button("날짜 옮기기");
+    fireEvent.focus(dates);
+    fireEvent.keyDown(dates, { key: "ArrowDown" });
+    fireEvent.click(await button("색 #ffffff"));
+    fireEvent.click(await button("행사 이름 옮기기").then((name) => (fireEvent.focus(name), screen.getByRole("button", { name: "빼기" }))));
+    expect(screen.queryByRole("button", { name: "행사 이름 옮기기" })).not.toBeInTheDocument();
+    fireEvent.click(await button("저장"));
+
+    await button("직접 수정하기");
+    expect(at("poster", "dates")!.y).toBeCloseTo(before.y + 4, 0);
+    expect(at("poster", "dates")!.color).toBe("#ffffff");
+    expect(at("banner", "dates")!.color).toBe("#ffffff");
+    expect(at("poster", "event")).toBeUndefined();
+    expect(at("banner", "event")).toBeDefined();
+    expect(drafts()).toHaveLength(3);
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  it("직접 고친 것을 저장하지 못하면 고친 것이 남고, 되돌리면 처음으로 간다", async () => {
+    vi.mocked(compose.laidOut).mockImplementation(({ draft, facts }, shape) => layOut(shape, draft.letters!.poster, facts, "", draft.letters!.palette, compose.measure, () => ({ dark: 0, light: 0 }), true));
+    server.use(http.put("*/design-ai/drafts/:draftId/letters", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
+    await openBoard();
+    fireEvent.click(await enabled("직접 수정하기"));
+    const title = await button("제목 옮기기");
+    fireEvent.keyDown(title, { key: "ArrowRight" });
+    fireEvent.click(await enabled("저장"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("저장하지 못했어요");
+    expect(screen.getByRole("button", { name: "제목 옮기기" })).toBeInTheDocument();
+    fireEvent.click(await button("되돌리기"));
+    expect(await button("저장")).toBeDisabled();
   });
 
   it("글자가 겹치면 그린 결과와 문제를 보내 다시 놓게 한다", async () => {

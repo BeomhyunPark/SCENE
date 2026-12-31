@@ -354,7 +354,7 @@ function ApplyDone({
 
 function doneTitle(submitted: SubmittedApplication): string {
   if (submitted.seat && !submitted.revised) return "대기로 신청했어요";
-  return submitted.restored ? "다시 신청했어요" : submitted.revised ? "신청을 고쳤어요" : "신청했어요";
+  return submitted.restored ? "다시 신청했어요" : submitted.revised ? "신청을 수정했어요" : "신청했어요";
 }
 
 /** One line on the seat (DEC-158): the place in line, or when it is decided. */
@@ -407,7 +407,7 @@ function submitFailure(error: unknown, kakao: boolean): string {
       ? "이미 낸 신청이 있어요. 운영진에게 문의해 주세요."
       : "이 이름과 전화번호로 이미 신청했어요. 처음 신청할 때 넣은 생년월일과 같으면 이번 내용으로 수정해요. 카카오계정으로 신청했다면 카카오계정으로 들어가 주세요.";
   }
-  if (isApiError(error, "EDITS_CLOSED")) return "이 이름과 전화번호로 이미 신청했어요. 지금은 신청을 고칠 수 없어요.";
+  if (isApiError(error, "EDITS_CLOSED")) return "이 이름과 전화번호로 이미 신청했어요. 지금은 신청을 수정할 수 없어요.";
   if (isApiError(error, "PARTICIPANT_LOGIN_LOCKED")) {
     return `여러 번 틀려서 잠시 들어올 수 없어요. ${lockWait(error.extensions.retryAfterSeconds)} 뒤에 다시 시도해 주세요.`;
   }

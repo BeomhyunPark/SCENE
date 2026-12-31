@@ -40,7 +40,7 @@ export function PublicInviteOnly() {
           ) : null}
           <div className="public-pending__footer public-pending__footer--end">
             {member || spaces.isPending ? null : (
-              <ButtonLink variant="secondary" size={40} to="/register-organization">
+              <ButtonLink variant="primary" size={40} to="/register-organization">
                 새 교회·단체 등록
               </ButtonLink>
             )}
@@ -49,7 +49,7 @@ export function PublicInviteOnly() {
                 행사 화면으로
               </ButtonLink>
             ) : (
-              <Button type="button" variant="primary" size={40} disabled={signingOut.isPending} onClick={() => signingOut.mutate()}>
+              <Button type="button" variant="secondary" size={40} disabled={signingOut.isPending} onClick={() => signingOut.mutate()}>
                 로그아웃
               </Button>
             )}

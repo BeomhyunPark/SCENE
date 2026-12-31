@@ -83,9 +83,9 @@ const ACCESS_LABEL: Record<string, string> = {
   SIGN_IN_FAILED: "로그인 실패",
   SIGN_OUT: "로그아웃",
   APPLICANT_CONTACTS_VIEWED: "연락처 보기",
-  APPLICATIONS_EXPORTED: "명단 내려받기",
+  APPLICATIONS_EXPORTED: "명단 다운로드",
   NAME_TAGS_READ: "명찰 출력",
-  EVENT_SURVEY_EXPORTED: "설문 내려받기",
+  EVENT_SURVEY_EXPORTED: "설문 다운로드",
 };
 
 const FAILURE_LABEL: Record<string, string> = {

@@ -39,14 +39,14 @@ describe("접속 기록 (#1396)", () => {
 
     const list = await screen.findByRole("list");
     expect(within(list).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "12월 24일 (목)12:00명단 내려받기 박*영 사랑교회 · 겨울 행사 · 42명203.0.113.5",
+      "12월 24일 (목)12:00명단 다운로드 박*영 사랑교회 · 겨울 행사 · 42명203.0.113.5",
       "11:30로그인 실패 (Google 오류)198.51.100.8",
       "12월 23일 (수)11:00로그인 박*영203.0.113.5",
     ]);
 
     fireEvent.click(screen.getByRole("button", { name: "로그인 실패 1" }));
     expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "연락처·내려받기 1" }));
-    expect(screen.getByText("명단 내려받기")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "연락처·다운로드 1" }));
+    expect(screen.getByText("명단 다운로드")).toBeInTheDocument();
   });
 });

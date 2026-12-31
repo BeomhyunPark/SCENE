@@ -20,7 +20,7 @@ public record AiCreditProperties(Integer monthlyLimit, Map<String, Rate> rates) 
   /** What one credit is worth, see {@link #KNOWN_RATES}. */
   private static final BigDecimal USD_PER_CREDIT = new BigDecimal("0.004");
 
-  public static final int DEFAULT_MONTHLY_LIMIT = 3000;
+  public static final int DEFAULT_MONTHLY_LIMIT = 2000;
   public static final Rate DEFAULT_RATE = new Rate(1000, 5000);
 
   /**

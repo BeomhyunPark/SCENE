@@ -322,7 +322,7 @@ function FaqItem({ eventId, faq, mayWrite }: { eventId: string; faq: Faq; mayWri
       {mayWrite ? (
         <div>
           <Button variant="tertiary" size={32} onClick={() => setEditing(true)}>
-            고치기
+            수정하기
           </Button>
         </div>
       ) : null}
@@ -363,7 +363,7 @@ function FaqForm({ eventId, faq, onDone }: { eventId: string; faq: Faq | null; o
   return (
     <form
       className="event-questions__faq event-questions__faq--editing"
-      aria-label={faq ? "자주 묻는 질문 고치기" : "자주 묻는 질문 추가"}
+      aria-label={faq ? "자주 묻는 질문 수정하기" : "자주 묻는 질문 추가"}
       onSubmit={(event) => {
         event.preventDefault();
         if (ready) save.mutate();

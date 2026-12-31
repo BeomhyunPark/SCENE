@@ -948,10 +948,10 @@ describe("event registration setup", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "1일차 간식" }));
 
     // The usual 점심 renamed, then 집회 removed.
-    fireEvent.click(screen.getByRole("button", { name: "점심 칸 고치기" }));
+    fireEvent.click(screen.getByRole("button", { name: "점심 칸 수정하기" }));
     fireEvent.change(screen.getByRole("textbox", { name: "칸 이름" }), { target: { value: "도시락" } });
     fireEvent.click(screen.getByRole("button", { name: "완료" }));
-    fireEvent.click(screen.getByRole("button", { name: "집회 칸 고치기" }));
+    fireEvent.click(screen.getByRole("button", { name: "집회 칸 수정하기" }));
     fireEvent.click(screen.getByRole("button", { name: "칸 빼기" }));
     expect(screen.queryByRole("checkbox", { name: "1일차 집회" })).not.toBeInTheDocument();
 

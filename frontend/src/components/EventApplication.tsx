@@ -143,7 +143,7 @@ function Detail({
   const notice = (location.state as EditNotice | null)?.edited ?? null;
   // Opened from 현장 운영·조 편성·숙소 (I6 #348): the back arrow returns there.
   const back = applicantBack(location.state, eventId);
-  // 신청 고치기 (DEC-088): shown only when this operator can save it now.
+  // 신청 수정하기 (DEC-088): shown only when this operator can save it now.
   const mayEdit = application.data ? editBlocked(event, application.data, effective) === null : false;
   const changed = useChangeHighlight(
     eventId,
@@ -186,13 +186,13 @@ function Detail({
             </p>
             <p className="withdrawn__reason">사유: {application.data.withdrawal?.reason ?? "사유 없음"}</p>
             <p className="withdrawn__lead">
-              {sentenceLines(t('집계·조 편성·체크인·엑셀 내려받기에서 빠져 있어요. 참가 현황의 "취소 이력"에서 되돌릴 수 있어요.'))}
+              {sentenceLines(t('집계·조 편성·체크인·엑셀 다운로드에서 빠져 있어요. 참가 현황의 "취소 이력"에서 되돌릴 수 있어요.'))}
             </p>
           </section>
         ) : null}
         {superseded ? (
           <p className="withdrawn__notice">
-            고치기 전의 신청이에요.{" "}
+            수정 전의 신청이에요.{" "}
             {currentId && currentId !== applicationId ? (
               <Link to={`/events/${eventId}/participants/${currentId}`}>지금 신청 열기</Link>
             ) : (
@@ -213,7 +213,7 @@ function Detail({
                   className="scene-button scene-button--secondary scene-button--size-32"
                   to={`/events/${eventId}/participants/${applicationId}/edit`}
                 >
-                  신청 고치기
+                  신청 수정하기
                 </Link>
               ) : null}
             </div>

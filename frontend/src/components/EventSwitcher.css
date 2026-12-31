@@ -8,7 +8,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 36px;
+  min-height: 36px;
   border-radius: 4px;
 }
 
@@ -26,8 +26,9 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
-  height: 100%;
-  padding: 0 0 0 8px;
+  min-height: 36px;
+  padding: 6px 0 6px 8px;
+  box-sizing: border-box;
   border-radius: 4px;
   color: var(--color-text-brand);
   /* A step larger than the menu under it: the event is the place, the rest are its pages. */
@@ -66,9 +67,12 @@
 }
 
 .event-switcher__name {
+  /* 긴 행사 이름은 두 줄까지. */
+  display: -webkit-box;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 22px;
 }
 
 .event-switcher__popover {

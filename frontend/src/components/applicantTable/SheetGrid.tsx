@@ -43,6 +43,7 @@ import { useImeKeys } from "./useImeKeys";
 import { useRefMarks } from "./useRefMarks";
 import { breakAtCaret, clipboardCell, composing, range_, shownText, swallowNextClick } from "./sheetGridHelpers";
 import { NO_MARKS, type Cell, type Editing, type Freeze, type Line, type Range } from "./sheetGridTypes";
+import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, ClearFormatIcon, RedoIcon, UndoIcon } from "../Icon";
 import "./SheetGrid.css";
 import { useSay } from "../eventWordsContext";
 
@@ -1106,10 +1107,10 @@ export function SheetGrid({
     <div className={free ? "sheet sheet--free" : "sheet"} onKeyDown={onKeyDown} onPaste={onPaste}>
       <div className="sheet-toolbar" role="toolbar" aria-label="편집 도구">
         <ToolButton label="실행 취소 (Ctrl+Z)" disabled={!editor.canUndo} onClick={() => editor.undo(book)}>
-          ↶
+          <UndoIcon size={16} />
         </ToolButton>
         <ToolButton label="다시 실행 (Ctrl+Y)" disabled={!editor.canRedo} onClick={() => editor.redo(book)}>
-          ↷
+          <RedoIcon size={16} />
         </ToolButton>
         <span className="sheet-toolbar__sep" aria-hidden="true" />
         <ToolButton label="굵게 (Ctrl+B)" disabled={!editor.mayWrite} pressed={!!activeFormat?.b} onClick={() => toggle("b")}>
@@ -1135,11 +1136,11 @@ export function SheetGrid({
             pressed={activeFormat?.align === align}
             onClick={() => formatRange({ align: activeFormat?.align === align ? undefined : align })}
           >
-            {{ left: "⇤", center: "↔", right: "⇥" }[align]}
+            {{ left: <AlignLeftIcon size={16} />, center: <AlignCenterIcon size={16} />, right: <AlignRightIcon size={16} /> }[align]}
           </ToolButton>
         ))}
         <ToolButton label="서식 지우기" disabled={!editor.mayWrite} onClick={() => formatRange(null)}>
-          ⌫
+          <ClearFormatIcon size={16} />
         </ToolButton>
         <span className="sheet-toolbar__sep" aria-hidden="true" />
         {free ? null : (

@@ -108,7 +108,7 @@ describe("참가자 빠른 수정 in AI에게 묻기 (DEC-179, DEC-193)", () => 
     expect(panel).toHaveTextContent("은혜관 203호 그대로");
 
     fireEvent.click(boxes[0]);
-    fireEvent.click(within(panel).getByRole("button", { name: "고치기" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "수정하기" }));
     expect(await within(panel).findByText("김하늘 님의 차량을 바꿨어요.", {}, WAIT)).toBeInTheDocument();
     expect(applied).toEqual([{ changes: [ride] }]);
     expect(within(panel).getByRole("link", { name: "차량 공개" })).toHaveAttribute("href", `/events/${EVENT}/rides`);
@@ -138,7 +138,7 @@ describe("참가자 빠른 수정 in AI에게 묻기 (DEC-179, DEC-193)", () => 
     askFor(panel, "하늘이 3호차");
     fireEvent.click(await within(panel).findByRole("button", { name: "91 최하늘 · 4조" }, WAIT));
     fireEvent.click(await within(panel).findByRole("button", { name: "갈 때" }, WAIT));
-    expect(await within(panel).findByRole("button", { name: "고치기" }, WAIT)).toBeEnabled();
+    expect(await within(panel).findByRole("button", { name: "수정하기" }, WAIT)).toBeEnabled();
     expect(bodies).toEqual([next, then]);
   });
 
@@ -164,7 +164,7 @@ describe("참가자 빠른 수정 in AI에게 묻기 (DEC-179, DEC-193)", () => 
     expect(panel).toHaveTextContent("정원 12명이 다 찼어요.");
     expect(panel).toHaveTextContent("여 방이에요.");
     expect(panel).toHaveTextContent("‘철수’는 명단에서 찾지 못했어요.");
-    fireEvent.click(within(panel).getByRole("button", { name: "고치기" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "수정하기" }));
     expect(await within(panel).findByText("김하늘 님의 방을 바꿨어요.", {}, WAIT)).toBeInTheDocument();
     expect(applied).toEqual([{ changes: [room] }]);
   });
@@ -190,7 +190,7 @@ describe("참가자 빠른 수정 in AI에게 묻기 (DEC-179, DEC-193)", () => 
     expect(await within(panel).findByText(/^김하늘 님의 신청을 취소했어요\./, {}, WAIT)).toBeInTheDocument();
     expect(withdrawn).toEqual(["a1"]);
     expect(within(panel).queryByRole("button", { name: "신청 취소" })).not.toBeInTheDocument();
-    fireEvent.click(within(panel).getByRole("button", { name: "고치기" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "수정하기" }));
     expect(await within(panel).findByText("이서연 님의 차량을 바꿨어요.", {}, WAIT)).toBeInTheDocument();
   });
 
@@ -199,7 +199,7 @@ describe("참가자 빠른 수정 in AI에게 묻기 (DEC-179, DEC-193)", () => 
     const panel = await open();
     askFor(panel, "하늘이 1호차");
     expect(await within(panel).findByText("신청서에 부분 참석이 없어요.", {}, WAIT)).toBeInTheDocument();
-    expect(within(panel).queryByRole("button", { name: "고치기" })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: "수정하기" })).not.toBeInTheDocument();
     expect(within(panel).queryByRole("button", { name: "취소" })).not.toBeInTheDocument();
   });
 
@@ -209,7 +209,7 @@ describe("참가자 빠른 수정 in AI에게 묻기 (DEC-179, DEC-193)", () => 
     askFor(panel, "하늘이 3호차");
     fireEvent.click(await within(panel).findByRole("button", { name: "취소" }, WAIT));
     expect(await within(panel).findByText("취소했어요.", {}, WAIT)).toBeInTheDocument();
-    expect(within(panel).queryByRole("button", { name: "고치기" })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: "수정하기" })).not.toBeInTheDocument();
     expect(applied).toEqual([]);
   });
 
@@ -221,7 +221,7 @@ describe("참가자 빠른 수정 in AI에게 묻기 (DEC-179, DEC-193)", () => 
     server.use(http.post(`${BASE}/apply`, () => problem(409, code, extra)));
     const panel = await open();
     askFor(panel, "하늘이 3호차");
-    fireEvent.click(await within(panel).findByRole("button", { name: "고치기" }, WAIT));
+    fireEvent.click(await within(panel).findByRole("button", { name: "수정하기" }, WAIT));
     expect(await within(panel).findByRole("alert", {}, WAIT)).toHaveTextContent(message);
     expect(panel).not.toHaveTextContent("바꿨어요");
   });
@@ -255,7 +255,7 @@ describe("참가자 빠른 수정 on the event", () => {
     show();
     const panel = await openAsk();
     askFor(panel, `${target.name} 내일 저녁에 온대`);
-    fireEvent.click(await within(panel).findByRole("button", { name: "고치기" }, WAIT));
+    fireEvent.click(await within(panel).findByRole("button", { name: "수정하기" }, WAIT));
     expect(await within(panel).findByText(`${target.name} 님의 참석과 차량을 바꿨어요.`, {}, WAIT)).toBeInTheDocument();
     expect(rideOf()).toBeNull();
     expect(roomOf(EVENT, target.participantId)).toBe(room);

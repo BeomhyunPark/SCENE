@@ -177,6 +177,11 @@ input.participant-gate__input[readonly] {
   min-width: 0;
 }
 
+/* legend에는 flex gap이 닿지 않아 다른 질문과 같은 8px을 따로 준다. */
+.participant-gate__group > legend {
+  margin-bottom: 8px;
+}
+
 .participant-gate__textarea {
   min-height: 96px;
   padding-block: 8px;
@@ -216,6 +221,10 @@ input.participant-gate__input[readonly] {
 .participant-gate__choice:has(input:checked) {
   border-color: var(--color-border-selected);
   background: var(--color-bg-selected);
+}
+
+.participant-gate__choice:has(.participant-gate__option-sub) {
+  padding-block: 8px;
 }
 
 .participant-gate__choice-group,

@@ -153,3 +153,14 @@
 .roster-list__text--muted {
   color: var(--color-text-tertiary);
 }
+
+/* 휴대폰: 이름 칸을 줄여 전화번호가 끝까지 보이게 한다. 머리글자 동그라미는 이름을 되풀이할 뿐이라 뺀다. */
+@media (max-width: 639px) {
+  .roster-list {
+    --roster-list-person: 184px;
+  }
+
+  .roster-list .roster-list__avatar {
+    display: none;
+  }
+}

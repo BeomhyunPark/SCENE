@@ -16,8 +16,12 @@ export function useSeat(): ParticipantSeat | null {
  * stay hidden: they are not in any of those until they are seated.
  */
 export function SeatGate({ children }: { children: ReactNode }) {
+  return useSeat() ? <SeatCard /> : <>{children}</>;
+}
+
+export function SeatCard() {
   const seat = useSeat();
-  if (!seat) return <>{children}</>;
+  if (!seat) return null;
   return (
     <HomeCard title="내 자리" className="participant-seat">
       <p className="participant-seat__state">

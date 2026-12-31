@@ -67,7 +67,7 @@ function openApp(path = `/participate/${EVENT}`) {
 }
 
 describe("설문 card and screen (DEC-116)", () => {
-  it("asks on the home card, answers with the form inputs and then offers 고치기", async () => {
+  it("asks on the home card, answers with the form inputs and then offers 수정하기", async () => {
     let response: unknown = null;
     let sent: unknown = null;
     server.use(
@@ -100,7 +100,7 @@ describe("설문 card and screen (DEC-116)", () => {
       ],
     });
     const after = await screen.findByRole("region", { name: "설문" });
-    expect(await within(after).findByRole("link", { name: "고치기" })).toBeInTheDocument();
+    expect(await within(after).findByRole("link", { name: "수정하기" })).toBeInTheDocument();
   });
 
   it("has no card when there is no open survey", async () => {

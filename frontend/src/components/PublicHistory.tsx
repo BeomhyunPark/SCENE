@@ -126,7 +126,7 @@ const SCENES: Scene[] = [
     version: "0.3",
     date: "2026년 11월 20일",
     title: "참가자 화면이 생겼어요",
-    items: ["지금 일정과 다음 일정", "공지와 알림", "신청 내용 직접 고치기"],
+    items: ["지금 일정과 다음 일정", "공지와 알림", "신청 내용 직접 수정하기"],
     picture: (
       <div className="history-ui__phone">
         <strong>겨울 수련회</strong>
@@ -189,7 +189,7 @@ const SCENES: Scene[] = [
     version: "0.5",
     date: "2026년 12월 3일",
     title: "누구나 시작하고, AI가 도와요",
-    items: ["교회·단체 직접 만들기", "휴대폰 알림", "AI 공지 다듬기·조 편성·일정 정리", "엑셀로 내려받기"],
+    items: ["교회·단체 직접 만들기", "휴대폰 알림", "AI 공지 다듬기·조 편성·일정 정리", "엑셀로 다운로드"],
     picture: (
       <>
         <div className="history-ui__card">

@@ -236,7 +236,7 @@ export function PlanReview({
                 aria-label={`${index + 1}쪽`}
                 onClick={() => setLooked(index + 1)}
               >
-                <img src={item.sourceUrl} alt="" />
+                <img data-photo src={item.sourceUrl} alt="" />
               </button>
             ))}
           </div>

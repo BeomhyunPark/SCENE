@@ -106,11 +106,11 @@ function CleanupBody({ event, spaceName, fromSettings }: { event: EventDetail; s
       <p className="event-flow__body">{sentenceLines("이름·전화번호·신청 답을 지우고 인원·식수 숫자만 남겨요. 되돌릴 수 없어요.")}</p>
       <Button type="button" variant="secondary" size={40} onClick={() => setDownloading(true)}>
         <DownloadIcon />
-        명단 내려받기
+        명단 다운로드
       </Button>
       {downloading ? (
         <ProtectedDownloadDialog
-          title="명단을 내려받을까요?"
+          title="명단을 다운로드할까요?"
           onClose={() => setDownloading(false)}
           onDownload={async (lock) => {
             const file = await downloadApplications(event.eventId, lock);

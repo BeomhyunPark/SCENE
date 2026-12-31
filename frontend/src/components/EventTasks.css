@@ -70,10 +70,10 @@
   align-items: center;
   gap: 8px;
   width: 250px;
-  height: 40px;
+  height: var(--scene-control-height);
   padding: 0 12px;
-  border: 1px solid var(--color-border-control);
-  border-radius: 6px;
+  border: 1px solid var(--color-border-field);
+  border-radius: 8px;
   background: var(--color-bg-surface);
   color: var(--color-text-tertiary);
 }
@@ -85,6 +85,7 @@
 
 .event-tasks__search input {
   flex: 1;
+  width: 0;
   min-width: 0;
   padding: 0;
   border: 0;
@@ -112,6 +113,7 @@
   .event-tasks__search {
     flex: 1;
     width: auto;
+    min-width: 0;
   }
 }
 
@@ -272,6 +274,10 @@
   color: var(--color-text-tertiary);
 }
 
+.event-tasks__period--late {
+  color: var(--color-danger-fg);
+}
+
 .event-tasks__period svg {
   flex: none;
 }
@@ -375,4 +381,11 @@
   margin: 0;
   color: var(--color-danger-fg);
   font: var(--scene-body-s);
+}
+
+/* 16px on phones: iOS zooms the page into any field under 16px. */
+@media (max-width: 639px) {
+  .event-tasks__search input {
+    font-size: 16px;
+  }
 }

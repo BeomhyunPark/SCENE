@@ -6,7 +6,7 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: color-mix(in srgb, var(--color-text-primary) 32%, transparent);
+  background: var(--color-overlay-dim);
 }
 
 .confirm-dialog__panel {
@@ -40,6 +40,9 @@
 
 .confirm-dialog__panel--scroll .confirm-dialog__body {
   min-height: 0;
+  /* 안쪽 칸의 포커스 테두리(4px)가 끝에서 잘리지 않게 자리를 둔다. */
+  margin: 8px -4px 0;
+  padding: 4px;
   overflow-y: auto;
 }
 

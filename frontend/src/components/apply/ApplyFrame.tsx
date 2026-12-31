@@ -70,7 +70,7 @@ export function ApplyFrame({
       <main className="apply__main">
         {full ? (
           <p className="apply-full" role="status">
-            정원이 찼어요. 지금 신청하면 대기로 받아요.
+            정원이 찼어요. 지금 신청하면 대기번호를 받아요.
           </p>
         ) : null}
         {notice ? (

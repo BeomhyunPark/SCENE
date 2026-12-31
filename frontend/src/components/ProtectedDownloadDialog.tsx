@@ -41,7 +41,7 @@ export function ProtectedDownloadDialog({
       setError(
         isApiError(caught, "VALIDATION_FAILED")
           ? "용도와 6자 이상 암호를 넣어 주세요."
-          : "내려받지 못했어요. 잠시 후 다시 시도해 주세요.",
+          : "다운로드하지 못했어요. 잠시 후 다시 시도해 주세요.",
       );
       setBusy(false);
     }
@@ -55,7 +55,7 @@ export function ProtectedDownloadDialog({
       dismissDisabled={busy}
       actions={
         <DialogAction variant="primary" loading={busy} disabled={!ready} onClick={() => void download()}>
-          내려받기
+          다운로드
         </DialogAction>
       }
     >

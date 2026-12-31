@@ -7,7 +7,7 @@ import { saveFile } from "../saveFile";
 import type { SheetGridData } from "./xlsxSheet";
 
 /**
- * "엑셀로 내려받기" on the 참가 현황 toolbar (#846): the table as it is on screen, with its
+ * "엑셀로 다운로드" on the 참가 현황 toolbar (#846): the table as it is on screen, with its
  * shown columns, search, filters and sorting. The server encrypts it with the operator's password
  * and records the purpose (#1406). The parent decides who sees it (effective DATA_EXPORT).
  */
@@ -28,11 +28,11 @@ export function XlsxExportButton({
     <>
       <Button type="button" variant="secondary" size={40} disabled={count === 0} onClick={() => setOpen(true)}>
         <DownloadIcon />
-        엑셀로 내려받기
+        엑셀로 다운로드
       </Button>
       {open ? (
         <ProtectedDownloadDialog
-          title="지금 보이는 명단을 내려받을까요?"
+          title="지금 보이는 명단을 다운로드할까요?"
           onClose={() => setOpen(false)}
           onDownload={async (lock) => {
             const file = await downloadApplicationSheet(eventId, lock, read());

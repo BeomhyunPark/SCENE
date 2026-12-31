@@ -68,6 +68,14 @@ public class EventDesignAiController {
     return designs.again(actor(), eventId, draftId, body);
   }
 
+  @PutMapping(BASE + "/{draftId}/letters")
+  EventDesignAi.Drafts place(
+      @PathVariable UUID eventId,
+      @PathVariable UUID draftId,
+      @RequestBody(required = false) JsonNode body) {
+    return designs.place(actor(), eventId, draftId, body);
+  }
+
   @PutMapping(BASE + "/{draftId}/chosen")
   EventDesignAi.Drafts choose(@PathVariable UUID eventId, @PathVariable UUID draftId) {
     return designs.choose(actor(), eventId, draftId);

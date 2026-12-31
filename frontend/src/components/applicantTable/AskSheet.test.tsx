@@ -188,9 +188,9 @@ describe("시트 AI in AI에게 묻기 (#856, DEC-193)", () => {
 
     // 3. "그렇게 바꿔줘" changes the same tab instead of making another.
     ask(panel, "그럼 그렇게 바꿔줘");
-    expect(await within(panel).findByText("탭 고치기 · 참가 현황 요약")).toBeInTheDocument();
+    expect(await within(panel).findByText("탭 수정하기 · 참가 현황 요약")).toBeInTheDocument();
     expect(lastSheetChatRequest!.history?.map((turn) => turn.kind)).toEqual(["TAB", "ANSWER"]);
-    fireEvent.click(within(panel).getByRole("button", { name: "탭 고치기" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "탭 수정하기" }));
     expect(await within(panel).findByText("탭을 고쳤어요.")).toBeInTheDocument();
     await waitFor(() => expect(Object.values(sheetDoc().tabs[0].cells).filter((cell) => cell.v?.startsWith("=UNIQUE("))).toHaveLength(2));
     expect(sheetDoc().tabs).toHaveLength(1);
@@ -198,7 +198,7 @@ describe("시트 AI in AI에게 묻기 (#856, DEC-193)", () => {
     // 4. "예쁘게" styles it with the sheet's own formats.
     ask(panel, "디자인도 예쁘게 해줄 수 있어?");
     expect(await within(panel).findByText(/머리행은 굵게/)).toBeInTheDocument();
-    fireEvent.click(within(panel).getByRole("button", { name: "탭 고치기" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "탭 수정하기" }));
     await waitFor(() => expect(sheetDoc().tabs[0].cells["r:1|c:1"]?.f).toMatchObject({ b: true, fill: "#e8f0fe" }));
     expect(sheetDoc().tabs[0].rules).toHaveLength(1);
 

@@ -1020,7 +1020,7 @@ curl -sS \
 
 `EVENT_UPDATE`, `EVENT_USER_READ`, `PARTICIPANT_READ`, `PARTICIPANT_CONTACT_READ`, `PARTICIPANT_WRITE`, `FORM_WRITE`, `APPLICATION_READ`, `APPLICATION_MANAGE`, `TASK_WRITE`, `SCHEDULE_WRITE`, `NOTICE_WRITE`, `FINANCE_READ`, `FINANCE_WRITE`, `GROUP_WRITE`, `ROOM_WRITE`, `RIDE_WRITE`, `CLASS_WRITE`, `CHECKIN_WRITE`, `MISSION_WRITE`, `GUARDIAN_WRITE`, `GUARDIAN_CONTACT_READ`, `PRIVACY_LOG_READ`, `AUDIT_LOG_READ`, `DATA_EXPORT`, `EVENT_READ`, `EVENT_LIFECYCLE`, `EVENT_USER_MANAGE`, `GROUP_SEPARATION_MANAGE`.
 
-`OWNER`는 이 키를 모두 기본으로 가진다. `MANAGER`의 기본은 이 키 전부에서 OWNER 전용 키 `EVENT_LIFECYCLE`·`EVENT_USER_MANAGE`와 부여 전용 키 `GROUP_SEPARATION_MANAGE`를 뺀 것이다(조 편성, 참가자 정보 수정, 연락처 보기, 명단 내려받기, 신청서·행사 정보 고치기 포함). 키가 새로 생기면 `grantOnly()`가 아닌 한 MANAGER도 기본으로 갖는다. 부여 전용 키(DEC-125)는 OWNER만 기본으로 갖고, 다른 운영자는 행사 `OWNER`의 사람별 `GRANT`로만 받는다. OWNER 전용 키와 달리 `GRANT`할 수 있다. `STAFF`의 기본은 `EVENT_READ`, `CHECKIN_WRITE`다(DEC-071, DEC-079 Follow-up 2026-11-20). STAFF의 그 밖의 키는 행사 `OWNER`가 사람별 `GRANT`로 주고, 특정 MANAGER에게서 빼려면 `REVOKE`한다. 기본값은 계산값이라 바뀌면 모든 행사의 기존 운영자에게 바로 적용된다. 저장된 `REVOKE`는 그대로 남는다. 일정·공지 API는 아직 없어서 `SCHEDULE_WRITE`·`NOTICE_WRITE`로 열리는 경로는 지금 없다. 키가 있다고 그 업무의 API가 열려 있는 것은 아니다. 지금 HTTP가 `PermissionEvaluator`로 보는 키는 `EVENT_READ`, `EVENT_UPDATE`, `FORM_WRITE`, `TASK_WRITE`, `CHECKIN_WRITE`, `DATA_EXPORT`, `EVENT_USER_MANAGE`다. 신청자 CSV는 `DATA_EXPORT`다. 행사 이름 변경은 `EVENT_UPDATE`다. 신청서 쓰기는 `FORM_WRITE`다. 신청 읽기는 `APPLICATION_READ`가 아니라 `EVENT_READ`다. 행사 상태 변경은 그 키 대신 행사 역할 `OWNER`와 공간 역할 `OWNER`를 본다. `EVENT_LIFECYCLE`은 소유자 전용이라 다른 역할에 `GRANT`되지 않는다.
+`OWNER`는 이 키를 모두 기본으로 가진다. `MANAGER`의 기본은 이 키 전부에서 OWNER 전용 키 `EVENT_LIFECYCLE`·`EVENT_USER_MANAGE`와 부여 전용 키 `GROUP_SEPARATION_MANAGE`를 뺀 것이다(조 편성, 참가자 정보 수정, 연락처 보기, 명단 다운로드, 신청서·행사 정보 고치기 포함). 키가 새로 생기면 `grantOnly()`가 아닌 한 MANAGER도 기본으로 갖는다. 부여 전용 키(DEC-125)는 OWNER만 기본으로 갖고, 다른 운영자는 행사 `OWNER`의 사람별 `GRANT`로만 받는다. OWNER 전용 키와 달리 `GRANT`할 수 있다. `STAFF`의 기본은 `EVENT_READ`, `CHECKIN_WRITE`다(DEC-071, DEC-079 Follow-up 2026-11-20). STAFF의 그 밖의 키는 행사 `OWNER`가 사람별 `GRANT`로 주고, 특정 MANAGER에게서 빼려면 `REVOKE`한다. 기본값은 계산값이라 바뀌면 모든 행사의 기존 운영자에게 바로 적용된다. 저장된 `REVOKE`는 그대로 남는다. 일정·공지 API는 아직 없어서 `SCHEDULE_WRITE`·`NOTICE_WRITE`로 열리는 경로는 지금 없다. 키가 있다고 그 업무의 API가 열려 있는 것은 아니다. 지금 HTTP가 `PermissionEvaluator`로 보는 키는 `EVENT_READ`, `EVENT_UPDATE`, `FORM_WRITE`, `TASK_WRITE`, `CHECKIN_WRITE`, `DATA_EXPORT`, `EVENT_USER_MANAGE`다. 신청자 CSV는 `DATA_EXPORT`다. 행사 이름 변경은 `EVENT_UPDATE`다. 신청서 쓰기는 `FORM_WRITE`다. 신청 읽기는 `APPLICATION_READ`가 아니라 `EVENT_READ`다. 행사 상태 변경은 그 키 대신 행사 역할 `OWNER`와 공간 역할 `OWNER`를 본다. `EVENT_LIFECYCLE`은 소유자 전용이라 다른 역할에 `GRANT`되지 않는다.
 
 ### `GET /api/v1/operator/events/{eventId}/operators`
 
@@ -2849,7 +2849,7 @@ DEC-193부터 앱은 이 주소를 직접 부르지 않는다. 예전에 열어 
 공간(교회·단체)마다 결제일부터 다음 달 결제일 전날까지를 한 달로 치는 크레딧 풀이 하나 있고, 모든 AI 기능(공지 다듬기·업무 추천·조 자동 편성·일정 붙여넣기·회고 초안·다음 할 일 물어보기·시트 AI 채팅·참가자 빠른 수정·AI에게 묻기)이 같은 풀에서 쓴다.
 
 - 차감: 모델이 답한 뒤 실제 입력·출력 토큰 × 모델별 단가(`scene.ai.credits.rates.<모델>`, 100만 토큰당 크레딧, 기본 입력 1,000·출력 5,000)를 올림한 정수. 답을 쓰지 못해도(`502`) 답이 왔으면 차감한다. 기록은 `ai_usage`(누른 사람·기능·모델·토큰·크레딧, 글 없음)와 `ai_credit_months`(공간·기간 첫날·사용량, 한 문장 upsert). `month` 열은 그 기간의 첫날이다.
-- 한도: `ai_credit_limits`에 공간 행이 있으면 그 값, 없으면 `scene.ai.credits.monthly-limit`(`SCENE_AI_CREDITS_MONTHLYLIMIT`, 기본 3,000).
+- 한도: `ai_credit_limits`에 공간 행이 있으면 그 값, 없으면 `scene.ai.credits.monthly-limit`(`SCENE_AI_CREDITS_MONTHLYLIMIT`, 기본 2,000. 1크레딧 ≈ 0.004 USD라 약 1만 1천 원어치).
 - 공간의 결제일(`spaces.billing_day`, 1–31) 0시(Asia/Seoul)에 새 기간 행에서 0부터 다시 센다. 따로 도는 작업은 없다. 그 날이 없는 달(예: 31일 결제의 2월)은 그 달 마지막 날에 채운다.
 - 결제가 아직 없어서 결제일은 조직을 만든 날(Asia/Seoul)이다(2026-12-17 결정, V71). V71 전에 만든 조직은 `SPACE_CREATED` 감사 기록의 날짜를 쓰고, 그 기록이 없는 조직(처음 공간)은 `NULL`이라 1일이다. 유료 결제를 붙이면 결제가 이 값을 정한다.
 - 모든 AI 요청은 하루 상한보다 먼저 남은 크레딧을 본다. 0 이하면 모델을 부르지 않고 하루 횟수도 세지 않은 채 `429 AI_CREDITS_EXHAUSTED`(`limit`, `resetsOn`)다. 조 자동 편성은 이때 기본 규칙(`method: RULE`)으로 나눈다.
@@ -2858,7 +2858,7 @@ DEC-193부터 앱은 이 주소를 직접 부르지 않는다. 예전에 열어 
 ### `GET /api/v1/operator/events/{eventId}/ai-credits`
 
 ```json
-{ "limit": 3000, "used": 660, "remaining": 2340, "resetsOn": "2027-01-01" }
+{ "limit": 2000, "used": 660, "remaining": 1340, "resetsOn": "2027-01-01" }
 ```
 
 - 행사가 속한 공간의 지금 기간 값이다. `resetsOn`은 다음 결제일(한국 날짜)이다. 행사를 볼 수 있는 운영자(`EVENT_READ`)와 공간 소유자가 읽는다. 그 밖은 행사 읽기와 같은 `404`·`403`. 응답은 `Cache-Control: no-store`.
@@ -2879,7 +2879,7 @@ AI 사용 내역([DEC-164](../../docs/product/PRODUCT_DECISIONS.md), #1462). 컨
     { "seq": 812, "createdAt": "2026-12-24T23:40:00Z", "feature": "TASK_SUGGEST", "credits": 18,
       "eventName": "2027년 청년부 겨울수련회", "userName": "김하늘" }
   ],
-  "balance": { "limit": 3000, "used": 660, "remaining": 2340, "resetsOn": "2027-01-01" },
+  "balance": { "limit": 2000, "used": 660, "remaining": 1340, "resetsOn": "2027-01-01" },
   "nextBefore": null
 }
 ```
@@ -5685,6 +5685,7 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 | `POST /` `{ "from": "<draftId>", "wish": "날짜를 더 크게" }` | 고치기. 고친 시안 하나를 더한다. 글자만 바뀌는 말이면 그림을 그대로 이어받는다. 글자까지 끝나지 않은 시안은 `409 CONFLICT` |
 | `POST /{draftId}/next` `{ "wide": false }` | 한 걸음 나아간 시안. 그림 → 글자, `wide`면 이어서 가로 그림 → 가로 글자. 남은 걸음이 없으면 그대로 답한다 |
 | `POST /{draftId}/letters` `{ "wide", "picture", "notes" }` | 화면이 진짜 글꼴로 재어 보니 겹치거나 묻힐 때 글자를 다시 놓는다. `picture`는 그린 결과(JPEG base64, 2MB), `notes`는 문제 1~12줄(160자). 모양마다 두 번까지이고 그 뒤에는 그대로 답한다 |
+| `PUT /{draftId}/letters` `{ "poster", "card", "tag", "banner" }` | 운영자가 직접 옮긴 글자 자리를 저장하고 시안 목록을 답한다. 모델을 부르지 않고 크레딧도 들지 않는다. 뒤의 셋은 가로 글자가 있는 시안에서만, 함께 보낸다. 글꼴·색·좌표는 아래 범위로 맞추고 제목 글은 주제 그대로 둔다. 저장된 `letters`·`wideLetters`에는 `own: true`가 붙고, 화면은 고른 색을 바꾸지 않는다. 글자가 없는 시안은 `409 CONFLICT`, 제목이 없으면 `400` |
 | `PUT /{draftId}/chosen` | 쓰는 시안으로 표시 |
 | `GET /{draftId}/portrait.jpg`, `landscape.jpg` | 글자 없는 그림. 바뀌지 않으므로 하루 캐시(`private`) |
 
@@ -5697,7 +5698,7 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 ```
 
 - **한 걸음은 모델 호출 한 번이다**(최대 85초). 만든 것은 답하기 전에 저장하므로 화면을 닫았다 열어도 `next`로 이어 간다. 다른 걸음이 진행 중이면 `409 CONCURRENT_MODIFICATION`(100초 뒤에는 멈춘 것으로 보고 새 요청이 이어받는다). 걸음이 실패하면 `502 AI_FAILED`이고 시안은 그 앞까지 남는다.
-- **글은 앱에 있는 값이다.** `slot`은 `title`·`event`·`dates`·`days`·`place`·`church`·`verse`이고 `title`만 `text`가 있다. 제목 줄을 모두 이으면 언제나 시안의 주제와 같다. 좌표는 모양의 짧은 변을 1000으로 본다(포스터 1000×1414, `card` 2000×1000, `tag` 1590×1000, `banner` 5556×1000). `y`는 글자 아랫선, 세로쓰기는 첫 글자의 윗선이다.
+- **글은 앱에 있는 값이다.** 장소가 행사 이름에 이미 들어 있으면 `facts.place`는 빈 문자열이다. `slot`은 `title`·`event`·`dates`·`days`·`place`·`church`·`verse`이고 `title`만 `text`가 있다. 제목 줄을 모두 이으면 언제나 시안의 주제와 같다. 좌표는 모양의 짧은 변을 1000으로 본다(포스터 1000×1414, `card` 2000×1000, `tag` 1590×1000, `banner` 5556×1000). `y`는 글자 아랫선, 세로쓰기는 첫 글자의 윗선이다.
 - **OpenAI로 가는 것은 영어로 쓴 장면 설명과 앞서 그린 그림뿐이다.** 한글, 긴 숫자, 연락처는 보내기 전에 지운다. Claude로는 행사 이름·종류·대상·날짜·장소·조직 이름, 운영자가 적은 말, 그린 그림이 간다. 참가자 정보는 어디에도 가지 않는다. 로그에는 단계·토큰·시간만 남는다.
 - 시안은 새것부터 12개와 쓰는 시안만 남긴다. 행사를 완전히 지우면 함께 지운다. 행사 복사는 가져오지 않는다.
 - 하루 상한은 `DESIGN_BRIEF`(구상·고치기)·`DESIGN_PICTURE`·`DESIGN_LETTERS`로 따로 센다. 크레딧은 그림도 같은 단위로 깎는다.

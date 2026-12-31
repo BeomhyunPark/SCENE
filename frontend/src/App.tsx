@@ -6,6 +6,7 @@ import { isApiError } from "./api/errors";
 import { createQueryClient, reloadQuery } from "./api/queryClient";
 import { queryKeys } from "./api/queryKeys";
 import { getWatch } from "./api/watch";
+import { ButtonLink } from "./components/ButtonLink";
 import { GlassFilter } from "./components/GlassFilter";
 import { MockBanner } from "./components/MockBanner";
 import { OperatorStatus, RequireOperator } from "./components/RequireOperator";
@@ -155,8 +156,11 @@ function NotFound() {
   return (
     <>
       <PublicHeader />
-      <main>
-        <p>페이지를 찾을 수 없어요.</p>
+      <main className="not-found">
+        <p className="not-found__text">페이지를 찾을 수 없어요.</p>
+        <ButtonLink variant="secondary" to="/">
+          처음으로
+        </ButtonLink>
       </main>
     </>
   );

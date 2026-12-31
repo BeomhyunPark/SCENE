@@ -63,6 +63,12 @@ export function todayMovements(view: LeaderView, today: string): TodayMovements 
   return { inEvent: true, dayLabel: todays[0].dayLabel, coming: coming.sort(order), going: going.sort(order), unknown };
 }
 
+/** The event has not begun and nobody has come: too early to call anyone 미도착. */
+export function beforeEvent(view: LeaderView, today: string): boolean {
+  const first = (view.slots ?? []).map((slot) => slot.date).sort()[0];
+  return first !== undefined && today < first && view.checkedInCount === 0;
+}
+
 export type SlotDay = { day: number; dayLabel: string; slots: { slot: GroupSlot; count: number }[] };
 
 /** Members per slot, grouped by day in slot order, and how many members have unknown slots. */

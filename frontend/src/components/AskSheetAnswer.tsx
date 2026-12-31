@@ -68,7 +68,7 @@ export function AskSheetAnswer({ ask, turn, onGo }: { ask: Ask; turn: AskTurn; o
       : proposal.kind === "TAB"
         ? `새 탭 · ${tabName}`
         : proposal.kind === "EDIT_TAB"
-          ? `탭 고치기 · ${tabName}`
+          ? `탭 수정하기 · ${tabName}`
           : null;
 
   function apply() {
@@ -123,7 +123,7 @@ export function AskSheetAnswer({ ask, turn, onGo }: { ask: Ask; turn: AskTurn; o
             </span>
           ) : sheet ? (
             <Button type="button" variant="secondary" size={32} onClick={apply}>
-              {proposal.kind === "EDIT_TAB" ? "탭 고치기" : "시트에 넣기"}
+              {proposal.kind === "EDIT_TAB" ? "탭 수정하기" : "시트에 넣기"}
             </Button>
           ) : phone ? null : (
             <ButtonLink variant="secondary" size={32} to={`/events/${ask.eventId}/participants`} onClick={onGo}>

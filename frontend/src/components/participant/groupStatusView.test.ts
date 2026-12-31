@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GroupAttendance, LeaderView, LeaderViewMember } from "../../api/participantGroup";
-import { koreaDate, lodgingText, memberSpan, slotCounts, spanText, todayMovements } from "./groupStatusView";
+import { beforeEvent, koreaDate, lodgingText, memberSpan, slotCounts, spanText, todayMovements } from "./groupStatusView";
 
 const SLOTS = [
   ["s1", 1, "2027-01-22", "1월 22일 (금)", "저녁"],
@@ -66,6 +66,14 @@ describe("조원 현황 counts (F3)", () => {
     expect(today.going.map((item) => [item.member.participantId, item.slot.label])).toEqual([["c", "아침"]]);
     expect(today.unknown.map((item) => item.participantId)).toEqual(["d"]);
     expect(todayMovements(view([member("a", ["s1"])]), "2026-12-24")).toEqual({ inEvent: false });
+  });
+
+  it("calls nobody 미도착 before the first day, unless someone has already come", () => {
+    const early = view([member("a", ["s1"])]);
+    expect(beforeEvent(early, "2027-01-21")).toBe(true);
+    expect(beforeEvent(early, "2027-01-22")).toBe(false);
+    expect(beforeEvent({ ...early, checkedInCount: 1 }, "2027-01-21")).toBe(false);
+    expect(beforeEvent({ ...early, slots: null }, "2027-01-21")).toBe(false);
   });
 
   it("counts members per slot by day", () => {

@@ -22,8 +22,9 @@ export type Slot = {
   vertical: boolean;
 };
 export type Palette = { paper: string; ink: string; color: string; onArt: string };
-export type Letters = { font: string; palette: Palette; poster: Slot[] };
-export type WideLetters = { card: Slot[]; tag: Slot[]; banner: Slot[]; bannerColor: string; bannerY: number };
+/** `own`은 운영자가 직접 고친 자리다. */
+export type Letters = { font: string; palette: Palette; poster: Slot[]; own?: boolean };
+export type WideLetters = { card: Slot[]; tag: Slot[]; banner: Slot[]; bannerColor: string; bannerY: number; own?: boolean };
 
 export type DesignFacts = { event: string; dates: string; days: string; place: string; church: string };
 export type DesignDraft = {
@@ -59,7 +60,7 @@ export function startDesigns(eventId: string, wish: DesignWish): Promise<DesignD
   return apiRequest<unknown>(base(eventId), { method: "POST", body: wish }).then(parseDrafts);
 }
 
-/** 고치기: `from`을 고친 시안 하나를 더한다. */
+/** 수정하기: `from`을 고친 시안 하나를 더한다. */
 export function fixDesign(eventId: string, from: string, wish: string): Promise<DesignDrafts> {
   return apiRequest<unknown>(base(eventId), { method: "POST", body: { from, wish } }).then(parseDrafts);
 }
@@ -72,6 +73,12 @@ export function nextStep(eventId: string, draftId: string, wide: boolean): Promi
 /** 화면에서 재어 보니 글자가 어긋났을 때 한 번 더 놓게 한다. `picture`는 base64 JPEG. */
 export function layAgain(eventId: string, draftId: string, wide: boolean, picture: string, notes: string[]): Promise<DesignDraft> {
   return apiRequest<unknown>(`${base(eventId)}/${draftId}/letters`, { method: "POST", body: { wide, picture, notes } }).then(parseDraft);
+}
+
+/** 직접 고친 글자를 저장한다. AI를 부르지 않는다. `card`·`tag`·`banner`는 가로 그림이 있는 시안에만 있다. */
+export type HandLetters = { poster: Slot[]; card?: Slot[]; tag?: Slot[]; banner?: Slot[] };
+export function saveLetters(eventId: string, draftId: string, letters: HandLetters): Promise<DesignDrafts> {
+  return apiRequest<unknown>(`${base(eventId)}/${draftId}/letters`, { method: "PUT", body: letters }).then(parseDrafts);
 }
 
 export function chooseDesign(eventId: string, draftId: string): Promise<DesignDrafts> {
