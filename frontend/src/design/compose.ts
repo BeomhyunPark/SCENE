@@ -6,11 +6,12 @@ import { SHAPES, layOut, stackStep, wordsOf, type Box, type Ground, type Laid, t
 /**
  * 그림과 글자를 한 장으로 그린다 (DEC-190). 화면에 보이는 것, 저장하는 것, 내려받는 것이 모두 이 캔버스 하나에서 나온다.
  */
-export type Pictures = { portrait: HTMLImageElement; landscape: HTMLImageElement | null };
+export type Picture = HTMLImageElement | HTMLCanvasElement;
+export type Pictures = { portrait: Picture; landscape: Picture | null };
 export type Design = { draft: DesignDraft; facts: DesignFacts; pictures: Pictures };
 
 /** 현수막에서 가로 그림의 높이(현수막 높이의 배수)와, 왼쪽이 색으로 스며드는 폭(그림 폭의 배수). */
-const BANNER_PICTURE = 1.45;
+export const BANNER_PICTURE = 1.45;
 const BANNER_FADE = 0.42;
 
 export function canvasOf(width: number, height: number) {
@@ -21,6 +22,15 @@ export function canvasOf(width: number, height: number) {
   if (!context) throw new Error("no canvas");
   context.imageSmoothingQuality = "high";
   return { canvas, context };
+}
+
+/** 이 기기가 이만한 캔버스를 그릴 수 있나. 넘치면 오류 없이 빈 채로 남는다(iPhone은 1,677만 점까지). */
+export function roomy(width: number, height: number): boolean {
+  const { canvas, context } = canvasOf(width, height);
+  context.fillRect(canvas.width - 1, canvas.height - 1, 1, 1);
+  const drawn = context.getImageData(canvas.width - 1, canvas.height - 1, 1, 1).data[3] === 255;
+  canvas.width = canvas.height = 0;
+  return drawn;
 }
 
 export async function loadPicture(url: string): Promise<HTMLImageElement> {
@@ -47,16 +57,23 @@ export async function readyDesign(draft: DesignDraft, facts: DesignFacts): Promi
   await loadFaces(slots.map((slot) => ({ font: slot.font, weight: slot.weight, text: wordsOf(slot, facts, draft.verse) })));
 }
 
-function cover(context: CanvasRenderingContext2D, image: HTMLImageElement, w: number, h: number) {
-  const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
-  const [iw, ih] = [image.naturalWidth * scale, image.naturalHeight * scale];
-  context.drawImage(image, (w - iw) / 2, (h - ih) / 2, iw, ih);
+export const sizeOf = (picture: Picture) => (picture instanceof HTMLCanvasElement ? { w: picture.width, h: picture.height } : { w: picture.naturalWidth, h: picture.naturalHeight });
+
+/** 자리를 빈틈없이 덮게 가운데에 놓는다. */
+export function cover(context: CanvasRenderingContext2D, picture: Picture, w: number, h: number) {
+  const own = sizeOf(picture);
+  const scale = Math.max(w / own.w, h / own.h);
+  const [iw, ih] = [own.w * scale, own.h * scale];
+  context.drawImage(picture, (w - iw) / 2, (h - ih) / 2, iw, ih);
 }
 
 export const bannerColor = (draft: DesignDraft) => draft.wideLetters?.bannerColor ?? "#ffffff";
 
 /** 현수막 오른쪽에 놓는 그림의 폭. `grow`는 더 긴 현수막에서 그림을 키우는 배수. */
-export const bannerReach = ({ landscape }: Pictures, height: number, grow = 1) => (height * BANNER_PICTURE * grow * landscape!.naturalWidth) / landscape!.naturalHeight;
+export function bannerReach({ landscape }: Pictures, height: number, grow = 1): number {
+  const { w, h } = sizeOf(landscape!);
+  return (height * BANNER_PICTURE * grow * w) / h;
+}
 
 /** 현수막의 바탕: 오른쪽에 그림, 왼쪽으로 갈수록 바탕색에 스며든다. 인쇄할 때는 띠로 나눠 여러 번 그린다. */
 export function paintBanner(context: CanvasRenderingContext2D, { draft, pictures }: Pick<Design, "draft" | "pictures">, w: number, h: number, grow = 1) {
