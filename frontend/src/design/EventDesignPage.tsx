@@ -1,8 +1,9 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
-import { Navigate, useParams } from "react-router";
+import { Navigate, useNavigate, useParams } from "react-router";
 import { isApiError } from "../api/errors";
 import { fixDesign, getDesignAiAvailable, getDesignDrafts, saveLetters, startDesigns, type DesignDraft, type DesignDrafts, type DesignWish } from "../api/eventDesignAi";
+import { getEventDesign } from "../api/eventDesigns";
 import { enabledFeatures } from "../api/eventFeatures";
 import { eventKind } from "../api/eventKinds";
 import type { EventDetail } from "../api/events";
@@ -14,21 +15,24 @@ import { AiButton } from "../components/AiButton";
 import { AiCreditLine } from "../components/AiCreditLine";
 import { AI_CREDITS_EXHAUSTED_TEXT } from "../components/aiCredits";
 import { Button } from "../components/Button";
-import { ButtonLink } from "../components/ButtonLink";
 import { ConfirmDialog, DialogAction } from "../components/ConfirmDialog";
 import { EventScreen } from "../components/EventScreen";
 import { OperatorShell } from "../components/OperatorShell";
 import { RetryButton } from "../components/RetryButton";
 import { useWords } from "../components/eventWordsContext";
+import { FROM_DESIGN } from "../components/useBack";
+import { useWideTimetable } from "../components/useWideTimetable";
 import { withJosa } from "../components/josa";
 import { posterImages } from "../components/posterImages";
-import { hallValues } from "../hallScreen/hallDesign";
+import { hallValues, sampleHall } from "../hallScreen/hallDesign";
 import { LetterEditor } from "./LetterEditor";
 import type { Sheets } from "./letterEdit";
 import { NameTagCard } from "../nameTag/NameTagCard";
 import { sampleTag, valuesOf, type SignExtra, type Template } from "../nameTag/template";
 import { timetableFrom } from "../nameTag/timetableLayout";
-import { makeDesign, shapeOf, SHAPES, type SignShape } from "../signs/signDesigns";
+import { FRAME_KIND, readSignFrame } from "../signs/signSettings";
+import { sampleSign } from "../signs/signData";
+import { makeDesign, shapeOf, SHAPES, type SignKind, type SignShape } from "../signs/signDesigns";
 import { FitCard } from "./FitCard";
 import { PosterView } from "./PosterView";
 import { applyDesign, OWN_LABEL, ownPieces, readSaved, type OwnPiece } from "./applyDesign";
@@ -365,12 +369,18 @@ function SmallTile({ eventId, data, draft, maker, label, pressed, onPick }: Tile
   );
 }
 
+/** 바꾸기 전에 묻는 것: 운영자가 직접 꾸며 둔 것과, 바꾼 뒤에 열 화면. */
+type Ask = { own: OwnPiece[]; to: string | null };
+/** 쓰는 디자인의 글자를 직접 수정하고 아직 다시 바꾸지 않은 시안. */
+const editedSinceUse = new Set<string>();
+
 function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetail; data: DesignDrafts; draft: DesignDraft; maker: Maker; onPick: (id: string) => void; onNew: () => void }) {
   const eventId = event.eventId;
   const queryClient = useQueryClient();
   const [wish, setWish] = useState("");
   const [downloading, setDownloading] = useState<PrintShape | null>(null);
-  const [asking, setAsking] = useState<OwnPiece[] | null>(null);
+  const navigate = useNavigate();
+  const [asking, setAsking] = useState<Ask | null>(null);
   const [byHand, setByHand] = useState(false);
   const ready = posterReady(draft);
   const open = useOpenDesign(eventId, draft, data.facts);
@@ -391,25 +401,34 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
     mutationFn: (sheets: Sheets) => saveLetters(eventId, draft.draftId, sheets),
     onSuccess: (made) => {
       queryClient.setQueryData(queryKeys.designDrafts(eventId), made);
+      editedSinceUse.add(draft.draftId);
       use.reset();
       setByHand(false);
     },
   });
 
   const use = useMutation({
-    mutationFn: async (keep: OwnPiece[] | null) => {
+    mutationFn: async ({ keep, to }: { keep: OwnPiece[] | null; to: string | null }) => {
       const saved = await readSaved(eventId);
-      const inUse = data.drafts.find((one) => one.chosen)?.letters?.palette.color;
-      const own = ownPieces(saved, inUse ? forWhite(inUse) : null);
-      if (keep === null && own.length > 0) return own;
+      const before = data.drafts.find((one) => one.chosen)?.letters?.palette.color;
+      const own = ownPieces(saved, before ? forWhite(before) : null);
+      if (keep === null && (to || own.length > 0)) return { ask: { own, to } };
       const { poster, signColor } = upright.data!;
       const { card, nameTag, hall, signFrame } = wide.data!;
       const failed = await applyDesign(queryClient, eventId, draft.draftId, { poster, card, nameTag, hall, signColor, signFrame }, { saved, keep: keep ?? [], forChildren: forChildren(event) });
-      return failed.length > 0 ? `${withJosa(failed.join(", "), "은/는")} 바꾸지 못했어요. 나머지는 바꿨어요.` : "이 디자인으로 바꿨어요.";
+      editedSinceUse.delete(draft.draftId);
+      if (to && failed.length === 0) void navigate(to, { state: FROM_DESIGN });
+      return { done: failed.length > 0 ? `${withJosa(failed.join(", "), "은/는")} 바꾸지 못했어요. 나머지는 바꿨어요.` : "이 디자인으로 바꿨어요." };
     },
-    onSuccess: (result) => setAsking(Array.isArray(result) ? result : null),
+    onSuccess: ({ ask }) => setAsking(ask ?? null),
     onError: () => setAsking(null),
   });
+  const shared = useQuery({ queryKey: queryKeys.shareCard(eventId), queryFn: ({ signal }) => getShareCard(eventId, signal), retry: false });
+  const frame = useQuery({ queryKey: queryKeys.eventDesign(eventId, FRAME_KIND), queryFn: ({ signal }) => getEventDesign(eventId, FRAME_KIND, readSignFrame, signal), enabled: draft.sign, retry: false });
+  // 다른 포스터를 올렸거나 글자를 고친 뒤에는 저장된 것이 지금 보이는 것과 다르다.
+  const inUse = draft.chosen && !editedSinceUse.has(draft.draftId) && (!draft.sign || !frame.data?.document || frame.data.document.poster === shared.data?.posterId);
+  /** 보고 있는 디자인을 연다. 아직 쓰지 않는 디자인이면 먼저 이 디자인으로 바꾼다. */
+  const openPiece = (to: string) => (inUse ? void navigate(to, { state: FROM_DESIGN }) : use.mutate({ keep: null, to }));
   const fresh = !open.isPlaceholderData && !upright.isPlaceholderData;
   const drawn = !!upright.data && !!wide.data && fresh;
   const shown = data.drafts.filter((one, i) => i < DRAFTS_SHOWN || one.chosen || one === draft);
@@ -474,7 +493,7 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
         ) : null}
         <div className="ed__actions">
           {wideReady(draft) ? (
-            <Button type="button" variant="primary" size={48} disabled={!drawn} loading={use.isPending} onClick={() => use.mutate(null)}>
+            <Button type="button" variant="primary" size={48} disabled={!drawn} loading={use.isPending} onClick={() => use.mutate({ keep: null, to: null })}>
               이 디자인으로 바꾸기
             </Button>
           ) : (
@@ -492,9 +511,9 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
               {failureText(problem)}
             </p>
           ) : null}
-          {typeof use.data === "string" ? (
+          {use.data?.done ? (
             <p className="ed__done" role="status">
-              {use.data}
+              {use.data.done}
             </p>
           ) : null}
           {use.isError ? (
@@ -508,25 +527,31 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
         </div>
         <AiCreditLine eventId={eventId} />
       </aside>
-      {ready || busy ? <Pieces event={event} data={data} draft={draft} design={open.data} upright={upright.data} wide={wide.data} making={busy && ready} onBanner={() => setDownloading("banner")} /> : null}
+      {ready || busy ? <Pieces event={event} data={data} draft={draft} design={open.data} upright={upright.data} wide={wide.data} making={busy && ready} onBanner={() => setDownloading("banner")} onOpen={openPiece} /> : null}
       {downloading && open.data ? <DownloadDialog design={open.data} shape={downloading} onClose={() => setDownloading(null)} /> : null}
       {asking ? (
         <ConfirmDialog
-          title={`직접 꾸민 ${asking.map((one) => OWN_LABEL[one]).join(", ")}도 바꿀까요?`}
+          title={asking.own.length > 0 ? `직접 꾸민 ${asking.own.map((one) => OWN_LABEL[one]).join(", ")}도 바꿀까요?` : "이 디자인으로 바꾸고 열까요?"}
           dismiss="취소"
           onClose={() => setAsking(null)}
           actions={
-            <>
-              <DialogAction variant="secondary" disabled={use.isPending} onClick={() => use.mutate(asking)}>
-                그대로 두기
+            asking.own.length > 0 ? (
+              <>
+                <DialogAction variant="secondary" disabled={use.isPending} onClick={() => use.mutate({ keep: asking.own, to: asking.to })}>
+                  그대로 두기
+                </DialogAction>
+                <DialogAction variant="primary" loading={use.isPending} onClick={() => use.mutate({ keep: [], to: asking.to })}>
+                  모두 바꾸기
+                </DialogAction>
+              </>
+            ) : (
+              <DialogAction variant="primary" loading={use.isPending} onClick={() => use.mutate({ keep: [], to: asking.to })}>
+                바꾸고 열기
               </DialogAction>
-              <DialogAction variant="primary" loading={use.isPending} onClick={() => use.mutate([])}>
-                모두 바꾸기
-              </DialogAction>
-            </>
+            )
           }
         >
-          바꾸면 전에 꾸민 것은 되돌릴 수 없어요.
+          {asking.own.length > 0 ? "바꾸면 전에 꾸민 것은 되돌릴 수 없어요." : "신청 화면의 포스터도 이 디자인으로 바뀌어요."}
         </ConfirmDialog>
       ) : null}
     </div>
@@ -537,14 +562,20 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
 const forChildren = (event: EventDetail) => eventKind(event.eventType).startBundles.includes("CHILD");
 
 const NO_TIMETABLE = timetableFrom(undefined);
-const NAMES = ["김하늘", "박지호", "이준서", "최시우", "정민재", "한도윤"];
-const extraOf = (count: number): SignExtra => ({ roster: NAMES.slice(0, count).map((name) => ({ name, group: null })), arrow: null });
-
-type PiecesProps = { event: EventDetail; data: DesignDrafts; draft: DesignDraft; design: Design | undefined; upright: ReturnType<typeof useUprightPieces>["data"]; wide: ReturnType<typeof useWidePieces>["data"]; making: boolean; onBanner: () => void };
+const SIGN_LABEL: Record<SignKind, string> = { room: "방 표지", ride: "차량 표지", group: "식탁 표지", place: "장소 표지" };
+type PiecesProps = { event: EventDetail; data: DesignDrafts; draft: DesignDraft; design: Design | undefined; upright: ReturnType<typeof useUprightPieces>["data"]; wide: ReturnType<typeof useWidePieces>["data"]; making: boolean; onBanner: () => void; onOpen: (to: string) => void };
 
 /** 이 디자인이 쓰이는 곳들. 저장될 것과 같은 템플릿을 같은 그리기로 보인다. 가로 그림에서 나오는 것은 만들기 시작하면 보인다. */
-function Pieces({ event, data, draft, design, upright, wide, making, onBanner }: PiecesProps) {
+function Pieces({ event, data, draft, design, upright, wide, making, onBanner, onOpen }: PiecesProps) {
   const at = `/events/${event.eventId}`;
+  const roomy = useWideTimetable();
+  // 다 그려진 뒤에야 이 디자인으로 열 수 있다.
+  const open = (to: string) =>
+    wide && upright ? (
+      <Button type="button" variant="tertiary" size={32} onClick={() => onOpen(to)}>
+        열기
+      </Button>
+    ) : null;
   const words = useWords();
   const features = enabledFeatures(event);
   const schedule = useQuery({ queryKey: [...queryKeys.scheduleBoard(event.eventId), "published"], queryFn: ({ signal }) => getPublishedSchedule(event.eventId, signal), retry: false });
@@ -556,13 +587,9 @@ function Pieces({ event, data, draft, design, upright, wide, making, onBanner }:
     return Object.fromEntries(SHAPES.map((shape) => [shape, make(shape)])) as Record<SignShape, Template>;
   }, [upright, wide]);
   const signValues = (name: string, more: string) => ({ 이름: name, 설명: more, "행사 이름": event.name, "조직 이름": data.facts.church });
-  const kinds: { name: string; title: string; more: string; extra: SignExtra }[] = [
-    ...(features.has("rooms") ? [{ name: "방 표지", title: "201호", more: "2층", extra: extraOf(forChildren(event) ? 0 : 6) }] : []),
-    ...(features.has("rides") ? [{ name: "차량 표지", title: "1호차", more: "9:00 출발", extra: extraOf(0) }] : []),
-    ...(features.has("groups") ? [{ name: "식탁 표지", title: `3${words.group}`, more: "", extra: extraOf(0) }] : []),
-  ];
-  if (kinds.length === 0) kinds.push({ name: "장소 표지", title: "예배실", more: "", extra: { roster: [], arrow: "right" } });
-  const hall = hallValues({ title: "저녁 집회", start: "19:30", eventName: event.name, spaceName: data.facts.church }, (12 * 60 + 40) * 1000);
+  const signKinds = ([["room", "rooms"], ["ride", "rides"], ["group", "groups"]] as const).filter(([, feature]) => features.has(feature)).map(([kind]): SignKind => kind);
+  if (signKinds.length === 0) signKinds.push("place");
+  const hall = hallValues(sampleHall(event.name, data.facts.church), (12 * 60 + 40) * 1000);
   const card = (template: Template, side: "front" | "back", values: Record<string, string>, extra?: SignExtra, label?: string) => (
     <FitCard card={template.card}>
       <NameTagCard template={template} side={template[side]} values={values} timetable={side === "back" ? timetable : NO_TIMETABLE} extra={extra} label={label} />
@@ -572,7 +599,7 @@ function Pieces({ event, data, draft, design, upright, wide, making, onBanner }:
   // 뒷면은 공개한 일정표다. 공개하기 전에는 보일 것이 없다.
   const twoSided = timetable.items.length > 0;
   const booklet = (
-    <Item key="책자" name="책자" action={<Open to={`${at}/print?sheet=booklet`} />} ratio={1.414}>
+    <Item key="책자" name="책자" action={open(`${at}/print?sheet=booklet`)} ratio={1.414}>
       {upright ? (
         <div className="ed__cover" role="img" aria-label="책자 표지">
           <div className={`ed__cover-back${upright.cover.darkBack ? "" : " ed__cover-back--light"}`}>
@@ -586,11 +613,16 @@ function Pieces({ event, data, draft, design, upright, wide, making, onBanner }:
       )}
     </Item>
   );
-  const sheets = kinds.map((kind) => (
-    <Item key={kind.name} name={kind.name} action={<Open to={`${at}/print?sheet=signs`} />} ratio={1.414}>
-      {signs ? card(signs[shapeOf(kind.more, kind.extra)], "front", signValues(kind.title, kind.more), kind.extra, kind.name) : blank(1.414)}
-    </Item>
-  ));
+  const sheets = signKinds.map((kind) => {
+    const sign = sampleSign(kind, words.group);
+    const shape = shapeOf(sign.sub, sign.extra, kind === "room" && !forChildren(event));
+    const name = SIGN_LABEL[kind];
+    return (
+      <Item key={kind} name={name} action={open(`${at}/print?sheet=signs&kind=${kind}`)} ratio={1.414}>
+        {signs ? card(signs[shape], "front", signValues(sign.name, sign.sub), sign.extra, name) : blank(1.414)}
+      </Item>
+    );
+  });
   if (!wide && !making && !wideReady(draft))
     return (
       <div className="ed__board">
@@ -600,7 +632,7 @@ function Pieces({ event, data, draft, design, upright, wide, making, onBanner }:
   return (
     <div className="ed__board">
       <Row>
-        <Item name="명찰" action={<Open to={`${at}/participants/name-tags`} />} ratio={twoSided ? 1.42 : 0.71} narrow={!twoSided}>
+        <Item name="명찰" action={open(`${at}/participants/name-tags`)} ratio={twoSided ? 1.42 : 0.71} narrow={!twoSided}>
           {wide ? card(wide.nameTag, "front", tag, undefined, "명찰 앞면") : blank(105 / 148)}
           {!twoSided ? null : wide ? card(wide.nameTag, "back", tag, undefined, "명찰 뒷면") : blank(105 / 148)}
         </Item>
@@ -612,7 +644,7 @@ function Pieces({ event, data, draft, design, upright, wide, making, onBanner }:
         <Item name="카톡 카드" action={wide && design ? <Save onClick={() => void savePhoto(design, "card")} /> : null} ratio={2}>
           {wide ? <img src={wide.card} alt="카톡 카드" data-photo /> : blank(2)}
         </Item>
-        <Item name="큰 화면" action={<Open to={`${at}/schedule`} />} ratio={1.778}>
+        <Item name="큰 화면" action={roomy ? open(`${at}/screen/design`) : null} ratio={1.778}>
           {wide ? card(wide.hall, "front", hall, undefined, "큰 화면") : blank(1.778)}
         </Item>
       </Row>
@@ -638,14 +670,6 @@ function Item({ name, action, ratio, narrow, children }: { name: string; action:
       </div>
       <div className="ed__sheets">{children}</div>
     </li>
-  );
-}
-
-function Open({ to }: { to: string }) {
-  return (
-    <ButtonLink variant="tertiary" size={32} to={to}>
-      열기
-    </ButtonLink>
   );
 }
 

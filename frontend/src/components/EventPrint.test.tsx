@@ -116,7 +116,8 @@ describe("전날 인쇄본", () => {
   it("디자인 화면에서 온 책자와 안내 표지는 그 탭으로 열린다", async () => {
     seedPublished();
     await login({ userId: OWNER });
-    openPrint("?sheet=signs");
+    openPrint("?sheet=signs&kind=place");
     expect(await screen.findByRole("button", { name: "안내 표지" })).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByRole("button", { name: "장소" })).toHaveAttribute("aria-pressed", "true");
   });
 });

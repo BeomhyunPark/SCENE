@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { login } from "../api/session";
 import { chooseDesignDraft, findDesignDraft, fixDesignDraft, listDesignDrafts, startDesignDrafts, stepDesignDraft } from "../mocks/designDraftStore";
@@ -10,7 +10,7 @@ import { localUsers } from "../mocks/fixtures/seed";
 import { readNameTagTemplate, writeNameTagTemplate } from "../mocks/nameTagTemplateStore";
 import { setLifecycle } from "../mocks/operatorStore";
 import { server } from "../mocks/server";
-import { posterIdOf } from "../mocks/shareCardStore";
+import { posterIdOf, savePoster } from "../mocks/shareCardStore";
 import { emptyTemplate, type Template } from "../nameTag/template";
 import { RETREAT, seedRetreat } from "../test/summarySeed";
 import * as compose from "./compose";
@@ -68,6 +68,7 @@ async function openBoard() {
   await button("명찰·표지·현수막까지 만들기");
 }
 
+afterEach(() => vi.unstubAllGlobals());
 beforeEach(async () => {
   seedRetreat();
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: () => undefined } as unknown as null);
@@ -143,6 +144,48 @@ describe("디자인 (DEC-190)", () => {
     expect(await screen.findByText("이 디자인으로 바꿨어요.")).toBeInTheDocument();
     expect(tagOf()).toEqual(mine);
     expect(posterIdOf(RETREAT)).not.toBeNull();
+  });
+
+  it("열기는 보고 있는 디자인을 연다: 쓰기 전이면 바꾸고, 쓰는 중이면 바로 연다", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    await openBoard();
+    // 책자도 다 만들기 전에는 이 디자인으로 열 수 없다.
+    expect(await screen.findByRole("img", { name: "책자 표지" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "열기" })).not.toBeInTheDocument();
+    fireEvent.click(await enabled("명찰·표지·현수막까지 만들기"));
+    await enabled("이 디자인으로 바꾸기");
+    const back = () => fireEvent.click(screen.getAllByRole("link", { name: "디자인" }).find((link) => link.classList.contains("scene-back-link"))!);
+    const piece = async (name: string) => within((await screen.findByRole("heading", { name })).closest("li")!).findByRole("button", { name: "열기" });
+    fireEvent.click(await piece("명찰"));
+    let dialog = await screen.findByRole("dialog", { name: "이 디자인으로 바꾸고 열까요?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "취소" }));
+    expect(tagOf()).toBeNull();
+    expect(posterIdOf(RETREAT)).toBeNull();
+
+    fireEvent.click(await piece("명찰"));
+    dialog = await screen.findByRole("dialog", { name: "이 디자인으로 바꾸고 열까요?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "바꾸고 열기" }));
+    expect(await screen.findByRole("heading", { name: "명찰", level: 1 })).toBeInTheDocument();
+    expect((await screen.findAllByText("홍길동")).length).toBeGreaterThan(0);
+    back();
+
+    // 공개한 방이 없어도 이 디자인의 표지가 보인다.
+    fireEvent.click(await piece("방 표지"));
+    expect(await screen.findByRole("img", { name: "201호 표지" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    back();
+
+    // 집회 일정이 없어도 큰 화면을 꾸민다.
+    fireEvent.click(await piece("큰 화면"));
+    expect(await screen.findByRole("heading", { name: "큰 화면 디자인" })).toBeInTheDocument();
+    expect((await screen.findAllByText("저녁 집회")).length).toBeGreaterThan(0);
+
+    // 그사이 다른 포스터를 올렸으면 책자는 그 포스터라, 다시 묻는다.
+    savePoster(RETREAT, { poster: JPEG, card: JPEG });
+    back();
+    await enabled("이 디자인으로 바꾸기");
+    fireEvent.click(await piece("책자"));
+    expect(await screen.findByRole("dialog", { name: "이 디자인으로 바꾸고 열까요?" })).toBeInTheDocument();
   });
 
   it("한 곳을 저장하지 못하면 그 이름을 알리고 나머지는 바꾼다", async () => {

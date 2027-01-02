@@ -47,4 +47,19 @@ export function placeSign(key: string, name: string, arrow: ArrowWay | null): Si
   return { key, name, sub: "", extra: { arrow, roster: [] } };
 }
 
-export const EMPTY_TEXT: Record<Exclude<SignKind, "place">, string> = { room: "공개한 방이 없어요.", ride: "공개한 차량이 없어요.", group: "공개한 조가 없어요." };
+const NAMES = ["김하늘", "박지호", "이준서", "최시우", "정민재", "한도윤"];
+
+/** 아직 찍을 것이 없을 때 디자인을 보여 줄 표지. 방과 장소를 정하기 전에도 디자인을 고를 수 있다. */
+export function sampleSign(kind: SignKind, groupWord: string): Sign {
+  const sign = (name: string, sub: string, names: string[] = [], arrow: ArrowWay | null = null): Sign => ({ key: "sample", name, sub, extra: { arrow, roster: names.map((one) => ({ name: one, group: null })) } });
+  switch (kind) {
+    case "room":
+      return sign("201호", "2층", NAMES);
+    case "ride":
+      return sign("1호차", "9:00 출발", NAMES);
+    case "group":
+      return sign(`3${groupWord}`, "", NAMES);
+    case "place":
+      return sign("예배실", "", [], "right");
+  }
+}

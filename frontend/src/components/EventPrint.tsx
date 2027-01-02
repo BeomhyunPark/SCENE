@@ -18,8 +18,10 @@ import "./EventHome.css";
 import "./EventPrint.css";
 import "./printSheets.css";
 import { EventSigns } from "../signs/EventSigns";
+import { KINDS } from "../signs/signSettings";
 import { sentenceLines } from "./sentenceLines";
 import { useSay } from "./eventWordsContext";
+import { useBack } from "./useBack";
 
 const SHEETS = ["groups", "rooms", "schedule", "booklet", "signs"] as const;
 export type PrintSheet = (typeof SHEETS)[number];
@@ -39,6 +41,7 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const t = useSay();
   const eventId = event.eventId;
   const eventHref = `/events/${eventId}`;
+  const back = useBack({ to: `${eventHref}/field`, label: "현장 운영" });
   // 디자인 화면의 "열기"는 그 종류로 바로 연다.
   const [params] = useSearchParams();
   const [sheet, setSheet] = useState<PrintSheet>(() => SHEETS.find((one) => one === params.get("sheet")) ?? "groups");
@@ -57,7 +60,7 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
       eventHref={eventHref}
       framed
       wide
-      leading={<BackLink to={`${eventHref}/field`} label="현장 운영" />}
+      leading={<BackLink {...back} />}
     >
       <div className="print-sheets event-home">
         <div className="print-sheets__bar">
@@ -108,7 +111,7 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
           <EventBooklet event={event} spaceName={spaceName} schedule={schedule.data} />
         ) : null}
         {sheet === "signs" && printout.data ? (
-          <EventSigns event={event} spaceName={spaceName ?? event.spaceName} printout={printout.data} schedule={schedule.data} />
+          <EventSigns event={event} kind={KINDS.find((one) => one === params.get("kind"))} spaceName={spaceName ?? event.spaceName} printout={printout.data} schedule={schedule.data} />
         ) : null}
         {sheet === "schedule" && schedule.data ? <ScheduleSheets schedule={schedule.data} /> : null}
       </div>

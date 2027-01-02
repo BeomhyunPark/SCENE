@@ -52,8 +52,13 @@ export function countText(leftMs: number): string {
   return hours > 0 ? `${hours}:${two(minutes)}:${two(seconds % 60)}` : `${minutes}:${two(seconds % 60)}`;
 }
 
+/** What a screen says about its 집회. */
+export type HallWords = Pick<HallScreen, "title" | "start" | "eventName" | "spaceName">;
+/** A 집회 to lay the design out with before the event has one. */
+export const sampleHall = (eventName: string, spaceName: string): HallWords => ({ title: "저녁 집회", start: "19:30", eventName, spaceName });
+
 /** What the variables say `leftMs` before the start. The editor asks for a time in the middle of the wait. */
-export function hallValues(screen: Pick<HallScreen, "title" | "start" | "eventName" | "spaceName">, leftMs: number): DesignValues {
+export function hallValues(screen: HallWords, leftMs: number): DesignValues {
   return {
     "집회 이름": screen.title,
     "남은 시간": countText(leftMs),

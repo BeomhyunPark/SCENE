@@ -26,7 +26,7 @@ import { SaveStatus } from "../nameTag/SaveStatus";
 import { useDesignDraft } from "../nameTag/useDesignDraft";
 import { titleInArt } from "../design/pieceTemplates";
 import { posterColor } from "./posterColor";
-import { EMPTY_TEXT, groupSigns, placeNames, placeSign, rideSigns, roomSigns, type Sign } from "./signData";
+import { groupSigns, placeNames, placeSign, rideSigns, roomSigns, sampleSign, type Sign } from "./signData";
 import { COLORS, DESIGN_LABEL, DESIGNS, SHAPES, SIGN, makeDesign, recolor, shapeOf, type DesignKey, type SignFrame, type SignKind, type SignShape } from "./signDesigns";
 import { FRAME_KIND, PLACES_MAX, readSignFrame, readSignTemplate, templateKind, type KindSettings, type PlaceSetting, type SignSize } from "./signSettings";
 import { useSignSettings } from "./useSignSettings";
@@ -41,7 +41,7 @@ const VARIABLES = ["이름", "설명", "행사 이름", "조직 이름"];
  * 안내 표지 (DEC-187): 방문·차량·식탁·장소에 붙이는 종이를 한 디자인으로 한꺼번에 찍는다. 방·차량·조는 공개본에서, 장소는 공개한
  * 일정표에서 읽는다. 디자인은 명찰과 같은 편집기로 고친다. Figma 시안 없음.
  */
-export function EventSigns({ event, spaceName, printout, schedule }: { event: EventDetail; spaceName: string; printout: Printout; schedule: PublishedSchedule | undefined }) {
+export function EventSigns({ event, kind: first = "room", spaceName, printout, schedule }: { event: EventDetail; kind?: SignKind; spaceName: string; printout: Printout; schedule: PublishedSchedule | undefined }) {
   const eventId = event.eventId;
   const t = useSay();
   const words = useWords();
@@ -59,7 +59,7 @@ export function EventSigns({ event, spaceName, printout, schedule }: { event: Ev
   const tag = useQuery({ queryKey: queryKeys.nameTagTemplate(eventId), queryFn: ({ signal }) => getNameTagTemplate(eventId, signal), retry: false });
   const tint = useQuery({ queryKey: ["poster-color", poster], queryFn: () => posterColor(poster!), enabled: !!poster, staleTime: Infinity, retry: false });
 
-  const [kind, setKind] = useState<SignKind>("room");
+  const [kind, setKind] = useState<SignKind>(first);
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState<Template | null>(null);
   const own = useQuery({
@@ -97,6 +97,8 @@ export function EventSigns({ event, spaceName, printout, schedule }: { event: Ev
       return placeSign(name, name, way === "none" ? null : way);
     });
   }, [kind, printout, event, schedule, settings.places, words.leader]);
+  const sample = signs.length === 0 ? sampleSign(kind, words.group) : null;
+  const shown = sample ? [sample] : signs;
   const setPlace = (place: PlaceSetting) =>
     change((before) => ({ ...before, places: [...before.places.filter((other) => other.name !== place.name), place] }));
   const addedPlaces = new Set(settings.places.filter((place) => place.added).map((place) => place.name));
@@ -114,11 +116,11 @@ export function EventSigns({ event, spaceName, printout, schedule }: { event: Ev
 
   if (!ready || (poster && border.isPending)) return <p role="status">불러오는 중이에요.</p>;
 
-  if (editing && signs.length > 0) {
+  if (editing) {
     return (
       <SignEditor
         start={editing}
-        signs={signs}
+        signs={shown}
         valuesOf={valuesOf}
         arrow={kind === "place"}
         onClose={() => setEditing(null)}
@@ -141,9 +143,9 @@ export function EventSigns({ event, spaceName, printout, schedule }: { event: Ev
     );
   }
 
-  const thumb = (label: string, one: Template | null, pressed: boolean, onPick: () => void) => (
+  const thumb = (label: string, one: Template, pressed: boolean, onPick: () => void) => (
     <button key={label} type="button" className="signs__design" aria-pressed={pressed} onClick={onPick}>
-      <Scaled width={82}>{signs[0] && one ? <NameTagCard template={one} side={one.front} values={valuesOf(signs[0])} timetable={NO_TIMETABLE} extra={signs[0].extra} /> : null}</Scaled>
+      <Scaled width={82}><NameTagCard template={one} side={one.front} values={valuesOf(shown[0])} timetable={NO_TIMETABLE} extra={shown[0].extra} /></Scaled>
       {label}
     </button>
   );
@@ -168,12 +170,12 @@ export function EventSigns({ event, spaceName, printout, schedule }: { event: Ev
           <div className="signs__designs">
             {custom ? thumb("직접 꾸민 것", custom, usesCustom, () => setMine({ custom: true })) : null}
             {designs.map((key) =>
-              thumb(DESIGN_LABEL[key], signs[0] ? dressed(signs[0], key) : null, !usesCustom && key === design, () =>
+              thumb(DESIGN_LABEL[key], dressed(shown[0], key), !usesCustom && key === design, () =>
                 change((before) => ({ ...before, design: key, kinds: { ...before.kinds, [kind]: { ...before.kinds[kind], custom: false } } })),
               ),
             )}
           </div>
-          <Button variant="secondary" size={40} disabled={signs.length === 0 || own.isPending} onClick={() => void withOwnImages(usesCustom ? custom : made.get(design)![start]).then(setEditing)}>
+          <Button variant="secondary" size={40} disabled={own.isPending} onClick={() => void withOwnImages(usesCustom ? custom : made.get(design)![start]).then(setEditing)}>
             직접 꾸미기
           </Button>
         </section>
@@ -219,8 +221,13 @@ export function EventSigns({ event, spaceName, printout, schedule }: { event: Ev
           </Button>
         </div>
         <div className="signs__preview">
-          {signs.length === 0 && kind !== "place" ? <p role="status">{kind === "group" ? t`공개한 조가 없어요.` : EMPTY_TEXT[kind]}</p> : null}
           <ul>
+            {sample ? (
+              <li>
+                <Scaled>{size === "tent" ? <Tent>{card(sample, 0)}</Tent> : card(sample, 0)}</Scaled>
+                <div className="signs__caption">예시</div>
+              </li>
+            ) : null}
             {signs.map((sign, index) => (
               <li key={sign.key} className={off.has(sign.key) ? "signs__off" : undefined}>
                 <Scaled>{size === "tent" ? <Tent>{card(sign, index)}</Tent> : card(sign, index)}</Scaled>
