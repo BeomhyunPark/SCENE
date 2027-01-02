@@ -22,7 +22,6 @@ import { RetryButton } from "../components/RetryButton";
 import { useWords } from "../components/eventWordsContext";
 import { withJosa } from "../components/josa";
 import { posterImages } from "../components/posterImages";
-import { saveFile } from "../components/saveFile";
 import { hallValues } from "../hallScreen/hallDesign";
 import { LetterEditor } from "./LetterEditor";
 import type { Sheets } from "./letterEdit";
@@ -34,8 +33,9 @@ import { FitCard } from "./FitCard";
 import { PosterView } from "./PosterView";
 import { applyDesign, OWN_LABEL, ownPieces, readSaved, type OwnPiece } from "./applyDesign";
 import { forWhite } from "./color";
-import { draw, type Design } from "./compose";
-import { PrintDialog } from "./print/PrintDialog";
+import type { Design } from "./compose";
+import { DownloadDialog } from "./DownloadDialog";
+import { savePhoto } from "./photo";
 import type { PrintShape } from "./print/sizes";
 import { posterReady, useDesignMaker, wideReady } from "./useDesignMaker";
 import { useOpenDesign, useUprightPieces, useWidePieces } from "./usePieces";
@@ -45,7 +45,6 @@ import "./EventDesignPage.css";
 /** 다 만들지 못한 시안은 이만큼까지 저절로 잇는다. 그 뒤에는 누를 때만. */
 const RESUME_MS = 60 * 60_000;
 const DRAFTS_SHOWN = 6;
-const CARD_SAVE = 1200;
 
 /**
  * 디자인 (DEC-190): 한 줄을 적으면 AI가 이 행사만의 포스터를 새로 그리고, 명찰·책자·안내 표지·카드·큰 화면·현수막까지 같은 디자인으로
@@ -308,7 +307,7 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
   const eventId = event.eventId;
   const queryClient = useQueryClient();
   const [wish, setWish] = useState("");
-  const [printing, setPrinting] = useState<PrintShape | null>(null);
+  const [downloading, setDownloading] = useState<PrintShape | null>(null);
   const [asking, setAsking] = useState<OwnPiece[] | null>(null);
   const [byHand, setByHand] = useState(false);
   const ready = posterReady(draft);
@@ -371,7 +370,7 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
     <div className="event-home ed ed--board">
       <aside className="ed__side">
         <div className="ed__poster">
-          <PosterView eventId={eventId} draft={draft} facts={data.facts} width={800} label={`${draft.title} 포스터`} />
+          <PosterView eventId={eventId} draft={draft} facts={data.facts} width={800} label={`${draft.title} 포스터`} picture={!open.isPlaceholderData && !upright.isPlaceholderData ? upright.data?.poster : undefined} />
         </div>
         {!ready ? <Steps drafts={[draft]} stopped={!busy} /> : null}
         <ul className="ed__drafts">
@@ -441,14 +440,14 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
               바꾸지 못했어요. 다시 시도해 주세요.
             </p>
           ) : null}
-          <Button type="button" variant="tertiary" size={40} disabled={!open.data} onClick={() => setPrinting("poster")}>
+          <Button type="button" variant="tertiary" size={40} disabled={!open.data} onClick={() => setDownloading("poster")}>
             포스터 다운로드
           </Button>
         </div>
         <AiCreditLine eventId={eventId} />
       </aside>
-      <Pieces event={event} data={data} draft={draft} design={open.data} upright={upright.data} wide={wide.data} making={busy && ready} onPrintBanner={() => setPrinting("banner")} />
-      {printing && open.data ? <PrintDialog design={open.data} shape={printing} onClose={() => setPrinting(null)} /> : null}
+      <Pieces event={event} data={data} draft={draft} design={open.data} upright={upright.data} wide={wide.data} making={busy && ready} onBanner={() => setDownloading("banner")} />
+      {downloading && open.data ? <DownloadDialog design={open.data} shape={downloading} onClose={() => setDownloading(null)} /> : null}
       {asking ? (
         <ConfirmDialog
           title={`직접 꾸민 ${asking.map((one) => OWN_LABEL[one]).join(", ")}도 바꿀까요?`}
@@ -472,10 +471,6 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
   );
 }
 
-function saveCard(design: Design) {
-  draw(design, "card", CARD_SAVE).toBlob((blob) => (blob ? saveFile(blob, `${design.facts.event} 카톡 카드.jpg`) : undefined), "image/jpeg", 0.92);
-}
-
 /** 아이 행사는 문 앞에 이름을 붙이지 않는다 (DEC-187). */
 const forChildren = (event: EventDetail) => eventKind(event.eventType).startBundles.includes("CHILD");
 
@@ -483,10 +478,10 @@ const NO_TIMETABLE = timetableFrom(undefined);
 const NAMES = ["김하늘", "박지호", "이준서", "최시우", "정민재", "한도윤"];
 const extraOf = (count: number): SignExtra => ({ roster: NAMES.slice(0, count).map((name) => ({ name, group: null })), arrow: null });
 
-type PiecesProps = { event: EventDetail; data: DesignDrafts; draft: DesignDraft; design: Design | undefined; upright: ReturnType<typeof useUprightPieces>["data"]; wide: ReturnType<typeof useWidePieces>["data"]; making: boolean; onPrintBanner: () => void };
+type PiecesProps = { event: EventDetail; data: DesignDrafts; draft: DesignDraft; design: Design | undefined; upright: ReturnType<typeof useUprightPieces>["data"]; wide: ReturnType<typeof useWidePieces>["data"]; making: boolean; onBanner: () => void };
 
 /** 이 디자인이 쓰이는 곳들. 저장될 것과 같은 템플릿을 같은 그리기로 보인다. 가로 그림에서 나오는 것은 만들기 시작하면 보인다. */
-function Pieces({ event, data, draft, design, upright, wide, making, onPrintBanner }: PiecesProps) {
+function Pieces({ event, data, draft, design, upright, wide, making, onBanner }: PiecesProps) {
   const at = `/events/${event.eventId}`;
   const words = useWords();
   const features = enabledFeatures(event);
@@ -556,7 +551,7 @@ function Pieces({ event, data, draft, design, upright, wide, making, onPrintBann
       </Row>
       {sheets.length > 1 ? <Row>{sheets}</Row> : null}
       <Row>
-        <Item name="카톡 카드" action={wide && design ? <Save onClick={() => saveCard(design)} /> : null} ratio={2}>
+        <Item name="카톡 카드" action={wide && design ? <Save onClick={() => void savePhoto(design, "card")} /> : null} ratio={2}>
           {wide ? <img src={wide.card} alt="카톡 카드" data-photo /> : blank(2)}
         </Item>
         <Item name="큰 화면" action={<Open to={`${at}/schedule`} />} ratio={1.778}>
@@ -564,7 +559,7 @@ function Pieces({ event, data, draft, design, upright, wide, making, onPrintBann
         </Item>
       </Row>
       <Row>
-        <Item name="현수막" action={wide && design ? <Save onClick={onPrintBanner} /> : null} ratio={5.556}>
+        <Item name="현수막" action={wide && design ? <Save onClick={onBanner} /> : null} ratio={5.556}>
           {wide ? <img src={wide.banner} alt="현수막" data-photo /> : blank(5.556)}
         </Item>
       </Row>

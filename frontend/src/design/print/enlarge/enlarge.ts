@@ -1,4 +1,10 @@
+import gpuWasm from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
+import cpuWasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
+import { assetBytes } from "../../../api/client";
+import { isIos } from "../../../pwa/installPrompt";
 import { canvasOf, roomy, sizeOf, type Picture } from "../../compose";
+import modelUrl from "./enlarge.onnx?url";
+import type { Opening, Piece, Reply } from "./piece";
 
 /**
  * 그림의 화질을 네 배로 키운다. 이 기기에서 돌아서 크레딧이 들지 않고, 그림이 밖으로 나가지도 않는다. 모델은 Real-ESRGAN의
@@ -9,9 +15,12 @@ const TIMES = 4;
 const CORE = 128;
 const EDGE = 12;
 
-type Reply = { ready: true } | { id: number; large: Uint8ClampedArray } | { failed: string };
-
-export async function hasGpu(): Promise<boolean> {
+/**
+ * 그래픽 장치를 쓰는 런타임은 Safari(iPhone의 모든 브라우저)에서 조각마다 100MB씩 새어 탭이 꺼진다(WebKitGTK 2.52로 잼, WebKit
+ * 304810). 그래서 Safari는 그래픽 장치가 있어도 CPU로 돈다.
+ */
+async function hasGpu(): Promise<boolean> {
+  if (navigator.vendor.startsWith("Apple")) return false;
   const gpu = (navigator as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
   return !!(await gpu?.requestAdapter().catch(() => null));
 }
@@ -29,18 +38,25 @@ export async function enlarge(picture: Picture, part: [number, number], onProgre
   const pieces: { x: number; y: number }[] = [];
   for (let y = Math.floor((part[0] * h) / CORE) * CORE; y < part[1] * h; y += CORE) for (let x = 0; x < w; x += CORE) pieces.push({ x, y });
   const gpu = await hasGpu();
-  const crew = gpu ? 1 : Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1));
+  const crew = gpu ? 1 : Math.min(isIos() ? 2 : 4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1));
+  // 일꾼마다 따로 받으면 휴대폰 데이터로 15MB를 여러 번 받는다.
+  const [wasm, model] = await Promise.all([gpu ? gpuWasm : cpuWasm, modelUrl].map((url) => assetBytes(url, signal)));
   const size = CORE + EDGE * 2;
+  const wide = size * TIMES;
+  // 조각마다 새 캔버스를 만들면 iPhone이 캔버스에 내주는 메모리를 넘긴다.
+  const piece = canvasOf(wide, wide);
   let [next, done] = [0, 0];
 
   const work = () =>
     new Promise<void>((finish, fail) => {
-      const worker = new Worker(new URL("./enlarge.worker.ts", import.meta.url), { type: "module" });
+      const worker = gpu ? new Worker(new URL("./enlargeGpu.worker.ts", import.meta.url), { type: "module" }) : new Worker(new URL("./enlarge.worker.ts", import.meta.url), { type: "module" });
       const stop = (error?: unknown) => {
         worker.terminate();
         signal.removeEventListener("abort", aborted);
-        if (error) fail(error);
-        else finish();
+        if (!error) return finish();
+        // 하나가 멈추면 키운 그림을 못 쓰니 다른 일꾼도 남은 조각을 하지 않는다.
+        next = pieces.length;
+        fail(error);
       };
       const aborted = () => stop(signal.reason);
       if (signal.aborted) return stop(signal.reason);
@@ -49,24 +65,23 @@ export async function enlarge(picture: Picture, part: [number, number], onProgre
         if (next >= pieces.length) return stop();
         const id = next++;
         const { x, y } = pieces[id];
-        worker.postMessage({ id, size, pixels: around(source.context, x - EDGE, y - EDGE, size, w, h) });
+        worker.postMessage({ id, size, pixels: around(source.context, x - EDGE, y - EDGE, size, w, h) } satisfies Piece);
       };
       worker.onerror = (event) => stop(new Error(event.message || "enlarge worker"));
       worker.onmessage = ({ data }: MessageEvent<Reply>) => {
         if ("failed" in data) return stop(new Error(data.failed));
         if ("large" in data) {
           const { x, y } = pieces[data.id];
-          const wide = size * TIMES;
-          const piece = canvasOf(wide, wide);
           piece.context.putImageData(new ImageData(data.large as Uint8ClampedArray<ArrayBuffer>, wide, wide), 0, 0);
           target.context.drawImage(piece.canvas, EDGE * TIMES, EDGE * TIMES, CORE * TIMES, CORE * TIMES, x * kept, y * kept, CORE * kept, CORE * kept);
           onProgress(++done / pieces.length);
         }
         give();
       };
-      worker.postMessage({ gpu });
+      worker.postMessage({ wasm, model } satisfies Opening);
     });
   await Promise.all(Array.from({ length: crew }, work));
+  for (const { canvas } of [source, piece]) canvas.width = canvas.height = 0;
   return target.canvas;
 }
 

@@ -68,6 +68,17 @@
   object-fit: cover;
 }
 
+.ed__poster {
+  position: relative;
+}
+
+.ed__press {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
 .ed__poster,
 .ed__sheets > * {
   box-shadow: 0 1px 6px rgb(11 26 30 / 20%);
