@@ -16,7 +16,11 @@ public interface DesignPainter {
     /** The banner. 3 : 1 is as wide as the model goes; the app shows a strip of it, 5.56 : 1. */
     BANNER("3072x1024"),
     /** The border of a sign, 1.41 : 1 as A4 and A5 lying down are. */
-    SIGN("1536x1088");
+    SIGN("1536x1088"),
+    /**
+     * The booklet's cover lying open, as {@link DesignSpread} starts it: the back and the front.
+     */
+    COVER("2176x1536");
 
     private final String size;
 

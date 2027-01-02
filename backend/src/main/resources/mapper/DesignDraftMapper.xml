@@ -8,6 +8,7 @@
     SELECT id, wish, verse, title, prompt, wide_prompt, banner_prompt, sign_prompt, from_draft,
            repaint, note, portrait IS NOT NULL AS has_portrait, landscape IS NOT NULL AS has_landscape,
            banner IS NOT NULL AS has_banner, sign IS NOT NULL AS has_sign,
+           cover IS NOT NULL AS has_cover,
            letters::text AS letters, wide_letters::text AS wide_letters,
            tries, working_since, chosen_at, created_at
     FROM event_design_drafts
@@ -31,6 +32,7 @@
       <arg column="has_landscape" javaType="_boolean"/>
       <arg column="has_banner" javaType="_boolean"/>
       <arg column="has_sign" javaType="_boolean"/>
+      <arg column="has_cover" javaType="_boolean"/>
       <arg column="letters" javaType="String"/>
       <arg column="wide_letters" javaType="String"/>
       <arg column="tries" javaType="_int"/>
@@ -75,6 +77,11 @@
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{id} AND sign IS NOT NULL
   </select>
 
+  <select id="cover" resultMap="picture">
+    SELECT cover AS data FROM event_design_drafts
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{id} AND cover IS NOT NULL
+  </select>
+
   <insert id="insert">
     INSERT INTO event_design_drafts (
       id, space_id, event_id, wish, verse, title, prompt, wide_prompt, banner_prompt, sign_prompt,
@@ -89,7 +96,8 @@
 
   <update id="copyPictures">
     UPDATE event_design_drafts d
-    SET portrait = f.portrait, landscape = f.landscape, banner = f.banner, sign = f.sign
+    SET portrait = f.portrait, landscape = f.landscape, banner = f.banner, sign = f.sign,
+        cover = f.cover
     FROM event_design_drafts f
     WHERE d.id = #{id} AND f.id = #{from}
       AND d.space_id = #{spaceId} AND d.event_id = #{eventId}
@@ -120,6 +128,10 @@
 
   <update id="saveSign">
     UPDATE event_design_drafts SET sign = #{picture}, working_since = NULL WHERE id = #{id}
+  </update>
+
+  <update id="saveCover">
+    UPDATE event_design_drafts SET cover = #{picture}, working_since = NULL WHERE id = #{id}
   </update>
 
   <update id="saveLetters">

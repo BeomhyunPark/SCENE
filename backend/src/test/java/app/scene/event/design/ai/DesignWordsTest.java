@@ -1,10 +1,18 @@
 package app.scene.event.design.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.scene.event.lifecycle.EventDays;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -91,6 +99,36 @@ class DesignWordsTest {
                     .contains("middle is covered by the scene's own ground color")
                     .endsWith("x"));
     assertThat(DesignScene.sign("x", "y")).doesNotContain("throw away");
+  }
+
+  @Test
+  void theOpenCoverStartsFromThePosterAndItsColors() throws Exception {
+    BufferedImage poster = new BufferedImage(1088, 1536, BufferedImage.TYPE_INT_RGB);
+    Graphics2D pen = poster.createGraphics();
+    pen.setColor(Color.RED);
+    pen.fillRect(0, 0, 544, 768);
+    pen.setColor(Color.GREEN);
+    pen.fillRect(0, 768, 544, 768);
+    pen.setColor(Color.BLUE);
+    pen.fillRect(544, 0, 544, 1536);
+    pen.dispose();
+    ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+    ImageIO.write(poster, "jpeg", jpeg);
+    BufferedImage spread =
+        ImageIO.read(new ByteArrayInputStream(DesignSpread.of(jpeg.toByteArray())));
+    assertThat(List.of(spread.getWidth(), spread.getHeight())).containsExactly(2176, 1536);
+    assertThat(DesignPainter.Shape.COVER.size()).isEqualTo("2176x1536");
+    // the front on the right, and its colors carried over the middle line to the left
+    for (int x : new int[] {60, 1000, 1200}) {
+      assertThat(new Color(spread.getRGB(x, 200)).getRed()).isGreaterThan(220);
+      assertThat(new Color(spread.getRGB(x, 1300)).getGreen()).isGreaterThan(220);
+    }
+    assertThat(new Color(spread.getRGB(2100, 200)).getBlue()).isGreaterThan(220);
+    // blurred: no edge where the poster has one
+    Color between = new Color(spread.getRGB(500, 768));
+    assertThat(between.getRed()).isBetween(60, 200);
+    assertThat(between.getGreen()).isBetween(60, 200);
+    assertThatThrownBy(() -> DesignSpread.of(new byte[] {1, 2, 3})).isInstanceOf(IOException.class);
   }
 
   @Test

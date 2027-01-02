@@ -29,6 +29,9 @@ public interface DesignDraftMapper {
   PosterImage sign(
       @Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId, @Param("id") UUID id);
 
+  PosterImage cover(
+      @Param("spaceId") UUID spaceId, @Param("eventId") UUID eventId, @Param("id") UUID id);
+
   int insert(
       @Param("spaceId") UUID spaceId,
       @Param("eventId") UUID eventId,
@@ -59,6 +62,8 @@ public interface DesignDraftMapper {
   int saveBanner(@Param("id") UUID id, @Param("picture") byte[] picture);
 
   int saveSign(@Param("id") UUID id, @Param("picture") byte[] picture);
+
+  int saveCover(@Param("id") UUID id, @Param("picture") byte[] picture);
 
   /** {@code tries} is what the count becomes. */
   int saveLetters(
