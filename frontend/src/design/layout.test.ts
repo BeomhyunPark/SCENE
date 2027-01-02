@@ -60,6 +60,27 @@ describe("글자 자리 맞추기", () => {
     expect(find(lay(laid.placed.map(slotOf), dark, FACTS, "", true), "event").lines).toEqual([FACTS.event]);
   });
 
+  it("AI가 나눠 적은 줄은 그 크기와 자리 그대로 둔다", () => {
+    const event = "2027 서울동부노회 중고등부연합회 주최\n제42회 겨울 연합 수련회 및 찬양 집회";
+    const place = "가평 푸른숲청소년수련원\n대강당 및 본관 3층 세미나실";
+    const long = { ...FACTS, event: event.replace("\n", " "), place: place.replace("\n", " ") };
+    // 현수막의 정보 기둥: 두 줄, 날짜, 두 줄이 위아래를 거의 채운다.
+    const pillar = { x: 2000, weight: 700 };
+    const slots = [
+      slot("title", { text: "첫 소리", x: 230, y: 640, size: 400 }),
+      slot("event", { ...pillar, text: event, y: 210, size: 110 }),
+      slot("dates", { ...pillar, y: 580, size: 210, weight: 900 }),
+      slot("place", { ...pillar, text: place, y: 740, size: 110 }),
+    ];
+    const laid = layOut("banner", slots, long, "", PALETTE, measure, dark);
+    expect(laid.notes).toEqual([]);
+    expect(find(laid, "event")).toMatchObject({ lines: event.split("\n"), size: 110 });
+    expect(find(laid, "event").y).toBeCloseTo(210, 0);
+    expect(find(laid, "dates")).toMatchObject({ size: 210 });
+    expect(find(laid, "place").lines).toEqual(place.split("\n"));
+    expect(find(laid, "place").size).toBeCloseTo(110 * 0.88, 0);
+  });
+
   it("행사 이름은 굵게, 바로 아래 장소와 교회는 가늘고 조금 작게 둔다", () => {
     const laid = lay([...poster(), slot("church", { y: 1060, size: 40 })]);
     expect(["event", "place", "church"].map((name) => find(laid, name)).map(({ weight, size }) => [weight, size])).toEqual([[700, 40], [400, 35.2], [400, 35.2]]);

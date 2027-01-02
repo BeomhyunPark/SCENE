@@ -131,9 +131,11 @@ export function linesIn(shape: Shape, slot: Slot, measure: Measure): string[] {
   return breakLines(slot.text, Math.min(roomAt(slot, w, h, edge), slot.size * LINE_MAX[0]), wideOf(slot, measure));
 }
 
+const linesGiven = (slot: Said) => slot.written ?? [slot.text];
+
 /** 바로 위아래에 같은 쪽으로 맞춰 놓인 작은 글들. */
 function columnsOf(small: Said[], measure: Measure): { slot: Said; box: Box }[][] {
-  const line = (slot: Said) => ({ slot, box: boxOf({ ...slot, lines: [slot.text] }, measure) });
+  const line = (slot: Said) => ({ slot, box: boxOf({ ...slot, lines: linesGiven(slot) }, measure) });
   const columns: { slot: Said; box: Box }[][] = [];
   for (const one of small.map(line).sort((a, b) => a.box.y0 - b.box.y0)) {
     const own = columns.find((column) => {
@@ -187,6 +189,8 @@ function stacked(said: Said[], alone: (slot: Said) => Fitted, noise: (slot: Fitt
           return { ...last, box: boxOf(last, measure) };
         });
         const many = rows.some((one) => one.lines.length > 1);
+        // AI가 나눠 적은 줄은 이미 셈에 들어 있다. 앱이 새로 나눈 것만 자리가 더 든다.
+        const split = rows.some((one, i) => one.lines.length > linesGiven(column[i].slot).length);
         let tall = 0;
         const at = rows.map((one, i) => {
           if (i > 0) tall += gapOf((column[i].box.y0 - column[i - 1].box.y1) * k, rows[i - 1], one, many);
@@ -199,19 +203,19 @@ function stacked(said: Said[], alone: (slot: Said) => Fitted, noise: (slot: Fitt
           const from = Math.max(ceiling, Math.min(start, bottom - tall));
           const laid = rows.map((one, i) => inside({ ...one, y: one.y + from + at[i] - one.box.y0 }, w, h, edge, measure));
           // 글자색을 그림에 대 보는 것이 가장 오래 걸려서, 이미 진 자리에서는 하지 않는다.
-          const hit = Math.max(0, ...laid.flatMap((one) => others.map((other) => overlap(many ? taller(one.box, one.size * CLEAR) : one.box, other) - TOUCH)));
+          const hit = Math.max(0, ...laid.flatMap((one) => others.map((other) => overlap(split ? taller(one.box, one.size * CLEAR) : one.box, other) - TOUCH)));
           const placing =
             (hit > 0 ? 5 + hit * 5 : 0) +
             far +
             (level && Math.abs(from - top) > 1 ? 0.5 : 0) +
-            (Math.max(0, tall - (bottom - ceiling)) / h) * 50 +
+            (Math.max(0, tall - (bottom - ceiling) - h * 0.01) / h) * 50 +
             (1 - k) * 1.5 +
-            (long > LINE_MAX[0] && many ? 0.12 : 0) +
+            (laid.some((one) => splits(one) && widthOf(one, measure) > one.size * LINE_MAX[0] * 1.1) ? 0.12 : 0) +
             ((Math.abs(from - top) + Math.abs(from + tall - floor)) / h) * 0.6 +
             laid.filter((one) => broken(one.lines) > 0).length * 0.4;
           if (best && placing >= best.cost) continue;
           // AI가 둔 자리에 그대로 들면 더 찾지 않는다.
-          const cost = !many && placing < 0.02 ? 0 : placing + laid.reduce((sum, one) => sum + noise(one), 0);
+          const cost = !split && placing < 0.02 ? 0 : placing + laid.reduce((sum, one) => sum + noise(one), 0);
           if (!best || cost < best.cost - 0.001) best = { rows: laid, cost };
         }
       }
