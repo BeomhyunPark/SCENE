@@ -110,6 +110,17 @@ describe("글자 자리 맞추기", () => {
     expect(laid.notes.some((note) => note.includes("묻혀"))).toBe(true);
   });
 
+  it("여러 줄 가운데 한 줄만 그림에 묻혀도 알린다", () => {
+    // 첫 줄의 오른쪽 일부만 검은 그림. 묶음 전체로 보면 적은 몫이다.
+    const patch: Ground = (box) => (box.y1 - box.y0 < 60 && box.y0 < 1000 ? { dark: 0.01, light: 0.8 } : { dark: 0.75, light: 0.85 });
+    const slots = [slot("title", { text: "첫 소리", size: 200, color: "#111111" }), slot("dates", { y: 700, size: 90, color: "#111111" }), slot("event", { y: 1030, size: 40, color: "#111111" }), slot("place", { y: 1300, size: 40, color: "#111111", text: "" })];
+    const long = { ...FACTS, event: "2027 서울동부노회 중고등부연합회 주최 제42회 겨울 연합 수련회" };
+    const laid = lay(slots.map((one) => (one.slot === "event" ? { ...one, text: "2027 서울동부노회 중고등부연합회 주최\n제42회 겨울 연합 수련회", y: 980 } : one)), patch, long, "", true);
+    expect(find(laid, "event").lines).toHaveLength(2);
+    expect(find(laid, "event").calm).toBe(true);
+    expect(find(laid, "place").calm).toBe(false);
+  });
+
   it("겹치거나 빠진 글을 알린다", () => {
     const slots = poster().filter((one) => one.slot !== "place");
     slots[1] = slot("dates", { y: 300, size: 90 });

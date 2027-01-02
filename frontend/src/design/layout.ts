@@ -84,8 +84,9 @@ export function layOut(shape: Shape, slots: Slot[], facts: DesignFacts, verse: s
     return fit(slot, lines, long / Math.max(1, widthOf({ ...slot, lines }, measure)));
   };
   // 사람이나 물건처럼 밝고 어두운 것이 섞인 그림을 덮는 만큼.
-  const noise = ({ box }: Fitted) => {
-    const { dark, light } = ground(box);
+  const under = (one: Fitted) => groundUnder(one, ground, measure);
+  const noise = (one: Fitted) => {
+    const { dark, light } = under(one);
     return Math.log(contrast(light, dark)) * 0.25;
   };
   const fitted = own ? said.map(alone) : stacked(said, alone, noise, { w, h, edge, least }, measure);
@@ -93,12 +94,12 @@ export function layOut(shape: Shape, slots: Slot[], facts: DesignFacts, verse: s
     const k = one.size / said[i].size;
     if (!own && one.slot !== "title" && k < SHRINK_MIN * QUIET.size) notes.push(`${name(one)}이 놓일 자리가 좁아 ${round(k * 100)}%로 줄었다. 한 줄로 쓰면 폭이 ${round(widthOf({ ...said[i], lines: undefined }, measure))}이다.`);
   }
-  const placed = fitted.map((one): Placed => ({ ...one, ...ink(one, palette, ground, own) }));
+  const placed = fitted.map((one): Placed => ({ ...one, ...ink(one, palette, under(one), own) }));
 
   for (const [i, a] of placed.entries()) {
     if (a.calm) {
-      const under = ground(a.box);
-      notes.push(`${name(a)}이 그림에 묻혀 잘 안 읽힌다. x ${span(a.box, "x")}, y ${span(a.box, "y")} 자리의 그림은 ${under.light > 0.4 ? "밝은 곳과 어두운 곳이 섞여" : "글자색과 밝기가 비슷해"} 있다.`);
+      const { light } = under(a);
+      notes.push(`${name(a)}이 그림에 묻혀 잘 안 읽힌다. x ${span(a.box, "x")}, y ${span(a.box, "y")} 자리의 그림은 ${light > 0.4 ? "밝은 곳과 어두운 곳이 섞여" : "글자색과 밝기가 비슷해"} 있다.`);
     }
     for (const b of placed.slice(i + 1)) {
       if (a.slot === "title" && b.slot === "title" ? overlap(a.box, b.box) > 0.3 : overlap(a.box, b.box) > TOUCH)
@@ -294,9 +295,15 @@ export function overlap(a: Box, b: Box): number {
 /** 제목은 커서 옅어도 읽히고, 작은 글자는 대비가 더 필요하다. */
 const ENOUGH = { title: 2, small: 3 } as const;
 
+/** 글자 뒤의 그림. 여러 줄이면 줄마다 본다: 한 줄만 어두운 곳에 걸려도 그 줄은 읽히지 않는다. */
+function groundUnder(slot: Fitted, ground: Ground, measure: Measure): ReturnType<Ground> {
+  if (slot.vertical || slot.rotate !== 0 || slot.lines.length === 1) return ground(slot.box);
+  const each = slot.lines.map((line, i) => ground(boxOf({ ...slot, lines: [line], y: slot.y + i * LEADING * slot.size }, measure)));
+  return { dark: Math.min(...each.map(({ dark }) => dark)), light: Math.max(...each.map(({ light }) => light)) };
+}
+
 /** 고른 색이 그림 위에서 읽히면 그대로, 아니면 이 디자인의 다른 색으로. */
-function ink(slot: Slot & { box: Box }, palette: Palette, ground: Ground, own: boolean): { color: string; calm: boolean } {
-  const under = ground(slot.box);
+function ink(slot: Slot & { box: Box }, palette: Palette, under: ReturnType<Ground>, own: boolean): { color: string; calm: boolean } {
   const enough = slot.slot === "title" ? ENOUGH.title : ENOUGH.small;
   const score = (color: string) => {
     const own = luminance(rgb(color));
