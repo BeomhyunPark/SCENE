@@ -1,7 +1,7 @@
 import type { DesignDraft, DesignFacts, Slot } from "../api/eventDesignAi";
 import { luminance, readable, rgb } from "./color";
 import { cssFont, faceOf, loadFaces } from "./faces";
-import { SHAPES, layOut, stackStep, wordsOf, type Box, type Ground, type Laid, type Measure, type Placed, type Shape } from "./layout";
+import { LEADING, SHAPES, layOut, stackStep, wordsOf, type Box, type Ground, type Laid, type Measure, type Placed, type Shape } from "./layout";
 
 /**
  * 그림과 글자를 한 장으로 그린다 (DEC-190). 화면에 보이는 것, 저장하는 것, 내려받는 것이 모두 이 캔버스 하나에서 나온다.
@@ -170,17 +170,20 @@ function write(context: CanvasRenderingContext2D, slot: Placed) {
     }
     return;
   }
-  if (!tracking) {
-    context.textAlign = slot.align;
-    context.fillText(text, 0, 0);
-    return;
-  }
-  // 캔버스의 letterSpacing은 Safari에 없어서 글자마다 자리를 셈한다.
-  context.textAlign = "left";
-  const letters = [...text];
-  const width = context.measureText(text).width + tracking * size * (letters.length - 1);
-  const start = slot.align === "left" ? 0 : slot.align === "right" ? -width : -width / 2;
-  letters.forEach((letter, i) => context.fillText(letter, start + context.measureText(letters.slice(0, i).join("")).width + tracking * size * i, 0));
+  slot.lines.forEach((line, row) => {
+    const y = row * LEADING * size;
+    if (!tracking) {
+      context.textAlign = slot.align;
+      context.fillText(line, 0, y);
+      return;
+    }
+    // 캔버스의 letterSpacing은 Safari에 없어서 글자마다 자리를 셈한다.
+    context.textAlign = "left";
+    const letters = [...line];
+    const width = context.measureText(line).width + tracking * size * (letters.length - 1);
+    const start = slot.align === "left" ? 0 : slot.align === "right" ? -width : -width / 2;
+    letters.forEach((letter, i) => context.fillText(letter, start + context.measureText(letters.slice(0, i).join("")).width + tracking * size * i, y));
+  });
 }
 
 /** 완성된 한 장. `width`는 픽셀. */

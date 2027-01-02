@@ -14,7 +14,7 @@ const poster = (title: Partial<Slot> = {}): Slot[] => [
   slot("event", { y: 900, size: 40 }),
   slot("place", { y: 1000, size: 40 }),
 ];
-const lay = (slots: Slot[], ground = dark) => layOut("poster", slots, FACTS, "", PALETTE, measure, ground);
+const lay = (slots: Slot[], ground = dark, facts = FACTS, verse = "", own = false) => layOut("poster", slots, facts, verse, PALETTE, measure, ground, own);
 const find = (laid: ReturnType<typeof lay>, name: string) => laid.placed.find((one) => one.slot === name)!;
 
 describe("글자 자리 맞추기", () => {
@@ -31,6 +31,35 @@ describe("글자 자리 맞추기", () => {
     expect(long.box.x1).toBeLessThanOrEqual(956.1);
     expect(lay(poster({ text: "모든 것을 새롭게 하시네" })).notes[0]).toMatch(/title "모든 것을 새롭게 하시네"이 자리를 넘어서/);
     expect(find(lay(poster({ y: 20 })), "title").box.y0).toBeGreaterThanOrEqual(43.9);
+  });
+
+  it("긴 이름과 말씀은 잘리지 않게 줄을 나누고, 아랫글을 덮지 않는다", () => {
+    const long = { ...FACTS, event: "2027 서울동부노회 중고등부연합회 주최 제42회 겨울 연합 수련회 및 찬양 집회 다시 처음으로", place: "경기도 가평군 설악면 유명산길 61-43 푸른숲청소년수련원 대강당" };
+    const slots = [...poster().slice(0, 2), slot("event", { y: 1200, size: 40 }), slot("place", { y: 1260, size: 40 }), slot("verse", { x: 500, y: 1330, size: 30, align: "center" })];
+    const laid = lay(slots, dark, long, "너희는 세상의 빛이라 산 위에 있는 동네가 숨겨지지 못할 것이요 사람이 등불을 켜서 (마 5:14)");
+    const [event, place, verse] = ["event", "place", "verse"].map((name) => find(laid, name));
+    expect(event.lines.length).toBeGreaterThan(1);
+    expect(event.lines.join(" ")).toBe(long.event);
+    expect(verse.lines.at(-1)).toMatch(/\(마 5:14\)$/);
+    for (const one of laid.placed) {
+      expect(one.box.x0).toBeGreaterThanOrEqual(43.9);
+      expect(one.box.x1).toBeLessThanOrEqual(956.1);
+      expect(one.box.y1).toBeLessThanOrEqual(1370.1);
+    }
+    expect(overlap(event.box, place.box) + overlap(place.box, verse.box)).toBe(0);
+    expect(laid.notes).toEqual([]);
+
+    // 직접 수정하기로 열었다 저장해도 그대로다.
+    const again = lay(laid.placed, dark, long, verse.text, true);
+    expect(again.placed.map(({ lines, size }) => [lines, size])).toEqual(laid.placed.map(({ lines, size }) => [lines, size]));
+    expect(again.placed.map((one) => one.box.y0)).toEqual(laid.placed.map((one) => one.box.y0));
+  });
+
+  it("아무리 긴 제목도 잘리지 않고, 같은 글은 한 번만 놓는다", () => {
+    const title = find(lay(poster({ text: "우리가 함께 걸어온 길 위에서 다시 만난 은혜와 사랑" })), "title");
+    expect(title.box.x0).toBeGreaterThanOrEqual(43.9);
+    expect(title.box.x1).toBeLessThanOrEqual(956.1);
+    expect(lay([...poster(), slot("event", { y: 1100, size: 40 })]).placed.filter((one) => one.slot === "event")).toHaveLength(1);
   });
 
   it("배경과 비슷한 글자색은 이 디자인의 읽히는 색으로 바꾸고, 그래도 안 읽히면 알린다", () => {

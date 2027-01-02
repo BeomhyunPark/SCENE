@@ -1,7 +1,7 @@
 import { assetBytes } from "../../api/client";
 import * as fontkit from "fontkit";
 import { faceOf } from "../faces";
-import { stackStep, type Placed } from "../layout";
+import { LEADING, stackStep, type Placed } from "../layout";
 
 /**
  * 놓인 글자를 화면이 쓰는 바로 그 글꼴 파일에서 외곽선으로 뽑는다. 인쇄소에 글꼴이 없어도 되고, 아무리 크게 뽑아도 끝이 선명하다.
@@ -54,6 +54,11 @@ function open(url: string): Promise<fontkit.Font> {
 
 /** 이 글꼴에 없는 글자가 하나라도 있으면 `null`. 그런 글은 그림에 함께 그린다. */
 export async function outline(slot: Placed): Promise<Curve[] | null> {
+  const lines = await Promise.all((slot.vertical ? [slot.text] : slot.lines).map((text, row) => outlineLine({ ...slot, text }, row * LEADING * slot.size)));
+  return lines.every((line) => line !== null) ? lines.flat() : null;
+}
+
+async function outlineLine(slot: Placed, down: number): Promise<Curve[] | null> {
   const face = faceOf(slot.font);
   const faces = facesOf(face.family, face.weight ?? slot.weight);
   const shaped: { letter: string; font: fontkit.Font; glyph: fontkit.Glyph }[] = [];
@@ -106,7 +111,7 @@ export async function outline(slot: Placed): Promise<Curve[] | null> {
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
   return spots.flatMap(({ x, y, k, glyph }) => {
     const put = (px: number, py: number) => {
-      const [ax, ay] = [x + px * k, y - py * k];
+      const [ax, ay] = [x + px * k, down + y - py * k];
       return [slot.x + ax * cos - ay * sin, slot.y + ax * sin + ay * cos];
     };
     return curvesOf(glyph.path.commands, put);

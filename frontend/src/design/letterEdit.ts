@@ -1,6 +1,6 @@
 import type { DesignFacts, Slot, SlotName } from "../api/eventDesignAi";
 import { snapMove, type Guides } from "../nameTag/snap";
-import { boxOf, SHAPES, widthOf, type Box, type Measure, type Placed, type Shape } from "./layout";
+import { boxOf, linesIn, SHAPES, widthOf, type Box, type Measure, type Placed, type Shape } from "./layout";
 
 /**
  * 글자를 손으로 옮기고 키우는 셈 (DEC-190). 제목은 여러 줄이어도 한 덩이로 움직여서 AI가 짜 둔 모양이 흐트러지지 않는다. 자리와 크기는
@@ -37,6 +37,25 @@ export function boxesOf(placed: readonly Placed[]): Map<SlotName, Box> {
   const boxes = new Map<SlotName, Box[]>();
   for (const one of placed) boxes.set(one.slot, [...(boxes.get(one.slot) ?? []), one.box]);
   return new Map([...boxes].map(([word, own]) => [word, around(own)]));
+}
+
+export type Sides = { top: number; right: number; bottom: number; left: number };
+
+/** 글 둘레로 더 잡아도 되는 만큼. 이웃한 글과는 사이의 절반까지라 작은 글이 붙어 있어도 누른 것이 잡힌다. */
+export function slack(box: Box, others: readonly Box[]): Sides {
+  const sides: Sides = { top: Infinity, right: Infinity, bottom: Infinity, left: Infinity };
+  for (const other of others) {
+    const gaps: [keyof Sides, number][] = [
+      ["top", box.y0 - other.y1],
+      ["right", other.x0 - box.x1],
+      ["bottom", other.y0 - box.y1],
+      ["left", box.x0 - other.x1],
+    ];
+    // 이웃과 가장 멀리 떨어진 쪽만 본다. 대각선에 있는 글은 한쪽에서만 막으면 된다.
+    const [side, gap] = gaps.reduce((a, b) => (b[1] > a[1] ? b : a));
+    sides[side] = Math.min(sides[side], Math.max(0, gap) / 2);
+  }
+  return sides;
 }
 
 const safeOf = (shape: Shape): Box => {
@@ -98,17 +117,19 @@ export function restyle(sheets: Sheets, word: SlotName, patch: { font?: string; 
   return { poster: each(sheets.poster)!, card: each(sheets.card), tag: each(sheets.tag), banner: each(sheets.banner) };
 }
 
-/** 뺀 글을 다시 넣을 자리: 날짜(없으면 제목)와 같은 글꼴로, 다른 글과 겹치지 않는 첫 줄. */
+/** 처음에 없던 글을 넣을 자리: 가장 작은 글(없으면 제목)과 같은 모양으로, 다른 글과 겹치지 않는 첫 줄. */
 export function added(shape: Shape, slots: readonly Slot[], word: SlotName, text: string, placed: readonly Placed[], measure: Measure): Slot[] {
-  const like = placed.find((one) => one.slot !== "title") ?? placed[0];
+  const like = placed.filter((one) => one.slot !== "title").sort((a, b) => a.size - b.size)[0] ?? placed[0];
   const safe = safeOf(shape);
   const { least } = SHAPES[shape];
   const size = like.slot === "title" ? Math.max(least, like.size * 0.25) : like.size;
   const base: Slot = { ...slotOf(like), slot: word, text: "", size, rotate: 0, vertical: false, tracking: 0, align: "center", x: (safe.x0 + safe.x1) / 2, y: 0 };
   const taken = placed.map((one) => one.box);
+  const lines = linesIn(shape, { ...base, text }, measure);
   let y = safe.y1 - size * 0.1;
   for (let line = y; line > safe.y0 + size; line -= size / 2) {
-    const box = boxOf({ ...base, text, y: line }, measure);
+    const box = boxOf({ ...base, text, lines, y: line }, measure);
+    if (box.y1 > safe.y1) continue;
     if (!taken.some((other) => other.x0 < box.x1 && other.x1 > box.x0 && other.y0 < box.y1 && other.y1 > box.y0)) {
       y = line;
       break;

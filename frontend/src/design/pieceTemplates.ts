@@ -17,6 +17,10 @@ const picture = (box: { w: number; h: number }, src: string): Element => ({ id: 
 
 export const TAG = { widthMm: 105, heightMm: 148, art: 66 } as const;
 
+/** 행사 이름은 두 줄까지 들어간다. 1월 3일 전에 바꾼 명찰은 한 줄 높이(`EVENT_LINE`)다. */
+const EVENT_LINES = { y: 130, h: 11 } as const;
+const EVENT_LINE = { y: 132, h: 7 } as const;
+
 /** A6 명찰: 위는 그림과 주제, 아래는 이름. 뒷면은 앱의 일정표다. */
 export function nameTagOf(art: string, palette: Palette): Template {
   const { widthMm, heightMm } = TAG;
@@ -30,7 +34,7 @@ export function nameTagOf(art: string, palette: Palette): Template {
         picture({ w: widthMm, h: TAG.art }, art),
         text("group", { x: 8, y: 75, w: widthMm - 16, h: 11 }, "{조 역할}", { size: 22, color: deep }),
         text("name", { x: 9, y: 88, w: widthMm - 18, h: 36 }, "{이름}", { size: 76, weight: 900, color: palette.ink, fit: true, letterSpacing: 0.02 }),
-        text("event", { x: 8, y: 132, w: widthMm - 16, h: 7 }, "{행사 이름}", { size: 11, weight: 400, color: palette.ink }),
+        text("event", { x: 8, ...EVENT_LINES, w: widthMm - 16 }, "{행사 이름}", { size: 11, weight: 400, color: palette.ink }),
       ],
     },
     back: {
@@ -69,5 +73,7 @@ export function hallOf(art: string, paper: string, ink: string, font: FontKey = 
 export function untouched(template: Template, make: (art: string) => Template): boolean {
   const shape = (one: Template) =>
     JSON.stringify([one.front, one.back].map((side) => side.elements.map((e) => [e.id, e.type, e.x, e.y, e.w, e.h, e.type === "text" ? [e.text, e.size, e.font] : null])));
-  return shape(template) === shape(make(""));
+  const made = make("");
+  const before = { ...made, front: { ...made.front, elements: made.front.elements.map((e) => (e.id === `${PREFIX}event` ? { ...e, ...EVENT_LINE } : e)) } };
+  return [made, before].some((one) => shape(one) === shape(template));
 }
