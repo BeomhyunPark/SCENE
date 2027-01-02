@@ -169,6 +169,8 @@ function stacked(said: Said[], alone: (slot: Said) => Fitted, noise: (slot: Fitt
     // 아직 놓지 않은 묶음도 맞춘 쪽 끝은 그 자리다.
     const beside = [...others, ...columns.slice(n + 1).flat().map(({ slot, box }) => (slot.align === "left" ? { ...box, x1: box.x0 + slot.size } : slot.align === "right" ? { ...box, x0: box.x1 - slot.size } : box))];
     const [top, floor] = [column[0].box.y0, column.at(-1)!.box.y1];
+    // 옆 글과 첫 줄을 맞춰 나란히 놓은 칸은 줄이 늘어도 첫 줄을 지킨다.
+    const level = all.some((other) => other !== column && Math.abs(other[0].box.y1 - column[0].box.y1) < column[0].slot.size * 0.5);
     const event = column.find(({ slot }) => slot.slot === "event")?.slot;
     let best: { rows: Fitted[]; cost: number } | null = null;
     for (const k of SHRINKS) {
@@ -191,20 +193,24 @@ function stacked(said: Said[], alone: (slot: Said) => Fitted, noise: (slot: Fitt
           tall += one.box.y1 - one.box.y0;
           return from;
         });
-        for (const start of [top, floor - tall, ceiling, bottom - tall]) {
+        // AI가 둔 자리에서 아래로나 위로 늘이고, 그래도 제목을 덮을 때만 화면의 맨 위나 맨 아래로 옮긴다.
+        for (const [start, far] of [[top, 0], [floor - tall, 0], [ceiling, 0.3], [bottom - tall, 0.3]]) {
           const from = Math.max(ceiling, Math.min(start, bottom - tall));
           const laid = rows.map((one, i) => inside({ ...one, y: one.y + from + at[i] - one.box.y0 }, w, h, edge, measure));
           // 글자색을 그림에 대 보는 것이 가장 오래 걸려서, 이미 진 자리에서는 하지 않는다.
           const hit = Math.max(0, ...laid.flatMap((one) => others.map((other) => overlap(many ? taller(one.box, one.size * CLEAR) : one.box, other) - TOUCH)));
           const placing =
             (hit > 0 ? 5 + hit * 5 : 0) +
+            far +
+            (level && Math.abs(from - top) > 1 ? 0.5 : 0) +
             (Math.max(0, tall - (bottom - ceiling)) / h) * 50 +
             (1 - k) * 1.5 +
             (long > LINE_MAX[0] && many ? 0.12 : 0) +
             ((Math.abs(from - top) + Math.abs(from + tall - floor)) / h) * 0.6 +
             laid.filter((one) => broken(one.lines) > 0).length * 0.4;
           if (best && placing >= best.cost) continue;
-          const cost = placing + laid.reduce((sum, one) => sum + noise(one), 0);
+          // AI가 둔 자리에 그대로 들면 더 찾지 않는다.
+          const cost = !many && placing < 0.02 ? 0 : placing + laid.reduce((sum, one) => sum + noise(one), 0);
           if (!best || cost < best.cost - 0.001) best = { rows: laid, cost };
         }
       }

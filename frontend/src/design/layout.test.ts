@@ -81,6 +81,20 @@ describe("글자 자리 맞추기", () => {
     expect(tell("2027서울동부노회중고등부연합회제42회겨울연합수련회")).toMatch(/event이 놓일 자리가 좁아/);
   });
 
+  it("나란한 세 칸은 줄이 늘어도 첫 줄을 맞추고, 옆으로 세운 이름은 한 줄로 둔다", () => {
+    const long = { ...FACTS, event: "2027 한빛교회 중고등부 연합 겨울수련회" };
+    const cells = [slot("event", { x: 60, y: 90, size: 30 }), slot("dates", { x: 380, y: 90, size: 30 }), slot("place", { x: 700, y: 90, size: 30 }), slot("title", { text: "첫 소리", x: 60, y: 1340, size: 230 })];
+    const laid = lay(cells, dark, long);
+    expect(find(laid, "event").lines.length).toBeGreaterThan(1);
+    expect(find(laid, "event").y).toBeCloseTo(90);
+    expect(laid.notes).toEqual([]);
+
+    const side = lay([slot("event", { x: 60, y: 60, size: 32, rotate: 90 }), slot("title", { text: "첫 소리", x: 180, y: 400, size: 200 }), slot("dates", { x: 220, y: 980, size: 120 }), slot("place", { x: 226, y: 1060, size: 32 })], dark, long);
+    expect(find(side, "event").lines).toEqual([long.event]);
+    expect(find(side, "event").box.x1).toBeLessThan(100);
+    expect(side.notes).toEqual([]);
+  });
+
   it("아무리 긴 제목도 잘리지 않고, 같은 글은 한 번만 놓는다", () => {
     const title = find(lay(poster({ text: "우리가 함께 걸어온 길 위에서 다시 만난 은혜와 사랑" })), "title");
     expect(title.box.x0).toBeGreaterThanOrEqual(43.9);
