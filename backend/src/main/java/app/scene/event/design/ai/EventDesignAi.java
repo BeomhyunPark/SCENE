@@ -19,6 +19,7 @@ import app.scene.event.schedule.paste.SchedulePaste;
 import app.scene.event.sharecard.PosterImage;
 import app.scene.event.task.suggest.TaskSuggest;
 import app.scene.space.EventUserPermissionRepository;
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -71,6 +72,9 @@ public class EventDesignAi {
   static final int NOTE_MAX = 160;
   static final int LAID_BYTES_MAX = 2_000_000;
 
+  /** One design has five pictures, so a day has room for twice as many of them as other calls. */
+  static final int PICTURES_TIMES = 2;
+
   /** How often the screen may have one shape's letters laid again. */
   static final int TRIES_MAX = 2;
 
@@ -89,6 +93,7 @@ public class EventDesignAi {
       boolean landscape,
       boolean banner,
       boolean sign,
+      boolean cover,
       JsonNode letters,
       JsonNode wideLetters,
       boolean working,
@@ -367,6 +372,7 @@ public class EventDesignAi {
           case LANDSCAPE -> drafts.landscape(target.spaceId(), eventId, draftId);
           case BANNER -> drafts.banner(target.spaceId(), eventId, draftId);
           case SIGN -> drafts.sign(target.spaceId(), eventId, draftId);
+          case COVER -> drafts.cover(target.spaceId(), eventId, draftId);
         };
     if (picture == null) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
@@ -385,6 +391,7 @@ public class EventDesignAi {
     if (!wide || row.wideLetters() != null) {
       return null;
     }
+    // A missing cover is not waited for: it is asked for once, beside the others.
     return row.hasLandscape() && row.hasBanner() && row.hasSign()
         ? Step.LETTERS_WIDE
         : Step.PAINT_WIDE;
@@ -430,6 +437,16 @@ public class EventDesignAi {
               DesignPainter.Shape.SIGN,
               portrait));
     }
+    if (!row.hasCover()) {
+      try {
+        requests.add(
+            new DesignPainter.Request(
+                DesignScene.COVER, DesignPainter.Shape.COVER, DesignSpread.of(portrait)));
+      } catch (IOException | RuntimeException | LinkageError e) {
+        // Also when this machine cannot draw: the booklet does without.
+        log.warn("design ai no cover event={} reason={}", target.eventId(), e.toString());
+      }
+    }
     paint(target, row.id(), requests);
   }
 
@@ -438,7 +455,9 @@ public class EventDesignAi {
    * asked for again. Nothing is stored before all have ended: a stored picture frees the draft.
    */
   private void paint(Target target, UUID draftId, List<DesignPainter.Request> requests) {
-    requests.forEach(request -> daily.take(FEATURE_PICTURE, target.spaceId(), target.eventId()));
+    requests.forEach(
+        request ->
+            daily.takeOften(FEATURE_PICTURE, target.spaceId(), target.eventId(), PICTURES_TIMES));
     long started = System.nanoTime();
     List<Callable<DesignPainter.Painting>> asked =
         requests.stream()
@@ -465,7 +484,11 @@ public class EventDesignAi {
             e.getCause() instanceof DesignPainter.Failure known
                 ? known.getMessage()
                 : e.getCause().getClass().getSimpleName();
-        failure = failed("paint " + shape, target, reason, started);
+        SceneException failed = failed("paint " + shape, target, reason, started);
+        // The booklet does without: the app mirrors the poster's picture on its back.
+        if (shape != DesignPainter.Shape.COVER) {
+          failure = failed;
+        }
         continue;
       }
       switch (shape) {
@@ -473,6 +496,7 @@ public class EventDesignAi {
         case LANDSCAPE -> drafts.saveLandscape(draftId, painting.jpeg());
         case BANNER -> drafts.saveBanner(draftId, painting.jpeg());
         case SIGN -> drafts.saveSign(draftId, painting.jpeg());
+        case COVER -> drafts.saveCover(draftId, painting.jpeg());
       }
       daily.used(
           FEATURE_PICTURE,
@@ -597,6 +621,7 @@ public class EventDesignAi {
             false,
             false,
             false,
+            false,
             null,
             null,
             0,
@@ -618,6 +643,7 @@ public class EventDesignAi {
         row.hasLandscape(),
         row.hasBanner(),
         row.hasSign(),
+        row.hasCover(),
         row.letters() == null ? null : json.readTree(row.letters()),
         row.wideLetters() == null ? null : json.readTree(row.wideLetters()),
         working,

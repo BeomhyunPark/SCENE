@@ -23,6 +23,7 @@ public record DesignDraftRow(
     boolean hasLandscape,
     boolean hasBanner,
     boolean hasSign,
+    boolean hasCover,
     String letters,
     String wideLetters,
     int tries,

@@ -12,10 +12,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import app.scene.event.nametag.NameTagWorld;
 import app.scene.support.PostgresTestcontainer;
 import jakarta.servlet.http.Cookie;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -132,24 +138,29 @@ class EventDesignAiHttpIT {
     assertThat(painter.requests).hasSize(1);
     assertThat(writer.letters).hasSize(1);
 
-    // the card, the banner and the signs each have a picture, painted in one step
+    // the card, the banner, the signs and the booklet each have a picture, painted in one step
     w.mvc
         .perform(get(drafts() + "/" + id + "/sign.jpg").cookie(w.owner))
         .andExpect(status().isNotFound());
     JsonNode wide = read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
-    for (String picture : List.of("landscape", "banner", "sign")) {
+    for (String picture : List.of("landscape", "banner", "sign", "cover")) {
       assertThat(wide.get(picture).asBoolean()).isTrue();
       w.mvc
           .perform(get(drafts() + "/" + id + "/" + picture + ".jpg").cookie(w.owner))
           .andExpect(content().bytes(FakePainter.jpeg(picture.length())));
     }
     assertThat(wide.get("wideLetters").isNull()).isTrue();
-    assertThat(painter.requests).hasSize(4);
+    assertThat(painter.requests).hasSize(5);
     // the wide pictures follow the poster's
-    assertThat(painter.requests.subList(1, 4))
+    assertThat(painter.requests.subList(1, 5))
+        .filteredOn(request -> request.shape() != DesignPainter.Shape.COVER)
+        .hasSize(3)
         .allSatisfy(
             request ->
                 assertThat(request.reference()).isEqualTo(FakePainter.jpeg("portrait".length())));
+    // the cover is asked for over the open spread, which has the poster on its right
+    assertThat(painter.request(DesignPainter.Shape.COVER).reference())
+        .isEqualTo(DesignSpread.of(FakePainter.jpeg("portrait".length())));
     assertThat(painter.scene(DesignPainter.Shape.BANNER)).contains("Boats from end to end");
     assertThat(painter.scene(DesignPainter.Shape.SIGN)).contains("Boats in the corners");
     // the banner's words are laid looking at its own picture
@@ -177,7 +188,7 @@ class EventDesignAiHttpIT {
                     + " GROUP BY feature ORDER BY feature",
                 String.class,
                 w.eventId))
-        .containsExactly("DESIGN_BRIEF 1", "DESIGN_LETTERS 2", "DESIGN_PICTURE 4");
+        .containsExactly("DESIGN_BRIEF 1", "DESIGN_LETTERS 2", "DESIGN_PICTURE 5");
   }
 
   @Test
@@ -335,6 +346,22 @@ class EventDesignAiHttpIT {
   }
 
   @Test
+  void aBookletWithoutItsCoverDoesNotStopTheDesign() throws Exception {
+    String id = poster();
+    painter.broken = DesignPainter.Shape.COVER;
+    JsonNode painted = read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
+    assertThat(painted.get("sign").asBoolean()).isTrue();
+    assertThat(painted.get("cover").asBoolean()).isFalse();
+    w.mvc
+        .perform(get(drafts() + "/" + id + "/cover.jpg").cookie(w.owner))
+        .andExpect(status().isNotFound());
+    painter.requests.clear();
+    JsonNode laid = read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
+    assertThat(laid.get("wideLetters").isObject()).isTrue();
+    assertThat(painter.requests).isEmpty();
+  }
+
+  @Test
   void theChosenOneStaysWhenOldDraftsAreCleared() throws Exception {
     String id = start("{}");
     w.mvc
@@ -457,9 +484,23 @@ class EventDesignAiHttpIT {
     volatile boolean fail;
     volatile Shape broken;
 
+    private static final byte[] PICTURE = picture();
+
+    private static byte[] picture() {
+      ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+      try {
+        ImageIO.write(new BufferedImage(17, 24, BufferedImage.TYPE_INT_RGB), "jpeg", bytes);
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+      return bytes.toByteArray();
+    }
+
     /** One picture per shape, told apart by the length of its name. */
     static byte[] jpeg(int number) {
-      return new byte[] {(byte) 0xff, (byte) 0xd8, (byte) 0xff, (byte) number};
+      byte[] own = Arrays.copyOf(PICTURE, PICTURE.length + 1);
+      own[PICTURE.length] = (byte) number;
+      return own;
     }
 
     void reset() {
@@ -468,12 +509,15 @@ class EventDesignAiHttpIT {
       broken = null;
     }
 
-    String scene(Shape shape) {
+    Request request(Shape shape) {
       return requests.stream()
           .filter(request -> request.shape() == shape)
           .findFirst()
-          .orElseThrow()
-          .scene();
+          .orElseThrow();
+    }
+
+    String scene(Shape shape) {
+      return request(shape).scene();
     }
 
     @Override

@@ -30,8 +30,8 @@ export function designFacts(eventId: string): DesignFacts {
 }
 
 function shown(row: Row): DesignDraft {
-  const { draftId, title, verse, wish, portrait, landscape, banner, sign, letters, wideLetters, chosen, createdAt } = row;
-  return { draftId, title, verse, wish, portrait, landscape, banner, sign, letters, wideLetters, working: false, chosen, createdAt };
+  const { draftId, title, verse, wish, portrait, landscape, banner, sign, cover, letters, wideLetters, chosen, createdAt } = row;
+  return { draftId, title, verse, wish, portrait, landscape, banner, sign, cover, letters, wideLetters, working: false, chosen, createdAt };
 }
 
 export function listDesignDrafts(eventId: string) {
@@ -48,7 +48,7 @@ export function startDesignDrafts(eventId: string, wish: string, theme: string, 
   add(
     eventId,
     DESIGN_SAMPLES.map((sample, i): Row => ({
-      draftId: crypto.randomUUID(), title: theme || sample.title, verse, wish, portrait: false, landscape: false, banner: false, sign: false, letters: null, wideLetters: null, chosen: false,
+      draftId: crypto.randomUUID(), title: theme || sample.title, verse, wish, portrait: false, landscape: false, banner: false, sign: false, cover: false, letters: null, wideLetters: null, chosen: false,
       createdAt: new Date(now).toISOString(), sample: i, bigDates: false,
     })),
   );
@@ -76,7 +76,7 @@ export function stepDesignDraft(row: Row, wide: boolean): DesignDraft {
   if (!row.portrait) row.portrait = true;
   else if (!row.letters)
     row.letters = { ...sample.letters, poster: titled(sample.letters.poster).map((slot) => (row.bigDates && slot.slot === "dates" ? { ...slot, size: slot.size * 1.5, y: slot.y + 30 } : slot)) };
-  else if (wide && !(row.landscape && row.banner && row.sign)) row.landscape = row.banner = row.sign = true;
+  else if (wide && !(row.landscape && row.banner && row.sign)) [row.landscape, row.banner, row.sign, row.cover] = [true, true, true, sample.cover !== null];
   else if (wide && !row.wideLetters) row.wideLetters = { ...sample.wide, card: titled(sample.wide.card), tag: titled(sample.wide.tag), banner: titled(sample.wide.banner) };
   return shown(row);
 }
@@ -94,5 +94,5 @@ export function chooseDesignDraft(eventId: string, draftId: string): void {
   for (const row of rows(eventId)) row.chosen = row.draftId === draftId;
 }
 
-export const designDraftPicture = (row: Row, shape: "portrait" | "landscape" | "banner" | "sign"): string => DESIGN_SAMPLES[row.sample][shape];
+export const designDraftPicture = (row: Row, shape: "portrait" | "landscape" | "banner" | "sign" | "cover"): string => DESIGN_SAMPLES[row.sample][shape]!;
 export const viewOfDesignDraft = shown;

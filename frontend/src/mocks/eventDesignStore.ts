@@ -8,7 +8,7 @@ type Stored = { document: unknown; version: number };
 const designs = new Map<string, Stored>();
 const KINDS: Record<string, { read: "EVENT_READ" | "PARTICIPANT_READ"; write: "SCHEDULE_WRITE" | "PARTICIPANT_READ" }> = {
   "hall-screen": { read: "EVENT_READ", write: "SCHEDULE_WRITE" },
-  ...Object.fromEntries(["signs", "sign-room", "sign-ride", "sign-group", "sign-place", "sign-frame"].map((kind) => [kind, { read: "PARTICIPANT_READ", write: "PARTICIPANT_READ" }])),
+  ...Object.fromEntries(["signs", "sign-room", "sign-ride", "sign-group", "sign-place", "sign-frame", "booklet-cover"].map((kind) => [kind, { read: "PARTICIPANT_READ", write: "PARTICIPANT_READ" }])),
 };
 
 export function resetEventDesignStore(): void {

@@ -101,6 +101,11 @@ public class EventDesignAiController {
     return jpeg(designs.picture(actor(), eventId, draftId, DesignPainter.Shape.SIGN));
   }
 
+  @GetMapping(BASE + "/{draftId}/cover.jpg")
+  ResponseEntity<byte[]> cover(@PathVariable UUID eventId, @PathVariable UUID draftId) {
+    return jpeg(designs.picture(actor(), eventId, draftId, DesignPainter.Shape.COVER));
+  }
+
   /** A draft's picture never changes: another picture is another draft. */
   private static ResponseEntity<byte[]> jpeg(PosterImage picture) {
     return ResponseEntity.ok()

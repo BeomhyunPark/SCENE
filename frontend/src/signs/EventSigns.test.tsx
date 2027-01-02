@@ -64,7 +64,11 @@ describe("안내 표지", () => {
     fireEvent.click(screen.getByRole("button", { name: "하나씩 다르게" }));
     await waitFor(() => expect(saved().document).toMatchObject({ design: "night", each: true }), { timeout: 3000 });
     kind("차량");
-    expect(screen.getByText("공개한 차량이 없어요.")).toBeInTheDocument();
+    // 공개한 차량이 없어도 디자인은 보고 고른다. 찍을 것은 없다.
+    expect(screen.getByRole("img", { name: "1호차 표지" })).toBeInTheDocument();
+    expect(screen.getByText("예시")).toBeInTheDocument();
+    expect(screen.getByText("A4 0장")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "인쇄" })).toBeDisabled();
     expect(screen.getByRole("button", { name: /밤하늘$/ })).toHaveAttribute("aria-pressed", "true");
   });
 

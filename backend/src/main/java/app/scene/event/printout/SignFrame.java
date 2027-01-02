@@ -52,7 +52,7 @@ public class SignFrame implements EventDesignKind {
     return out;
   }
 
-  private static String uuid(JsonNode value) {
+  static String uuid(JsonNode value) {
     try {
       return UUID.fromString(NameTagTemplateSchema.text(value, "poster", 36)).toString();
     } catch (IllegalArgumentException e) {

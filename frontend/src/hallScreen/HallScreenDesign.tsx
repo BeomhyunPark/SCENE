@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import type { EventDetail } from "../api/events";
 import { getEventDesign, saveEventDesign, type StoredDesign } from "../api/eventDesigns";
-import { getHallScreen, type HallScreen } from "../api/hallScreen";
+import { getHallScreen } from "../api/hallScreen";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { BackLink } from "../components/BackLink";
@@ -21,7 +21,7 @@ import { useDesignDraft } from "../nameTag/useDesignDraft";
 import "../nameTag/fonts";
 import "../components/EventHome.css";
 import "../components/EventNameTags.css";
-import { HALL_KIND, HALL_VARIABLES, hallTemplate, hallValues } from "./hallDesign";
+import { HALL_KIND, HALL_VARIABLES, hallTemplate, hallValues, sampleHall, type HallWords } from "./hallDesign";
 
 const PROFILE: EditorProfile = {
   name: "큰 화면",
@@ -40,7 +40,10 @@ const PROFILE: EditorProfile = {
 const SAMPLE_LEFT_MS = (12 * 60 + 34) * 1000;
 const NO_TIMETABLE = timetableFrom(undefined);
 
-/** 큰 화면 디자인 (DEC-186): the name tag's editor (#990) on the hall's screen. One design for every 집회 of the event. */
+/**
+ * 큰 화면 디자인 (DEC-186): the name tag's editor (#990) on the hall's screen. One design for every 집회 of the event, so it
+ * opens from a 집회's screen and from 디자인, where no 집회 is needed: it then shows a sample one.
+ */
 export function HallScreenDesign() {
   const { eventId = "", itemId = "" } = useParams();
   return <EventScreen eventId={eventId}>{(event, spaceName) => <DesignBody event={event} spaceName={spaceName ?? event.spaceName} itemId={itemId} />}</EventScreen>;
@@ -50,7 +53,8 @@ function DesignBody({ event, spaceName, itemId }: { event: EventDetail; spaceNam
   const eventId = event.eventId;
   const { mayWrite, pending } = useScheduleWrite(eventId);
   const wide = useWideTimetable();
-  const screen = useQuery({ queryKey: queryKeys.hallScreen(eventId, itemId), queryFn: ({ signal }) => getHallScreen(eventId, itemId, signal) });
+  const screen = useQuery({ queryKey: queryKeys.hallScreen(eventId, itemId), queryFn: ({ signal }) => getHallScreen(eventId, itemId, signal), enabled: itemId !== "" });
+  const shown = itemId === "" ? sampleHall(event.name, spaceName) : screen.data;
   const stored = useQuery({ queryKey: queryKeys.eventDesign(eventId, HALL_KIND), queryFn: ({ signal }) => getEventDesign(eventId, HALL_KIND, parseTemplate, signal), refetchOnMount: "always", staleTime: Infinity });
   const failed = screen.isError && !screen.data ? screen : stored.isError && !stored.data ? stored : null;
   return (
@@ -61,7 +65,7 @@ function DesignBody({ event, spaceName, itemId }: { event: EventDetail; spaceNam
       eventHref={`/events/${eventId}`}
       framed
       wide
-      leading={<BackLink to={`/events/${eventId}/schedule/${itemId}/screen`} label="큰 화면" />}
+      leading={itemId === "" ? <BackLink to={`/events/${eventId}/design`} label="디자인" /> : <BackLink to={`/events/${eventId}/schedule/${itemId}/screen`} label="큰 화면" />}
     >
       <div className="event-home name-tags">
         {!wide ? (
@@ -71,19 +75,19 @@ function DesignBody({ event, spaceName, itemId }: { event: EventDetail; spaceNam
             <p role="alert">디자인을 불러오지 못했어요.</p>
             <RetryButton onClick={() => reloadQuery(failed)}>다시 시도</RetryButton>
           </section>
-        ) : !screen.data || !stored.data || !stored.isFetchedAfterMount || pending ? (
+        ) : !shown || !stored.data || !stored.isFetchedAfterMount || pending ? (
           <p role="status">불러오는 중이에요.</p>
         ) : !mayWrite ? (
           <p role="alert">디자인을 바꿀 권한이 없어요.</p>
         ) : (
-          <Workspace event={event} screen={screen.data} stored={stored.data} />
+          <Workspace event={event} screen={shown} stored={stored.data} />
         )}
       </div>
     </OperatorShell>
   );
 }
 
-function Workspace({ event, screen, stored }: { event: EventDetail; screen: HallScreen; stored: StoredDesign<Template> }) {
+function Workspace({ event, screen, stored }: { event: EventDetail; screen: HallWords; stored: StoredDesign<Template> }) {
   const eventId = event.eventId;
   const queryClient = useQueryClient();
   const queryKey = queryKeys.eventDesign(eventId, HALL_KIND);

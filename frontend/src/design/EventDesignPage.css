@@ -209,12 +209,11 @@
 
 .ed__cover-back > span {
   position: absolute;
-  right: 8%;
+  right: 9.4%;
   bottom: 6%;
-  left: 8%;
+  left: 9.4%;
   color: #ffffff;
   font: var(--scene-body-s);
-  text-align: center;
   overflow-wrap: anywhere;
 }
 

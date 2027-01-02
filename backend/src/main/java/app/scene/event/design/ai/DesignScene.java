@@ -55,6 +55,22 @@ final class DesignScene {
           + " from the edges: the same ground shows between the drawn things. Full bleed: the drawing"
           + " runs off all four edges. ";
 
+  /** The reference is {@link DesignSpread}'s. The app keeps the left half of what comes back. */
+  static final String COVER =
+      "Wraparound book cover lying open, one continuous illustration, no text, no letters, no"
+          + " numbers, no logo anywhere. The reference picture is this illustration half done. Its"
+          + " right half is finished: keep every object, size, place, line and color there exactly as"
+          + " it is, pixel for pixel. Its left half is only a blurred smear of color: paint over it"
+          + " completely, in the same medium, palette, light, texture and sharpness as the right half."
+          + " The left half is what one would see by turning the head to the left in the same place:"
+          + " the same horizon, ground, water, sky and ornament carry on, and everything that touches"
+          + " the middle line goes on across it without a break or a jump. It is a new part of the"
+          + " place, never a mirror image or a copy of the right half, and it has no second main"
+          + " character, only smaller things of the same story, calmer than the right half. The lowest"
+          + " fifth of the left half is the calmest part, even in color and tone. No book, spine, fold,"
+          + " line, shadow or seam in the middle. "
+          + FULL_BLEED.strip();
+
   /** Turns a wide scene into one that leaves its middle empty. */
   private static final String GATHER =
       "Keep the world of the scene below, but throw away its composition and its sizes: take its"

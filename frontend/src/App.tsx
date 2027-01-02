@@ -342,6 +342,8 @@ function appRoutes(prototypes: boolean): RouteObject[] {
           <Route path="/events/:eventId/schedule/:itemId?" element={<ScheduleRoute />} />
           <Route path="/events/:eventId/schedule/:itemId/cues" element={<CueSheet />} />
           <Route path="/events/:eventId/schedule/:itemId/screen/design" element={<HallScreenDesign />} />
+          {/* 디자인의 "열기": 집회가 아직 없어도 큰 화면을 꾸민다 (DEC-190). */}
+          <Route path="/events/:eventId/screen/design" element={<HallScreenDesign />} />
           <Route path="/events/:eventId/schedule/:itemId/choices" element={<ScheduleChoices />} />
           <Route path="/events/:eventId/schedule/paste" element={<SchedulePaste />} />
           <Route path="/events/:eventId/end" element={<EventEnd />} />

@@ -4,6 +4,7 @@ import giraffeLandscape from "./design/giraffe-landscape.jpg";
 import giraffePortrait from "./design/giraffe-portrait.jpg";
 import giraffeSign from "./design/giraffe-sign.jpg";
 import lakeBanner from "./design/lake-banner.jpg";
+import lakeCover from "./design/lake-cover.jpg";
 import lakeLandscape from "./design/lake-landscape.jpg";
 import lakePortrait from "./design/lake-portrait.jpg";
 import lakeSign from "./design/lake-sign.jpg";
@@ -16,7 +17,7 @@ import soundSign from "./design/sound-sign.jpg";
  * AI 디자인을 시험 삼아 돌려 나온 결과 셋(GPT Image 2.5의 그림, Claude의 글자 자리). 가짜 서버에서만 쓴다: 실제 서버는 행사마다 새로
  * 만들고, 이 그림들은 배포되는 앱에 들어가지 않는다.
  */
-export type DesignSample = { title: string; portrait: string; landscape: string; banner: string; sign: string; letters: Letters; wide: WideLetters };
+export type DesignSample = { title: string; portrait: string; landscape: string; banner: string; sign: string; /** 펼친 책자 표지. 없으면 그 그림만 실패한 시안이다. */ cover: string | null; letters: Letters; wide: WideLetters };
 
 const slot = (name: Slot["slot"], x: number, y: number, size: number, color: string, extra: Partial<Slot> = {}): Slot => ({
   slot: name, text: "", x, y, size, font: "gothic", weight: 700, color, align: "left", tracking: 0, rotate: 0, vertical: false, ...extra,
@@ -41,6 +42,7 @@ export const DESIGN_SAMPLES: DesignSample[] = [
     landscape: lakeLandscape,
     banner: lakeBanner,
     sign: lakeSign,
+    cover: lakeCover,
     letters: {
       font: "brush",
       palette: { paper: "#f2efe3", ink: "#0c2a30", color: "#0f4f57", onArt: FOAM },
@@ -72,6 +74,7 @@ export const DESIGN_SAMPLES: DesignSample[] = [
     landscape: giraffeLandscape,
     banner: giraffeBanner,
     sign: giraffeSign,
+    cover: null,
     letters: {
       font: "round",
       palette: { paper: "#ffe566", ink: BROWN, color: BLUE, onArt: BLUE },
@@ -108,6 +111,7 @@ export const DESIGN_SAMPLES: DesignSample[] = [
     landscape: soundLandscape,
     banner: soundBanner,
     sign: soundSign,
+    cover: null,
     letters: {
       font: "hahm",
       palette: { paper: "#f7efe1", ink: "#132019", color: "#c8622f", onArt: SAND },

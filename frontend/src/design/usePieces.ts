@@ -3,6 +3,7 @@ import type { DesignDraft, DesignFacts } from "../api/eventDesignAi";
 import { coverArt, type CoverArt } from "../booklet/coverArt";
 import type { Template } from "../nameTag/template";
 import type { SignFrame } from "../signs/signDesigns";
+import { bookletBack } from "./bookletBack";
 import { forWhite, readsOn, signColors } from "./color";
 import { canvasOf, cover, draw, drawHall, groundOf, jpegUrl, laidOut, type Design } from "./compose";
 import { hallOf, nameTagOf } from "./pieceTemplates";
@@ -17,7 +18,7 @@ export type UprightPieces = { poster: string; cover: CoverArt; signColor: string
 /** 가로 그림이 있어야 하는 것들. */
 export type WidePieces = { card: string; nameTag: Template; hall: Template; banner: string; signFrame: SignFrame | null };
 
-const keyOf = (draft: DesignDraft, facts: DesignFacts) => [draft.draftId, JSON.stringify([facts, draft.letters, draft.landscape, draft.banner, draft.sign, draft.wideLetters])];
+const keyOf = (draft: DesignDraft, facts: DesignFacts) => [draft.draftId, JSON.stringify([facts, draft.letters, draft.landscape, draft.banner, draft.sign, draft.cover, draft.wideLetters])];
 
 /** 같은 시안에 가로 그림이 더해지는 동안 보던 포스터를 지우지 않는다. */
 const sameDraft =
@@ -63,7 +64,7 @@ export function useWidePieces(design: Design | undefined) {
 
 export async function uprightPieces(design: Design): Promise<UprightPieces> {
   const poster = jpegUrl(draw(design, "poster", POSTER_WIDTH), 0.86);
-  return { poster, cover: await coverArt(poster), signColor: forWhite(design.draft.letters!.palette.color) };
+  return { poster, cover: await coverArt(poster, bookletBack(design.pictures)), signColor: forWhite(design.draft.letters!.palette.color) };
 }
 
 export function widePieces(design: Design): WidePieces {

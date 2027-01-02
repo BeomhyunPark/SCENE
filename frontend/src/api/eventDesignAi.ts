@@ -37,6 +37,8 @@ export type DesignDraft = {
   landscape: boolean;
   banner: boolean;
   sign: boolean;
+  /** 펼친 책자 표지. 왼쪽 절반이 뒤표지다. */
+  cover: boolean;
   letters: Letters | null;
   wideLetters: WideLetters | null;
   /** 다른 창이나 조금 전의 요청이 아직 만들고 있다. */
@@ -88,7 +90,7 @@ export function chooseDesign(eventId: string, draftId: string): Promise<DesignDr
   return apiRequest<unknown>(`${base(eventId)}/${draftId}/chosen`, { method: "PUT" }).then(parseDrafts);
 }
 
-export function draftPicture(eventId: string, draftId: string, shape: "portrait" | "landscape" | "banner" | "sign"): string {
+export function draftPicture(eventId: string, draftId: string, shape: "portrait" | "landscape" | "banner" | "sign" | "cover"): string {
   return `${base(eventId)}/${draftId}/${shape}.jpg`;
 }
 
@@ -110,6 +112,7 @@ function parseDraft(value: unknown): DesignDraft {
     landscape: given.landscape === true,
     banner: given.banner === true,
     sign: given.sign === true,
+    cover: given.cover === true,
     letters: given.letters ?? null,
     wideLetters: given.wideLetters ?? null,
     working: given.working === true,

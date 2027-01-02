@@ -31,6 +31,7 @@ import "./EventHome.css";
 import "./EventNameTags.css";
 import { sentenceLines } from "./sentenceLines";
 import { useSay, useWords } from "./eventWordsContext";
+import { useBack } from "./useBack";
 
 /** Editing needs room for three columns; below this width the screen offers the preview and the print only. */
 const DESKTOP_QUERY = "(min-width: 1024px)";
@@ -52,8 +53,9 @@ function NameTagsBody({ event, spaceName }: { event: EventDetail; spaceName: str
   const tags = useQuery({ queryKey: queryKeys.nameTags(eventId), queryFn: ({ signal }) => getNameTags(eventId, signal), gcTime: 0, staleTime: 0 });
   const stored = useQuery({ queryKey: queryKeys.nameTagTemplate(eventId), queryFn: ({ signal }) => getNameTagTemplate(eventId, signal), staleTime: Infinity });
   const blocking = tags.error ?? stored.error;
+  const back = useBack({ to: `${eventHref}/participants`, label: "참가 현황" });
   return (
-    <OperatorShell title="명찰" spaceName={spaceName} eventName={event.name} eventHref={eventHref} framed wide leading={<BackLink to={`${eventHref}/participants`} label="참가 현황" />}>
+    <OperatorShell title="명찰" spaceName={spaceName} eventName={event.name} eventHref={eventHref} framed wide leading={<BackLink {...back} />}>
       <div className="event-home name-tags ntp-print-root">
         {blocking ? (
           <section className="name-tags__notice ntp-no-print">

@@ -140,6 +140,23 @@ class SignDesignHttpIT {
   }
 
   @Test
+  void keepsTheBackOfTheBooklet() throws Exception {
+    String cover =
+        """
+        {"poster":"0B6F7B0E-3C1D-4A52-9E0B-5B7C1D2E3F40","design":"a1.9f",
+         "back":"data:image/jpeg;base64,/9j/4A=="}
+        """;
+    save(w.owner, "booklet-cover", cover, 0)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.document.poster").value("0b6f7b0e-3c1d-4a52-9e0b-5b7c1d2e3f40"))
+        .andExpect(jsonPath("$.document.design").value("a1.9f"));
+    refuses("booklet-cover", cover, "0B6F7B0E-", "", "poster");
+    refuses("booklet-cover", cover, "a1.9f", "a".repeat(81), "design");
+    refuses("booklet-cover", cover, "data:image/jpeg;base64,/9j/4A==", "https://a.b/c.jpg", "back");
+    refuses("booklet-cover", cover, "\"back\"", "\"people\"", "cover.people");
+  }
+
+  @Test
   void needsParticipantReadAndAnOpenEvent() throws Exception {
     Cookie staff = w.operator("준비팀", "STAFF");
     w.mvc.perform(get(w.path("/designs/signs")).cookie(staff)).andExpect(status().isForbidden());
