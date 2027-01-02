@@ -37,7 +37,7 @@
 
 .print-block__sub {
   font: var(--scene-body-m);
-  color: var(--color-fg-muted);
+  color: var(--color-text-secondary);
 }
 
 .print-block table {
@@ -57,7 +57,7 @@
 
 .print-block th {
   font: var(--scene-label-s);
-  color: var(--color-fg-muted);
+  color: var(--color-text-secondary);
 }
 
 .print-block__time {

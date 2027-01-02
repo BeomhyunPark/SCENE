@@ -7,7 +7,7 @@ import { localEvent } from "../../../mocks/fixtures/seed";
 import { homeBody, participantCardHandlers } from "../../../mocks/participantHomeTestHandlers";
 import { server } from "../../../mocks/server";
 import { keepsakeImage } from "../keepsakeImage";
-import { keepsakeFile, keepsakeSaving } from "../keepsakeSave";
+import { fileOf, savingOf } from "../../saveFile";
 
 // jsdom has no canvas: the drawing is looked at in the browser, the words it gets are checked here.
 vi.mock("../keepsakeImage", () => ({ keepsakeImage: vi.fn() }));
@@ -108,16 +108,16 @@ describe("간직할 추억 card (DEC-184)", () => {
 describe("keepsake saving", () => {
   const phone = (userAgent: string, share: boolean) =>
     ({ navigator: { userAgent, maxTouchPoints: 5, ...(share ? { share: () => Promise.resolve(), canShare: () => true } : {}) } }) as unknown as Window;
-  const file = keepsakeFile(new Blob(["x"], { type: "image/jpeg" }), "봄 / 여름: 캠프");
+  const file = fileOf(new Blob(["x"], { type: "image/jpeg" }), "봄 / 여름: 캠프.jpg");
 
   it("names the file without characters a phone refuses", () => {
     expect(file.name).toBe("봄   여름  캠프.jpg");
   });
 
   it("shares on an iPhone, downloads elsewhere, and leaves KakaoTalk when it cannot share", () => {
-    expect(keepsakeSaving(file, phone("iPhone Safari", true))).toBe("share");
-    expect(keepsakeSaving(file, phone("Android Chrome", true))).toBe("download");
-    expect(keepsakeSaving(file, phone("Android KAKAOTALK 11", false))).toBe("outside");
-    expect(keepsakeSaving(file, phone("iPhone KAKAOTALK 11", true))).toBe("share");
+    expect(savingOf(file, phone("iPhone Safari", true))).toBe("share");
+    expect(savingOf(file, phone("Android Chrome", true))).toBe("download");
+    expect(savingOf(file, phone("Android KAKAOTALK 11", false))).toBe("outside");
+    expect(savingOf(file, phone("iPhone KAKAOTALK 11", true))).toBe("share");
   });
 });

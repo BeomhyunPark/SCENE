@@ -20,6 +20,10 @@ describe("명찰과 큰 화면이 되는 모양", () => {
     expect(untouched(tag, make)).toBe(true);
     const moved = { ...tag, front: { ...tag.front, elements: tag.front.elements.map((element) => (element.id === "design-name" ? { ...element, y: element.y + 5 } : element)) } };
     expect(untouched(moved, make)).toBe(false);
+    // 행사 이름이 한 줄이던 때에 넣은 명찰도 그대로 넣은 것이다.
+    const old = { ...tag, front: { ...tag.front, elements: tag.front.elements.map((element) => (element.id === "design-event" ? { ...element, y: 132, h: 7 } : element)) } };
+    expect(old).not.toEqual(tag);
+    expect(untouched(old, make)).toBe(true);
     expect(untouched(hallOf(ART, "#fff", "#000"), make)).toBe(false);
   });
 });

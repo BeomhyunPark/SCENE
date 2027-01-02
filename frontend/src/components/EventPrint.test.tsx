@@ -12,9 +12,9 @@ import { RETREAT, seedRetreat } from "../test/summarySeed";
 
 const OWNER = localUsers[0].userId;
 
-function openPrint() {
+function openPrint(search = "") {
   return render(
-    <MemoryRouter initialEntries={[`/events/${RETREAT}/print`]}>
+    <MemoryRouter initialEntries={[`/events/${RETREAT}/print${search}`]}>
       <App />
     </MemoryRouter>,
   );
@@ -111,5 +111,12 @@ describe("전날 인쇄본", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByRole("link", { name: "인쇄본" })).toHaveAttribute("href", `/events/${RETREAT}/print`);
+  });
+
+  it("디자인 화면에서 온 책자와 안내 표지는 그 탭으로 열린다", async () => {
+    seedPublished();
+    await login({ userId: OWNER });
+    openPrint("?sheet=signs");
+    expect(await screen.findByRole("button", { name: "안내 표지" })).toHaveAttribute("aria-pressed", "true");
   });
 });

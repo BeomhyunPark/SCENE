@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DesignFacts, Slot, SlotName } from "../api/eventDesignAi";
 import { layOut, SHAPES, type Measure } from "./layout";
-import { added, boxesOf, moved, reachOf, resized, restyle, scale, shift } from "./letterEdit";
+import { added, boxesOf, moved, reachOf, resized, restyle, scale, shift, slack } from "./letterEdit";
 
 const facts: DesignFacts = { event: "여름 행사", dates: "7.28 – 30", days: "수 – 금", place: "본당", church: "한빛교회" };
 const palette = { paper: "#ffffff", ink: "#111111", color: "#1f2a5a", onArt: "#ffffff" };
@@ -67,5 +67,11 @@ describe("글자를 직접 옮기기 (DEC-190)", () => {
     const next = placedOf(added("poster", poster, "church", facts.church, placed, measure));
     const church = boxesOf(next).get("church")!;
     for (const one of placed) expect(one.box.x0 < church.x1 && one.box.x1 > church.x0 && one.box.y0 < church.y1 && one.box.y1 > church.y0).toBe(false);
+  });
+
+  it("작은 글은 넓게 잡되 이웃한 글과는 사이를 반씩 나눈다", () => {
+    const box = { x0: 100, y0: 200, x1: 300, y1: 220 };
+    const sides = slack(box, [{ x0: 100, y0: 230, x1: 400, y1: 260 }, { x0: 360, y0: 190, x1: 500, y1: 225 }]);
+    expect(sides).toEqual({ top: Infinity, right: 30, bottom: 5, left: Infinity });
   });
 });

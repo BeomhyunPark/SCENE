@@ -62,6 +62,17 @@
   touch-action: none;
 }
 
+@media (pointer: coarse) {
+  .le__hit::after {
+    content: "";
+    position: absolute;
+    top: max(-14px, var(--grip-top));
+    right: max(-14px, var(--grip-right));
+    bottom: max(-14px, var(--grip-bottom));
+    left: max(-14px, var(--grip-left));
+  }
+}
+
 .le__hit:hover {
   outline: 1.5px solid rgb(255 255 255 / 85%);
   box-shadow: 0 0 0 3px rgb(0 0 0 / 25%);
@@ -90,11 +101,11 @@
   touch-action: none;
 }
 
-/* 손가락으로도 잡히게 둘레까지 넓힌다. */
+/* 손가락으로도 잡히게 넓힌다. 작은 글을 옮길 때 모서리가 먼저 잡히지 않게 바깥쪽으로만. */
 .le__corner::after {
   content: "";
   position: absolute;
-  inset: -12px;
+  inset: 0;
 }
 
 .le__corner--nw {
@@ -103,10 +114,20 @@
   cursor: nwse-resize;
 }
 
+.le__corner--nw::after {
+  top: -18px;
+  left: -18px;
+}
+
 .le__corner--ne {
   top: -10px;
   right: -10px;
   cursor: nesw-resize;
+}
+
+.le__corner--ne::after {
+  top: -18px;
+  right: -18px;
 }
 
 .le__corner--sw {
@@ -115,10 +136,20 @@
   cursor: nesw-resize;
 }
 
+.le__corner--sw::after {
+  bottom: -18px;
+  left: -18px;
+}
+
 .le__corner--se {
   right: -10px;
   bottom: -10px;
   cursor: nwse-resize;
+}
+
+.le__corner--se::after {
+  right: -18px;
+  bottom: -18px;
 }
 
 .le__guide {

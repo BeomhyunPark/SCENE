@@ -1,0 +1,14 @@
+.ed-download {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ed-download .scene-segmented {
+  width: 100%;
+}
+.ed-download .scene-segmented__item {
+  flex: 1 1 auto;
+}

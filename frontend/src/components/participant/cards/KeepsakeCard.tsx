@@ -3,9 +3,9 @@ import { posterUrl } from "../../../api/shareCard";
 import { openOutsideKakaoTalk } from "../../../pwa/installPrompt";
 import { Button } from "../../Button";
 import { eventDateRange } from "../../eventFormat";
+import { fileOf, saveFile, savingOf } from "../../saveFile";
 import { useParticipantGroupQuery } from "../groupQuery";
 import { HomeCard } from "../HomeCard";
-import { keepsakeFile, keepsakeSaving, saveKeepsake } from "../keepsakeSave";
 import { useParticipantFeed } from "../participantFeed";
 import "./KeepsakeCard.css";
 
@@ -38,7 +38,7 @@ export function KeepsakeCard() {
         const { keepsakeImage } = await import("../keepsakeImage");
         // A poster that does not load leaves SCENE's own picture in its place.
         const poster = posterId ? await load(posterUrl(posterId)).catch(() => null) : null;
-        const file = keepsakeFile(await keepsakeImage({ name, days, place, group: groupName }, poster), name);
+        const file = fileOf(await keepsakeImage({ name, days, place, group: groupName }, poster), `${name}.jpg`);
         if (!live) return;
         url = URL.createObjectURL(file);
         setPicture({ url, file });
@@ -60,12 +60,12 @@ export function KeepsakeCard() {
       ) : (
         <div className="keepsake__picture" aria-hidden="true" />
       )}
-      {picture && keepsakeSaving(picture.file) === "outside" ? (
+      {picture && savingOf(picture.file) === "outside" ? (
         <a className="keepsake__save scene-button scene-button--primary scene-button--size-48" href={openOutsideKakaoTalk()}>
           브라우저로 열어 저장
         </a>
       ) : (
-        <Button className="keepsake__save" size={48} disabled={!picture} onClick={() => picture && void saveKeepsake(picture.file)}>
+        <Button className="keepsake__save" size={48} disabled={!picture} onClick={() => picture && void saveFile(picture.file, picture.file.name)}>
           이미지 저장
         </Button>
       )}

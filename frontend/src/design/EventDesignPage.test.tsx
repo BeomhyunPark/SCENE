@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { login } from "../api/session";
-import { findDesignDraft, listDesignDrafts, startDesignDrafts, stepDesignDraft } from "../mocks/designDraftStore";
+import { chooseDesignDraft, findDesignDraft, fixDesignDraft, listDesignDrafts, startDesignDrafts, stepDesignDraft } from "../mocks/designDraftStore";
 import { readEventDesign } from "../mocks/eventDesignStore";
 import { localUsers } from "../mocks/fixtures/seed";
 import { readNameTagTemplate, writeNameTagTemplate } from "../mocks/nameTagTemplateStore";
@@ -51,10 +51,18 @@ const enabled = async (name: string) => {
   return found;
 };
 
+/** 포스터까지 된 시안 셋. `minutes` 전에 만들었다. */
+function seedTrio(minutes = 0, { wish = "", theme = "" } = {}) {
+  vi.setSystemTime(Date.now() - minutes * 60_000);
+  startDesignDrafts(RETREAT, wish, theme, "");
+  vi.useRealTimers();
+  for (const { draftId } of drafts().slice(0, 3)) for (let i = 0; i < 2; i++) stepDesignDraft(findDesignDraft(RETREAT, draftId)!, false);
+  return drafts().slice(0, 3).map((draft) => draft.draftId);
+}
+
 /** 포스터까지 된 시안 하나를 연 화면. */
 async function openBoard() {
-  startDesignDrafts(RETREAT, "", "", "");
-  for (const { draftId } of drafts()) for (let i = 0; i < 2; i++) stepDesignDraft(findDesignDraft(RETREAT, draftId)!, false);
+  seedTrio();
   open();
   fireEvent.click(await button("시안 1"));
   await button("명찰·카드·현수막까지 만들기");
@@ -200,8 +208,12 @@ describe("디자인 (DEC-190)", () => {
     fireEvent.click(await enabled("저장"));
     expect(await screen.findByRole("alert")).toHaveTextContent("저장하지 못했어요");
     expect(screen.getByRole("button", { name: "제목 옮기기" })).toBeInTheDocument();
+    fireEvent.click(await button("취소"));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "수정한 글자를 버릴까요?" })).getByRole("button", { name: "계속 수정하기" }));
     fireEvent.click(await button("되돌리기"));
     expect(await button("저장")).toBeDisabled();
+    fireEvent.click(await button("취소"));
+    expect(await button("직접 수정하기")).toBeInTheDocument();
   });
 
   it("글자가 겹치면 그린 결과와 문제를 보내 다시 놓게 한다", async () => {
@@ -226,6 +238,71 @@ describe("디자인 (DEC-190)", () => {
     expect(await button("시안 3")).toBeInTheDocument();
     expect(drafts().every((draft) => draft.letters)).toBe(true);
   });
+
+  it("고른 시안에서 만들던 디자인은 나갔다 와도 그대로 열린다", async () => {
+    await openBoard();
+    fireEvent.click(await button("시안 2"));
+    fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    await enabled("이 디자인으로 바꾸기");
+    cleanup();
+    open();
+    expect(await button("이 디자인으로 바꾸기")).toBeInTheDocument();
+    expect(await button("시안 2")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("쓰는 디자인은 새 시안이 쌓여도 남고, 새로 만들기에서 돌아가면 보던 시안으로 간다", async () => {
+    const [chosen] = seedTrio(20, { wish: "시원하게", theme: "풍덩" });
+    chooseDesignDraft(RETREAT, chosen);
+    seedTrio(10);
+    seedTrio(5, { wish: "따뜻하게", theme: "다시, 봄" });
+    fixDesignDraft(RETREAT, drafts()[0].draftId, "날짜를 더 크게");
+    open();
+    expect(await button("시안 7, 쓰는 중")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(await button("시안 3"));
+    fireEvent.click(await button(/새로\s*만들기/));
+    expect(screen.getByLabelText("원하는 느낌(선택)")).toHaveValue("따뜻하게");
+    expect(screen.getByLabelText("주제(선택)")).toHaveValue("다시, 봄");
+    fireEvent.click(await button("돌아가기"));
+    expect(await button("시안 3")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("셋 다 멈추면 처음으로 돌아갈 수 있다", async () => {
+    server.use(http.post("*/design-ai/drafts/:draftId/next", () => HttpResponse.json({ code: "AI_DAILY_LIMIT" }, { status: 429 })));
+    startDesignDrafts(RETREAT, "시원하게", "", "");
+    open();
+    await waitFor(() => expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual(Array(3).fill("오늘은 더 만들 수 없어요.")));
+    fireEvent.click(await button("돌아가기"));
+    expect(screen.getByLabelText("원하는 느낌(선택)")).toHaveValue("시원하게");
+  });
+
+  it("장면을 짜는 동안 다른 메뉴에 다녀와도 이어서 보인다", async () => {
+    let answer = () => {};
+    server.use(
+      http.post("*/design-ai/drafts", async () => {
+        await new Promise<void>((resolve) => (answer = resolve));
+        startDesignDrafts(RETREAT, "", "", "");
+        return HttpResponse.json(listDesignDrafts(RETREAT));
+      }),
+    );
+    open();
+    fireEvent.click(await button("AI로 디자인하기"));
+    expect(await screen.findByText("장면 정하기")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "운영 멤버" }));
+    await screen.findByRole("heading", { name: "운영 멤버", level: 1 });
+    fireEvent.click(screen.getByRole("link", { name: "디자인" }));
+    expect(await screen.findByText("장면 정하기")).toBeInTheDocument();
+    answer();
+    expect(await button("시안 3")).toBeInTheDocument();
+  });
+
+  it("연결이 끊겨 답을 받지 못하면 멈추지 않고 이어 간다", async () => {
+    server.use(http.post("*/design-ai/drafts/:draftId/next", () => HttpResponse.error(), { once: true }));
+    startDesignDrafts(RETREAT, "", "", "");
+    open();
+    await button("시안 2");
+    expect(screen.queryByRole("button", { name: "이어서 만들기" })).not.toBeInTheDocument();
+    await waitFor(() => expect(drafts().every((draft) => draft.letters)).toBe(true), { timeout: 6_000 });
+  }, 10_000);
 
   it("실패하면 쓴 글이 남고, 한 시안만 멈추면 그것만 이어서 만든다", async () => {
     open();

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import type { SlotName } from "../api/eventDesignAi";
 import { Button } from "../components/Button";
+import { ConfirmDialog, DialogAction } from "../components/ConfirmDialog";
 import { SegmentedControl } from "../components/SegmentedControl";
 import type { Guides } from "../nameTag/snap";
 import { useTemplateHistory } from "../nameTag/useTemplateHistory";
@@ -8,7 +9,7 @@ import { rgb } from "./color";
 import { drawArt, drawLetters, groundOf, laidOut, measure, type Design } from "./compose";
 import { cssFont, FACES, loadFaces } from "./faces";
 import { layOut, SHAPES, wordsOf, type Box, type Placed, type Shape } from "./layout";
-import { added, boxesOf, moved, reachOf, resized, restyle, scale, shift, slotOf, WORD_LABEL, WORDS, type Sheets } from "./letterEdit";
+import { added, boxesOf, moved, reachOf, resized, restyle, scale, shift, slack, slotOf, WORD_LABEL, WORDS, type Sheets } from "./letterEdit";
 import "./LetterEditor.css";
 
 const SHAPE_LABEL: Record<Shape, string> = { poster: "포스터", tag: "명찰", card: "카톡 카드", banner: "현수막" };
@@ -42,6 +43,7 @@ export function LetterEditor({ design, saving, problem, onSave, onClose }: { des
   const [shape, setShape] = useState<Shape>("poster");
   const [picked, setPicked] = useState<SlotName | null>("title");
   const [guides, setGuides] = useState<Guides>(NO_GUIDES);
+  const [leaving, setLeaving] = useState(false);
   const drag = useRef<Drag | null>(null);
   const stage = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -65,7 +67,13 @@ export function LetterEditor({ design, saving, problem, onSave, onClose }: { des
 
   const put = useCallback((next: typeof slots) => ({ ...sheets, [shape]: next }), [sheets, shape]);
 
-  const { undo, redo } = history;
+  const { undo, redo, canUndo: changed } = history;
+  useEffect(() => {
+    if (!changed) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [changed]);
   useEffect(() => {
     const keys = (event: globalThis.KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
@@ -153,16 +161,16 @@ export function LetterEditor({ design, saving, problem, onSave, onClose }: { des
       <div className="le__bar">
         {shapes.length > 1 ? <SegmentedControl<Shape> label="모양" value={shape} onChange={setShape} options={shapes.map((value) => ({ value, label: SHAPE_LABEL[value] }))} /> : <span />}
         <div className="le__do">
-          <Button type="button" variant="tertiary" size={40} disabled={!history.canUndo} onClick={undo} aria-keyshortcuts="Control+Z">
+          <Button type="button" variant="tertiary" size={40} disabled={!changed} onClick={undo} aria-keyshortcuts="Control+Z">
             되돌리기
           </Button>
           <Button type="button" variant="tertiary" size={40} disabled={!history.canRedo} onClick={redo} aria-keyshortcuts="Control+Shift+Z">
             다시하기
           </Button>
-          <Button type="button" variant="secondary" size={40} onClick={onClose}>
+          <Button type="button" variant="secondary" size={40} onClick={changed ? () => setLeaving(true) : onClose}>
             취소
           </Button>
-          <Button type="button" variant="primary" size={40} disabled={!history.canUndo} loading={saving} onClick={() => onSave(sheets)}>
+          <Button type="button" variant="primary" size={40} disabled={!changed} loading={saving} onClick={() => onSave(sheets)}>
             저장
           </Button>
         </div>
@@ -174,14 +182,14 @@ export function LetterEditor({ design, saving, problem, onSave, onClose }: { des
       ) : null}
       <div className="le__room">
         <div className="le__table" onPointerDown={() => setPicked(null)}>
-          <div ref={stage} className="le__stage" style={{ aspectRatio: `${w} / ${h}`, "--ratio": w / h } as React.CSSProperties} onPointerMove={onMove} onPointerUp={onDrop} onPointerCancel={onDrop}>
+          <div ref={stage} className="le__stage" style={{ aspectRatio: `${w} / ${h}`, "--ratio": w / h } as CSSProperties} onPointerMove={onMove} onPointerUp={onDrop} onPointerCancel={onDrop}>
             <canvas ref={canvas} aria-hidden="true" />
             {hits.map(([name, box]) => (
               <button
                 key={name}
                 type="button"
                 className="le__hit"
-                style={spot(box, w, h)}
+                style={{ ...spot(box, w, h), ...grip(box, [...boxes.values()].filter((other) => other !== box)) }}
                 aria-label={`${WORD_LABEL[name]} 옮기기`}
                 aria-pressed={name === word}
                 onPointerDown={(event) => grab(event, name, null)}
@@ -244,11 +252,33 @@ export function LetterEditor({ design, saving, problem, onSave, onClose }: { des
           ) : null}
         </aside>
       </div>
+      {leaving ? (
+        <ConfirmDialog
+          title="수정한 글자를 버릴까요?"
+          dismiss="계속 수정하기"
+          onClose={() => setLeaving(false)}
+          actions={
+            <DialogAction variant="danger" onClick={onClose}>
+              버리기
+            </DialogAction>
+          }
+        >
+          저장하지 않은 수정은 사라져요.
+        </ConfirmDialog>
+      ) : null}
     </div>
   );
 }
 
 const area = (box: Box) => (box.x1 - box.x0) * (box.y1 - box.y0);
+/** 손가락으로 잡는 자리를 글 둘레로 넓힌다. 여기서는 이웃한 글에 닿지 않는 데까지만 정하고, 얼마나 넓힐지는 CSS가 정한다. */
+function grip(box: Box, others: Box[]) {
+  const { top, right, bottom, left } = slack(box, others);
+  const of = (gap: number, length: number) => (gap === Infinity ? "-100vmax" : `${(-gap / length) * 100}%`);
+  const [w, h] = [box.x1 - box.x0, box.y1 - box.y0];
+  return { "--grip-top": of(top, h), "--grip-right": of(right, w), "--grip-bottom": of(bottom, h), "--grip-left": of(left, w) } as CSSProperties;
+}
+
 const spot = (box: Box, w: number, h: number) => ({ left: `${(box.x0 / w) * 100}%`, top: `${(box.y0 / h) * 100}%`, width: `${((box.x1 - box.x0) / w) * 100}%`, height: `${((box.y1 - box.y0) / h) * 100}%` });
 
 function WordPanel({ word, placed, colors, size, onStyle, onSize, onRemove }: { word: SlotName; placed: Placed[]; colors: string[]; size: { now: number; min: number; max: number }; onStyle: (patch: { font?: string; color?: string }) => void; onSize: (k: number) => void; onRemove: (() => void) | null }) {
