@@ -7,6 +7,7 @@
   <sql id="columns">
     SELECT id, wish, verse, title, prompt, wide_prompt, from_draft, repaint, note,
            portrait IS NOT NULL AS has_portrait, landscape IS NOT NULL AS has_landscape,
+           banner IS NOT NULL AS has_banner,
            letters::text AS letters, wide_letters::text AS wide_letters,
            tries, working_since, chosen_at, created_at
     FROM event_design_drafts
@@ -26,6 +27,7 @@
       <arg column="note" javaType="String"/>
       <arg column="has_portrait" javaType="_boolean"/>
       <arg column="has_landscape" javaType="_boolean"/>
+      <arg column="has_banner" javaType="_boolean"/>
       <arg column="letters" javaType="String"/>
       <arg column="wide_letters" javaType="String"/>
       <arg column="tries" javaType="_int"/>
@@ -60,6 +62,11 @@
     WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{id} AND landscape IS NOT NULL
   </select>
 
+  <select id="banner" resultMap="picture">
+    SELECT banner AS data FROM event_design_drafts
+    WHERE space_id = #{spaceId} AND event_id = #{eventId} AND id = #{id} AND banner IS NOT NULL
+  </select>
+
   <insert id="insert">
     INSERT INTO event_design_drafts (
       id, space_id, event_id, wish, verse, title, prompt, wide_prompt, from_draft, repaint, note,
@@ -72,7 +79,7 @@
 
   <update id="copyPictures">
     UPDATE event_design_drafts d
-    SET portrait = f.portrait, landscape = f.landscape
+    SET portrait = f.portrait, landscape = f.landscape, banner = f.banner
     FROM event_design_drafts f
     WHERE d.id = #{id} AND f.id = #{from}
       AND d.space_id = #{spaceId} AND d.event_id = #{eventId}
@@ -95,6 +102,10 @@
 
   <update id="saveLandscape">
     UPDATE event_design_drafts SET landscape = #{picture}, working_since = NULL WHERE id = #{id}
+  </update>
+
+  <update id="saveBanner">
+    UPDATE event_design_drafts SET banner = #{picture}, working_since = NULL WHERE id = #{id}
   </update>
 
   <update id="saveLetters">

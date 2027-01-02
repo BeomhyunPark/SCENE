@@ -49,10 +49,11 @@ public interface DesignWriter {
       long outputTokens) {}
 
   /**
-   * {@code wide}: the card, the name tag's top and the banner on the landscape picture, else the
-   * poster on the portrait one. {@code before} is JSON: for a poster changed or laid again, its
-   * letters so far; for the wide ones, the poster's letters to follow. {@code laid} is the picture
-   * with the letters on it as the screen drew them, when {@code notes} says what went wrong.
+   * {@code wide}: the card and the name tag's top on the landscape picture and the banner on {@code
+   * banner}, else the poster on the portrait one. {@code before} is JSON: for a poster changed or
+   * laid again, its letters so far; for the wide ones, the poster's letters to follow. {@code laid}
+   * is the picture with the letters on it as the screen drew them, when {@code notes} says what
+   * went wrong.
    */
   record LettersRequest(
       boolean wide,
@@ -60,6 +61,7 @@ public interface DesignWriter {
       String title,
       String verse,
       byte[] picture,
+      byte[] banner,
       byte[] laid,
       String before,
       String wish,

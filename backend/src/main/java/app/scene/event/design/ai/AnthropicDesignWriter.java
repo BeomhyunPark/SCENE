@@ -70,7 +70,6 @@ class AnthropicDesignWriter implements DesignWriter {
       List<SlotOut> card,
       List<SlotOut> tag,
       List<SlotOut> banner,
-      @JsonPropertyDescription("#rrggbb") String bannerColor,
       @JsonPropertyDescription("0~1") double bannerY) {}
 
   private record Answer<T>(T out, long inputTokens, long outputTokens) {}
@@ -186,6 +185,9 @@ class AnthropicDesignWriter implements DesignWriter {
   private static List<ContentBlockParam> lettersBlocks(LettersRequest request) {
     List<ContentBlockParam> blocks = new ArrayList<>();
     blocks.add(image(request.picture()));
+    if (request.banner() != null) {
+      blocks.add(image(request.banner()));
+    }
     if (request.laid() != null) {
       blocks.add(image(request.laid()));
     }
@@ -195,9 +197,13 @@ class AnthropicDesignWriter implements DesignWriter {
 
   static String lettersText(LettersRequest request) {
     Facts facts = request.facts();
-    StringBuilder text = new StringBuilder("첫 그림이 글자를 얹을 그림이다.");
+    StringBuilder text =
+        new StringBuilder(
+            request.banner() == null
+                ? "첫 그림이 글자를 얹을 그림이다."
+                : "첫 그림은 card와 tag의 글자를, 둘째 그림은 banner의 글자를 얹을 그림이다.");
     if (request.laid() != null) {
-      text.append(" 둘째 그림은 지금 글자 자리대로 앱이 그린 결과다.");
+      text.append(" 마지막 그림은 지금 글자 자리대로 앱이 그린 결과다.");
     }
     text.append("\n<words>")
         .append("\ntitle: ")

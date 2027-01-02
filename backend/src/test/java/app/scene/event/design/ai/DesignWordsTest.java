@@ -73,7 +73,10 @@ class DesignWordsTest {
   void everyPictureRunsToItsEdges() {
     assertThat(
             List.of(
-                DesignScene.portrait("x"), DesignScene.landscape("x"), DesignScene.repaint("x")))
+                DesignScene.portrait("x"),
+                DesignScene.landscape("x"),
+                DesignScene.banner("x"),
+                DesignScene.repaint("x")))
         .allSatisfy(sent -> assertThat(sent).contains("no border").endsWith("x"));
   }
 

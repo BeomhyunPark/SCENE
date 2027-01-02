@@ -83,12 +83,17 @@ public class EventDesignAiController {
 
   @GetMapping(BASE + "/{draftId}/portrait.jpg")
   ResponseEntity<byte[]> portrait(@PathVariable UUID eventId, @PathVariable UUID draftId) {
-    return jpeg(designs.picture(actor(), eventId, draftId, false));
+    return jpeg(designs.picture(actor(), eventId, draftId, DesignPainter.Shape.PORTRAIT));
   }
 
   @GetMapping(BASE + "/{draftId}/landscape.jpg")
   ResponseEntity<byte[]> landscape(@PathVariable UUID eventId, @PathVariable UUID draftId) {
-    return jpeg(designs.picture(actor(), eventId, draftId, true));
+    return jpeg(designs.picture(actor(), eventId, draftId, DesignPainter.Shape.LANDSCAPE));
+  }
+
+  @GetMapping(BASE + "/{draftId}/banner.jpg")
+  ResponseEntity<byte[]> banner(@PathVariable UUID eventId, @PathVariable UUID draftId) {
+    return jpeg(designs.picture(actor(), eventId, draftId, DesignPainter.Shape.BANNER));
   }
 
   /** A draft's picture never changes: another picture is another draft. */

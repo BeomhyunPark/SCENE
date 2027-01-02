@@ -16,6 +16,7 @@ public record DesignDraftRow(
     String note,
     boolean hasPortrait,
     boolean hasLandscape,
+    boolean hasBanner,
     String letters,
     String wideLetters,
     int tries,

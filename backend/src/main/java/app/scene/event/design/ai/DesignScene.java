@@ -22,6 +22,13 @@ final class DesignScene {
   private static final String FULL_BLEED =
       "Full bleed: the scene runs past all four edges, with no border, frame, margin or paper edge. ";
 
+  /** The strip the app shows is the middle of the picture, and its words stand on it. */
+  private static final String BANNER =
+      "Panoramic banner illustration, three times as wide as it is high, no text, no letters, no"
+          + " numbers, no logo anywhere. The reference picture is the poster of the same series: keep"
+          + " its subject, medium, palette, light and texture, and let that world run the whole width,"
+          + " from the far left edge to the far right edge. ";
+
   private DesignScene() {}
 
   static String portrait(String scene) {
@@ -36,6 +43,10 @@ final class DesignScene {
         + " palette, light and texture, and compose a new wide scene of that world. "
         + FULL_BLEED
         + clean(scene);
+  }
+
+  static String banner(String scene) {
+    return BANNER + FULL_BLEED + clean(scene);
   }
 
   static String repaint(String change) {

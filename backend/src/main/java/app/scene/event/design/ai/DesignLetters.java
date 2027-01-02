@@ -53,12 +53,14 @@ final class DesignLetters {
     return letters;
   }
 
-  /** {@code {card, tag, banner, bannerColor, bannerY}}, or null when a shape has no words. */
+  /**
+   * {@code {card, tag, banner, bannerY}}, or null when a shape has no words. {@code bannerColor} is
+   * there for drafts without a banner picture only: it goes on where their landscape ends.
+   */
   static ObjectNode wide(JsonNode out, String title) {
     if (out == null || !out.isObject()) {
       return null;
     }
-    String color = color(out.path("bannerColor"), "#1f2a5a");
     ArrayNode card = slots(out.path("card"), title, 2000, 1000, "#ffffff");
     ArrayNode tag = slots(out.path("tag"), title, 1590, 1000, "#ffffff");
     ArrayNode banner = slots(out.path("banner"), title, 5556, 1000, "#ffffff");
@@ -69,7 +71,9 @@ final class DesignLetters {
     letters.set("card", card);
     letters.set("tag", tag);
     letters.set("banner", banner);
-    letters.put("bannerColor", color);
+    if (out.hasNonNull("bannerColor")) {
+      letters.put("bannerColor", color(out.path("bannerColor"), "#1f2a5a"));
+    }
     letters.put("bannerY", number(out.path("bannerY"), 0, 1, 0.5));
     return letters;
   }
@@ -92,8 +96,12 @@ final class DesignLetters {
   /** The same for the card, the name tag and the banner, which come together. */
   static ObjectNode wideByHand(JsonNode before, JsonNode given, String title) {
     ObjectNode shapes = (ObjectNode) given.deepCopy();
-    shapes.set("bannerColor", before.path("bannerColor"));
-    shapes.set("bannerY", before.path("bannerY"));
+    for (String own : List.of("bannerColor", "bannerY")) {
+      shapes.remove(own);
+      if (before.hasNonNull(own)) {
+        shapes.set(own, before.get(own));
+      }
+    }
     ObjectNode letters = wide(shapes, title);
     return letters == null ? null : letters.put("own", true);
   }
