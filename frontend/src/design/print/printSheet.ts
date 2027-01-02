@@ -1,5 +1,5 @@
 import { assetBytes } from "../../api/client";
-import { BANNER_PICTURE, bannerReach, canvasOf, cover, drawLetters, laidOut, paintBanner, roomy, type Design } from "../compose";
+import { bannerPart, canvasOf, cover, drawLetters, laidOut, paintBanner, roomy, type Design } from "../compose";
 import { rgb } from "../color";
 import { SHAPES, type Placed } from "../layout";
 import { inkOf, type Table } from "./cmyk";
@@ -22,13 +22,12 @@ const JPG_DOTS = { banner: 100, poster: 300 } as const;
 
 /** 인쇄할 때 쓰는 큰 그림으로 바꾼 디자인. 못 키우는 기기에서는 받은 그림 그대로다. */
 export async function enlarged(design: Design, shape: PrintShape, onProgress: (done: number) => void, signal: AbortSignal): Promise<Design> {
-  const { portrait, landscape } = design.pictures;
-  const y = design.draft.wideLetters?.bannerY ?? 0.5;
+  const { pictures } = design;
+  const name = shape === "poster" ? "portrait" : pictures.banner ? "banner" : "landscape";
   // 더 긴 현수막은 그림을 더 키워 쓰므로 보이는 세로 구간이 이보다 좁다.
-  const seen = 1 / BANNER_PICTURE;
+  const part = shape === "poster" ? ([0, 1] as [number, number]) : bannerPart(design);
   try {
-    if (shape === "poster") return { ...design, pictures: { portrait: await enlarge(portrait, [0, 1], onProgress, signal), landscape } };
-    return { ...design, pictures: { portrait, landscape: await enlarge(landscape!, [(1 - seen) * y, (1 - seen) * y + seen], onProgress, signal) } };
+    return { ...design, pictures: { ...pictures, [name]: await enlarge(pictures[name]!, part, onProgress, signal) } };
   } catch (error) {
     if (signal.aborted) throw error;
     return design;
@@ -37,13 +36,14 @@ export async function enlarged(design: Design, shape: PrintShape, onProgress: (d
 
 type Plan = { unit: number; grow: number; aside: number; place: (x: number, y: number) => [number, number] };
 
-/** 600×90처럼 더 긴 현수막은 그림을 그만큼 키우고, 글자는 덩어리째 늘어난 빈 자리의 가운데로 옮긴다. */
-function planOf(design: Design, shape: PrintShape, size: PaperSize): Plan {
+/** 600×90처럼 더 긴 현수막은 그림을 그만큼 키우고, 글자는 덩어리째 옮겨 그림에서 놓여 있던 자리를 지킨다. */
+function planOf(shape: PrintShape, size: PaperSize, letters: Placed[]): Plan {
   const { w, h } = SHAPES[shape];
   const unit = size.height / h;
   if (shape === "poster") return { unit, grow: 1, aside: 0, place: (x, y) => [(x * size.width) / w, y * unit] };
   const grow = size.width / unit / w;
-  const aside = ((grow - 1) * (size.width - bannerReach(design.pictures, size.height, grow))) / grow / 2;
+  const middle = (Math.min(...letters.map((one) => one.box.x0)) + Math.max(...letters.map((one) => one.box.x1))) / 2;
+  const aside = (grow - 1) * middle * unit;
   return { unit, grow, aside, place: (x, y) => [x * unit + aside, y * unit] };
 }
 
@@ -63,10 +63,11 @@ function paint(context: CanvasRenderingContext2D, design: Design, shape: PrintSh
 export async function printPdf(design: Design, shape: PrintShape, size: PaperSize, scale: number, signal: AbortSignal): Promise<Blob> {
   const { bleed, dots } = PAPER[shape];
   const table: Table = await assetBytes(tableUrl, signal);
-  const plan = planOf(design, shape, size);
+  const { placed } = laidOut(design, shape);
+  const plan = planOf(shape, size, placed);
   const inks: Ink[] = [];
   const drawn: Placed[] = [];
-  for (const slot of laidOut(design, shape).placed) {
+  for (const slot of placed) {
     const curves = await outline(slot);
     if (curves) inks.push({ curves, color: inkOf(table, rgb(slot.color)) });
     if (!curves || slot.calm) drawn.push(slot);
@@ -114,7 +115,8 @@ export async function printJpg(design: Design, shape: PrintShape, size: PaperSiz
   const full = Math.min(JPG_DOTS[shape] / INCH, JPG_WIDEST / size.width);
   const px = roomy(size.width * full, size.height * full) ? full : Math.min(full, Math.sqrt(SMALL / size.width / size.height));
   const { canvas, context } = canvasOf(size.width * px, size.height * px);
-  paint(context, design, shape, size, planOf(design, shape, size), laidOut(design, shape).placed, 0, px, 0);
+  const { placed } = laidOut(design, shape);
+  paint(context, design, shape, size, planOf(shape, size, placed), placed, 0, px, 0);
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.92));
   if (!blob) throw new Error("no jpeg");
   return dotted(new Uint8Array(await blob.arrayBuffer()), Math.round(px * INCH));

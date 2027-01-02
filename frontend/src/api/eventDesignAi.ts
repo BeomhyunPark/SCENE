@@ -24,7 +24,8 @@ export type Slot = {
 export type Palette = { paper: string; ink: string; color: string; onArt: string };
 /** `own`은 운영자가 직접 고친 자리다. */
 export type Letters = { font: string; palette: Palette; poster: Slot[]; own?: boolean };
-export type WideLetters = { card: Slot[]; tag: Slot[]; banner: Slot[]; bannerColor: string; bannerY: number; own?: boolean };
+/** `bannerColor`는 현수막 그림이 따로 없던 때의 시안에만 있다. */
+export type WideLetters = { card: Slot[]; tag: Slot[]; banner: Slot[]; bannerColor?: string; bannerY: number; own?: boolean };
 
 export type DesignFacts = { event: string; dates: string; days: string; place: string; church: string };
 export type DesignDraft = {
@@ -34,6 +35,7 @@ export type DesignDraft = {
   wish: string;
   portrait: boolean;
   landscape: boolean;
+  banner: boolean;
   letters: Letters | null;
   wideLetters: WideLetters | null;
   /** 다른 창이나 조금 전의 요청이 아직 만들고 있다. */
@@ -85,7 +87,7 @@ export function chooseDesign(eventId: string, draftId: string): Promise<DesignDr
   return apiRequest<unknown>(`${base(eventId)}/${draftId}/chosen`, { method: "PUT" }).then(parseDrafts);
 }
 
-export function draftPicture(eventId: string, draftId: string, shape: "portrait" | "landscape"): string {
+export function draftPicture(eventId: string, draftId: string, shape: "portrait" | "landscape" | "banner"): string {
   return `${base(eventId)}/${draftId}/${shape}.jpg`;
 }
 
@@ -105,6 +107,7 @@ function parseDraft(value: unknown): DesignDraft {
     wish: given.wish ?? "",
     portrait: given.portrait === true,
     landscape: given.landscape === true,
+    banner: given.banner === true,
     letters: given.letters ?? null,
     wideLetters: given.wideLetters ?? null,
     working: given.working === true,

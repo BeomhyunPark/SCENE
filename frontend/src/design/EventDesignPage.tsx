@@ -484,7 +484,7 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
           )}
           {ready && busy ? (
             <p className="ed__left" role="status">
-              1분쯤 걸려요
+              1분 반쯤 걸려요
             </p>
           ) : null}
           {ready && problem ? (
