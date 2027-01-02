@@ -28,7 +28,7 @@ import type { Sheets } from "./letterEdit";
 import { NameTagCard } from "../nameTag/NameTagCard";
 import { sampleTag, valuesOf, type SignExtra, type Template } from "../nameTag/template";
 import { timetableFrom } from "../nameTag/timetableLayout";
-import { makeDesign } from "../signs/signDesigns";
+import { makeDesign, shapeOf, SHAPES, type SignShape } from "../signs/signDesigns";
 import { FitCard } from "./FitCard";
 import { PosterView } from "./PosterView";
 import { applyDesign, OWN_LABEL, ownPieces, readSaved, type OwnPiece } from "./applyDesign";
@@ -403,8 +403,8 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
       const own = ownPieces(saved, inUse ? forWhite(inUse) : null);
       if (keep === null && own.length > 0) return own;
       const { poster, signColor } = upright.data!;
-      const { card, nameTag, hall } = wide.data!;
-      const failed = await applyDesign(queryClient, eventId, draft.draftId, { poster, card, nameTag, hall, signColor }, { saved, keep: keep ?? [], forChildren: forChildren(event) });
+      const { card, nameTag, hall, signFrame } = wide.data!;
+      const failed = await applyDesign(queryClient, eventId, draft.draftId, { poster, card, nameTag, hall, signColor, signFrame }, { saved, keep: keep ?? [], forChildren: forChildren(event) });
       return failed.length > 0 ? `${withJosa(failed.join(", "), "은/는")} 바꾸지 못했어요. 나머지는 바꿨어요.` : "이 디자인으로 바꿨어요.";
     },
     onSuccess: (result) => setAsking(Array.isArray(result) ? result : null),
@@ -479,7 +479,7 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
             </Button>
           ) : (
             <AiButton type="button" variant="primary" size={48} disabled={!ready} loading={ready && busy} onClick={() => void maker.make(draft, true)}>
-              명찰·카드·현수막까지 만들기
+              명찰·표지·현수막까지 만들기
             </AiButton>
           )}
           {ready && busy ? (
@@ -551,17 +551,17 @@ function Pieces({ event, data, draft, design, upright, wide, making, onBanner }:
   const timetable = useMemo(() => timetableFrom(schedule.data), [schedule.data]);
   const tag = valuesOf(sampleTag(words), event.name, data.facts.church, words);
   const signs = useMemo(() => {
-    if (!upright) return null;
-    const make = (roster: boolean, arrow = false) => makeDesign("photo", { color: upright.signColor, roster, arrow, photo: upright.poster, tag: null });
-    return { named: make(true), plain: make(false), arrow: make(false, true) };
-  }, [upright]);
+    if (!upright || !wide) return null;
+    const make = (shape: SignShape) => makeDesign("photo", { color: upright.signColor, shape, photo: upright.poster, frame: wide.signFrame, tag: null });
+    return Object.fromEntries(SHAPES.map((shape) => [shape, make(shape)])) as Record<SignShape, Template>;
+  }, [upright, wide]);
   const signValues = (name: string, more: string) => ({ 이름: name, 설명: more, "행사 이름": event.name, "조직 이름": data.facts.church });
-  const kinds: { name: string; template: "named" | "plain" | "arrow"; title: string; more: string; extra: SignExtra }[] = [
-    ...(features.has("rooms") ? [{ name: "방 표지", template: forChildren(event) ? ("plain" as const) : ("named" as const), title: "201호", more: "2층", extra: extraOf(6) }] : []),
-    ...(features.has("rides") ? [{ name: "차량 표지", template: "plain" as const, title: "1호차", more: "9:00 출발", extra: extraOf(0) }] : []),
-    ...(features.has("groups") ? [{ name: "식탁 표지", template: "plain" as const, title: `3${words.group}`, more: "", extra: extraOf(0) }] : []),
+  const kinds: { name: string; title: string; more: string; extra: SignExtra }[] = [
+    ...(features.has("rooms") ? [{ name: "방 표지", title: "201호", more: "2층", extra: extraOf(forChildren(event) ? 0 : 6) }] : []),
+    ...(features.has("rides") ? [{ name: "차량 표지", title: "1호차", more: "9:00 출발", extra: extraOf(0) }] : []),
+    ...(features.has("groups") ? [{ name: "식탁 표지", title: `3${words.group}`, more: "", extra: extraOf(0) }] : []),
   ];
-  if (kinds.length === 0) kinds.push({ name: "장소 표지", template: "arrow", title: "예배실", more: "", extra: { roster: [], arrow: "right" } });
+  if (kinds.length === 0) kinds.push({ name: "장소 표지", title: "예배실", more: "", extra: { roster: [], arrow: "right" } });
   const hall = hallValues({ title: "저녁 집회", start: "19:30", eventName: event.name, spaceName: data.facts.church }, (12 * 60 + 40) * 1000);
   const card = (template: Template, side: "front" | "back", values: Record<string, string>, extra?: SignExtra, label?: string) => (
     <FitCard card={template.card}>
@@ -588,19 +588,15 @@ function Pieces({ event, data, draft, design, upright, wide, making, onBanner }:
   );
   const sheets = kinds.map((kind) => (
     <Item key={kind.name} name={kind.name} action={<Open to={`${at}/print?sheet=signs`} />} ratio={1.414}>
-      {signs ? card(signs[kind.template], "front", signValues(kind.title, kind.more), kind.extra, kind.name) : blank(1.414)}
+      {signs ? card(signs[shapeOf(kind.more, kind.extra)], "front", signValues(kind.title, kind.more), kind.extra, kind.name) : blank(1.414)}
     </Item>
   ));
-  if (!wide && !making && !wideReady(draft)) {
-    const made = [booklet, ...sheets];
-    const split = made.length === 4 ? 2 : made.length;
+  if (!wide && !making && !wideReady(draft))
     return (
       <div className="ed__board">
-        <Row>{made.slice(0, split)}</Row>
-        {split < made.length ? <Row>{made.slice(split)}</Row> : null}
+        <Row>{booklet}</Row>
       </div>
     );
-  }
   return (
     <div className="ed__board">
       <Row>

@@ -1,12 +1,15 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { login } from "../api/session";
+import { nameTagOf } from "../design/pieceTemplates";
 import { readEventDesign, writeEventDesign } from "../mocks/eventDesignStore";
 import { localUsers } from "../mocks/fixtures/seed";
+import { writeNameTagTemplate } from "../mocks/nameTagTemplateStore";
 import { publishParticipantRooms } from "../mocks/participantRoomStore";
 import { publishAsOtherOperator, seedScheduleItem } from "../mocks/scheduleStore";
+import { posterIdOf, savePoster } from "../mocks/shareCardStore";
 import { RETREAT, seedRetreat } from "../test/summarySeed";
 import { defaultSettings, type SignSettings } from "./signSettings";
 
@@ -97,6 +100,29 @@ describe("안내 표지", () => {
     expect(readEventDesign(RETREAT, "sign-room", OWNER)).toMatchObject({ version: 1 });
     kind("장소");
     expect(screen.queryByRole("button", { name: /직접 꾸민 것$/ })).not.toBeInTheDocument();
+  });
+
+  it("AI가 그린 테두리는 그 포스터를 쓰는 동안 쓰고, 다른 포스터를 올리면 쓰지 않는다", async () => {
+    const images = { poster: "data:image/jpeg;base64,/9j/", card: "data:image/jpeg;base64,/9j/" };
+    const art = "data:image/jpeg;base64,/9j/4A==";
+    const pictures = async () => [...(await screen.findByRole("img", { name: "301호 표지" })).querySelectorAll("img")].map((one) => one.getAttribute("src"));
+    savePoster(RETREAT, images);
+    writeEventDesign(RETREAT, "sign-frame", OWNER, { poster: posterIdOf(RETREAT), art, name: "#1c51ad", text: "#5a2c0c", panel: null }, 0);
+    writeNameTagTemplate(RETREAT, OWNER, nameTagOf(art, { paper: "#ffe566", ink: "#5a2c0c", color: "#1c51ad", onArt: "#1c51ad" }), 0);
+    await openSigns();
+    expect(await pictures()).toEqual([art]);
+    // 주제가 그림에 박힌 명찰은 바탕으로 깔지 않는다. 표지 글자와 겹친다.
+    expect(screen.queryByRole("button", { name: /명찰과 같게$/ })).not.toBeInTheDocument();
+    // 글자색은 그림에 맞춰 정해져 있어 고르지 않는다.
+    expect(screen.queryByRole("button", { name: "하나씩 다르게" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /밤하늘$/ }));
+    expect(screen.getByRole("button", { name: "하나씩 다르게" })).toBeInTheDocument();
+    cleanup();
+
+    savePoster(RETREAT, images);
+    await openSigns();
+    fireEvent.click(await screen.findByRole("button", { name: /포스터$/ }));
+    expect(await pictures()).toEqual([expect.stringContaining(posterIdOf(RETREAT)!)]);
   });
 
   it("다른 운영자가 먼저 바꿨으면 그쪽 것을 보이고 알린다", async () => {

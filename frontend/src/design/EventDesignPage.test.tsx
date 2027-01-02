@@ -65,7 +65,7 @@ async function openBoard() {
   seedTrio();
   open();
   fireEvent.click(await button("시안 1"));
-  await button("명찰·카드·현수막까지 만들기");
+  await button("명찰·표지·현수막까지 만들기");
 }
 
 beforeEach(async () => {
@@ -88,7 +88,8 @@ describe("디자인 (DEC-190)", () => {
     expect(await screen.findByRole("img", { name: "책자 표지" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "명찰" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "현수막" })).not.toBeInTheDocument();
-    fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    expect(screen.queryByRole("heading", { name: /표지$/ })).not.toBeInTheDocument();
+    fireEvent.click(await enabled("명찰·표지·현수막까지 만들기"));
     expect(await screen.findByRole("heading", { name: "현수막" })).toBeInTheDocument();
     fireEvent.click(await enabled("이 디자인으로 바꾸기"));
     expect(await screen.findByText("이 디자인으로 바꿨어요.")).toBeInTheDocument();
@@ -98,11 +99,12 @@ describe("디자인 (DEC-190)", () => {
     expect(tagOf()!.front.elements.map((element) => element.id)).toContain("design-name");
     expect(readEventDesign(RETREAT, "hall-screen", OWNER)).toMatchObject({ version: 1 });
     expect(readEventDesign(RETREAT, "signs", OWNER)).toMatchObject({ version: 1, document: { design: "photo", color: "#0f4f57", kinds: { room: { roster: true, custom: false } } } });
+    expect(readEventDesign(RETREAT, "sign-frame", OWNER)).toMatchObject({ version: 1, document: { poster: posterIdOf(RETREAT), art: JPEG } });
     expect(screen.getByRole("img", { name: "명찰 앞면" })).toBeInTheDocument();
 
     // 방금 넣은 것은 직접 꾸민 것이 아니니, 다른 시안으로 바꿀 때 묻지 않는다.
     fireEvent.click(screen.getByRole("button", { name: "시안 2" }));
-    fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    fireEvent.click(await enabled("명찰·표지·현수막까지 만들기"));
     fireEvent.click(await enabled("이 디자인으로 바꾸기"));
     expect(await screen.findByText("이 디자인으로 바꿨어요.")).toBeInTheDocument();
     expect(readEventDesign(RETREAT, "signs", OWNER)).toMatchObject({ version: 2, document: { color: "#1c51ad" } });
@@ -112,7 +114,7 @@ describe("디자인 (DEC-190)", () => {
     await openBoard();
     fireEvent.click(await enabled("포스터 다운로드"));
     fireEvent.click(within(await screen.findByRole("dialog", { name: "포스터 다운로드" })).getByRole("button", { name: "취소" }));
-    fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    fireEvent.click(await enabled("명찰·표지·현수막까지 만들기"));
     await waitFor(() => expect(screen.getAllByRole("button", { name: "다운로드" })).toHaveLength(2));
     fireEvent.click(screen.getAllByRole("button", { name: "다운로드" })[1]);
     expect(await screen.findByRole("dialog", { name: "현수막 다운로드" })).toBeInTheDocument();
@@ -122,7 +124,7 @@ describe("디자인 (DEC-190)", () => {
     await openBoard();
     expect(await screen.findByRole("img", { name: "책자 표지" })).toBeInTheDocument();
     vi.mocked(compose.loadPicture).mockImplementation((src) => (src.includes("landscape") ? new Promise(() => undefined) : Promise.resolve(new Image())));
-    fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    fireEvent.click(await enabled("명찰·표지·현수막까지 만들기"));
     expect(await screen.findByText("1분 반쯤 걸려요")).toBeInTheDocument();
     await waitFor(() => expect(vi.mocked(compose.loadPicture).mock.calls.some(([src]) => src.includes("landscape"))).toBe(true));
     expect(screen.getByRole("img", { name: "책자 표지" })).toBeInTheDocument();
@@ -133,7 +135,7 @@ describe("디자인 (DEC-190)", () => {
     const mine = emptyTemplate(90, 55);
     writeNameTagTemplate(RETREAT, OWNER, mine, 0);
     await openBoard();
-    fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    fireEvent.click(await enabled("명찰·표지·현수막까지 만들기"));
     fireEvent.click(await enabled("이 디자인으로 바꾸기"));
     const dialog = await screen.findByRole("dialog", { name: "직접 꾸민 명찰도 바꿀까요?" });
     expect(posterIdOf(RETREAT)).toBeNull();
@@ -146,7 +148,7 @@ describe("디자인 (DEC-190)", () => {
   it("한 곳을 저장하지 못하면 그 이름을 알리고 나머지는 바꾼다", async () => {
     server.use(http.put("/api/v1/operator/events/:eventId/designs/hall-screen", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 })));
     await openBoard();
-    fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    fireEvent.click(await enabled("명찰·표지·현수막까지 만들기"));
     fireEvent.click(await enabled("이 디자인으로 바꾸기"));
     expect(await screen.findByText("큰 화면은 바꾸지 못했어요. 나머지는 바꿨어요.")).toBeInTheDocument();
     expect(tagOf()).not.toBeNull();
@@ -165,7 +167,7 @@ describe("디자인 (DEC-190)", () => {
 
   it("글자를 직접 옮기고 바꿔 저장하면 AI를 부르지 않고 모든 곳에 이어진다", async () => {
     await openBoard();
-    fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    fireEvent.click(await enabled("명찰·표지·현수막까지 만들기"));
     await enabled("이 디자인으로 바꾸기");
     vi.mocked(compose.laidOut).mockImplementation(({ draft, facts }, shape) =>
       layOut(shape, shape === "poster" ? draft.letters!.poster : draft.wideLetters![shape], facts, draft.verse, draft.letters!.palette, compose.measure, () => ({ dark: 0, light: 0 }), true),
@@ -242,7 +244,7 @@ describe("디자인 (DEC-190)", () => {
   it("고른 시안에서 만들던 디자인은 나갔다 와도 그대로 열린다", async () => {
     await openBoard();
     fireEvent.click(await button("시안 2"));
-    fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
+    fireEvent.click(await enabled("명찰·표지·현수막까지 만들기"));
     await enabled("이 디자인으로 바꾸기");
     cleanup();
     open();

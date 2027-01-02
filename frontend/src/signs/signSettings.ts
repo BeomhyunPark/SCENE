@@ -1,5 +1,5 @@
 import type { ArrowWay, Template } from "../nameTag/template";
-import { DESIGNS, SIGN, type DesignKey, type SignKind } from "./signDesigns";
+import { DESIGNS, SIGN, type DesignKey, type SignFrame, type SignKind } from "./signDesigns";
 
 /**
  * 안내 표지에서 고른 것 (DEC-187, backend/docs/api.md "안내 표지"). 디자인과 색은 네 종류가 같이 쓰고, 종이 크기와 명단은
@@ -19,6 +19,9 @@ export type SignSettings = {
 };
 
 export const SETTINGS_KIND = "signs";
+/** AI 디자인을 고를 때 함께 저장하는 테두리. `poster`는 그때의 포스터이고, 포스터를 바꾸면 쓰지 않는다. */
+export const FRAME_KIND = "sign-frame";
+export type SavedFrame = SignFrame & { poster: string };
 export const KINDS: readonly SignKind[] = ["room", "ride", "group", "place"];
 export const PLACES_MAX = 60;
 export const templateKind = (kind: SignKind) => `sign-${kind}`;
@@ -56,4 +59,9 @@ export function readSettings(value: unknown): SignSettings | null {
 export function readSignTemplate(value: unknown): Template | null {
   const given = value as Partial<Template> | null;
   return given?.schema === 1 && given.card?.widthMm === SIGN.widthMm && Array.isArray(given.front?.elements) && !!given.back ? (given as Template) : null;
+}
+
+export function readSignFrame(value: unknown): SavedFrame | null {
+  const given = value as Partial<SavedFrame> | null;
+  return typeof given?.art === "string" && typeof given.poster === "string" && typeof given.name === "string" && typeof given.text === "string" ? { ...(given as SavedFrame), panel: given.panel ?? null } : null;
 }

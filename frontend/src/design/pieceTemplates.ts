@@ -21,6 +21,9 @@ export const TAG = { widthMm: 105, heightMm: 148, art: 66 } as const;
 const EVENT_LINES = { y: 130, h: 11 } as const;
 const EVENT_LINE = { y: 132, h: 7 } as const;
 
+/** 배경 그림에 주제가 함께 들어 있는가. 그 그림을 다른 글의 배경으로 깔면 글자끼리 겹친다. */
+export const titleInArt = (template: Template) => template.front.elements.some((e) => e.id === `${PREFIX}art`);
+
 /** A6 명찰: 위는 그림과 주제, 아래는 이름. 뒷면은 앱의 일정표다. */
 export function nameTagOf(art: string, palette: Palette): Template {
   const { widthMm, heightMm } = TAG;

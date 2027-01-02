@@ -7,17 +7,18 @@ import { queryKeys } from "../api/queryKeys";
 import { putPoster } from "../api/shareCard";
 import { HALL_KIND } from "../hallScreen/hallDesign";
 import { parseTemplate, type Template } from "../nameTag/template";
-import { SETTINGS_KIND, defaultSettings, readSettings, type SignSettings } from "../signs/signSettings";
+import type { SignFrame } from "../signs/signDesigns";
+import { FRAME_KIND, SETTINGS_KIND, defaultSettings, readSettings, readSignFrame, type SavedFrame, type SignSettings } from "../signs/signSettings";
 import { base64Of } from "./compose";
 import { hallOf, nameTagOf, untouched } from "./pieceTemplates";
 
 /** 바꿀 그림들. 모두 화면이 그린 JPEG data URL이다. */
-export type MadePieces = { poster: string; card: string; nameTag: Template; hall: Template; signColor: string };
+export type MadePieces = { poster: string; card: string; nameTag: Template; hall: Template; signColor: string; signFrame: SignFrame | null };
 /** 운영자가 직접 꾸며 둔 것. 묻고 바꾼다. */
 export type OwnPiece = "nameTag" | "hall" | "signs";
 export const OWN_LABEL: Record<OwnPiece, string> = { nameTag: "명찰", hall: "큰 화면", signs: "안내 표지" };
 
-type Saved = { nameTag: { template: Template | null; version: number }; hall: { document: Template | null; version: number }; signs: { document: SignSettings | null; version: number } };
+type Saved = { nameTag: { template: Template | null; version: number }; hall: { document: Template | null; version: number }; signs: { document: SignSettings | null; version: number }; frame: { document: SavedFrame | null; version: number } };
 
 /** 볼 권한이 없는 것은 비어 있는 것으로 본다. 저장할 때 막히면 그 이름을 알린다. */
 const orEmpty = <T>(empty: T) => (error: unknown) => {
@@ -26,12 +27,13 @@ const orEmpty = <T>(empty: T) => (error: unknown) => {
 };
 
 export async function readSaved(eventId: string): Promise<Saved> {
-  const [nameTag, hall, signs] = await Promise.all([
+  const [nameTag, hall, signs, frame] = await Promise.all([
     getNameTagTemplate(eventId).catch(orEmpty({ template: null, version: 0 })),
     getEventDesign(eventId, HALL_KIND, parseTemplate).catch(orEmpty({ document: null, version: 0 })),
     getEventDesign(eventId, SETTINGS_KIND, readSettings).catch(orEmpty({ document: null, version: 0 })),
+    getEventDesign(eventId, FRAME_KIND, readSignFrame).catch(orEmpty({ document: null, version: 0 })),
   ]);
-  return { nameTag, hall, signs };
+  return { nameTag, hall, signs, frame };
 }
 
 const PLAIN = { paper: "#ffffff", ink: "#111111", color: "#111111", onArt: "#ffffff" };
@@ -62,7 +64,8 @@ export async function applyDesign(
   pieces: MadePieces,
   { saved, keep, forChildren }: { saved: Saved; keep: readonly OwnPiece[]; forChildren: boolean },
 ): Promise<string[]> {
-  queryClient.setQueryData(queryKeys.shareCard(eventId), await putPoster(eventId, { poster: base64Of(pieces.poster), card: base64Of(pieces.card) }));
+  const shared = await putPoster(eventId, { poster: base64Of(pieces.poster), card: base64Of(pieces.card) });
+  queryClient.setQueryData(queryKeys.shareCard(eventId), shared);
   const failed: string[] = [];
   const save = async (piece: OwnPiece, write: () => Promise<unknown>) => {
     if (keep.includes(piece)) return;
@@ -76,6 +79,10 @@ export async function applyDesign(
     save("nameTag", async () => queryClient.setQueryData(queryKeys.nameTagTemplate(eventId), await saveNameTagTemplate(eventId, pieces.nameTag, saved.nameTag.version))),
     save("hall", async () => queryClient.setQueryData(queryKeys.eventDesign(eventId, HALL_KIND), await saveEventDesign(eventId, HALL_KIND, pieces.hall, saved.hall.version, parseTemplate))),
     save("signs", async () => {
+      if (pieces.signFrame && shared.posterId) {
+        const frame = { ...pieces.signFrame, poster: shared.posterId };
+        queryClient.setQueryData(queryKeys.eventDesign(eventId, FRAME_KIND), await saveEventDesign(eventId, FRAME_KIND, frame, saved.frame.version, readSignFrame));
+      }
       const { version } = saved.signs;
       const document = saved.signs.document ?? defaultSettings(forChildren);
       const kinds = Object.fromEntries(Object.entries(document.kinds).map(([kind, one]) => [kind, { ...one, custom: false }])) as SignSettings["kinds"];

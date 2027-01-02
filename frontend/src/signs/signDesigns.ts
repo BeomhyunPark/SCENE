@@ -2,11 +2,17 @@
  * 안내 표지 디자인 (DEC-187). 디자인 하나는 명찰과 같은 템플릿(요소 목록)이라, 고른 디자인을 명찰 편집기로 그대로
  * 열어 고칠 수 있다. 모두 A4 가로(297×210)로 그리고, A5와 식탁용은 같은 비율이라 줄여서 찍는다.
  */
-import { newId, round, type Element, type FontKey, type ImageElement, type ArtKey, type RectElement, type Template, type TextElement } from "../nameTag/template";
+import { newId, round, type Element, type FontKey, type ImageElement, type ArtKey, type RectElement, type SignExtra, type Template, type TextElement } from "../nameTag/template";
 
 export type SignKind = "room" | "ride" | "group" | "place";
 export type DesignKey = "photo" | "tag" | "sunrise" | "night" | "leaf" | "rainbow" | "ridge";
-export type DesignInput = { color: string; roster: boolean; arrow: boolean; photo: string | null; tag: Template | null };
+/** AI 디자인이 그린 테두리와 그 가운데에서 읽히는 글자색 (DEC-190). `panel`은 가운데가 고요하지 않을 때 글자 뒤에 대는 종이의 색. */
+export type SignFrame = { art: string; name: string; text: string; panel: string | null };
+/** 이름과 함께 놓이는 것. 이름뿐이면 이름이 가운데에 온다. */
+export type SignShape = "roster" | "arrow" | "sub" | "name";
+export const SHAPES: readonly SignShape[] = ["roster", "arrow", "sub", "name"];
+export const shapeOf = (sub: string, { roster, arrow }: SignExtra, withRoster = true): SignShape => (arrow ? "arrow" : withRoster && roster.length > 0 ? "roster" : sub ? "sub" : "name");
+export type DesignInput = { color: string; shape: SignShape; photo: string | null; frame: SignFrame | null; tag: Template | null };
 
 export const SIGN = { widthMm: 297, heightMm: 210 } as const;
 export const DESIGN_LABEL: Record<DesignKey, string> = { photo: "포스터", tag: "명찰과 같게", sunrise: "해돋이", night: "밤하늘", leaf: "잎사귀", rainbow: "무지개", ridge: "흑백" };
@@ -58,14 +64,15 @@ const nameText = (area: Area, look: Look) =>
 /** 이름·설명·명단·화살표가 놓이는 자리. 그림이 있는 디자인은 명단 자리(`people`)를 따로 준다. */
 function body(input: DesignInput, { x, y, w, h }: Area, look: Look, people?: Area): Element[] {
   const align = look.align ?? "center";
-  if (input.arrow) {
+  if (input.shape === "name") return [nameText({ x, y, w, h }, look)];
+  if (input.shape === "arrow") {
     const width = Math.min(120, w);
     return [
       nameText({ x, y, w, h: h * 0.52 }, look),
       { id: newId(), type: "arrow", x: align === "left" ? x : x + (w - width) / 2, y: y + h * 0.56, w: width, h: h * 0.42, color: look.name },
     ];
   }
-  if (input.roster) {
+  if (input.shape === "roster") {
     const list = people ?? { x, y: y + h * 0.55, w, h: h * 0.45 };
     const top = people ? h : h * 0.5;
     return [
@@ -98,6 +105,7 @@ export function makeDesign(key: DesignKey, input: DesignInput): Template {
   ];
   switch (key) {
     case "photo":
+      if (input.frame) return framed(input, input.frame, wrap);
       // A4 가로의 왼쪽 절반은 A5 세로와 같은 크기라 포스터가 잘리지 않고 통째로 들어간다.
       return wrap(deep, [
         rect(148.5, 0, 148.5, 210, c),
@@ -109,9 +117,9 @@ export function makeDesign(key: DesignKey, input: DesignInput): Template {
     case "sunrise":
       return wrap(pale, [
         art("sunrise", c),
-        ...(input.arrow
+        ...(input.shape === "arrow"
           ? [nameText({ x: 22, y: 13, w: 253, h: 76 }, { font: "gothic", name: deep, sub: deep, people: "#ffffff" }), { id: newId(), type: "arrow" as const, x: 88.5, y: 134, w: 120, h: 50, color: "#ffffff" }]
-          : input.roster
+          : input.shape === "roster"
             ? body(input, { x: 22, y: 12, w: 253, h: 82 }, { font: "gothic", name: deep, sub: deep, people: "#ffffff" }, { x: 22, y: 137, w: 253, h: 52 })
             : [nameText({ x: 22, y: 13, w: 253, h: 78 }, { font: "gothic", name: deep, sub: deep, people: "#ffffff" }), text(22, 146, 253, 26, "{설명}", { color: "#ffffff", size: 34 })]),
         ...footer(194, light),
@@ -160,5 +168,15 @@ function fromTag(input: DesignInput, wrap: (background: string, elements: Elemen
     ...(logo ? [image(16, 6, 40, 14, logo.src, { role: "logo" })] : []),
     text(60, bands.some((b) => b.y < 5) ? 5 : 8, 177, 14, "{행사 이름}", { font: small?.font ?? "gothic", color: bands.some((b) => b.y < 5) ? "#ffffff" : look.sub, size: 18 }),
     ...body(input, { x: 22, y: top, w: 253, h: bottom - top }, look),
+  ]);
+}
+
+/** 그림은 네 가장자리에만 있고 가운데는 비어 있다. 정보는 모두 그 안에 모인다. */
+function framed(input: DesignInput, { art: src, name, text: color, panel }: SignFrame, wrap: (background: string, elements: Element[]) => Template): Template {
+  return wrap("#ffffff", [
+    image(0, 0, SIGN.widthMm, SIGN.heightMm, src, { role: "background", fit: "cover" }),
+    ...(panel ? [rect(36, 30, 225, 145, panel, { radius: 8 })] : []),
+    text(64, 37, 169, 9, "{행사 이름}", { color, size: 17 }),
+    ...body(input, { x: 50, y: 49, w: 197, h: 117 }, { font: "display", name, sub: color, people: color }),
   ]);
 }

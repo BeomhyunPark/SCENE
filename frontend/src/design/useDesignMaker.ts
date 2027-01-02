@@ -136,13 +136,14 @@ function newMaker(queryClient: QueryClient, eventId: string): Maker {
 const facts = (drafts: DesignDrafts | undefined) => drafts?.facts ?? { event: "", dates: "", days: "", place: "", church: "" };
 
 export async function openDesign(eventId: string, draft: DesignDraft, words: DesignDrafts["facts"]): Promise<Design> {
-  const [portrait, landscape, banner] = await Promise.all([
+  const [portrait, landscape, banner, sign] = await Promise.all([
     loadPicture(draftPicture(eventId, draft.draftId, "portrait")),
     draft.landscape ? loadPicture(draftPicture(eventId, draft.draftId, "landscape")) : null,
     draft.banner ? loadPicture(draftPicture(eventId, draft.draftId, "banner")) : null,
+    draft.sign ? loadPicture(draftPicture(eventId, draft.draftId, "sign")) : null,
     draft.letters ? readyDesign(draft, words) : undefined,
   ]);
-  return { draft, facts: words, pictures: { portrait, landscape, banner } };
+  return { draft, facts: words, pictures: { portrait, landscape, banner, sign } };
 }
 
 /** 재어 본 문제가 있으면 그린 결과와 함께 한 번 더 놓게 한다. */
