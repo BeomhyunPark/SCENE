@@ -36,12 +36,13 @@ public record DesignFacts(String event, String dates, String days, String place,
               .replace("AREA", "[가-힣0-9]+[읍면동리가]\\s+"));
 
   static DesignFacts of(EventProfile event) {
+    String place = place(event.name(), event.place());
     return new DesignFacts(
         event.name().strip(),
         dates(event.days()),
         weekdays(event.days()),
-        place(event.name(), event.place()),
-        event.spaceName() == null ? "" : event.spaceName().strip());
+        place,
+        church(event.name() + place, event.spaceName()));
   }
 
   /**
@@ -59,6 +60,11 @@ public record DesignFacts(String event, String dates, String days, String place,
     String town = address.group("city") != null ? address.group("city") : address.group("town");
     String venue = address.group("venue");
     return town == null || venue.contains(town) ? venue : town + " " + venue;
+  }
+
+  /** A church the name or the place already says ("한빛교회 본당", 한빛교회) is not written again. */
+  static String church(String said, String church) {
+    return church == null || squeezed(said).contains(squeezed(church)) ? "" : church.strip();
   }
 
   private static String squeezed(String words) {

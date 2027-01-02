@@ -40,6 +40,14 @@ class DesignWordsTest {
   }
 
   @Test
+  void aChurchTheNameOrThePlaceAlreadySaysIsNotWrittenAgain() {
+    assertThat(DesignFacts.church("2027 찬양집회" + "한빛교회 본당", "한빛교회")).isEmpty();
+    assertThat(DesignFacts.church("2027 한빛 교회 여름행사", "한빛교회")).isEmpty();
+    assertThat(DesignFacts.church("2027 여름행사" + "가평 푸른숲수련원", " 한빛교회 ")).isEqualTo("한빛교회");
+    assertThat(DesignFacts.church("2027 여름행사", null)).isEmpty();
+  }
+
+  @Test
   void aStreetAddressBeforeTheVenueIsShortenedToItsTown() {
     String name = "2027 겨울수련회";
     assertThat(DesignFacts.place(name, "경기도 가평군 설악면 유명산길 61-43 푸른숲청소년수련원 대강당"))
