@@ -215,6 +215,7 @@
   color: #ffffff;
   font: var(--scene-body-s);
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .ed__cover-back--light > span {
@@ -243,7 +244,12 @@
 
 .ed__go {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
+}
+
+.ed__go > .ed__error {
+  flex-basis: 100%;
 }
 
 .ed__go > :first-child {
@@ -262,7 +268,7 @@
 
 .ed__error {
   margin: 0;
-  color: var(--color-text-danger);
+  color: var(--color-danger-fg);
   font: var(--scene-body-s);
 }
 
@@ -316,10 +322,6 @@
 
 .ed__stopped p {
   margin: 0;
-}
-
-.ed__drafts .ed__stopped {
-  padding: 2px;
 }
 
 .ed__chosen {
@@ -386,7 +388,8 @@
   cursor: pointer;
 }
 
-.ed__draft[aria-pressed="true"] {
+.ed__draft[aria-pressed="true"],
+.ed__more[aria-pressed="true"] {
   outline: 2px solid var(--color-border-selected);
   outline-offset: 2px;
 }

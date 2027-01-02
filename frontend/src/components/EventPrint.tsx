@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { isApiError } from "../api/errors";
 import type { EventDetail } from "../api/events";
 import { getPrintout, type PrintGroup, type PrintRoom } from "../api/printout";
@@ -21,7 +21,8 @@ import { EventSigns } from "../signs/EventSigns";
 import { sentenceLines } from "./sentenceLines";
 import { useSay } from "./eventWordsContext";
 
-export type PrintSheet = "groups" | "rooms" | "schedule" | "booklet" | "signs";
+const SHEETS = ["groups", "rooms", "schedule", "booklet", "signs"] as const;
+export type PrintSheet = (typeof SHEETS)[number];
 
 /**
  * 전날 인쇄본 (J11 #960): the published groups, rooms and schedule on paper, for the front desk and the group
@@ -38,7 +39,9 @@ function PrintBody({ event, spaceName }: { event: EventDetail; spaceName?: strin
   const t = useSay();
   const eventId = event.eventId;
   const eventHref = `/events/${eventId}`;
-  const [sheet, setSheet] = useState<PrintSheet>("groups");
+  // 디자인 화면의 "열기"는 그 종류로 바로 연다.
+  const [params] = useSearchParams();
+  const [sheet, setSheet] = useState<PrintSheet>(() => SHEETS.find((one) => one === params.get("sheet")) ?? "groups");
   const printout = useQuery({ queryKey: queryKeys.printout(eventId), queryFn: ({ signal }) => getPrintout(eventId, signal) });
   const schedule = useQuery({
     queryKey: queryKeys.publishedSchedulePrint(eventId),

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { Navigate, useParams } from "react-router";
 import { isApiError } from "../api/errors";
@@ -37,7 +37,7 @@ import type { Design } from "./compose";
 import { DownloadDialog } from "./DownloadDialog";
 import { savePhoto } from "./photo";
 import type { PrintShape } from "./print/sizes";
-import { posterReady, useDesignMaker, wideReady } from "./useDesignMaker";
+import { addDrafts, posterReady, useDesignMaker, wideReady } from "./useDesignMaker";
 import { useOpenDesign, useUprightPieces, useWidePieces } from "./usePieces";
 import "../components/EventHome.css";
 import "./EventDesignPage.css";
@@ -96,37 +96,39 @@ function failureText(error: unknown): string {
   return "만들지 못했어요. 다시 시도해 주세요.";
 }
 
-type View = { at: "ask" } | { at: "pick"; ids: string[] | null } | { at: "board"; id: string };
+/** `back`은 들어오기 전에 보던 것. */
+type View = { at: "ask"; back: View | null } | { at: "pick"; ids: string[] | null; back: View | null } | { at: "board"; id: string };
 
 function Studio({ event, data }: { event: EventDetail; data: DesignDrafts }) {
   const eventId = event.eventId;
   const queryClient = useQueryClient();
   const maker = useDesignMaker(eventId);
-  const { make } = maker;
-  const [view, setView] = useState<View>(() => firstView(data.drafts));
-  const [words, setWords] = useState<DesignWish>({ wish: data.drafts[0]?.wish ?? "", theme: "", verse: data.drafts[0]?.verse ?? "" });
+  const { make, busy, failed } = maker;
+  const startKey = ["design-start", eventId];
+  const starting = useIsMutating({ mutationKey: startKey }) > 0;
+  const [view, setView] = useState<View>(() => (starting ? { at: "pick", ids: null, back: null } : firstView(data.drafts, busy)));
+  const [words, setWords] = useState<DesignWish>(() => lastWords(data.drafts));
+  const back = view.at === "ask" ? view.back : null;
 
-  // 떠났다 돌아오면 만들다 만 것을 잇는다. 화면을 열 때 한 번만.
-  const resumed = useRef(false);
+  // 만들다 만 시안은 저절로 잇는다. 한 번 멈춘 것은 누를 때만.
   useEffect(() => {
-    if (resumed.current) return;
-    resumed.current = true;
-    const young = data.drafts.filter((draft) => !posterReady(draft) && Date.now() - Date.parse(draft.createdAt) < RESUME_MS);
-    for (const draft of young) void make(draft, false);
-  }, [data.drafts, make]);
+    for (const draft of data.drafts) if (!posterReady(draft) && young(draft) && !busy.has(draft.draftId) && !failed.has(draft.draftId)) void make(draft, false);
+  }, [data.drafts, make, busy, failed]);
 
   const begin = useMutation({
-    mutationFn: (wish: DesignWish) => startDesigns(eventId, wish),
-    onMutate: () => setView({ at: "pick", ids: null }),
+    mutationKey: startKey,
+    mutationFn: (wish: DesignWish) => addDrafts(eventId, data.drafts, () => startDesigns(eventId, wish)),
+    onMutate: () => setView({ at: "pick", ids: null, back }),
     onSuccess: (made) => {
       const known = new Set(data.drafts.map((draft) => draft.draftId));
-      const fresh = made.drafts.filter((draft) => !known.has(draft.draftId));
       queryClient.setQueryData(queryKeys.designDrafts(eventId), made);
-      setView({ at: "pick", ids: fresh.map((draft) => draft.draftId) });
-      for (const draft of fresh) void make(draft, false);
+      setView({ at: "pick", ids: made.drafts.filter((draft) => !known.has(draft.draftId)).map((draft) => draft.draftId), back });
     },
-    onError: () => setView({ at: "ask" }),
+    onError: () => setView({ at: "ask", back }),
   });
+
+  // 장면을 짜는 동안 다른 메뉴에 다녀왔으면 끝났을 때 새 시안을 연다.
+  if (view.at === "pick" && view.ids === null && !starting && begin.isIdle) setView(firstView(data.drafts, busy));
 
   if (view.at === "ask")
     return (
@@ -136,26 +138,44 @@ function Studio({ event, data }: { event: EventDetail; data: DesignDrafts }) {
         onWords={setWords}
         error={begin.error ? failureText(begin.error) : null}
         onMake={() => begin.mutate(words)}
-        onBack={data.drafts.length > 0 ? () => setView(firstView(data.drafts, true)) : null}
+        onBack={data.drafts.length > 0 ? () => setView(view.back ?? firstView(data.drafts, busy)) : null}
       />
     );
   if (view.at === "pick") {
     const drafts = view.ids?.flatMap((id) => data.drafts.find((draft) => draft.draftId === id) ?? []) ?? null;
-    return <Pick eventId={eventId} data={data} drafts={drafts} maker={maker} onPick={(id) => setView({ at: "board", id })} />;
+    const other = data.drafts.filter((draft) => posterReady(draft) && !view.ids?.includes(draft.draftId));
+    const open = other.find((draft) => draft.chosen) ?? other[0];
+    const stuck = !!drafts && drafts.every((draft) => failed.has(draft.draftId));
+    const leave = view.back ?? (open ? { at: "board" as const, id: open.draftId } : stuck ? { at: "ask" as const, back: null } : null);
+    return <Pick eventId={eventId} data={data} drafts={drafts} maker={maker} onPick={(id) => setView({ at: "board", id })} onBack={drafts && leave ? () => setView(leave) : null} />;
   }
   const draft = data.drafts.find((one) => one.draftId === view.id) ?? data.drafts[0];
-  return <Board key={draft.draftId} event={event} data={data} draft={draft} maker={maker} onPick={(id) => setView({ at: "board", id })} onNew={() => setView({ at: "ask" })} />;
+  return <Board key={draft.draftId} event={event} data={data} draft={draft} maker={maker} onPick={(id) => setView({ at: "board", id })} onNew={() => setView({ at: "ask", back: view })} />;
 }
 
-/** 쓰고 있는 디자인, 없으면 방금 만든 시안들. */
-function firstView(drafts: DesignDraft[], leavingAsk = false): View {
-  if (drafts.length === 0) return { at: "ask" };
-  const chosen = drafts.find((draft) => draft.chosen);
-  const newest = drafts[0];
-  const batch = drafts.filter((draft) => Math.abs(Date.parse(draft.createdAt) - Date.parse(newest.createdAt)) < 1000);
-  if (!leavingAsk && batch.length > 1 && batch.some((draft) => !posterReady(draft))) return { at: "pick", ids: batch.map((draft) => draft.draftId) };
-  if (chosen) return { at: "board", id: chosen.draftId };
-  return batch.length > 1 ? { at: "pick", ids: batch.map((draft) => draft.draftId) } : { at: "board", id: newest.draftId };
+const young = (draft: DesignDraft) => Date.now() - Date.parse(draft.createdAt) < RESUME_MS;
+
+/** 한 번에 만든 시안들. */
+const batchOf = (drafts: DesignDraft[], one: DesignDraft) => drafts.filter((draft) => Math.abs(Date.parse(draft.createdAt) - Date.parse(one.createdAt)) < 1000);
+
+/** 새로 만들 때 적었던 말. 수정하기에 적은 말은 아니다. */
+function lastWords(drafts: DesignDraft[]): DesignWish {
+  const last = drafts.find((draft) => batchOf(drafts, draft).length > 1) ?? drafts.at(-1);
+  const trio = last ? batchOf(drafts, last) : [];
+  // 주제를 적었으면 세 시안의 제목이 모두 그 주제다.
+  const theme = trio.length > 1 && trio.every((draft) => draft.title === last?.title) ? trio[0].title : "";
+  return { wish: last?.wish ?? "", theme, verse: last?.verse ?? "" };
+}
+
+/** 만들고 있는 시안들, 쓰고 있는 디자인, 이어서 만들던 디자인, 방금 만든 시안들 순서로 연다. */
+function firstView(drafts: DesignDraft[], busy: ReadonlySet<string>): View {
+  if (drafts.length === 0) return { at: "ask", back: null };
+  const batch = batchOf(drafts, drafts[0]);
+  const pick: View = { at: "pick", ids: batch.map((draft) => draft.draftId), back: null };
+  if (batch.length > 1 && batch.some((draft) => !posterReady(draft) && young(draft))) return pick;
+  const going = batch.find((draft) => posterReady(draft) && busy.has(draft.draftId)) ?? drafts.find((draft) => draft.chosen) ?? batch.find((draft) => draft.landscape || draft.letters?.own);
+  if (going) return { at: "board", id: going.draftId };
+  return batch.length > 1 ? pick : { at: "board", id: drafts[0].draftId };
 }
 
 function Ask({ eventId, words, onWords, error, onMake, onBack }: { eventId: string; words: DesignWish; onWords: (words: DesignWish) => void; error: string | null; onMake: () => void; onBack: (() => void) | null }) {
@@ -263,7 +283,7 @@ function Steps({ drafts, stopped }: { drafts: DesignDraft[] | null; stopped: boo
 }
 
 /** 새로 만든 시안 셋. 만들어지는 대로 하나씩 나타나고, 하나를 누르면 그 디자인으로 이어 간다. */
-function Pick({ eventId, data, drafts, maker, onPick }: { eventId: string; data: DesignDrafts; drafts: DesignDraft[] | null; maker: Maker; onPick: (id: string) => void }) {
+function Pick({ eventId, data, drafts, maker, onPick, onBack }: { eventId: string; data: DesignDrafts; drafts: DesignDraft[] | null; maker: Maker; onPick: (id: string) => void; onBack: (() => void) | null }) {
   const stopped = !!drafts && drafts.every((draft) => posterReady(draft) || maker.failed.has(draft.draftId));
   return (
     <div className="event-home ed ed--pick">
@@ -271,35 +291,75 @@ function Pick({ eventId, data, drafts, maker, onPick }: { eventId: string; data:
       <ul className="ed__trio">
         {(drafts ?? [null, null, null]).map((draft, i) => (
           <li key={draft?.draftId ?? i}>
-            {draft ? <Tile eventId={eventId} data={data} draft={draft} maker={maker} label={`시안 ${i + 1}`} width={520} onPick={() => onPick(draft.draftId)} /> : <div className="ed__blank" data-live />}
+            {draft ? <Tile eventId={eventId} data={data} draft={draft} maker={maker} label={`시안 ${i + 1}`} onPick={() => onPick(draft.draftId)} /> : <div className="ed__blank" data-live />}
           </li>
         ))}
       </ul>
+      {onBack ? (
+        <Button type="button" variant="secondary" size={40} onClick={onBack}>
+          돌아가기
+        </Button>
+      ) : null}
     </div>
   );
 }
 
-function Tile({ eventId, data, draft, maker, label, width, pressed, onPick }: { eventId: string; data: DesignDrafts; draft: DesignDraft; maker: Maker; label: string; width: number; pressed?: boolean; onPick: () => void }) {
-  const problem = maker.failed.get(draft.draftId);
-  if (posterReady(draft))
+type TileProps = { eventId: string; data: DesignDrafts; draft: DesignDraft; maker: Maker; label: string; onPick: () => void };
+
+function Tile({ eventId, data, draft, maker, label, onPick }: TileProps) {
+  if (!posterReady(draft))
     return (
-      <button type="button" className="ed__draft" aria-label={draft.chosen ? `${label}, 쓰는 중` : label} aria-pressed={pressed} onClick={onPick}>
-        <PosterView eventId={eventId} draft={draft} facts={data.facts} width={width} />
-        {draft.chosen ? <span className="ed__chosen">쓰는 중</span> : null}
+      <div className="ed__draft ed__draft--making">
+        <PosterView eventId={eventId} draft={draft} facts={data.facts} width={520} />
+        <Stopped draft={draft} maker={maker} />
+      </div>
+    );
+  return (
+    <button type="button" className="ed__draft" aria-label={draft.chosen ? `${label}, 쓰는 중` : label} onClick={onPick}>
+      <PosterView eventId={eventId} draft={draft} facts={data.facts} width={520} />
+      {draft.chosen ? <span className="ed__chosen">쓰는 중</span> : null}
+    </button>
+  );
+}
+
+/** 멈춘 시안 위에 까닭과 이어 가는 버튼을 얹는다. */
+function Stopped({ draft, maker }: { draft: DesignDraft; maker: Maker }) {
+  if (posterReady(draft) || maker.busy.has(draft.draftId)) return null;
+  const problem = maker.failed.get(draft.draftId);
+  return (
+    <div className="ed__stopped">
+      {problem ? <p role="alert">{failureText(problem)}</p> : null}
+      <Button type="button" variant="secondary" size={40} onClick={() => void maker.make(draft, false)}>
+        이어서 만들기
+      </Button>
+    </div>
+  );
+}
+
+/** 포스터 아래의 작은 시안. 멈춘 것은 누르면 열리면서 이어서 만든다. */
+function SmallTile({ eventId, data, draft, maker, label, pressed, onPick }: TileProps & { pressed: boolean }) {
+  if (!posterReady(draft) && !maker.busy.has(draft.draftId))
+    return (
+      <button
+        type="button"
+        className="ed__more"
+        aria-label={`${label} 이어서 만들기`}
+        aria-pressed={pressed}
+        onClick={() => {
+          onPick();
+          void maker.make(draft, false);
+        }}
+      >
+        이어서
+        <br />
+        만들기
       </button>
     );
   return (
-    <div className="ed__draft ed__draft--making">
-      <PosterView eventId={eventId} draft={draft} facts={data.facts} width={width} />
-      {!maker.busy.has(draft.draftId) ? (
-        <div className="ed__stopped">
-          {problem ? <p role="alert">{failureText(problem)}</p> : null}
-          <Button type="button" variant="secondary" size={40} onClick={() => void maker.make(draft, false)}>
-            이어서 만들기
-          </Button>
-        </div>
-      ) : null}
-    </div>
+    <button type="button" className="ed__draft" aria-label={draft.chosen ? `${label}, 쓰는 중` : label} aria-pressed={pressed} onClick={onPick}>
+      <PosterView eventId={eventId} draft={draft} facts={data.facts} width={160} />
+      {draft.chosen ? <span className="ed__chosen">쓰는 중</span> : null}
+    </button>
   );
 }
 
@@ -318,12 +378,10 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
   const problem = maker.failed.get(draft.draftId);
 
   const fix = useMutation({
-    mutationFn: () => fixDesign(eventId, draft.draftId, wish.trim()),
+    mutationFn: () => addDrafts(eventId, data.drafts, () => fixDesign(eventId, draft.draftId, wish.trim())),
     onSuccess: (made) => {
       queryClient.setQueryData(queryKeys.designDrafts(eventId), made);
-      const [fresh] = made.drafts;
-      void maker.make(fresh, false);
-      onPick(fresh.draftId);
+      onPick(made.drafts[0].draftId);
     },
   });
 
@@ -331,6 +389,7 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
     mutationFn: (sheets: Sheets) => saveLetters(eventId, draft.draftId, sheets),
     onSuccess: (made) => {
       queryClient.setQueryData(queryKeys.designDrafts(eventId), made);
+      use.reset();
       setByHand(false);
     },
   });
@@ -349,9 +408,9 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
     onSuccess: (result) => setAsking(Array.isArray(result) ? result : null),
     onError: () => setAsking(null),
   });
-  const drawn = !!upright.data && !!wide.data && !open.isPlaceholderData && !upright.isPlaceholderData;
-  const shown = data.drafts.slice(0, DRAFTS_SHOWN);
-  if (!shown.includes(draft)) shown.splice(-1, 1, draft);
+  const fresh = !open.isPlaceholderData && !upright.isPlaceholderData;
+  const drawn = !!upright.data && !!wide.data && fresh;
+  const shown = data.drafts.filter((one, i) => i < DRAFTS_SHOWN || one.chosen || one === draft);
 
   if (byHand && open.data && !open.isPlaceholderData)
     return (
@@ -370,13 +429,14 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
     <div className="event-home ed ed--board">
       <aside className="ed__side">
         <div className="ed__poster">
-          <PosterView eventId={eventId} draft={draft} facts={data.facts} width={800} label={`${draft.title} 포스터`} picture={!open.isPlaceholderData && !upright.isPlaceholderData ? upright.data?.poster : undefined} />
+          <PosterView eventId={eventId} draft={draft} facts={data.facts} width={800} label={`${draft.title} 포스터`} picture={fresh ? upright.data?.poster : undefined} />
+          <Stopped draft={draft} maker={maker} />
         </div>
         {!ready ? <Steps drafts={[draft]} stopped={!busy} /> : null}
         <ul className="ed__drafts">
           {shown.map((one, i) => (
             <li key={one.draftId}>
-              <Tile eventId={eventId} data={data} draft={one} maker={maker} label={`시안 ${i + 1}`} width={160} pressed={one.draftId === draft.draftId} onPick={() => onPick(one.draftId)} />
+              <SmallTile eventId={eventId} data={data} draft={one} maker={maker} label={`시안 ${i + 1}`} pressed={one.draftId === draft.draftId} onPick={() => onPick(one.draftId)} />
             </li>
           ))}
           <li>
@@ -446,7 +506,7 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
         </div>
         <AiCreditLine eventId={eventId} />
       </aside>
-      <Pieces event={event} data={data} draft={draft} design={open.data} upright={upright.data} wide={wide.data} making={busy && ready} onBanner={() => setDownloading("banner")} />
+      {ready || busy ? <Pieces event={event} data={data} draft={draft} design={open.data} upright={upright.data} wide={wide.data} making={busy && ready} onBanner={() => setDownloading("banner")} /> : null}
       {downloading && open.data ? <DownloadDialog design={open.data} shape={downloading} onClose={() => setDownloading(null)} /> : null}
       {asking ? (
         <ConfirmDialog
@@ -508,9 +568,9 @@ function Pieces({ event, data, draft, design, upright, wide, making, onBanner }:
   );
   const blank = (ratio: number) => <div className="ed__blank" data-live style={{ aspectRatio: ratio }} />;
   // 뒷면은 공개한 일정표다. 공개하기 전에는 보일 것이 없다.
-  const twoSided = timetable.days.length > 0;
+  const twoSided = timetable.items.length > 0;
   const booklet = (
-    <Item key="책자" name="책자" action={<Open to={`${at}/print`} />} ratio={1.414}>
+    <Item key="책자" name="책자" action={<Open to={`${at}/print?sheet=booklet`} />} ratio={1.414}>
       {upright ? (
         <div className="ed__cover" role="img" aria-label="책자 표지">
           <div className={`ed__cover-back${upright.cover.darkBack ? "" : " ed__cover-back--light"}`}>
@@ -525,7 +585,7 @@ function Pieces({ event, data, draft, design, upright, wide, making, onBanner }:
     </Item>
   );
   const sheets = kinds.map((kind) => (
-    <Item key={kind.name} name={kind.name} action={<Open to={`${at}/print`} />} ratio={1.414}>
+    <Item key={kind.name} name={kind.name} action={<Open to={`${at}/print?sheet=signs`} />} ratio={1.414}>
       {signs ? card(signs[kind.template], "front", signValues(kind.title, kind.more), kind.extra, kind.name) : blank(1.414)}
     </Item>
   ));

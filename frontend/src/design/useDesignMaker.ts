@@ -1,5 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useSyncExternalStore } from "react";
 import { isApiError } from "../api/errors";
 import { draftPicture, getDesignDrafts, layAgain, nextStep, type DesignDraft, type DesignDrafts } from "../api/eventDesignAi";
 import { queryKeys } from "../api/queryKeys";
@@ -7,94 +7,130 @@ import { base64Of, draw, jpegUrl, laidOut, loadPicture, readyDesign, type Design
 import type { Shape } from "./layout";
 
 const WAIT_MS = 3_000;
-/** 다른 창이 만들고 있을 때 기다리는 횟수. 한 걸음은 100초를 넘지 않는다. */
+/** 다른 창이 만들고 있거나 연결이 끊겼을 때 기다리는 횟수. 한 걸음은 100초를 넘지 않는다. */
 const WAITS_MAX = 40;
+/** 장면을 짜는 걸음은 길어야 이만큼이다. */
+const START_MS = 60_000;
 const WIDE: readonly Shape[] = ["card", "tag", "banner"];
 
 export const posterReady = (draft: DesignDraft) => draft.portrait && draft.letters !== null;
 export const wideReady = (draft: DesignDraft) => posterReady(draft) && draft.landscape && draft.wideLetters !== null;
 
+const wait = () => new Promise((resolve) => setTimeout(resolve, WAIT_MS));
+/** 답을 받지 못했을 뿐, 서버는 하던 일을 마친다(휴대폰 화면이 꺼지거나 연결이 끊기거나 서버를 다시 띄울 때). */
+const lost = (error: unknown) => !isApiError(error) || error.code === "NETWORK_ERROR" || (error.code === "UNEXPECTED" && error.status >= 502);
+
+/** 시안을 더하는 요청. 답을 받지 못했으면 새 시안이 생기는지 보고, 생겼으면 그것이 답이다. */
+export async function addDrafts(eventId: string, known: readonly DesignDraft[], ask: () => Promise<DesignDrafts>): Promise<DesignDrafts> {
+  const since = Date.now();
+  try {
+    return await ask();
+  } catch (error) {
+    if (!lost(error)) throw error;
+    const before = new Set(known.map((draft) => draft.draftId));
+    for (let tries = 0; tries < 3 || Date.now() - since < START_MS; tries++) {
+      await wait();
+      const now = await getDesignDrafts(eventId).catch(() => null);
+      if (now?.drafts.some((draft) => !before.has(draft.draftId))) return now;
+    }
+    throw error;
+  }
+}
+
+type Making = { busy: ReadonlySet<string>; failed: ReadonlyMap<string, unknown> };
+type Maker = { subscribe: (heard: () => void) => () => void; now: () => Making; make: (draft: DesignDraft, wide: boolean) => Promise<DesignDraft | null> };
+
+/** 만드는 일은 화면이 아니라 앱에 매여 있다. 다른 메뉴를 보고 와도 이어지고, 두 번 시키지 않는다. */
+const makers = new WeakMap<QueryClient, Map<string, Maker>>();
+function makerOf(queryClient: QueryClient, eventId: string): Maker {
+  const own = makers.get(queryClient) ?? new Map<string, Maker>();
+  makers.set(queryClient, own);
+  const maker = own.get(eventId) ?? newMaker(queryClient, eventId);
+  own.set(eventId, maker);
+  return maker;
+}
+
 /**
- * 시안을 끝까지 만든다 (DEC-190). 서버가 한 걸음씩 저장하므로 화면을 떠났다 와도 `make`가 남은 데서 잇는다. 글자는 이 화면의 진짜
+ * 시안을 끝까지 만든다 (DEC-190). 서버가 한 걸음씩 저장하므로 앱을 닫았다 열어도 `make`가 남은 데서 잇는다. 글자는 이 화면의 진짜
  * 글꼴로 재어 보고, 겹치거나 묻히면 한 번 더 놓게 한다.
  */
 export function useDesignMaker(eventId: string) {
-  const queryClient = useQueryClient();
-  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
-  const [failed, setFailed] = useState<ReadonlyMap<string, unknown>>(new Map());
-  const running = useRef(new Map<string, Promise<DesignDraft | null>>());
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
+  const maker = makerOf(useQueryClient(), eventId);
+  const { busy, failed } = useSyncExternalStore(maker.subscribe, maker.now);
+  return { make: maker.make, busy, failed };
+}
 
-  const keep = useCallback(
-    (draft: DesignDraft) =>
-      queryClient.setQueryData<DesignDrafts>(queryKeys.designDrafts(eventId), (before) => before && { ...before, drafts: before.drafts.map((one) => (one.draftId === draft.draftId ? draft : one)) }),
-    [eventId, queryClient],
-  );
+function newMaker(queryClient: QueryClient, eventId: string): Maker {
+  const key = queryKeys.designDrafts(eventId);
+  const running = new Map<string, Promise<DesignDraft | null>>();
+  const heard = new Set<() => void>();
+  let making: Making = { busy: new Set(), failed: new Map() };
+  const tell = (draftId: string, busy: boolean, error?: unknown) => {
+    const next = { busy: new Set(making.busy), failed: new Map(making.failed) };
+    if (busy) next.busy.add(draftId);
+    else next.busy.delete(draftId);
+    if (error === undefined) next.failed.delete(draftId);
+    else next.failed.set(draftId, error);
+    making = next;
+    for (const listener of heard) listener();
+  };
+  const keep = (draft: DesignDraft) =>
+    queryClient.setQueryData<DesignDrafts>(key, (before) => before && { ...before, drafts: before.drafts.map((one) => (one.draftId === draft.draftId ? draft : one)) });
 
-  const run = useCallback(
-    async (start: DesignDraft, wide: boolean): Promise<DesignDraft | null> => {
-      const done = wide ? wideReady : posterReady;
-      let draft = start;
-      let waits = 0;
-      while (!done(draft)) {
-        if (!alive.current) return null;
-        try {
-          draft = await nextStep(eventId, draft.draftId, wide);
-        } catch (error) {
-          if (!isApiError(error, "CONCURRENT_MODIFICATION") || ++waits > WAITS_MAX) throw error;
-          await new Promise((resolve) => setTimeout(resolve, WAIT_MS));
-          const fresh = (await getDesignDrafts(eventId)).drafts.find((one) => one.draftId === draft.draftId);
-          if (!fresh) return null;
-          draft = fresh;
-        }
-        // 그림만 온 시안도 먼저 보인다. 글자까지 놓인 것은 재어 본 뒤에 보인다.
-        if (!done(draft)) keep(draft);
+  async function run(start: DesignDraft, wide: boolean): Promise<DesignDraft | null> {
+    const done = wide ? wideReady : posterReady;
+    let draft = start;
+    let waits = 0;
+    while (!done(draft)) {
+      try {
+        draft = await nextStep(eventId, draft.draftId, wide);
+      } catch (error) {
+        if (!(lost(error) || isApiError(error, "CONCURRENT_MODIFICATION")) || ++waits > WAITS_MAX) throw error;
+        await wait();
+        const fresh = await getDesignDrafts(eventId).catch(() => null);
+        if (!fresh) continue;
+        const own = fresh.drafts.find((one) => one.draftId === draft.draftId);
+        if (!own) return null;
+        draft = own;
       }
-      if (!done(start)) draft = await tidy(eventId, draft, wide, facts(queryClient.getQueryData<DesignDrafts>(queryKeys.designDrafts(eventId))));
-      keep(draft);
-      return draft;
-    },
-    [eventId, keep, queryClient],
-  );
+      // 그림만 온 시안도 먼저 보인다. 글자까지 놓인 것은 재어 본 뒤에 보인다.
+      if (!done(draft)) keep(draft);
+    }
+    if (!done(start)) draft = await tidy(eventId, draft, wide, facts(queryClient.getQueryData<DesignDrafts>(key)));
+    keep(draft);
+    return draft;
+  }
 
-  const make = useCallback(
-    (draft: DesignDraft, wide: boolean): Promise<DesignDraft | null> => {
-      const key = draft.draftId;
-      const already = running.current.get(key);
-      if (already) return already;
-      setBusy((before) => new Set(before).add(key));
-      setFailed((before) => {
-        const next = new Map(before);
-        next.delete(key);
-        return next;
+  const make: Maker["make"] = ({ draftId, ...seen }, wide) => {
+    const already = running.get(draftId);
+    if (already) return already;
+    // 화면이 들고 있는 시안은 방금 만든 것보다 한 박자 늦을 수 있다.
+    const draft = queryClient.getQueryData<DesignDrafts>(key)?.drafts.find((one) => one.draftId === draftId) ?? { draftId, ...seen };
+    if (wide ? wideReady(draft) : posterReady(draft)) return Promise.resolve(draft);
+    tell(draftId, true);
+    let problem: unknown;
+    const work = run(draft, wide)
+      .catch((error: unknown) => {
+        problem = error;
+        return null;
+      })
+      .finally(() => {
+        running.delete(draftId);
+        tell(draftId, false, problem);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.aiCredits(eventId) });
       });
-      const work = run(draft, wide)
-        .catch((error: unknown) => {
-          setFailed((before) => new Map(before).set(key, error));
-          return null;
-        })
-        .finally(() => {
-          running.current.delete(key);
-          setBusy((before) => {
-            const next = new Set(before);
-            next.delete(key);
-            return next;
-          });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.aiCredits(eventId) });
-        });
-      running.current.set(key, work);
-      return work;
-    },
-    [eventId, queryClient, run],
-  );
+    running.set(draftId, work);
+    return work;
+  };
 
-  return { make, busy, failed };
+  return {
+    subscribe: (listener) => {
+      heard.add(listener);
+      return () => heard.delete(listener);
+    },
+    now: () => making,
+    make,
+  };
 }
 
 const facts = (drafts: DesignDrafts | undefined) => drafts?.facts ?? { event: "", dates: "", days: "", place: "", church: "" };
