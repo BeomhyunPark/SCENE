@@ -5,7 +5,7 @@ import java.util.UUID;
 
 /**
  * A draft without its pictures. {@code letters} and {@code wideLetters} are JSON or null; a draft
- * made before banners had a picture has no {@code bannerPrompt}.
+ * made before banners and signs had a picture has no {@code bannerPrompt} or {@code signPrompt}.
  */
 public record DesignDraftRow(
     UUID id,
@@ -15,12 +15,14 @@ public record DesignDraftRow(
     String prompt,
     String widePrompt,
     String bannerPrompt,
+    String signPrompt,
     UUID fromDraft,
     boolean repaint,
     String note,
     boolean hasPortrait,
     boolean hasLandscape,
     boolean hasBanner,
+    boolean hasSign,
     String letters,
     String wideLetters,
     int tries,

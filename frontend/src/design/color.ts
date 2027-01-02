@@ -32,3 +32,26 @@ export function forWhite(color: string): string {
   }
   return "#1f1f1f";
 }
+
+type Seen = { dark: number; light: number };
+
+/** 이 바탕에서 그 색 글자가 얼마나 또렷한가. 밝은 데와 어두운 데 가운데 나쁜 쪽. */
+export const readsOn = ({ dark, light }: Seen) => (color: string) => Math.min(contrast(luminance(rgb(color)), dark), contrast(luminance(rgb(color)), light));
+
+/** 작은 글씨까지 또렷한 대비와, 큰 글씨라도 이보다 낮으면 읽기 어려운 대비. */
+const CLEAR = 4.5;
+const LEAST = 3;
+
+/** 안내 표지의 글자색. 이 디자인의 색 가운데 `middle`에서 잘 읽히는 것이고, 하나도 안 읽히면 뒤에 종이(`panel`)를 댄다. */
+export function signColors({ paper, ink, color, onArt }: Record<"paper" | "ink" | "color" | "onArt", string>, middle: Seen): { name: string; text: string; panel: string | null } {
+  const pick = (score: (one: string) => number, ...ours: string[]) => {
+    const all = [...ours, "#ffffff", "#111111"];
+    return all.find((one) => score(one) >= CLEAR) ?? all.sort((a, b) => score(b) - score(a))[0];
+  };
+  const here = readsOn(middle);
+  const name = pick(here, color, onArt, ink);
+  if (here(name) >= LEAST) return { name, text: pick(here, ink, onArt), panel: null };
+  const sheet = luminance(rgb(paper));
+  const onPaper = readsOn({ dark: sheet, light: sheet });
+  return { name: pick(onPaper, color, ink), text: pick(onPaper, ink), panel: paper };
+}

@@ -28,6 +28,11 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -40,9 +45,9 @@ import tools.jackson.databind.node.ObjectNode;
  * ones. {@link #start} has Claude turn the operator's line into three scenes, and each draft then
  * goes on one step at a time ({@link #next}): the picture model paints the poster, Claude looks at
  * it and lays the words; for the draft the operator goes on with, the same again for the wide
- * shapes, with a picture of its own for the banner. A step is one model call, so it ends inside
- * nginx's 95 s, and what it made is stored before it answers: a phone that went to sleep reads it
- * again and goes on from there.
+ * shapes, with a picture of its own for the banner and for the signs. A step asks a model once, or
+ * for several pictures side by side, so it ends inside nginx's 95 s, and what it made is stored
+ * before it answers: a phone that went to sleep reads it again and goes on from there.
  *
  * <p>The picture model gets the scene only. The event's name, days and place are laid on by the
  * app, so they are always right and never leave for OpenAI. Without either key the feature does not
@@ -83,6 +88,7 @@ public class EventDesignAi {
       boolean portrait,
       boolean landscape,
       boolean banner,
+      boolean sign,
       JsonNode letters,
       JsonNode wideLetters,
       boolean working,
@@ -97,7 +103,6 @@ public class EventDesignAi {
     PAINT,
     LETTERS,
     PAINT_WIDE,
-    PAINT_BANNER,
     LETTERS_WIDE
   }
 
@@ -210,6 +215,7 @@ public class EventDesignAi {
           idea.scene(),
           idea.wideScene(),
           blank(idea.bannerScene()) ? null : idea.bannerScene(),
+          blank(idea.signScene()) ? null : idea.signScene(),
           null,
           false,
           null,
@@ -246,6 +252,7 @@ public class EventDesignAi {
         repaint ? fix.scene() : from.prompt(),
         repaint && !blank(fix.wideScene()) ? fix.wideScene() : from.widePrompt(),
         !repaint ? from.bannerPrompt() : blank(fix.bannerScene()) ? null : fix.bannerScene(),
+        !repaint ? from.signPrompt() : blank(fix.signScene()) ? null : fix.signScene(),
         from.id(),
         repaint,
         // Without a note the operator's own words are the instruction.
@@ -274,7 +281,7 @@ public class EventDesignAi {
       if (step != null) {
         switch (step) {
           case PAINT -> paint(target, row);
-          case PAINT_WIDE, PAINT_BANNER -> paintWide(target, row, step == Step.PAINT_BANNER);
+          case PAINT_WIDE -> paintWide(target, row);
           case LETTERS -> letters(target, row, false, null, List.of());
           case LETTERS_WIDE -> letters(target, row, true, null, List.of());
         }
@@ -359,6 +366,7 @@ public class EventDesignAi {
           case PORTRAIT -> drafts.portrait(target.spaceId(), eventId, draftId);
           case LANDSCAPE -> drafts.landscape(target.spaceId(), eventId, draftId);
           case BANNER -> drafts.banner(target.spaceId(), eventId, draftId);
+          case SIGN -> drafts.sign(target.spaceId(), eventId, draftId);
         };
     if (picture == null) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
@@ -373,14 +381,13 @@ public class EventDesignAi {
     if (row.letters() == null) {
       return Step.LETTERS;
     }
-    // A draft with wide letters but no banner picture was made before banners had one. It is done.
+    // Wide letters without a banner or a sign: made before those had a picture. It is done.
     if (!wide || row.wideLetters() != null) {
       return null;
     }
-    if (!row.hasLandscape()) {
-      return Step.PAINT_WIDE;
-    }
-    return row.hasBanner() ? Step.LETTERS_WIDE : Step.PAINT_BANNER;
+    return row.hasLandscape() && row.hasBanner() && row.hasSign()
+        ? Step.LETTERS_WIDE
+        : Step.PAINT_WIDE;
   }
 
   private void paint(Target target, DesignDraftRow row) {
@@ -394,31 +401,79 @@ public class EventDesignAi {
     }
     String scene =
         reference == null ? DesignScene.portrait(row.prompt()) : DesignScene.repaint(row.prompt());
-    drafts.savePortrait(
+    paint(
+        target,
         row.id(),
-        painted(target, new DesignPainter.Request(scene, DesignPainter.Shape.PORTRAIT, reference)));
+        List.of(new DesignPainter.Request(scene, DesignPainter.Shape.PORTRAIT, reference)));
   }
 
-  private void paintWide(Target target, DesignDraftRow row, boolean banner) {
+  /** The wide pictures this draft does not have yet. Each follows the poster and no other. */
+  private void paintWide(Target target, DesignDraftRow row) {
     byte[] portrait = drafts.portrait(target.spaceId(), target.eventId(), row.id()).data();
-    if (banner) {
-      String scene = DesignScene.banner(row.bannerPrompt(), row.widePrompt());
-      drafts.saveBanner(
-          row.id(),
-          painted(target, new DesignPainter.Request(scene, DesignPainter.Shape.BANNER, portrait)));
-      return;
+    List<DesignPainter.Request> requests = new ArrayList<>();
+    if (!row.hasLandscape()) {
+      requests.add(
+          new DesignPainter.Request(
+              DesignScene.landscape(row.widePrompt()), DesignPainter.Shape.LANDSCAPE, portrait));
     }
-    String scene = DesignScene.landscape(row.widePrompt());
-    drafts.saveLandscape(
-        row.id(),
-        painted(target, new DesignPainter.Request(scene, DesignPainter.Shape.LANDSCAPE, portrait)));
+    if (!row.hasBanner()) {
+      requests.add(
+          new DesignPainter.Request(
+              DesignScene.banner(row.bannerPrompt(), row.widePrompt()),
+              DesignPainter.Shape.BANNER,
+              portrait));
+    }
+    if (!row.hasSign()) {
+      requests.add(
+          new DesignPainter.Request(
+              DesignScene.sign(row.signPrompt(), row.widePrompt()),
+              DesignPainter.Shape.SIGN,
+              portrait));
+    }
+    paint(target, row.id(), requests);
   }
 
-  private byte[] painted(Target target, DesignPainter.Request request) {
-    daily.take(FEATURE_PICTURE, target.spaceId(), target.eventId());
+  /**
+   * Paints them side by side and stores every one that came back, so only a picture that failed is
+   * asked for again. Nothing is stored before all have ended: a stored picture frees the draft.
+   */
+  private void paint(Target target, UUID draftId, List<DesignPainter.Request> requests) {
+    requests.forEach(request -> daily.take(FEATURE_PICTURE, target.spaceId(), target.eventId()));
     long started = System.nanoTime();
-    try {
-      DesignPainter.Painting painting = painter.paint(request);
+    List<Callable<DesignPainter.Painting>> asked =
+        requests.stream()
+            .<Callable<DesignPainter.Painting>>map(request -> () -> painter.paint(request))
+            .toList();
+    List<Future<DesignPainter.Painting>> answers;
+    try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+      answers = threads.invokeAll(asked);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw failed("paint", target, "interrupted", started);
+    }
+    SceneException failure = null;
+    for (int i = 0; i < requests.size(); i++) {
+      DesignPainter.Shape shape = requests.get(i).shape();
+      DesignPainter.Painting painting;
+      try {
+        painting = answers.get(i).get();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw failed("paint " + shape, target, "interrupted", started);
+      } catch (ExecutionException e) {
+        String reason =
+            e.getCause() instanceof DesignPainter.Failure known
+                ? known.getMessage()
+                : e.getCause().getClass().getSimpleName();
+        failure = failed("paint " + shape, target, reason, started);
+        continue;
+      }
+      switch (shape) {
+        case PORTRAIT -> drafts.savePortrait(draftId, painting.jpeg());
+        case LANDSCAPE -> drafts.saveLandscape(draftId, painting.jpeg());
+        case BANNER -> drafts.saveBanner(draftId, painting.jpeg());
+        case SIGN -> drafts.saveSign(draftId, painting.jpeg());
+      }
       daily.used(
           FEATURE_PICTURE,
           images.model(),
@@ -427,15 +482,10 @@ public class EventDesignAi {
           target.actorId(),
           painting.inputTokens(),
           painting.outputTokens());
-      done(
-          "paint " + request.shape(),
-          target,
-          painting.inputTokens(),
-          painting.outputTokens(),
-          started);
-      return painting.jpeg();
-    } catch (DesignPainter.Failure e) {
-      throw failed("paint " + request.shape(), target, e.getMessage(), started);
+      done("paint " + shape, target, painting.inputTokens(), painting.outputTokens(), started);
+    }
+    if (failure != null) {
+      throw failure;
     }
   }
 
@@ -523,6 +573,7 @@ public class EventDesignAi {
       String prompt,
       String widePrompt,
       String bannerPrompt,
+      String signPrompt,
       UUID from,
       boolean repaint,
       String note,
@@ -538,9 +589,11 @@ public class EventDesignAi {
             prompt,
             widePrompt,
             bannerPrompt,
+            signPrompt,
             from,
             repaint,
             note,
+            false,
             false,
             false,
             false,
@@ -564,6 +617,7 @@ public class EventDesignAi {
         row.hasPortrait(),
         row.hasLandscape(),
         row.hasBanner(),
+        row.hasSign(),
         row.letters() == null ? null : json.readTree(row.letters()),
         row.wideLetters() == null ? null : json.readTree(row.wideLetters()),
         working,

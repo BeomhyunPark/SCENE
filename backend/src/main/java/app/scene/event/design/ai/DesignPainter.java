@@ -14,7 +14,9 @@ public interface DesignPainter {
     /** Cards, the hall screen and name tags. */
     LANDSCAPE("1824x1024"),
     /** The banner. 3 : 1 is as wide as the model goes; the app shows a strip of it, 5.56 : 1. */
-    BANNER("3072x1024");
+    BANNER("3072x1024"),
+    /** The border of a sign, 1.41 : 1 as A4 and A5 lying down are. */
+    SIGN("1536x1088");
 
     private final String size;
 

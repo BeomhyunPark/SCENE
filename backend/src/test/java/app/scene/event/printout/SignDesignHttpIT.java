@@ -123,6 +123,23 @@ class SignDesignHttpIT {
   }
 
   @Test
+  void keepsTheBorderAnAiDesignPainted() throws Exception {
+    String frame =
+        """
+        {"poster":"0B6F7B0E-3C1D-4A52-9E0B-5B7C1D2E3F40","art":"data:image/jpeg;base64,/9j/4A==",
+         "name":"#1D4FB0","text":"#5a2a0c","panel":null}
+        """;
+    save(w.owner, "sign-frame", frame, 0)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.document.poster").value("0b6f7b0e-3c1d-4a52-9e0b-5b7c1d2e3f40"))
+        .andExpect(jsonPath("$.document.name").value("#1d4fb0"));
+    refuses("sign-frame", frame, "0B6F7B0E-", "", "poster");
+    refuses("sign-frame", frame, "data:image/jpeg;base64,/9j/4A==", "https://a.b/c.jpg", "art");
+    refuses("sign-frame", frame, "null", "\"white\"", "panel");
+    refuses("sign-frame", frame, "\"panel\"", "\"people\"", "frame.people");
+  }
+
+  @Test
   void needsParticipantReadAndAnOpenEvent() throws Exception {
     Cookie staff = w.operator("준비팀", "STAFF");
     w.mvc.perform(get(w.path("/designs/signs")).cookie(staff)).andExpect(status().isForbidden());

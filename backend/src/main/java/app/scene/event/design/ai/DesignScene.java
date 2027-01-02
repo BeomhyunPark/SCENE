@@ -16,9 +16,7 @@ final class DesignScene {
   private static final Pattern CONTACT = Pattern.compile("\\S*@\\S+|https?://\\S+");
   private static final Pattern NUMBERS = Pattern.compile("\\d[\\d.,:/-]{2,}");
 
-  /**
-   * The booklet and the signs carry on from the picture's edge, so a printed border breaks them.
-   */
+  /** The booklet carries on from the picture's edge, so a printed border breaks it. */
   private static final String FULL_BLEED =
       "Full bleed: the scene runs past all four edges, with no border, frame, margin or paper edge. ";
 
@@ -43,6 +41,26 @@ final class DesignScene {
           + " horizon, waves or a trail of small things. The wide middle is calm but never blank: the"
           + " same place carries on with soft, even, low-contrast texture and nothing large. Scene: ";
 
+  /** The app prints the room, the vehicle or the place in the middle of it. */
+  private static final String SIGN =
+      "Landscape A4 sheet for a door sign: an illustration whose things stay around the edges and"
+          + " leave the middle calm, no text, no letters, no numbers, no logo anywhere. The reference"
+          + " picture is the poster of the same series: keep its subject, medium, palette, light and"
+          + " texture. Fully painted and opaque everywhere, never transparent, never faded to white."
+          + " Things from the scene grow in from all four edges and gather thickest in the corners;"
+          + " they stay within the outer 14% of the width on each side and the outer 16% of the"
+          + " height at the top and bottom. The whole middle is covered by the scene's own ground"
+          + " color, solid and even, with no object, pattern, shadow or gradient, because words will"
+          + " be printed there. No panel, card, box, frame line or paper edge separates the middle"
+          + " from the edges: the same ground shows between the drawn things. Full bleed: the drawing"
+          + " runs off all four edges. ";
+
+  /** Turns a wide scene into one that leaves its middle empty. */
+  private static final String GATHER =
+      "Keep the world of the scene below, but throw away its composition and its sizes: take its"
+          + " characters, plants, objects and weather apart and set them, small, along the edges and"
+          + " in the corners. Scene: ";
+
   private DesignScene() {}
 
   static String portrait(String scene) {
@@ -62,6 +80,11 @@ final class DesignScene {
   /** {@code scene} is null for a draft made before banners had a scene: {@code wide} is spread. */
   static String banner(String scene, String wide) {
     return BANNER + FULL_BLEED + (scene == null ? SPREAD + clean(wide) : clean(scene));
+  }
+
+  /** {@code scene} is null for a draft made before signs had a scene: {@code wide} is gathered. */
+  static String sign(String scene, String wide) {
+    return SIGN + (scene == null ? GATHER + clean(wide) : clean(scene));
   }
 
   static String repaint(String change) {

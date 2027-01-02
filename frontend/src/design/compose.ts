@@ -7,8 +7,8 @@ import { LEADING, SHAPES, layOut, stackStep, wordsOf, type Box, type Ground, typ
  * 그림과 글자를 한 장으로 그린다 (DEC-190). 화면에 보이는 것, 저장하는 것, 내려받는 것이 모두 이 캔버스 하나에서 나온다.
  */
 export type Picture = HTMLImageElement | HTMLCanvasElement;
-/** `banner`는 현수막 폭을 다 채우는 그림. 이것이 생기기 전의 시안에는 없고, 현수막은 가로 그림으로 그린다. */
-export type Pictures = { portrait: Picture; landscape: Picture | null; banner: Picture | null };
+/** `banner`는 현수막 폭을 다 채우는 그림, `sign`은 안내 표지의 테두리. 둘 다 이것이 생기기 전의 시안에는 없다. */
+export type Pictures = { portrait: Picture; landscape: Picture | null; banner: Picture | null; sign: Picture | null };
 export type Design = { draft: DesignDraft; facts: DesignFacts; pictures: Pictures };
 
 /** 현수막 그림이 따로 없는 시안: 가로 그림의 높이(현수막 높이의 배수)와, 왼쪽이 색으로 스며드는 폭(그림 폭의 배수). */

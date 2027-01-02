@@ -25,7 +25,8 @@ class AnthropicDesignWriterTest {
     assertThat(params.outputConfig().orElseThrow().toString())
         .contains("ideas")
         .contains("wideScene")
-        .contains("bannerScene");
+        .contains("bannerScene")
+        .contains("signScene");
     // no event type as an example, and nothing decided from the days or the place alone
     assertThat(params.system().orElseThrow().toString())
         .contains("단정하지 않는다")

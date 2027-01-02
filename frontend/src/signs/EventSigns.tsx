@@ -24,10 +24,11 @@ import { createElement, type ArrowWay, type Template } from "../nameTag/template
 import { timetableFrom } from "../nameTag/timetableLayout";
 import { SaveStatus } from "../nameTag/SaveStatus";
 import { useDesignDraft } from "../nameTag/useDesignDraft";
+import { titleInArt } from "../design/pieceTemplates";
 import { posterColor } from "./posterColor";
 import { EMPTY_TEXT, groupSigns, placeNames, placeSign, rideSigns, roomSigns, type Sign } from "./signData";
-import { COLORS, DESIGN_LABEL, DESIGNS, SIGN, makeDesign, recolor, type DesignKey, type SignKind } from "./signDesigns";
-import { PLACES_MAX, readSignTemplate, templateKind, type KindSettings, type PlaceSetting, type SignSize } from "./signSettings";
+import { COLORS, DESIGN_LABEL, DESIGNS, SHAPES, SIGN, makeDesign, recolor, shapeOf, type DesignKey, type SignFrame, type SignKind, type SignShape } from "./signDesigns";
+import { FRAME_KIND, PLACES_MAX, readSignFrame, readSignTemplate, templateKind, type KindSettings, type PlaceSetting, type SignSize } from "./signSettings";
 import { useSignSettings } from "./useSignSettings";
 import "../components/EventNameTags.css";
 import "./EventSigns.css";
@@ -48,6 +49,13 @@ export function EventSigns({ event, spaceName, printout, schedule }: { event: Ev
   const { settings, change, error, ready } = useSignSettings(eventId, eventKind(event.eventType).startBundles.includes("CHILD"));
   const shared = useQuery({ queryKey: queryKeys.shareCard(eventId), queryFn: ({ signal }) => getShareCard(eventId, signal), retry: false });
   const poster = shared.data?.posterId ? posterUrl(shared.data.posterId) : null;
+  const border = useQuery({
+    queryKey: queryKeys.eventDesign(eventId, FRAME_KIND),
+    queryFn: ({ signal }) => getEventDesign(eventId, FRAME_KIND, readSignFrame, signal),
+    enabled: !!poster,
+    retry: false,
+  });
+  const frame = border.data?.document?.poster === shared.data?.posterId ? (border.data?.document ?? null) : null;
   const tag = useQuery({ queryKey: queryKeys.nameTagTemplate(eventId), queryFn: ({ signal }) => getNameTagTemplate(eventId, signal), retry: false });
   const tint = useQuery({ queryKey: ["poster-color", poster], queryFn: () => posterColor(poster!), enabled: !!poster, staleTime: Infinity, retry: false });
 
@@ -67,14 +75,16 @@ export function EventSigns({ event, spaceName, printout, schedule }: { event: Ev
   const custom = own.data?.document ?? null;
   const usesCustom = mine.custom && !!custom;
 
-  const tagTemplate = tag.data?.template && tag.data.template.front.elements.length > 0 ? tag.data.template : null;
+  const tagTemplate = tag.data?.template && tag.data.template.front.elements.length > 0 && !titleInArt(tag.data.template) ? tag.data.template : null;
   const colors = [...new Set([...(tint.data ? [tint.data] : []), ...COLORS])];
   const color = settings.color ?? tint.data ?? COLORS[0];
   const designs = DESIGNS.filter((key) => (key === "tag" ? tagTemplate : key === "photo" ? poster : true));
   const design = settings.design && designs.includes(settings.design) ? settings.design : designs[0];
-  const made = useDesigns(color, kind !== "place" && roster, kind === "place", poster, tagTemplate);
-  const template = usesCustom ? custom : made.get(design)!;
-  const each = settings.each && !usesCustom;
+  const made = useDesigns(color, poster, frame, tagTemplate);
+  const dressed = (sign: Sign, key = design) => made.get(key)![shapeOf(sign.sub, sign.extra, roster)];
+  // 테두리의 글자색은 그림에 맞춰 정해져 있다.
+  const colored = !usesCustom && !(design === "photo" && frame);
+  const each = settings.each && colored;
 
   const signs = useMemo<Sign[]>(() => {
     if (kind === "room") return roomSigns(printout);
@@ -93,14 +103,16 @@ export function EventSigns({ event, spaceName, printout, schedule }: { event: Ev
 
   const chosen = signs.filter((sign) => !off.has(sign.key));
   const valuesOf = (sign: Sign) => ({ 이름: sign.name, 설명: sign.sub, "행사 이름": event.name, "조직 이름": spaceName });
-  const painted = useMemo(() => (each ? COLORS.map((value) => recolor(template, color, value)) : [template]), [each, template, color]);
+  const painted = useRecolored(made.get(design)!, color);
   const card = (sign: Sign, index: number) => {
-    const one = painted[index % painted.length];
+    const one = usesCustom ? custom : each ? painted[index % painted.length][shapeOf(sign.sub, sign.extra, roster)] : dressed(sign);
     return <NameTagCard template={one} side={one.front} values={valuesOf(sign)} timetable={NO_TIMETABLE} extra={sign.extra} label={`${sign.name} 표지`} />;
   };
+  // 직접 꾸민 것은 이 종류의 모든 표지에 쓰이므로, 명단이나 화살표 자리까지 있는 모양에서 시작한다.
+  const start: SignShape = kind === "place" ? "arrow" : roster ? "roster" : "sub";
   const sheets = size === "a5" ? Math.ceil(chosen.length / 2) : chosen.length;
 
-  if (!ready) return <p role="status">불러오는 중이에요.</p>;
+  if (!ready || (poster && border.isPending)) return <p role="status">불러오는 중이에요.</p>;
 
   if (editing && signs.length > 0) {
     return (
@@ -129,9 +141,9 @@ export function EventSigns({ event, spaceName, printout, schedule }: { event: Ev
     );
   }
 
-  const thumb = (label: string, one: Template, pressed: boolean, onPick: () => void) => (
+  const thumb = (label: string, one: Template | null, pressed: boolean, onPick: () => void) => (
     <button key={label} type="button" className="signs__design" aria-pressed={pressed} onClick={onPick}>
-      <Scaled width={82}>{signs[0] ? <NameTagCard template={one} side={one.front} values={valuesOf(signs[0])} timetable={NO_TIMETABLE} extra={signs[0].extra} /> : null}</Scaled>
+      <Scaled width={82}>{signs[0] && one ? <NameTagCard template={one} side={one.front} values={valuesOf(signs[0])} timetable={NO_TIMETABLE} extra={signs[0].extra} /> : null}</Scaled>
       {label}
     </button>
   );
@@ -156,16 +168,16 @@ export function EventSigns({ event, spaceName, printout, schedule }: { event: Ev
           <div className="signs__designs">
             {custom ? thumb("직접 꾸민 것", custom, usesCustom, () => setMine({ custom: true })) : null}
             {designs.map((key) =>
-              thumb(DESIGN_LABEL[key], made.get(key)!, !usesCustom && key === design, () =>
+              thumb(DESIGN_LABEL[key], signs[0] ? dressed(signs[0], key) : null, !usesCustom && key === design, () =>
                 change((before) => ({ ...before, design: key, kinds: { ...before.kinds, [kind]: { ...before.kinds[kind], custom: false } } })),
               ),
             )}
           </div>
-          <Button variant="secondary" size={40} disabled={signs.length === 0 || own.isPending} onClick={() => void withOwnImages(template).then(setEditing)}>
+          <Button variant="secondary" size={40} disabled={signs.length === 0 || own.isPending} onClick={() => void withOwnImages(usesCustom ? custom : made.get(design)![start]).then(setEditing)}>
             직접 꾸미기
           </Button>
         </section>
-        {usesCustom ? null : (
+        {!colored ? null : (
           <section>
             <h2>색</h2>
             <div className="signs__colors">
@@ -256,8 +268,16 @@ export function EventSigns({ event, spaceName, printout, schedule }: { event: Ev
 }
 
 /** 요소의 id가 다시 그릴 때마다 바뀌지 않게 고른 것이 바뀔 때만 만든다. */
-function useDesigns(color: string, roster: boolean, arrow: boolean, photo: string | null, tag: Template | null): Map<DesignKey, Template> {
-  return useMemo(() => new Map(DESIGNS.map((key) => [key, makeDesign(key, { color, roster, arrow, photo, tag })])), [color, roster, arrow, photo, tag]);
+type Shapes = Record<SignShape, Template>;
+const mapShapes = (make: (shape: SignShape) => Template) => Object.fromEntries(SHAPES.map((shape) => [shape, make(shape)])) as Shapes;
+
+function useDesigns(color: string, photo: string | null, frame: SignFrame | null, tag: Template | null): Map<DesignKey, Shapes> {
+  return useMemo(() => new Map(DESIGNS.map((key) => [key, mapShapes((shape) => makeDesign(key, { color, shape, photo, frame, tag }))])), [color, photo, frame, tag]);
+}
+
+/** 하나씩 다른 색으로 찍을 때의 같은 디자인들. */
+function useRecolored(shapes: Shapes, color: string): Shapes[] {
+  return useMemo(() => COLORS.map((value) => mapShapes((shape) => recolor(shapes[shape], color, value))), [shapes, color]);
 }
 
 /** 글꼴과 포스터가 다 들어온 뒤에 인쇄 창을 연다. */
