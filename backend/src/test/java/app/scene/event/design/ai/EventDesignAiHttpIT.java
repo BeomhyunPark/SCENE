@@ -135,7 +135,21 @@ class EventDesignAiHttpIT {
     assertThat(
             read(send(w.owner, "/" + id + "/next", "{\"wide\":true}")).get("landscape").asBoolean())
         .isTrue();
+    w.mvc
+        .perform(get(drafts() + "/" + id + "/banner.jpg").cookie(w.owner))
+        .andExpect(status().isNotFound());
+    // the banner has a picture of its own, and its words are laid looking at it
+    JsonNode painted3 = read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
+    assertThat(painted3.get("banner").asBoolean()).isTrue();
+    assertThat(painted3.get("wideLetters").isNull()).isTrue();
+    w.mvc
+        .perform(get(drafts() + "/" + id + "/banner.jpg").cookie(w.owner))
+        .andExpect(content().bytes(FakePainter.jpeg(3)));
+    assertThat(painter.requests.get(2).shape()).isEqualTo(DesignPainter.Shape.BANNER);
+    assertThat(painter.requests.get(2).reference()).isEqualTo(FakePainter.jpeg(1));
+    assertThat(painter.requests.get(2).scene()).contains("Boats from end to end");
     JsonNode wide = read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
+    assertThat(writer.letters.getLast().banner()).isEqualTo(FakePainter.jpeg(3));
     assertThat(wide.at("/wideLetters/banner/0/slot").asString()).isEqualTo("title");
     // the wide picture follows the poster's
     assertThat(painter.requests.get(1).reference()).isEqualTo(FakePainter.jpeg(1));
@@ -161,7 +175,7 @@ class EventDesignAiHttpIT {
                     + " GROUP BY feature ORDER BY feature",
                 String.class,
                 w.eventId))
-        .containsExactly("DESIGN_BRIEF 1", "DESIGN_LETTERS 2", "DESIGN_PICTURE 2");
+        .containsExactly("DESIGN_BRIEF 1", "DESIGN_LETTERS 2", "DESIGN_PICTURE 3");
   }
 
   @Test
@@ -234,6 +248,7 @@ class EventDesignAiHttpIT {
     assertThat(saved.at("/working").asBoolean()).isFalse();
 
     read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
+    read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
     JsonNode wide = read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
     int laid = writer.letters.size();
     String one = "[" + title.formatted(300) + "]";
@@ -244,7 +259,8 @@ class EventDesignAiHttpIT {
                     .formatted(one, one, one, one)))
             .at("/drafts/0/wideLetters");
     assertThat(all.at("/banner/0/x").asDouble()).isEqualTo(300);
-    assertThat(all.get("bannerColor")).isEqualTo(wide.at("/wideLetters/bannerColor"));
+    assertThat(all.get("bannerY")).isEqualTo(wide.at("/wideLetters/bannerY"));
+    assertThat(all.has("bannerColor")).isFalse();
     assertThat(all.get("own").asBoolean()).isTrue();
     assertThat(asked).isEqualTo(1);
     assertThat(writer.letters).hasSize(laid);
@@ -363,7 +379,12 @@ class EventDesignAiHttpIT {
       briefs.add(request);
       List<Idea> ideas = new ArrayList<>();
       for (String title : List.of("첫째 빛", "둘째 빛", "셋째 빛", "넷째 빛")) {
-        ideas.add(new Idea(title, "A paper boat for 겨울수련회 드림교회 in 2027", "Many paper boats, 가평"));
+        ideas.add(
+            new Idea(
+                title,
+                "A paper boat for 겨울수련회 드림교회 in 2027",
+                "Many paper boats, 가평",
+                "Boats from end to end, 가평"));
       }
       return new Brief(ideas, 1000, 900);
     }
@@ -372,8 +393,9 @@ class EventDesignAiHttpIT {
     public Fix fix(FixRequest request) throws Failure {
       refuse();
       return repaint
-          ? new Fix("", true, "Make it night", "Boats at night", "", 1000, 200)
-          : new Fix("", false, "", "", "", 1000, 200);
+          ? new Fix(
+              "", true, "Make it night", "Boats at night", "Night from end to end", "", 1000, 200)
+          : new Fix("", false, "", "", "", "", 1000, 200);
     }
 
     @Override

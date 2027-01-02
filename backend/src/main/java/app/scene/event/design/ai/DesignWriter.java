@@ -24,8 +24,10 @@ public interface DesignWriter {
   /** {@code wish}, {@code theme} and {@code verse} are what the operator typed, blank when not. */
   record BriefRequest(Facts facts, String wish, String theme, String verse, List<String> earlier) {}
 
-  /** One design to paint: the poster's title and the scene in English, upright and wide. */
-  record Idea(String title, String scene, String wideScene) {}
+  /**
+   * One design to paint: the poster's title and the scene in English, upright, wide and very long.
+   */
+  record Idea(String title, String scene, String wideScene, String bannerScene) {}
 
   record Brief(List<Idea> ideas, long inputTokens, long outputTokens) {}
 
@@ -44,15 +46,17 @@ public interface DesignWriter {
       boolean repaint,
       String scene,
       String wideScene,
+      String bannerScene,
       String note,
       long inputTokens,
       long outputTokens) {}
 
   /**
-   * {@code wide}: the card, the name tag's top and the banner on the landscape picture, else the
-   * poster on the portrait one. {@code before} is JSON: for a poster changed or laid again, its
-   * letters so far; for the wide ones, the poster's letters to follow. {@code laid} is the picture
-   * with the letters on it as the screen drew them, when {@code notes} says what went wrong.
+   * {@code wide}: the card and the name tag's top on the landscape picture and the banner on {@code
+   * banner}, else the poster on the portrait one. {@code before} is JSON: for a poster changed or
+   * laid again, its letters so far; for the wide ones, the poster's letters to follow. {@code laid}
+   * is the picture with the letters on it as the screen drew them, when {@code notes} says what
+   * went wrong.
    */
   record LettersRequest(
       boolean wide,
@@ -60,6 +64,7 @@ public interface DesignWriter {
       String title,
       String verse,
       byte[] picture,
+      byte[] banner,
       byte[] laid,
       String before,
       String wish,

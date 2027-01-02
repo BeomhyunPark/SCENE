@@ -40,8 +40,9 @@ import tools.jackson.databind.node.ObjectNode;
  * ones. {@link #start} has Claude turn the operator's line into three scenes, and each draft then
  * goes on one step at a time ({@link #next}): the picture model paints the poster, Claude looks at
  * it and lays the words; for the draft the operator goes on with, the same again for the wide
- * shapes. A step is one model call, so it ends inside nginx's 95 s, and what it made is stored
- * before it answers: a phone that went to sleep reads it again and goes on from there.
+ * shapes, with a picture of its own for the banner. A step is one model call, so it ends inside
+ * nginx's 95 s, and what it made is stored before it answers: a phone that went to sleep reads it
+ * again and goes on from there.
  *
  * <p>The picture model gets the scene only. The event's name, days and place are laid on by the
  * app, so they are always right and never leave for OpenAI. Without either key the feature does not
@@ -81,6 +82,7 @@ public class EventDesignAi {
       String wish,
       boolean portrait,
       boolean landscape,
+      boolean banner,
       JsonNode letters,
       JsonNode wideLetters,
       boolean working,
@@ -95,6 +97,7 @@ public class EventDesignAi {
     PAINT,
     LETTERS,
     PAINT_WIDE,
+    PAINT_BANNER,
     LETTERS_WIDE
   }
 
@@ -206,6 +209,7 @@ public class EventDesignAi {
           theme.isBlank() ? cut(idea.title().strip(), TITLE_MAX) : theme,
           idea.scene(),
           idea.wideScene(),
+          blank(idea.bannerScene()) ? null : idea.bannerScene(),
           null,
           false,
           null,
@@ -241,6 +245,7 @@ public class EventDesignAi {
         blank(fix.title()) ? from.title() : cut(fix.title().strip(), TITLE_MAX),
         repaint ? fix.scene() : from.prompt(),
         repaint && !blank(fix.wideScene()) ? fix.wideScene() : from.widePrompt(),
+        !repaint ? from.bannerPrompt() : blank(fix.bannerScene()) ? null : fix.bannerScene(),
         from.id(),
         repaint,
         // Without a note the operator's own words are the instruction.
@@ -269,7 +274,7 @@ public class EventDesignAi {
       if (step != null) {
         switch (step) {
           case PAINT -> paint(target, row);
-          case PAINT_WIDE -> paintWide(target, row);
+          case PAINT_WIDE, PAINT_BANNER -> paintWide(target, row, step == Step.PAINT_BANNER);
           case LETTERS -> letters(target, row, false, null, List.of());
           case LETTERS_WIDE -> letters(target, row, true, null, List.of());
         }
@@ -293,7 +298,7 @@ public class EventDesignAi {
     claim(target, draftId);
     try {
       DesignDraftRow row = found(target, draftId);
-      boolean ready = wide ? row.wideLetters() != null : row.letters() != null;
+      boolean ready = wide ? row.wideLetters() != null && row.hasBanner() : row.letters() != null;
       if (ready && row.tries() < TRIES_MAX) {
         letters(target, row, wide, laid, notes);
       }
@@ -347,12 +352,14 @@ public class EventDesignAi {
     return list(actorId, eventId);
   }
 
-  public PosterImage picture(UUID actorId, UUID eventId, UUID draftId, boolean wide) {
+  public PosterImage picture(UUID actorId, UUID eventId, UUID draftId, DesignPainter.Shape shape) {
     Target target = open(actorId, eventId, false);
     PosterImage picture =
-        wide
-            ? drafts.landscape(target.spaceId(), eventId, draftId)
-            : drafts.portrait(target.spaceId(), eventId, draftId);
+        switch (shape) {
+          case PORTRAIT -> drafts.portrait(target.spaceId(), eventId, draftId);
+          case LANDSCAPE -> drafts.landscape(target.spaceId(), eventId, draftId);
+          case BANNER -> drafts.banner(target.spaceId(), eventId, draftId);
+        };
     if (picture == null) {
       throw new SceneException(ErrorCode.RESOURCE_NOT_FOUND);
     }
@@ -366,13 +373,14 @@ public class EventDesignAi {
     if (row.letters() == null) {
       return Step.LETTERS;
     }
-    if (!wide) {
+    // A draft with wide letters but no banner picture was made before banners had one. It is done.
+    if (!wide || row.wideLetters() != null) {
       return null;
     }
     if (!row.hasLandscape()) {
       return Step.PAINT_WIDE;
     }
-    return row.wideLetters() == null ? Step.LETTERS_WIDE : null;
+    return row.hasBanner() ? Step.LETTERS_WIDE : Step.PAINT_BANNER;
   }
 
   private void paint(Target target, DesignDraftRow row) {
@@ -391,14 +399,19 @@ public class EventDesignAi {
         painted(target, new DesignPainter.Request(scene, DesignPainter.Shape.PORTRAIT, reference)));
   }
 
-  private void paintWide(Target target, DesignDraftRow row) {
+  private void paintWide(Target target, DesignDraftRow row, boolean banner) {
     byte[] portrait = drafts.portrait(target.spaceId(), target.eventId(), row.id()).data();
+    if (banner) {
+      String scene = DesignScene.banner(row.bannerPrompt(), row.widePrompt());
+      drafts.saveBanner(
+          row.id(),
+          painted(target, new DesignPainter.Request(scene, DesignPainter.Shape.BANNER, portrait)));
+      return;
+    }
+    String scene = DesignScene.landscape(row.widePrompt());
     drafts.saveLandscape(
         row.id(),
-        painted(
-            target,
-            new DesignPainter.Request(
-                DesignScene.landscape(row.widePrompt()), DesignPainter.Shape.LANDSCAPE, portrait)));
+        painted(target, new DesignPainter.Request(scene, DesignPainter.Shape.LANDSCAPE, portrait)));
   }
 
   private byte[] painted(Target target, DesignPainter.Request request) {
@@ -444,6 +457,7 @@ public class EventDesignAi {
                   row.title(),
                   text(row.verse()),
                   picture.data(),
+                  wide ? drafts.banner(target.spaceId(), target.eventId(), row.id()).data() : null,
                   laid,
                   before(target, row, wide, laid != null),
                   wide ? "" : text(row.note()),
@@ -508,6 +522,7 @@ public class EventDesignAi {
       String title,
       String prompt,
       String widePrompt,
+      String bannerPrompt,
       UUID from,
       boolean repaint,
       String note,
@@ -522,9 +537,11 @@ public class EventDesignAi {
             title,
             prompt,
             widePrompt,
+            bannerPrompt,
             from,
             repaint,
             note,
+            false,
             false,
             false,
             null,
@@ -546,6 +563,7 @@ public class EventDesignAi {
         text(row.wish()),
         row.hasPortrait(),
         row.hasLandscape(),
+        row.hasBanner(),
         row.letters() == null ? null : json.readTree(row.letters()),
         row.wideLetters() == null ? null : json.readTree(row.wideLetters()),
         working,

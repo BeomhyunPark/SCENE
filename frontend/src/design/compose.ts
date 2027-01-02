@@ -7,11 +7,12 @@ import { LEADING, SHAPES, layOut, stackStep, wordsOf, type Box, type Ground, typ
  * 그림과 글자를 한 장으로 그린다 (DEC-190). 화면에 보이는 것, 저장하는 것, 내려받는 것이 모두 이 캔버스 하나에서 나온다.
  */
 export type Picture = HTMLImageElement | HTMLCanvasElement;
-export type Pictures = { portrait: Picture; landscape: Picture | null };
+/** `banner`는 현수막 폭을 다 채우는 그림. 이것이 생기기 전의 시안에는 없고, 현수막은 가로 그림으로 그린다. */
+export type Pictures = { portrait: Picture; landscape: Picture | null; banner: Picture | null };
 export type Design = { draft: DesignDraft; facts: DesignFacts; pictures: Pictures };
 
-/** 현수막에서 가로 그림의 높이(현수막 높이의 배수)와, 왼쪽이 색으로 스며드는 폭(그림 폭의 배수). */
-export const BANNER_PICTURE = 1.45;
+/** 현수막 그림이 따로 없는 시안: 가로 그림의 높이(현수막 높이의 배수)와, 왼쪽이 색으로 스며드는 폭(그림 폭의 배수). */
+const BANNER_PICTURE = 1.45;
 const BANNER_FADE = 0.42;
 
 export function canvasOf(width: number, height: number) {
@@ -59,33 +60,43 @@ export async function readyDesign(draft: DesignDraft, facts: DesignFacts): Promi
 
 export const sizeOf = (picture: Picture) => (picture instanceof HTMLCanvasElement ? { w: picture.width, h: picture.height } : { w: picture.naturalWidth, h: picture.naturalHeight });
 
-/** 자리를 빈틈없이 덮게 가운데에 놓는다. */
-export function cover(context: CanvasRenderingContext2D, picture: Picture, w: number, h: number) {
+/** 자리를 빈틈없이 덮게 놓는다. `y`는 그림의 어느 높이를 보일지(0은 위쪽, 1은 아래쪽). */
+export function cover(context: CanvasRenderingContext2D, picture: Picture, w: number, h: number, y = 0.5) {
   const own = sizeOf(picture);
   const scale = Math.max(w / own.w, h / own.h);
   const [iw, ih] = [own.w * scale, own.h * scale];
-  context.drawImage(picture, (w - iw) / 2, (h - ih) / 2, iw, ih);
+  context.drawImage(picture, (w - iw) / 2, (h - ih) * y, iw, ih);
 }
 
-export const bannerColor = (draft: DesignDraft) => draft.wideLetters?.bannerColor ?? "#ffffff";
+const bannerY = (draft: DesignDraft) => draft.wideLetters?.bannerY ?? 0.5;
 
-/** 현수막 오른쪽에 놓는 그림의 폭. `grow`는 더 긴 현수막에서 그림을 키우는 배수. */
-export function bannerReach({ landscape }: Pictures, height: number, grow = 1): number {
-  const { w, h } = sizeOf(landscape!);
-  return (height * BANNER_PICTURE * grow * w) / h;
+/** 현수막에 깔리는 그림과 그 크기. `grow`는 기본보다 더 긴 현수막에서 그림을 키우는 배수. */
+function bannerPicture({ landscape, banner }: Pictures, w: number, h: number, grow: number): { picture: Picture; iw: number; ih: number } {
+  const picture = banner ?? landscape!;
+  const own = sizeOf(picture);
+  const scale = banner ? Math.max(w / own.w, h / own.h) : (h * BANNER_PICTURE * grow) / own.h;
+  return { picture, iw: own.w * scale, ih: own.h * scale };
 }
 
-/** 현수막의 바탕: 오른쪽에 그림, 왼쪽으로 갈수록 바탕색에 스며든다. 인쇄할 때는 띠로 나눠 여러 번 그린다. */
+/** 현수막에 보이는 그림의 세로 구간(0~1). */
+export function bannerPart({ draft, pictures }: Pick<Design, "draft" | "pictures">): [number, number] {
+  const { w, h } = SHAPES.banner;
+  const seen = h / bannerPicture(pictures, w, h, 1).ih;
+  return [(1 - seen) * bannerY(draft), (1 - seen) * bannerY(draft) + seen];
+}
+
+/** 현수막의 바탕. 인쇄할 때는 띠로 나눠 여러 번 그린다. 현수막 그림이 없으면 오른쪽에 가로 그림을 두고, 왼쪽은 바탕색에 스며든다. */
 export function paintBanner(context: CanvasRenderingContext2D, { draft, pictures }: Pick<Design, "draft" | "pictures">, w: number, h: number, grow = 1) {
-  const color = bannerColor(draft);
-  const [iw, ih] = [bannerReach(pictures, h, grow), h * BANNER_PICTURE * grow];
+  if (pictures.banner) return cover(context, pictures.banner, w, h, bannerY(draft));
+  const color = draft.wideLetters?.bannerColor ?? "#ffffff";
+  const { picture, iw, ih } = bannerPicture(pictures, w, h, grow);
   context.save();
   context.beginPath();
   context.rect(0, 0, w, h);
   context.clip();
   context.fillStyle = color;
   context.fillRect(0, 0, w, h);
-  context.drawImage(pictures.landscape!, w - iw, -(ih - h) * (draft.wideLetters?.bannerY ?? 0.5), iw, ih);
+  context.drawImage(picture, w - iw, (h - ih) * bannerY(draft), iw, ih);
   const fade = context.createLinearGradient(w - iw, 0, w - iw * (1 - BANNER_FADE), 0);
   const [r, g, b] = rgb(color);
   // 직선으로 옅어지면 이음매가 보여서 부드러운 곡선으로 지운다.

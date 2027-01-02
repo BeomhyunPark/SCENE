@@ -154,6 +154,8 @@ function Studio({ event, data }: { event: EventDetail; data: DesignDrafts }) {
 }
 
 const young = (draft: DesignDraft) => Date.now() - Date.parse(draft.createdAt) < RESUME_MS;
+/** 누가 눌러야 이어지는가. 화면이 곧 스스로 잇는 시안에는 버튼이 잠깐도 비치지 않는다. */
+const stopped = (draft: DesignDraft, { busy, failed }: Pick<Maker, "busy" | "failed">) => !posterReady(draft) && !busy.has(draft.draftId) && (failed.has(draft.draftId) || !young(draft));
 
 /** 한 번에 만든 시안들. */
 const batchOf = (drafts: DesignDraft[], one: DesignDraft) => drafts.filter((draft) => Math.abs(Date.parse(draft.createdAt) - Date.parse(one.createdAt)) < 1000);
@@ -324,7 +326,7 @@ function Tile({ eventId, data, draft, maker, label, onPick }: TileProps) {
 
 /** 멈춘 시안 위에 까닭과 이어 가는 버튼을 얹는다. */
 function Stopped({ draft, maker }: { draft: DesignDraft; maker: Maker }) {
-  if (posterReady(draft) || maker.busy.has(draft.draftId)) return null;
+  if (!stopped(draft, maker)) return null;
   const problem = maker.failed.get(draft.draftId);
   return (
     <div className="ed__stopped">
@@ -338,7 +340,7 @@ function Stopped({ draft, maker }: { draft: DesignDraft; maker: Maker }) {
 
 /** 포스터 아래의 작은 시안. 멈춘 것은 누르면 열리면서 이어서 만든다. */
 function SmallTile({ eventId, data, draft, maker, label, pressed, onPick }: TileProps & { pressed: boolean }) {
-  if (!posterReady(draft) && !maker.busy.has(draft.draftId))
+  if (stopped(draft, maker))
     return (
       <button
         type="button"
@@ -482,7 +484,7 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
           )}
           {ready && busy ? (
             <p className="ed__left" role="status">
-              1분쯤 걸려요
+              1분 반쯤 걸려요
             </p>
           ) : null}
           {ready && problem ? (

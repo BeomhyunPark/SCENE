@@ -123,7 +123,7 @@ describe("디자인 (DEC-190)", () => {
     expect(await screen.findByRole("img", { name: "책자 표지" })).toBeInTheDocument();
     vi.mocked(compose.loadPicture).mockImplementation((src) => (src.includes("landscape") ? new Promise(() => undefined) : Promise.resolve(new Image())));
     fireEvent.click(await enabled("명찰·카드·현수막까지 만들기"));
-    expect(await screen.findByText("1분쯤 걸려요")).toBeInTheDocument();
+    expect(await screen.findByText("1분 반쯤 걸려요")).toBeInTheDocument();
     await waitFor(() => expect(vi.mocked(compose.loadPicture).mock.calls.some(([src]) => src.includes("landscape"))).toBe(true));
     expect(screen.getByRole("img", { name: "책자 표지" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /포스터$/ })).toBeInTheDocument();

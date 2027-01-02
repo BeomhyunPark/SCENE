@@ -11,8 +11,10 @@ public interface DesignPainter {
   enum Shape {
     /** The poster, 1 : 1.41 as A4 and A3 are. */
     PORTRAIT("1088x1536"),
-    /** Cards, the hall screen, name tags and banners. */
-    LANDSCAPE("1824x1024");
+    /** Cards, the hall screen and name tags. */
+    LANDSCAPE("1824x1024"),
+    /** The banner. 3 : 1 is as wide as the model goes; the app shows a strip of it, 5.56 : 1. */
+    BANNER("3072x1024");
 
     private final String size;
 

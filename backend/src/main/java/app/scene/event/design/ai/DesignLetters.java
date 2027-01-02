@@ -25,6 +25,7 @@ final class DesignLetters {
   static final Set<String> SLOTS =
       Set.of("title", "event", "dates", "days", "place", "church", "verse");
   static final int SLOTS_MAX = 14;
+  private static final int TEXT_MAX = 300;
 
   private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
 
@@ -52,12 +53,14 @@ final class DesignLetters {
     return letters;
   }
 
-  /** {@code {card, tag, banner, bannerColor, bannerY}}, or null when a shape has no words. */
+  /**
+   * {@code {card, tag, banner, bannerY}}, or null when a shape has no words. {@code bannerColor} is
+   * there for drafts without a banner picture only: it goes on where their landscape ends.
+   */
   static ObjectNode wide(JsonNode out, String title) {
     if (out == null || !out.isObject()) {
       return null;
     }
-    String color = color(out.path("bannerColor"), "#1f2a5a");
     ArrayNode card = slots(out.path("card"), title, 2000, 1000, "#ffffff");
     ArrayNode tag = slots(out.path("tag"), title, 1590, 1000, "#ffffff");
     ArrayNode banner = slots(out.path("banner"), title, 5556, 1000, "#ffffff");
@@ -68,7 +71,9 @@ final class DesignLetters {
     letters.set("card", card);
     letters.set("tag", tag);
     letters.set("banner", banner);
-    letters.put("bannerColor", color);
+    if (out.hasNonNull("bannerColor")) {
+      letters.put("bannerColor", color(out.path("bannerColor"), "#1f2a5a"));
+    }
     letters.put("bannerY", number(out.path("bannerY"), 0, 1, 0.5));
     return letters;
   }
@@ -91,8 +96,12 @@ final class DesignLetters {
   /** The same for the card, the name tag and the banner, which come together. */
   static ObjectNode wideByHand(JsonNode before, JsonNode given, String title) {
     ObjectNode shapes = (ObjectNode) given.deepCopy();
-    shapes.set("bannerColor", before.path("bannerColor"));
-    shapes.set("bannerY", before.path("bannerY"));
+    for (String own : List.of("bannerColor", "bannerY")) {
+      shapes.remove(own);
+      if (before.hasNonNull(own)) {
+        shapes.set(own, before.get(own));
+      }
+    }
     ObjectNode letters = wide(shapes, title);
     return letters == null ? null : letters.put("own", true);
   }
@@ -115,7 +124,8 @@ final class DesignLetters {
       }
       ObjectNode slot = JsonNodeFactory.instance.objectNode();
       slot.put("slot", name);
-      slot.put("text", "title".equals(name) ? one.path("text").asString("").strip() : "");
+      String text = one.path("text").asString("").strip();
+      slot.put("text", "title".equals(name) ? text : brokenLines(text));
       slot.put("x", number(one.path("x"), 0, width, width / 2));
       slot.put("y", number(one.path("y"), 0, height, height / 2));
       slot.put("size", size);
@@ -134,6 +144,14 @@ final class DesignLetters {
     }
     sayTheTitle(slots, titles, title);
     return titles.isEmpty() ? JsonNodeFactory.instance.arrayNode() : slots;
+  }
+
+  /**
+   * The app says every word but the title's, so only where its lines break is kept; the screen
+   * ignores it once the event's own words have changed.
+   */
+  private static String brokenLines(String text) {
+    return text.contains("\n") && text.length() <= TEXT_MAX ? text : "";
   }
 
   /** The lines must read as the title; when they do not, the title is split over them again. */

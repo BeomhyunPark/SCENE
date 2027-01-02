@@ -34,13 +34,15 @@ class AnthropicDesignWriter implements DesignWriter {
   record IdeaOut(
       @JsonPropertyDescription("포스터의 주제") String title,
       @JsonPropertyDescription("세로 그림 지시, 영어") String scene,
-      @JsonPropertyDescription("같은 세계의 가로 그림 지시, 영어") String wideScene) {}
+      @JsonPropertyDescription("같은 세계의 가로 그림 지시, 영어") String wideScene,
+      @JsonPropertyDescription("같은 세계의 현수막 그림 지시, 영어") String bannerScene) {}
 
   record FixOut(
       @JsonPropertyDescription("포스터의 주제") String title,
       @JsonPropertyDescription("그림도 다시 그리는가") boolean repaint,
       @JsonPropertyDescription("그림에서 바꿀 것, 영어. 아니면 빈칸") String scene,
       @JsonPropertyDescription("고친 세계의 가로 그림 지시, 영어. 아니면 빈칸") String wideScene,
+      @JsonPropertyDescription("고친 세계의 현수막 그림 지시, 영어. 아니면 빈칸") String bannerScene,
       @JsonPropertyDescription("글자를 놓는 사람에게 줄 지시") String note) {}
 
   record SlotOut(
@@ -70,7 +72,6 @@ class AnthropicDesignWriter implements DesignWriter {
       List<SlotOut> card,
       List<SlotOut> tag,
       List<SlotOut> banner,
-      @JsonPropertyDescription("#rrggbb") String bannerColor,
       @JsonPropertyDescription("0~1") double bannerY) {}
 
   private record Answer<T>(T out, long inputTokens, long outputTokens) {}
@@ -93,7 +94,9 @@ class AnthropicDesignWriter implements DesignWriter {
         answer.out().ideas() == null
             ? List.of()
             : answer.out().ideas().stream()
-                .map(idea -> new Idea(idea.title(), idea.scene(), idea.wideScene()))
+                .map(
+                    idea ->
+                        new Idea(idea.title(), idea.scene(), idea.wideScene(), idea.bannerScene()))
                 .toList();
     return new Brief(ideas, answer.inputTokens(), answer.outputTokens());
   }
@@ -107,6 +110,7 @@ class AnthropicDesignWriter implements DesignWriter {
         out.repaint(),
         out.scene(),
         out.wideScene(),
+        out.bannerScene(),
         out.note(),
         answer.inputTokens(),
         answer.outputTokens());
@@ -186,6 +190,9 @@ class AnthropicDesignWriter implements DesignWriter {
   private static List<ContentBlockParam> lettersBlocks(LettersRequest request) {
     List<ContentBlockParam> blocks = new ArrayList<>();
     blocks.add(image(request.picture()));
+    if (request.banner() != null) {
+      blocks.add(image(request.banner()));
+    }
     if (request.laid() != null) {
       blocks.add(image(request.laid()));
     }
@@ -195,9 +202,13 @@ class AnthropicDesignWriter implements DesignWriter {
 
   static String lettersText(LettersRequest request) {
     Facts facts = request.facts();
-    StringBuilder text = new StringBuilder("첫 그림이 글자를 얹을 그림이다.");
+    StringBuilder text =
+        new StringBuilder(
+            request.banner() == null
+                ? "첫 그림이 글자를 얹을 그림이다."
+                : "첫 그림은 card와 tag의 글자를, 둘째 그림은 banner의 글자를 얹을 그림이다.");
     if (request.laid() != null) {
-      text.append(" 둘째 그림은 지금 글자 자리대로 앱이 그린 결과다.");
+      text.append(" 마지막 그림은 지금 글자 자리대로 앱이 그린 결과다.");
     }
     text.append("\n<words>")
         .append("\ntitle: ")

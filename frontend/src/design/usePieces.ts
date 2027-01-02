@@ -16,7 +16,7 @@ export type UprightPieces = { poster: string; cover: CoverArt; signColor: string
 /** 가로 그림이 있어야 하는 것들. */
 export type WidePieces = { card: string; nameTag: Template; hall: Template; banner: string };
 
-const keyOf = (draft: DesignDraft, facts: DesignFacts) => [draft.draftId, JSON.stringify([facts, draft.letters, draft.landscape, draft.wideLetters])];
+const keyOf = (draft: DesignDraft, facts: DesignFacts) => [draft.draftId, JSON.stringify([facts, draft.letters, draft.landscape, draft.banner, draft.wideLetters])];
 
 /** 같은 시안에 가로 그림이 더해지는 동안 보던 포스터를 지우지 않는다. */
 const sameDraft =

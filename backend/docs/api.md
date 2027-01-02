@@ -5672,7 +5672,7 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 
 ### AI 디자인
 
-[DEC-190](../../docs/product/PRODUCT_DECISIONS.md), #1528. 컨트롤러 `event/design/ai/EventDesignAiController`, 서비스 `EventDesignAi`, 스키마 `V104__event_design_drafts.sql`. 공통 AI 규칙(DEC-099 키·하루 횟수, #857 크레딧)을 따른다. 운영자가 적은 한 줄로 행사마다 포스터를 새로 만들고, 고른 시안을 카드·명찰·현수막까지 잇는다. 이 주소들은 시안만 저장한다. 포스터·명찰·큰 화면·안내 표지로 바꾸는 저장은 화면이 각각의 주소(`share-card/poster`, `name-tag-template`, `designs/hall-screen`, `designs/signs`)로 한다.
+[DEC-190](../../docs/product/PRODUCT_DECISIONS.md), #1528. 컨트롤러 `event/design/ai/EventDesignAiController`, 서비스 `EventDesignAi`, 스키마 `V104__event_design_drafts.sql`·`V107__event_design_banner.sql`. 공통 AI 규칙(DEC-099 키·하루 횟수, #857 크레딧)을 따른다. 운영자가 적은 한 줄로 행사마다 포스터를 새로 만들고, 고른 시안을 카드·명찰·현수막까지 잇는다. 이 주소들은 시안만 저장한다. 포스터·명찰·큰 화면·안내 표지로 바꾸는 저장은 화면이 각각의 주소(`share-card/poster`, `name-tag-template`, `designs/hall-screen`, `designs/signs`)로 한다.
 
 `GET /api/v1/operator/design-ai` → `{ "available": true }`. Claude 키(`ANTHROPIC_API_KEY`)와 그림 키(`OPENAI_API_KEY`)가 모두 있어야 `true`다. `false`면 화면에 메뉴가 없고 아래 주소는 모두 `404`다.
 
@@ -5683,23 +5683,24 @@ CSRF. `{ "body": "수건 챙겨야 하나요?" }` → `200 { mine의 항목 }`.
 | `GET /` | 이 행사의 글(`facts`)과 시안(`drafts`, 새것부터) |
 | `POST /` `{ "wish", "theme", "verse" }` | 모두 선택(300·40·60자). 시안 세 개를 새로 짠다. 그림은 아직 없다 |
 | `POST /` `{ "from": "<draftId>", "wish": "날짜를 더 크게" }` | 고치기. 고친 시안 하나를 더한다. 글자만 바뀌는 말이면 그림을 그대로 이어받는다. 글자까지 끝나지 않은 시안은 `409 CONFLICT` |
-| `POST /{draftId}/next` `{ "wide": false }` | 한 걸음 나아간 시안. 그림 → 글자, `wide`면 이어서 가로 그림 → 가로 글자. 남은 걸음이 없으면 그대로 답한다 |
+| `POST /{draftId}/next` `{ "wide": false }` | 한 걸음 나아간 시안. 그림 → 글자, `wide`면 이어서 가로 그림 → 현수막 그림 → 가로 글자. 남은 걸음이 없으면 그대로 답한다 |
 | `POST /{draftId}/letters` `{ "wide", "picture", "notes" }` | 화면이 진짜 글꼴로 재어 보니 겹치거나 묻힐 때 글자를 다시 놓는다. `picture`는 그린 결과(JPEG base64, 2MB), `notes`는 문제 1~12줄(160자). 모양마다 두 번까지이고 그 뒤에는 그대로 답한다 |
 | `PUT /{draftId}/letters` `{ "poster", "card", "tag", "banner" }` | 운영자가 직접 옮긴 글자 자리를 저장하고 시안 목록을 답한다. 모델을 부르지 않고 크레딧도 들지 않는다. 뒤의 셋은 가로 글자가 있는 시안에서만, 함께 보낸다. 글꼴·색·좌표는 아래 범위로 맞추고 제목 글은 주제 그대로 둔다. 저장된 `letters`·`wideLetters`에는 `own: true`가 붙고, 화면은 고른 색을 바꾸지 않는다. 글자가 없는 시안은 `409 CONFLICT`, 제목이 없으면 `400` |
 | `PUT /{draftId}/chosen` | 쓰는 시안으로 표시 |
-| `GET /{draftId}/portrait.jpg`, `landscape.jpg` | 글자 없는 그림. 바뀌지 않으므로 하루 캐시(`private`) |
+| `GET /{draftId}/portrait.jpg`, `landscape.jpg`, `banner.jpg` | 글자 없는 그림(1088×1536, 1824×1024, 3072×1024). 바뀌지 않으므로 하루 캐시(`private`) |
 
 ```json
 { "facts": { "event": "2027 성탄 발표회", "dates": "12.24", "days": "금", "place": "본당", "church": "한빛교회" },
-  "drafts": [ { "draftId": "…", "title": "첫 소리", "verse": "", "wish": "…", "portrait": true, "landscape": false,
+  "drafts": [ { "draftId": "…", "title": "첫 소리", "verse": "", "wish": "…", "portrait": true, "landscape": false, "banner": false,
     "letters": { "font": "hahm", "palette": { "paper": "#f7efe1", "ink": "#132019", "color": "#c8622f", "onArt": "#f4dcb4" },
       "poster": [ { "slot": "title", "text": "첫 소리", "x": 80, "y": 300, "size": 172, "font": "hahm", "weight": 700, "color": "#f4dcb4", "align": "left", "tracking": 0, "rotate": 0, "vertical": false } ] },
     "wideLetters": null, "working": false, "chosen": false, "createdAt": "…" } ] }
 ```
 
 - **한 걸음은 모델 호출 한 번이다**(최대 85초). 만든 것은 답하기 전에 저장하므로 화면을 닫았다 열어도 `next`로 이어 간다. 다른 걸음이 진행 중이면 `409 CONCURRENT_MODIFICATION`(100초 뒤에는 멈춘 것으로 보고 새 요청이 이어받는다). 걸음이 실패하면 `502 AI_FAILED`이고 시안은 그 앞까지 남는다.
-- **글은 앱에 있는 값이다.** 장소가 행사 이름에 이미 들어 있으면 `facts.place`는 빈 문자열이다. `slot`은 `title`·`event`·`dates`·`days`·`place`·`church`·`verse`이고 `title`만 `text`가 있다. 제목 줄을 모두 이으면 언제나 시안의 주제와 같다. 좌표는 모양의 짧은 변을 1000으로 본다(포스터 1000×1414, `card` 2000×1000, `tag` 1590×1000, `banner` 5556×1000). `y`는 글자 아랫선, 세로쓰기는 첫 글자의 윗선이다.
+- **글은 앱에 있는 값이다.** 장소가 행사 이름에 이미 들어 있으면 `facts.place`는 빈 문자열이고, 건물 이름 앞에 도로명·지번 주소가 적혀 있으면 지역만 남긴다("경기도 가평군 설악면 유명산길 61-43 푸른숲수련원" → "가평 푸른숲수련원"). 교회 이름이 행사 이름이나 장소에 이미 들어 있으면 `facts.church`도 빈 문자열이다. `slot`은 `title`·`event`·`dates`·`days`·`place`·`church`·`verse`이다. `title`의 `text`는 그 줄의 글이고, 모두 이으면 언제나 시안의 주제와 같다. 나머지의 `text`는 줄을 나눈 자리(`\n`)만 알려 준다: 줄바꿈이 없거나 300자를 넘으면 빈 문자열로 저장하고, 화면은 빈칸을 뺀 글이 지금 행사 정보와 같을 때만 그 줄을 쓴다. 좌표는 모양의 짧은 변을 1000으로 본다(포스터 1000×1414, `card` 2000×1000, `tag` 1590×1000, `banner` 5556×1000). `y`는 글자 아랫선(여러 줄이면 첫 줄), 세로쓰기는 첫 글자의 윗선이다.
 - **OpenAI로 가는 것은 영어로 쓴 장면 설명과 앞서 그린 그림뿐이다.** 한글, 긴 숫자, 연락처는 보내기 전에 지운다. Claude로는 행사 이름·종류·대상·날짜·장소·조직 이름, 운영자가 적은 말, 그린 그림이 간다. 참가자 정보는 어디에도 가지 않는다. 로그에는 단계·토큰·시간만 남는다.
+- **현수막은 제 그림을 폭에 꽉 채운다.** 그림은 3:1이라 높이의 54%만 보이고, `wideLetters.bannerY`(0~1)가 어느 높이를 보일지다. `banner`가 `false`인데 `wideLetters`가 있는 시안은 현수막 그림이 생기기 전 것이다: 가로 그림을 오른쪽에 두고 왼쪽을 `bannerColor`로 잇던 그대로 보이고, 더 만들지 않는다.
 - 시안은 새것부터 12개와 쓰는 시안만 남긴다. 행사를 완전히 지우면 함께 지운다. 행사 복사는 가져오지 않는다.
 - 하루 상한은 `DESIGN_BRIEF`(구상·고치기)·`DESIGN_PICTURE`·`DESIGN_LETTERS`로 따로 센다. 크레딧은 그림도 같은 단위로 깎는다.
 

@@ -24,7 +24,8 @@ class AnthropicDesignWriterTest {
     assertThat(params.maxTokens()).isEqualTo(AnthropicDesignWriter.MAX_TOKENS);
     assertThat(params.outputConfig().orElseThrow().toString())
         .contains("ideas")
-        .contains("wideScene");
+        .contains("wideScene")
+        .contains("bannerScene");
     // no event type as an example, and nothing decided from the days or the place alone
     assertThat(params.system().orElseThrow().toString())
         .contains("단정하지 않는다")
@@ -43,7 +44,8 @@ class AnthropicDesignWriterTest {
   @Test
   void theLettersAreLaidLookingAtThePicture() {
     DesignWriter.LettersRequest first =
-        new DesignWriter.LettersRequest(false, FACTS, "첫 소리", "", JPEG, null, "", "", List.of());
+        new DesignWriter.LettersRequest(
+            false, FACTS, "첫 소리", "", JPEG, null, null, "", "", List.of());
     MessageCreateParams params = AnthropicDesignWriter.posterParams("m", first).rawParams();
     assertThat(params.messages().getFirst().content().asContentBlockParams()).hasSize(2);
     assertThat(params.outputConfig().orElseThrow().toString()).contains("poster").contains("onArt");
@@ -55,11 +57,12 @@ class AnthropicDesignWriterTest {
 
     DesignWriter.LettersRequest again =
         new DesignWriter.LettersRequest(
-            true, FACTS, "첫 소리", "", JPEG, JPEG, "{}", "", List.of("card: title이 겹친다."));
+            true, FACTS, "첫 소리", "", JPEG, JPEG, JPEG, "{}", "", List.of("card: title이 겹친다."));
     params = AnthropicDesignWriter.wideParams("m", again).rawParams();
-    assertThat(params.messages().getFirst().content().asContentBlockParams()).hasSize(3);
-    assertThat(params.outputConfig().orElseThrow().toString()).contains("bannerColor");
+    assertThat(params.messages().getFirst().content().asContentBlockParams()).hasSize(4);
+    assertThat(params.outputConfig().orElseThrow().toString()).contains("bannerY");
     assertThat(AnthropicDesignWriter.lettersText(again))
+        .contains("둘째 그림은 banner")
         .contains("<poster>{}</poster>")
         .contains("<wrong>card: title이 겹친다.</wrong>");
   }
