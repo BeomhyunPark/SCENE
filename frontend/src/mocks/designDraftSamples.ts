@@ -1,8 +1,11 @@
 import type { Letters, Slot, WideLetters } from "../api/eventDesignAi";
+import giraffeBanner from "./design/giraffe-banner.jpg";
 import giraffeLandscape from "./design/giraffe-landscape.jpg";
 import giraffePortrait from "./design/giraffe-portrait.jpg";
+import lakeBanner from "./design/lake-banner.jpg";
 import lakeLandscape from "./design/lake-landscape.jpg";
 import lakePortrait from "./design/lake-portrait.jpg";
+import soundBanner from "./design/sound-banner.jpg";
 import soundLandscape from "./design/sound-landscape.jpg";
 import soundPortrait from "./design/sound-portrait.jpg";
 
@@ -33,7 +36,7 @@ export const DESIGN_SAMPLES: DesignSample[] = [
     title: "풍덩",
     portrait: lakePortrait,
     landscape: lakeLandscape,
-    banner: lakeLandscape,
+    banner: lakeBanner,
     letters: {
       font: "brush",
       palette: { paper: "#f2efe3", ink: "#0c2a30", color: "#0f4f57", onArt: FOAM },
@@ -47,18 +50,23 @@ export const DESIGN_SAMPLES: DesignSample[] = [
       ],
     },
     wide: {
-      bannerColor: "#062a33",
-      bannerY: 0.45,
+      bannerY: 0.5,
       card: [splash(330, 440, 470), slot("dates", 370, 655, 128, LIFE, { weight: 900 }), slot("event", 374, 790, 52, FOAM), slot("place", 374, 866, 52, FOAM)],
       tag: [splash(572, 620, 560, { align: "center" })],
-      banner: [splash(330, 760, 800), slot("event", 1500, 330, 120, FOAM), slot("dates", 1492, 600, 230, LIFE, { weight: 900 }), slot("place", 1500, 790, 120, FOAM)],
+      banner: [
+        splash(1250, 865, 880),
+        slot("event", 2576, 235, 130, FOAM),
+        slot("dates", 2576, 615, 320, LIFE, { weight: 900 }),
+        slot("days", 4054, 615, 115, FOAM),
+        slot("place", 2576, 865, 130, FOAM),
+      ],
     },
   },
   {
     title: "똑똑, 기린!",
     portrait: giraffePortrait,
     landscape: giraffeLandscape,
-    banner: giraffeLandscape,
+    banner: giraffeBanner,
     letters: {
       font: "round",
       palette: { paper: "#ffe566", ink: BROWN, color: BLUE, onArt: BLUE },
@@ -72,8 +80,7 @@ export const DESIGN_SAMPLES: DesignSample[] = [
       ],
     },
     wide: {
-      bannerColor: "#fddb4f",
-      bannerY: 0.52,
+      bannerY: 0.06,
       card: [
         slot("event", 110, 150, 52, BROWN),
         knock("똑똑,", 100, 470, 340, { rotate: -4 }),
@@ -83,11 +90,10 @@ export const DESIGN_SAMPLES: DesignSample[] = [
       ],
       tag: [knock("똑똑,", 80, 360, 300, { rotate: -4 }), knock("기린!", 80, 680, 285, { rotate: -4 })],
       banner: [
-        knock("똑똑,", 170, 690, 470),
-        knock("기린!", 1230, 690, 470),
-        slot("event", 2360, 300, 110, BROWN),
-        slot("dates", 2350, 560, 220, BROWN, { weight: 900 }),
-        slot("place", 2360, 750, 110, BROWN),
+        knock("똑똑, 기린!", 2766, 630, 600, { align: "center" }),
+        slot("event", 1386, 870, 115, BROWN),
+        slot("dates", 2777, 870, 170, BROWN, { weight: 900 }),
+        slot("place", 4146, 870, 115, BROWN, { align: "right" }),
       ],
     },
   },
@@ -95,7 +101,7 @@ export const DESIGN_SAMPLES: DesignSample[] = [
     title: "첫 소리",
     portrait: soundPortrait,
     landscape: soundLandscape,
-    banner: soundLandscape,
+    banner: soundBanner,
     letters: {
       font: "hahm",
       palette: { paper: "#f7efe1", ink: "#132019", color: "#c8622f", onArt: SAND },
@@ -110,8 +116,7 @@ export const DESIGN_SAMPLES: DesignSample[] = [
       ],
     },
     wide: {
-      bannerColor: "#172a1f",
-      bannerY: 0.55,
+      bannerY: 0.4,
       card: [
         sound("첫", 981, 310, 240),
         sound("소", 981, 610, 240),
@@ -122,10 +127,11 @@ export const DESIGN_SAMPLES: DesignSample[] = [
       ],
       tag: [sound("첫", 743, 310, 240), sound("소", 743, 610, 240), sound("리", 743, 850, 240)],
       banner: [
-        slot("dates", 240, 540, 210, GLOW),
-        slot("event", 240, 720, 110, SAND),
-        slot("place", 240, 860, 110, SAND, { weight: 400 }),
-        slot("title", 1900, 690, 440, SAND, { text: "첫 소리", font: "hahm" }),
+        slot("title", 250, 695, 540, SAND, { text: "첫 소리", font: "hahm" }),
+        slot("event", 3716, 235, 130, SAND),
+        slot("dates", 3716, 615, 320, GLOW, { weight: 900 }),
+        slot("days", 4474, 615, 115, SAND, { weight: 400 }),
+        slot("place", 3716, 865, 130, SAND, { weight: 400 }),
       ],
     },
   },
