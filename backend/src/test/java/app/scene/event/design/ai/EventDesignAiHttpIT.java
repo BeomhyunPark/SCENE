@@ -124,7 +124,7 @@ class EventDesignAiHttpIT {
         .perform(get(drafts() + "/" + id + "/portrait.jpg").cookie(w.owner))
         .andExpect(status().isOk())
         .andExpect(content().contentType("image/jpeg"))
-        .andExpect(content().bytes(FakePainter.jpeg(1)));
+        .andExpect(content().bytes(FakePainter.jpeg("portrait".length())));
     JsonNode laid = read(send(w.owner, "/" + id + "/next", "{}"));
     assertThat(laid.at("/letters/poster/0/text").asString()).isEqualTo("첫째 빛");
     // the poster is done: nothing more is asked of any model
@@ -132,28 +132,30 @@ class EventDesignAiHttpIT {
     assertThat(painter.requests).hasSize(1);
     assertThat(writer.letters).hasSize(1);
 
-    assertThat(
-            read(send(w.owner, "/" + id + "/next", "{\"wide\":true}")).get("landscape").asBoolean())
-        .isTrue();
+    // the card, the banner and the signs each have a picture, painted in one step
     w.mvc
-        .perform(get(drafts() + "/" + id + "/banner.jpg").cookie(w.owner))
+        .perform(get(drafts() + "/" + id + "/sign.jpg").cookie(w.owner))
         .andExpect(status().isNotFound());
-    // the banner has a picture of its own, and its words are laid looking at it
-    JsonNode painted3 = read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
-    assertThat(painted3.get("banner").asBoolean()).isTrue();
-    assertThat(painted3.get("wideLetters").isNull()).isTrue();
-    w.mvc
-        .perform(get(drafts() + "/" + id + "/banner.jpg").cookie(w.owner))
-        .andExpect(content().bytes(FakePainter.jpeg(3)));
-    assertThat(painter.requests.get(2).shape()).isEqualTo(DesignPainter.Shape.BANNER);
-    assertThat(painter.requests.get(2).reference()).isEqualTo(FakePainter.jpeg(1));
-    assertThat(painter.requests.get(2).scene()).contains("Boats from end to end");
     JsonNode wide = read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
-    assertThat(writer.letters.getLast().banner()).isEqualTo(FakePainter.jpeg(3));
+    for (String picture : List.of("landscape", "banner", "sign")) {
+      assertThat(wide.get(picture).asBoolean()).isTrue();
+      w.mvc
+          .perform(get(drafts() + "/" + id + "/" + picture + ".jpg").cookie(w.owner))
+          .andExpect(content().bytes(FakePainter.jpeg(picture.length())));
+    }
+    assertThat(wide.get("wideLetters").isNull()).isTrue();
+    assertThat(painter.requests).hasSize(4);
+    // the wide pictures follow the poster's
+    assertThat(painter.requests.subList(1, 4))
+        .allSatisfy(
+            request ->
+                assertThat(request.reference()).isEqualTo(FakePainter.jpeg("portrait".length())));
+    assertThat(painter.scene(DesignPainter.Shape.BANNER)).contains("Boats from end to end");
+    assertThat(painter.scene(DesignPainter.Shape.SIGN)).contains("Boats in the corners");
+    // the banner's words are laid looking at its own picture
+    wide = read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
+    assertThat(writer.letters.getLast().banner()).isEqualTo(FakePainter.jpeg("banner".length()));
     assertThat(wide.at("/wideLetters/banner/0/slot").asString()).isEqualTo("title");
-    // the wide picture follows the poster's
-    assertThat(painter.requests.get(1).reference()).isEqualTo(FakePainter.jpeg(1));
-    assertThat(painter.requests.get(1).shape()).isEqualTo(DesignPainter.Shape.LANDSCAPE);
 
     // the picture model never gets the event's words, and no log has them
     for (DesignPainter.Request request : painter.requests) {
@@ -175,7 +177,7 @@ class EventDesignAiHttpIT {
                     + " GROUP BY feature ORDER BY feature",
                 String.class,
                 w.eventId))
-        .containsExactly("DESIGN_BRIEF 1", "DESIGN_LETTERS 2", "DESIGN_PICTURE 3");
+        .containsExactly("DESIGN_BRIEF 1", "DESIGN_LETTERS 2", "DESIGN_PICTURE 4");
   }
 
   @Test
@@ -203,7 +205,8 @@ class EventDesignAiHttpIT {
     JsonNode painted = read(send(w.owner, "/" + night + "/next", "{}"));
     assertThat(painted.get("portrait").asBoolean()).isTrue();
     assertThat(painted.get("letters").isNull()).isTrue();
-    assertThat(painter.requests.getLast().reference()).isEqualTo(FakePainter.jpeg(1));
+    assertThat(painter.requests.getLast().reference())
+        .isEqualTo(FakePainter.jpeg("portrait".length()));
     assertThat(painter.requests.getLast().scene()).startsWith("Repaint").contains("night");
 
     send(w.owner, "", "{\"from\":\"" + id + "\",\"wish\":\" \"}")
@@ -247,7 +250,6 @@ class EventDesignAiHttpIT {
     assertThat(saved.at("/letters/poster/0/text").asString()).isEqualTo("첫째 빛");
     assertThat(saved.at("/working").asBoolean()).isFalse();
 
-    read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
     read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
     JsonNode wide = read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
     int laid = writer.letters.size();
@@ -311,6 +313,25 @@ class EventDesignAiHttpIT {
     send(w.owner, "", "{}").andExpect(status().isBadGateway());
     writer.fail = false;
     assertThat(read(send(w.owner, "/" + id + "/next", "{}")).get("letters").isObject()).isTrue();
+  }
+
+  @Test
+  void onlyThePictureThatFailedIsPaintedAgain() throws Exception {
+    String id = poster();
+    painter.broken = DesignPainter.Shape.SIGN;
+    send(w.owner, "/" + id + "/next", "{\"wide\":true}")
+        .andExpect(status().isBadGateway())
+        .andExpect(jsonPath("$.code").value("AI_FAILED"));
+    JsonNode left = read(w.mvc.perform(get(drafts()).cookie(w.owner))).at("/drafts/0");
+    assertThat(left.get("landscape").asBoolean()).isTrue();
+    assertThat(left.get("banner").asBoolean()).isTrue();
+    assertThat(left.get("sign").asBoolean()).isFalse();
+    assertThat(left.get("working").asBoolean()).isFalse();
+    painter.broken = null;
+    painter.requests.clear();
+    JsonNode painted = read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
+    assertThat(painted.get("sign").asBoolean()).isTrue();
+    assertThat(painter.requests).hasSize(1);
   }
 
   @Test
@@ -384,7 +405,8 @@ class EventDesignAiHttpIT {
                 title,
                 "A paper boat for 겨울수련회 드림교회 in 2027",
                 "Many paper boats, 가평",
-                "Boats from end to end, 가평"));
+                "Boats from end to end, 가평",
+                "Boats in the corners, 가평"));
       }
       return new Brief(ideas, 1000, 900);
     }
@@ -394,8 +416,16 @@ class EventDesignAiHttpIT {
       refuse();
       return repaint
           ? new Fix(
-              "", true, "Make it night", "Boats at night", "Night from end to end", "", 1000, 200)
-          : new Fix("", false, "", "", "", "", 1000, 200);
+              "",
+              true,
+              "Make it night",
+              "Boats at night",
+              "Night from end to end",
+              "Night in the corners",
+              "",
+              1000,
+              200)
+          : new Fix("", false, "", "", "", "", "", 1000, 200);
     }
 
     @Override
@@ -425,7 +455,9 @@ class EventDesignAiHttpIT {
   static class FakePainter implements DesignPainter {
     final List<Request> requests = Collections.synchronizedList(new ArrayList<>());
     volatile boolean fail;
+    volatile Shape broken;
 
+    /** One picture per shape, told apart by the length of its name. */
     static byte[] jpeg(int number) {
       return new byte[] {(byte) 0xff, (byte) 0xd8, (byte) 0xff, (byte) number};
     }
@@ -433,15 +465,24 @@ class EventDesignAiHttpIT {
     void reset() {
       requests.clear();
       fail = false;
+      broken = null;
+    }
+
+    String scene(Shape shape) {
+      return requests.stream()
+          .filter(request -> request.shape() == shape)
+          .findFirst()
+          .orElseThrow()
+          .scene();
     }
 
     @Override
     public Painting paint(Request request) throws Failure {
-      if (fail) {
+      if (fail || request.shape() == broken) {
         throw new Failure("fake");
       }
       requests.add(request);
-      return new Painting(jpeg(requests.size()), 100, 1500);
+      return new Painting(jpeg(request.shape().name().length()), 100, 1500);
     }
   }
 

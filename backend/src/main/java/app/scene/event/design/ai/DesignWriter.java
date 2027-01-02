@@ -25,9 +25,10 @@ public interface DesignWriter {
   record BriefRequest(Facts facts, String wish, String theme, String verse, List<String> earlier) {}
 
   /**
-   * One design to paint: the poster's title and the scene in English, upright, wide and very long.
+   * One design to paint: the poster's title and the scene in English, upright, wide, very long and
+   * gathered along the edges of a sign.
    */
-  record Idea(String title, String scene, String wideScene, String bannerScene) {}
+  record Idea(String title, String scene, String wideScene, String bannerScene, String signScene) {}
 
   record Brief(List<Idea> ideas, long inputTokens, long outputTokens) {}
 
@@ -47,6 +48,7 @@ public interface DesignWriter {
       String scene,
       String wideScene,
       String bannerScene,
+      String signScene,
       String note,
       long inputTokens,
       long outputTokens) {}

@@ -82,6 +82,18 @@ class DesignWordsTest {
   }
 
   @Test
+  void aSignStaysEmptyInTheMiddle() {
+    assertThat(List.of(DesignScene.sign("x", "y"), DesignScene.sign(null, "x")))
+        .allSatisfy(
+            sent ->
+                assertThat(sent)
+                    .contains("no text")
+                    .contains("middle is covered by the scene's own ground color")
+                    .endsWith("x"));
+    assertThat(DesignScene.sign("x", "y")).doesNotContain("throw away");
+  }
+
+  @Test
   void theSceneLosesNamesNumbersAndContacts() {
     String sent =
         DesignScene.portrait(

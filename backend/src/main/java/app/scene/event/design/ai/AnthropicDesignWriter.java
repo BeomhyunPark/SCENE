@@ -35,7 +35,8 @@ class AnthropicDesignWriter implements DesignWriter {
       @JsonPropertyDescription("포스터의 주제") String title,
       @JsonPropertyDescription("세로 그림 지시, 영어") String scene,
       @JsonPropertyDescription("같은 세계의 가로 그림 지시, 영어") String wideScene,
-      @JsonPropertyDescription("같은 세계의 현수막 그림 지시, 영어") String bannerScene) {}
+      @JsonPropertyDescription("같은 세계의 현수막 그림 지시, 영어") String bannerScene,
+      @JsonPropertyDescription("같은 세계의 안내 표지 테두리 그림 지시, 영어") String signScene) {}
 
   record FixOut(
       @JsonPropertyDescription("포스터의 주제") String title,
@@ -43,6 +44,7 @@ class AnthropicDesignWriter implements DesignWriter {
       @JsonPropertyDescription("그림에서 바꿀 것, 영어. 아니면 빈칸") String scene,
       @JsonPropertyDescription("고친 세계의 가로 그림 지시, 영어. 아니면 빈칸") String wideScene,
       @JsonPropertyDescription("고친 세계의 현수막 그림 지시, 영어. 아니면 빈칸") String bannerScene,
+      @JsonPropertyDescription("고친 세계의 안내 표지 테두리 그림 지시, 영어. 아니면 빈칸") String signScene,
       @JsonPropertyDescription("글자를 놓는 사람에게 줄 지시") String note) {}
 
   record SlotOut(
@@ -96,7 +98,12 @@ class AnthropicDesignWriter implements DesignWriter {
             : answer.out().ideas().stream()
                 .map(
                     idea ->
-                        new Idea(idea.title(), idea.scene(), idea.wideScene(), idea.bannerScene()))
+                        new Idea(
+                            idea.title(),
+                            idea.scene(),
+                            idea.wideScene(),
+                            idea.bannerScene(),
+                            idea.signScene()))
                 .toList();
     return new Brief(ideas, answer.inputTokens(), answer.outputTokens());
   }
@@ -111,6 +118,7 @@ class AnthropicDesignWriter implements DesignWriter {
         out.scene(),
         out.wideScene(),
         out.bannerScene(),
+        out.signScene(),
         out.note(),
         answer.inputTokens(),
         answer.outputTokens());

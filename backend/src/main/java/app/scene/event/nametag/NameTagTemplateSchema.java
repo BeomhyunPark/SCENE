@@ -337,8 +337,9 @@ public final class NameTagTemplateSchema {
     }
   }
 
-  private static String image(JsonNode value, String path) {
-    if (!value.isString()) {
+  /** A PNG, JPEG or WebP as a data URL, within {@link #IMAGE_BYTES_MAX}. */
+  public static String image(JsonNode value, String path) {
+    if (value == null || !value.isString()) {
       throw new Invalid(path);
     }
     String url = value.asString();
