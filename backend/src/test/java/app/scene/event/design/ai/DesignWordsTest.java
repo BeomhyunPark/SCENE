@@ -40,6 +40,28 @@ class DesignWordsTest {
   }
 
   @Test
+  void aStreetAddressBeforeTheVenueIsShortenedToItsTown() {
+    String name = "2027 겨울수련회";
+    assertThat(DesignFacts.place(name, "경기도 가평군 설악면 유명산길 61-43 푸른숲청소년수련원 대강당"))
+        .isEqualTo("가평 푸른숲청소년수련원 대강당");
+    assertThat(DesignFacts.place(name, "서울특별시 강남구 테헤란로 12 (역삼동) 한빛교회")).isEqualTo("서울 한빛교회");
+    assertThat(DesignFacts.place(name, "경기 광주시 도척면 진우리 123-4, 새숲수양관")).isEqualTo("광주 새숲수양관");
+    assertThat(DesignFacts.place(name, "수원시 팔달구 중앙로 12번길 3 한빛교회")).isEqualTo("수원 한빛교회");
+    assertThat(DesignFacts.place(name, "강원특별자치도 춘천시 호반길 7 춘천한마음교회")).isEqualTo("춘천한마음교회");
+    // An address alone, or a place that only looks like one, stays as the operator wrote it.
+    for (String place :
+        List.of(
+            "경기도 가평군 설악면 유명산길 61-43",
+            "서울 강남구 테헤란로 12 3층",
+            "가평 푸른숲수련원",
+            "본관 2층 세미나실",
+            "서울 2캠퍼스 대강당",
+            "부산 해운대 호텔 3층 그랜드홀")) {
+      assertThat(DesignFacts.place(name, place)).isEqualTo(place);
+    }
+  }
+
+  @Test
   void everyPictureRunsToItsEdges() {
     assertThat(
             List.of(
@@ -113,6 +135,22 @@ class DesignWordsTest {
     // the app lays the event's own words; what the model wrote there is dropped
     assertThat(letters.at("/poster/1/text").asString()).isEmpty();
     assertThat(letters.at("/poster/1/x").asDouble()).isEqualTo(1000);
+  }
+
+  @Test
+  void whereTheSmallWordsBreakIsKept() {
+    JsonNode poster =
+        DesignLetters.poster(
+                poster(
+                    slot("title", "첫 소리", "")
+                        + ","
+                        + slot("event", " 2027 연합회 주최\\n겨울수련회 ", "")
+                        + ","
+                        + slot("place", "가\\n".repeat(200), "")),
+                "첫 소리")
+            .get("poster");
+    assertThat(poster.at("/1/text").asString()).isEqualTo("2027 연합회 주최\n겨울수련회");
+    assertThat(poster.at("/2/text").asString()).isEmpty();
   }
 
   @Test

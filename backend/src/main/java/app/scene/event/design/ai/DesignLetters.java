@@ -25,6 +25,7 @@ final class DesignLetters {
   static final Set<String> SLOTS =
       Set.of("title", "event", "dates", "days", "place", "church", "verse");
   static final int SLOTS_MAX = 14;
+  private static final int TEXT_MAX = 300;
 
   private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
 
@@ -115,7 +116,8 @@ final class DesignLetters {
       }
       ObjectNode slot = JsonNodeFactory.instance.objectNode();
       slot.put("slot", name);
-      slot.put("text", "title".equals(name) ? one.path("text").asString("").strip() : "");
+      String text = one.path("text").asString("").strip();
+      slot.put("text", "title".equals(name) ? text : brokenLines(text));
       slot.put("x", number(one.path("x"), 0, width, width / 2));
       slot.put("y", number(one.path("y"), 0, height, height / 2));
       slot.put("size", size);
@@ -134,6 +136,14 @@ final class DesignLetters {
     }
     sayTheTitle(slots, titles, title);
     return titles.isEmpty() ? JsonNodeFactory.instance.arrayNode() : slots;
+  }
+
+  /**
+   * The app says every word but the title's, so only where its lines break is kept; the screen
+   * ignores it once the event's own words have changed.
+   */
+  private static String brokenLines(String text) {
+    return text.contains("\n") && text.length() <= TEXT_MAX ? text : "";
   }
 
   /** The lines must read as the title; when they do not, the title is split over them again. */
