@@ -1,5 +1,5 @@
 import { assetBytes } from "../../api/client";
-import { bannerPart, canvasOf, cover, drawLetters, laidOut, paintBanner, roomy, type Design } from "../compose";
+import { bannerPart, canvasOf, cover, drawLetters, laidOut, paintBanner, roomy, sizeOf, type Design, type Picture } from "../compose";
 import { rgb } from "../color";
 import { SHAPES, type Placed } from "../layout";
 import { inkOf, type Table } from "./cmyk";
@@ -23,11 +23,17 @@ const JPG_DOTS = { banner: 100, poster: 300 } as const;
 /** 인쇄할 때 쓰는 큰 그림으로 바꾼 디자인. 못 키우는 기기에서는 받은 그림 그대로다. */
 export async function enlarged(design: Design, shape: PrintShape, onProgress: (done: number) => void, signal: AbortSignal): Promise<Design> {
   const { pictures } = design;
-  const name = shape === "poster" ? "portrait" : pictures.banner ? "banner" : "landscape";
   // 더 긴 현수막은 그림을 더 키워 쓰므로 보이는 세로 구간이 이보다 좁다.
-  const part = shape === "poster" ? ([0, 1] as [number, number]) : bannerPart(design);
+  const [top, bottom] = shape === "poster" ? [0, 1] : bannerPart(design);
+  const large = (picture: Picture, part: [number, number]) => enlarge(picture, part, onProgress, signal);
   try {
-    return { ...design, pictures: { ...pictures, [name]: await enlarge(pictures[name]!, part, onProgress, signal) } };
+    if (shape === "poster") return { ...design, pictures: { ...pictures, portrait: await large(pictures.portrait, [0, 1]) } };
+    if (!pictures.banner) return { ...design, pictures: { ...pictures, landscape: await large(pictures.landscape!, [top, bottom]) } };
+    // 보이는 띠만 남겨야 iPhone의 캔버스에 담긴다. 띠만 남겨도 `bannerY`가 가리키는 자리는 그대로다.
+    const { w, h } = sizeOf(pictures.banner);
+    const band = canvasOf(w, h * (bottom - top));
+    band.context.drawImage(pictures.banner, 0, -h * top);
+    return { ...design, pictures: { ...pictures, banner: await large(band.canvas, [0, 1]) } };
   } catch (error) {
     if (signal.aborted) throw error;
     return design;
