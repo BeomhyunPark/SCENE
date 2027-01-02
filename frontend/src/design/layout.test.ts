@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Slot } from "../api/eventDesignAi";
+import { slotOf } from "./letterEdit";
 import { layOut, overlap, type Ground, type Measure } from "./layout";
 
 const FACTS = { event: "2027 성탄 발표회", dates: "12.24", days: "금", place: "본당", church: "한빛교회" };
@@ -40,6 +41,7 @@ describe("글자 자리 맞추기", () => {
     const [event, place, verse] = ["event", "place", "verse"].map((name) => find(laid, name));
     expect(event.lines.length).toBeGreaterThan(1);
     expect(event.lines.join(" ")).toBe(long.event);
+    expect(event.lines[0]).toMatch(/주최$/);
     expect(verse.lines.at(-1)).toMatch(/\(마 5:14\)$/);
     for (const one of laid.placed) {
       expect(one.box.x0).toBeGreaterThanOrEqual(43.9);
@@ -50,9 +52,33 @@ describe("글자 자리 맞추기", () => {
     expect(laid.notes).toEqual([]);
 
     // 직접 수정하기로 열었다 저장해도 그대로다.
-    const again = lay(laid.placed, dark, long, verse.text, true);
-    expect(again.placed.map(({ lines, size }) => [lines, size])).toEqual(laid.placed.map(({ lines, size }) => [lines, size]));
-    expect(again.placed.map((one) => one.box.y0)).toEqual(laid.placed.map((one) => one.box.y0));
+    const again = lay(laid.placed.map(slotOf), dark, long, verse.text, true);
+    expect(again.placed.map(({ lines, size }) => [lines, size.toFixed(0)])).toEqual(laid.placed.map(({ lines, size }) => [lines, size.toFixed(0)]));
+    again.placed.forEach((one, i) => expect(Math.abs(one.box.y0 - laid.placed[i].box.y0)).toBeLessThan(0.5));
+
+    // 그 뒤에 행사 이름이 바뀌면 적어 둔 줄은 쓰지 않는다.
+    expect(find(lay(laid.placed.map(slotOf), dark, FACTS, "", true), "event").lines).toEqual([FACTS.event]);
+  });
+
+  it("행사 이름은 굵게, 바로 아래 장소와 교회는 가늘고 조금 작게 둔다", () => {
+    const laid = lay([...poster(), slot("church", { y: 1060, size: 40 })]);
+    expect(["event", "place", "church"].map((name) => find(laid, name)).map(({ weight, size }) => [weight, size])).toEqual([[700, 40], [400, 35.2], [400, 35.2]]);
+    expect(find(lay([...poster(), slot("church", { y: 1060, size: 40 })], dark, FACTS, "", true), "place")).toMatchObject({ weight: 700, size: 40 });
+  });
+
+  it("옆에 다른 글이 있으면 그 앞에서 줄을 나누고, 자리가 모자라 많이 줄어들면 알린다", () => {
+    const slots = [slot("title", { text: "첫 소리", size: 200 }), slot("event", { y: 700, size: 50 }), slot("dates", { x: 560, y: 720, size: 90 }), slot("place", { y: 1200, size: 40 })];
+    const long = { ...FACTS, event: "2027 한빛교회 중고등부 연합 겨울수련회" };
+    const laid = lay(slots, dark, long);
+    const [event, dates] = ["event", "dates"].map((name) => find(laid, name));
+    expect(event.lines.length).toBeGreaterThan(1);
+    expect(overlap(event.box, dates.box)).toBe(0);
+    expect(laid.notes).toEqual([]);
+
+    const tight = [slot("title", { text: "첫", x: 1100, y: 900, size: 900 }), slot("event", { x: 100, y: 300, size: 90 }), slot("dates", { x: 100, y: 500, size: 150 }), slot("place", { x: 100, y: 640, size: 90 })];
+    const tell = (event: string) => layOut("card", tight, { ...FACTS, event }, "", PALETTE, measure, dark).notes.join();
+    expect(tell(long.event)).toBe("");
+    expect(tell("2027서울동부노회중고등부연합회제42회겨울연합수련회")).toMatch(/event이 놓일 자리가 좁아/);
   });
 
   it("아무리 긴 제목도 잘리지 않고, 같은 글은 한 번만 놓는다", () => {

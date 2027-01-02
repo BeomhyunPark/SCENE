@@ -11,10 +11,10 @@ export type Sheets = { poster: Slot[]; card?: Slot[]; tag?: Slot[]; banner?: Slo
 export const WORDS: readonly SlotName[] = ["title", "event", "dates", "days", "place", "church", "verse"];
 export const WORD_LABEL: Record<SlotName, string> = { title: "제목", event: "행사 이름", dates: "날짜", days: "요일", place: "장소", church: "교회", verse: "말씀" };
 
-/** 저장하는 값만. `text`는 제목에만 있고, 나머지 글은 늘 행사 정보를 따른다. */
-export const slotOf = ({ slot, text, x, y, size, font, weight, color, align, tracking, rotate, vertical }: Placed): Slot => ({
+/** 저장하는 값만. 제목이 아닌 글은 늘 행사 정보를 따르므로 `text`에는 줄을 나눈 자리만 적는다. */
+export const slotOf = ({ slot, text, lines, x, y, size, font, weight, color, align, tracking, rotate, vertical }: Placed): Slot => ({
   slot,
-  text: slot === "title" ? text : "",
+  text: slot === "title" ? text : lines.length > 1 ? lines.join("\n") : "",
   x: tidy(x),
   y: tidy(y),
   size: tidy(size),
