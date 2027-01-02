@@ -6,7 +6,7 @@ import { spread } from "./print/printSheet";
 
 const sized = (width: number, height: number) => Object.assign(document.createElement("canvas"), { width, height });
 const draft = { wideLetters: { bannerY: 0.25, bannerColor: "#112233" } } as unknown as DesignDraft;
-const pictures = (banner: Pictures["banner"]): Pictures => ({ portrait: sized(1088, 1536), landscape: sized(1824, 1024), banner, sign: null });
+const pictures = (banner: Pictures["banner"]): Pictures => ({ portrait: sized(1088, 1536), landscape: sized(1824, 1024), banner, sign: null, cover: null });
 
 /** 그림이 놓인 자리만 적어 두는 가짜 캔버스. */
 function placed(given: Pictures, w: number, h: number, grow = 1) {

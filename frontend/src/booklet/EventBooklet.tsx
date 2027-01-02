@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { getEmergencyContacts } from "../api/emergencyContacts";
+import { getEventDesign } from "../api/eventDesigns";
 import type { EventDetail } from "../api/events";
 import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
@@ -15,6 +16,7 @@ import { RetryButton } from "../components/RetryButton";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { BookletPageView, type BookletCover } from "./BookletPageView";
 import { buildPages, foldSides, questionsOf, sharingItems, type BookletPage, type BookletSection } from "./bookletPages";
+import { BACK_KIND, readBookletBack } from "./bookletBack";
 import { coverArt } from "./coverArt";
 import "./EventBooklet.css";
 
@@ -40,10 +42,13 @@ export function EventBooklet({
   const contacts = useQuery({ queryKey: queryKeys.emergencyContacts(eventId), queryFn: ({ signal }) => getEmergencyContacts(eventId, signal) });
   const card = useQuery({ queryKey: queryKeys.shareCard(eventId), queryFn: ({ signal }) => getShareCard(eventId, signal) });
   const posterId = card.data?.posterId ?? null;
+  // 뒤표지를 읽지 못해도 책자는 찍을 수 있다.
+  const made = useQuery({ queryKey: queryKeys.eventDesign(eventId, BACK_KIND), queryFn: ({ signal }) => getEventDesign(eventId, BACK_KIND, readBookletBack, signal), retry: false });
+  const back = made.data?.document?.poster === posterId ? made.data.document.back : null;
   const art = useQuery({
-    queryKey: [...queryKeys.shareCard(eventId), "booklet-cover", posterId],
-    queryFn: () => coverArt(posterUrl(posterId!)),
-    enabled: posterId !== null,
+    queryKey: [...queryKeys.shareCard(eventId), "booklet-cover", posterId, back ? made.data?.version : 0],
+    queryFn: () => coverArt(posterUrl(posterId!), back),
+    enabled: posterId !== null && !made.isPending,
     staleTime: Infinity,
   });
   const [off, setOff] = useState<ReadonlySet<BookletSection>>(new Set());

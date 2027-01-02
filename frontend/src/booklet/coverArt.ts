@@ -1,11 +1,13 @@
 /**
  * 포스터 한 장으로 앞뒤 표지를 만든다 (DEC-181). 앞표지는 포스터 전체이고, A5와 비율이 다르면 남는 곳을 포스터
- * 가장자리 색으로 채운다. 뒤표지는 포스터 왼쪽 가장자리 색을 옆으로 이어서, 펼치면 한 장처럼 보인다.
+ * 가장자리 색으로 채운다. 뒤표지는 AI 디자인이면 앞표지의 그림을 이어 그린 것(DEC-190 §15)이고, 올린 포스터면 그
+ * 왼쪽 가장자리 색을 옆으로 잇는다.
  */
 export type CoverArt = { front: string; back: string; /** 뒤표지 아래쪽이 어두워 글자를 희게 쓴다. */ darkBack: boolean };
 
-const WIDTH = 1240;
-const HEIGHT = 1760;
+export const COVER_WIDTH = 1240;
+export const COVER_HEIGHT = 1760;
+const [WIDTH, HEIGHT] = [COVER_WIDTH, COVER_HEIGHT];
 /** 가장자리로 읽는 두께(px). */
 const EDGE = 40;
 /** 가장자리 색을 이만큼의 단계로 뭉갠 뒤 늘린다. 그대로 늘이면 사진 포스터에서 줄무늬가 된다. */
@@ -22,10 +24,27 @@ export function posterPlace(width: number, height: number): Place {
   return { x: (WIDTH - placed.width) / 2, y: (HEIGHT - placed.height) / 2, ...placed };
 }
 
-export async function coverArt(posterUrl: string): Promise<CoverArt> {
+/** 뒤표지에서 글자가 놓이는 곳(왼쪽 아래)이 어두운가. */
+export function darkFoot(back: CanvasImageSource & { width: number; height: number }): boolean {
+  const { width, height } = back;
+  const small = canvasOf(16, 2).context;
+  small.drawImage(back, width * 0.08, height * 0.9, width * 0.5, height * 0.05, 0, 0, 16, 2);
+  const { data } = small.getImageData(0, 0, 16, 2);
+  let sum = 0;
+  for (let at = 0; at < data.length; at += 4) sum += 0.299 * data[at] + 0.587 * data[at + 1] + 0.114 * data[at + 2];
+  return sum / (data.length / 4) < 150;
+}
+
+async function loaded(url: string): Promise<HTMLImageElement> {
   const image = new Image();
-  image.src = posterUrl;
+  image.src = url;
   await image.decode();
+  return image;
+}
+
+/** `back`은 이 포스터의 그림을 이어 그려 둔 뒤표지. */
+export async function coverArt(posterUrl: string, back: string | null = null): Promise<CoverArt> {
+  const image = await loaded(posterUrl);
   const front = canvasOf(WIDTH, HEIGHT);
   const { x, y, width, height } = posterPlace(image.naturalWidth, image.naturalHeight);
   const [iw, ih] = [image.naturalWidth, image.naturalHeight];
@@ -39,15 +58,11 @@ export async function coverArt(posterUrl: string): Promise<CoverArt> {
   }
   front.context.imageSmoothingQuality = "high";
   front.context.drawImage(image, x, y, width, height);
-  const back = canvasOf(WIDTH, HEIGHT);
-  soften(back.context, front.canvas, [0, 0, EDGE, HEIGHT], [0, 0, WIDTH, HEIGHT]);
-
-  const [red, green, blue] = back.context.getImageData(WIDTH / 2, Math.round(HEIGHT * 0.92), 1, 1).data;
-  return {
-    front: front.canvas.toDataURL("image/jpeg", 0.92),
-    back: back.canvas.toDataURL("image/jpeg", 0.92),
-    darkBack: 0.299 * red + 0.587 * green + 0.114 * blue < 150,
-  };
+  const made = front.canvas.toDataURL("image/jpeg", 0.92);
+  if (back) return { front: made, back, darkBack: darkFoot(await loaded(back)) };
+  const soft = canvasOf(WIDTH, HEIGHT);
+  soften(soft.context, front.canvas, [0, 0, EDGE, HEIGHT], [0, 0, WIDTH, HEIGHT]);
+  return { front: made, back: soft.canvas.toDataURL("image/jpeg", 0.92), darkBack: darkFoot(soft.canvas) };
 }
 
 type Box = [x: number, y: number, width: number, height: number];

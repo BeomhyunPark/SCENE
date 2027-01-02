@@ -34,6 +34,7 @@ vi.mock("./compose", async (original) => ({
   jpegUrl: vi.fn(() => JPEG),
 }));
 vi.mock("./print/printSheet", () => ({ enlarged: vi.fn(() => new Promise(() => undefined)), printJpg: vi.fn(), printPdf: vi.fn() }));
+vi.mock("./bookletBack", () => ({ bookletBack: () => JPEG }));
 vi.mock("../booklet/coverArt", () => ({ coverArt: () => Promise.resolve({ front: JPEG, back: JPEG, darkBack: true }) }));
 
 const open = () =>
@@ -101,6 +102,7 @@ describe("디자인 (DEC-190)", () => {
     expect(readEventDesign(RETREAT, "hall-screen", OWNER)).toMatchObject({ version: 1 });
     expect(readEventDesign(RETREAT, "signs", OWNER)).toMatchObject({ version: 1, document: { design: "photo", color: "#0f4f57", kinds: { room: { roster: true, custom: false } } } });
     expect(readEventDesign(RETREAT, "sign-frame", OWNER)).toMatchObject({ version: 1, document: { poster: posterIdOf(RETREAT), art: JPEG } });
+    expect(readEventDesign(RETREAT, "booklet-cover", OWNER)).toMatchObject({ version: 1, document: { poster: posterIdOf(RETREAT), back: JPEG } });
     expect(screen.getByRole("img", { name: "명찰 앞면" })).toBeInTheDocument();
 
     // 방금 넣은 것은 직접 꾸민 것이 아니니, 다른 시안으로 바꿀 때 묻지 않는다.

@@ -11,6 +11,7 @@ import { reloadQuery } from "../api/queryClient";
 import { queryKeys } from "../api/queryKeys";
 import { getPublishedSchedule } from "../api/schedule";
 import { getShareCard, posterUrl, putPoster } from "../api/shareCard";
+import { BACK_KIND, readBookletBack } from "../booklet/bookletBack";
 import { AiButton } from "../components/AiButton";
 import { AiCreditLine } from "../components/AiCreditLine";
 import { AI_CREDITS_EXHAUSTED_TEXT } from "../components/aiCredits";
@@ -30,12 +31,11 @@ import type { Sheets } from "./letterEdit";
 import { NameTagCard } from "../nameTag/NameTagCard";
 import { sampleTag, valuesOf, type SignExtra, type Template } from "../nameTag/template";
 import { timetableFrom } from "../nameTag/timetableLayout";
-import { FRAME_KIND, readSignFrame } from "../signs/signSettings";
 import { sampleSign } from "../signs/signData";
 import { makeDesign, shapeOf, SHAPES, type SignKind, type SignShape } from "../signs/signDesigns";
 import { FitCard } from "./FitCard";
 import { PosterView } from "./PosterView";
-import { applyDesign, OWN_LABEL, ownPieces, readSaved, type OwnPiece } from "./applyDesign";
+import { applyDesign, designKey, OWN_LABEL, ownPieces, readSaved, type OwnPiece } from "./applyDesign";
 import { forWhite } from "./color";
 import type { Design } from "./compose";
 import { DownloadDialog } from "./DownloadDialog";
@@ -371,8 +371,6 @@ function SmallTile({ eventId, data, draft, maker, label, pressed, onPick }: Tile
 
 /** 바꾸기 전에 묻는 것: 운영자가 직접 꾸며 둔 것과, 바꾼 뒤에 열 화면. */
 type Ask = { own: OwnPiece[]; to: string | null };
-/** 쓰는 디자인의 글자를 직접 수정하고 아직 다시 바꾸지 않은 시안. */
-const editedSinceUse = new Set<string>();
 
 function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetail; data: DesignDrafts; draft: DesignDraft; maker: Maker; onPick: (id: string) => void; onNew: () => void }) {
   const eventId = event.eventId;
@@ -401,7 +399,6 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
     mutationFn: (sheets: Sheets) => saveLetters(eventId, draft.draftId, sheets),
     onSuccess: (made) => {
       queryClient.setQueryData(queryKeys.designDrafts(eventId), made);
-      editedSinceUse.add(draft.draftId);
       use.reset();
       setByHand(false);
     },
@@ -413,10 +410,9 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
       const before = data.drafts.find((one) => one.chosen)?.letters?.palette.color;
       const own = ownPieces(saved, before ? forWhite(before) : null);
       if (keep === null && (to || own.length > 0)) return { ask: { own, to } };
-      const { poster, signColor } = upright.data!;
+      const { poster, cover, signColor } = upright.data!;
       const { card, nameTag, hall, signFrame } = wide.data!;
-      const failed = await applyDesign(queryClient, eventId, draft.draftId, { poster, card, nameTag, hall, signColor, signFrame }, { saved, keep: keep ?? [], forChildren: forChildren(event) });
-      editedSinceUse.delete(draft.draftId);
+      const failed = await applyDesign(queryClient, eventId, draft, data.facts, { poster, back: cover.back, card, nameTag, hall, signColor, signFrame }, { saved, keep: keep ?? [], forChildren: forChildren(event) });
       if (to && failed.length === 0) void navigate(to, { state: FROM_DESIGN });
       return { done: failed.length > 0 ? `${withJosa(failed.join(", "), "은/는")} 바꾸지 못했어요. 나머지는 바꿨어요.` : "이 디자인으로 바꿨어요." };
     },
@@ -424,9 +420,10 @@ function Board({ event, data, draft, maker, onPick, onNew }: { event: EventDetai
     onError: () => setAsking(null),
   });
   const shared = useQuery({ queryKey: queryKeys.shareCard(eventId), queryFn: ({ signal }) => getShareCard(eventId, signal), retry: false });
-  const frame = useQuery({ queryKey: queryKeys.eventDesign(eventId, FRAME_KIND), queryFn: ({ signal }) => getEventDesign(eventId, FRAME_KIND, readSignFrame, signal), enabled: draft.sign, retry: false });
+  const back = useQuery({ queryKey: queryKeys.eventDesign(eventId, BACK_KIND), queryFn: ({ signal }) => getEventDesign(eventId, BACK_KIND, readBookletBack, signal), retry: false });
   // 다른 포스터를 올렸거나 글자를 고친 뒤에는 저장된 것이 지금 보이는 것과 다르다.
-  const inUse = draft.chosen && !editedSinceUse.has(draft.draftId) && (!draft.sign || !frame.data?.document || frame.data.document.poster === shared.data?.posterId);
+  const used = back.data?.document;
+  const inUse = used?.design === designKey(draft, data.facts) && used.poster === shared.data?.posterId;
   /** 보고 있는 디자인을 연다. 아직 쓰지 않는 디자인이면 먼저 이 디자인으로 바꾼다. */
   const openPiece = (to: string) => (inUse ? void navigate(to, { state: FROM_DESIGN }) : use.mutate({ keep: null, to }));
   const fresh = !open.isPlaceholderData && !upright.isPlaceholderData;
