@@ -24,8 +24,10 @@ public interface DesignWriter {
   /** {@code wish}, {@code theme} and {@code verse} are what the operator typed, blank when not. */
   record BriefRequest(Facts facts, String wish, String theme, String verse, List<String> earlier) {}
 
-  /** One design to paint: the poster's title and the scene in English, upright and wide. */
-  record Idea(String title, String scene, String wideScene) {}
+  /**
+   * One design to paint: the poster's title and the scene in English, upright, wide and very long.
+   */
+  record Idea(String title, String scene, String wideScene, String bannerScene) {}
 
   record Brief(List<Idea> ideas, long inputTokens, long outputTokens) {}
 
@@ -44,6 +46,7 @@ public interface DesignWriter {
       boolean repaint,
       String scene,
       String wideScene,
+      String bannerScene,
       String note,
       long inputTokens,
       long outputTokens) {}

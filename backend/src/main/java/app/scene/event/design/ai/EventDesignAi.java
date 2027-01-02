@@ -209,6 +209,7 @@ public class EventDesignAi {
           theme.isBlank() ? cut(idea.title().strip(), TITLE_MAX) : theme,
           idea.scene(),
           idea.wideScene(),
+          blank(idea.bannerScene()) ? null : idea.bannerScene(),
           null,
           false,
           null,
@@ -244,6 +245,7 @@ public class EventDesignAi {
         blank(fix.title()) ? from.title() : cut(fix.title().strip(), TITLE_MAX),
         repaint ? fix.scene() : from.prompt(),
         repaint && !blank(fix.wideScene()) ? fix.wideScene() : from.widePrompt(),
+        !repaint ? from.bannerPrompt() : blank(fix.bannerScene()) ? null : fix.bannerScene(),
         from.id(),
         repaint,
         // Without a note the operator's own words are the instruction.
@@ -400,7 +402,7 @@ public class EventDesignAi {
   private void paintWide(Target target, DesignDraftRow row, boolean banner) {
     byte[] portrait = drafts.portrait(target.spaceId(), target.eventId(), row.id()).data();
     if (banner) {
-      String scene = DesignScene.banner(row.widePrompt());
+      String scene = DesignScene.banner(row.bannerPrompt(), row.widePrompt());
       drafts.saveBanner(
           row.id(),
           painted(target, new DesignPainter.Request(scene, DesignPainter.Shape.BANNER, portrait)));
@@ -520,6 +522,7 @@ public class EventDesignAi {
       String title,
       String prompt,
       String widePrompt,
+      String bannerPrompt,
       UUID from,
       boolean repaint,
       String note,
@@ -534,6 +537,7 @@ public class EventDesignAi {
             title,
             prompt,
             widePrompt,
+            bannerPrompt,
             from,
             repaint,
             note,

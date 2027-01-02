@@ -22,12 +22,26 @@ final class DesignScene {
   private static final String FULL_BLEED =
       "Full bleed: the scene runs past all four edges, with no border, frame, margin or paper edge. ";
 
-  /** The strip the app shows is the middle of the picture, and its words stand on it. */
+  /** The app shows the middle of its height only, and lays the words where it is calm. */
   private static final String BANNER =
-      "Panoramic banner illustration, three times as wide as it is high, no text, no letters, no"
-          + " numbers, no logo anywhere. The reference picture is the poster of the same series: keep"
-          + " its subject, medium, palette, light and texture, and let that world run the whole width,"
-          + " from the far left edge to the far right edge. ";
+      "Extremely long 3:1 panorama for a street banner, full of life from the far left edge to the"
+          + " far right edge, no text, no letters, no numbers, no logo anywhere. The reference picture"
+          + " is the poster of the same series: keep its subject, medium, palette, light and texture,"
+          + " and compose a new scene of that world, drawn smaller. Only the middle band between 25%"
+          + " and 75% of the height will be visible: faces, whole people and every important object"
+          + " fit completely inside it, with only more sky, water, ground or texture above and below. ";
+
+  /** Turns a wide scene, which keeps its left half empty, into one that fills both ends. */
+  private static final String SPREAD =
+      "Keep the world of the scene below, but throw away its composition and its sizes: ignore every"
+          + " remark there about the subject filling one half, the other half being empty, or room for"
+          + " a title. One continuous place runs unbroken across the full width. At the far right end"
+          + " stands the main character, inside the rightmost 28% of the width. At the far left end,"
+          + " inside the leftmost 20%, a second, equally detailed point of interest from the same"
+          + " story: the character's own tail or back, its friends, where it came from, or where it is"
+          + " going. Something low crosses the whole picture and connects the two, such as a path, a"
+          + " horizon, waves or a trail of small things. The wide middle is calm but never blank: the"
+          + " same place carries on with soft, even, low-contrast texture and nothing large. Scene: ";
 
   private DesignScene() {}
 
@@ -45,8 +59,9 @@ final class DesignScene {
         + clean(scene);
   }
 
-  static String banner(String scene) {
-    return BANNER + FULL_BLEED + clean(scene);
+  /** {@code scene} is null for a draft made before banners had a scene: {@code wide} is spread. */
+  static String banner(String scene, String wide) {
+    return BANNER + FULL_BLEED + (scene == null ? SPREAD + clean(wide) : clean(scene));
   }
 
   static String repaint(String change) {

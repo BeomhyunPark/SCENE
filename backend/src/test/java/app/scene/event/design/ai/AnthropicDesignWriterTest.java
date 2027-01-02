@@ -24,7 +24,8 @@ class AnthropicDesignWriterTest {
     assertThat(params.maxTokens()).isEqualTo(AnthropicDesignWriter.MAX_TOKENS);
     assertThat(params.outputConfig().orElseThrow().toString())
         .contains("ideas")
-        .contains("wideScene");
+        .contains("wideScene")
+        .contains("bannerScene");
     // no event type as an example, and nothing decided from the days or the place alone
     assertThat(params.system().orElseThrow().toString())
         .contains("단정하지 않는다")

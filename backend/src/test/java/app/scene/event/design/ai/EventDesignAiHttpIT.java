@@ -147,6 +147,7 @@ class EventDesignAiHttpIT {
         .andExpect(content().bytes(FakePainter.jpeg(3)));
     assertThat(painter.requests.get(2).shape()).isEqualTo(DesignPainter.Shape.BANNER);
     assertThat(painter.requests.get(2).reference()).isEqualTo(FakePainter.jpeg(1));
+    assertThat(painter.requests.get(2).scene()).contains("Boats from end to end");
     JsonNode wide = read(send(w.owner, "/" + id + "/next", "{\"wide\":true}"));
     assertThat(writer.letters.getLast().banner()).isEqualTo(FakePainter.jpeg(3));
     assertThat(wide.at("/wideLetters/banner/0/slot").asString()).isEqualTo("title");
@@ -378,7 +379,12 @@ class EventDesignAiHttpIT {
       briefs.add(request);
       List<Idea> ideas = new ArrayList<>();
       for (String title : List.of("첫째 빛", "둘째 빛", "셋째 빛", "넷째 빛")) {
-        ideas.add(new Idea(title, "A paper boat for 겨울수련회 드림교회 in 2027", "Many paper boats, 가평"));
+        ideas.add(
+            new Idea(
+                title,
+                "A paper boat for 겨울수련회 드림교회 in 2027",
+                "Many paper boats, 가평",
+                "Boats from end to end, 가평"));
       }
       return new Brief(ideas, 1000, 900);
     }
@@ -387,8 +393,9 @@ class EventDesignAiHttpIT {
     public Fix fix(FixRequest request) throws Failure {
       refuse();
       return repaint
-          ? new Fix("", true, "Make it night", "Boats at night", "", 1000, 200)
-          : new Fix("", false, "", "", "", 1000, 200);
+          ? new Fix(
+              "", true, "Make it night", "Boats at night", "Night from end to end", "", 1000, 200)
+          : new Fix("", false, "", "", "", "", 1000, 200);
     }
 
     @Override

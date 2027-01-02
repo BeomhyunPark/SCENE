@@ -5,8 +5,8 @@
 
   <!-- AI 디자인 시안 (DEC-190). The pictures are read on their own, never with a list. -->
   <sql id="columns">
-    SELECT id, wish, verse, title, prompt, wide_prompt, from_draft, repaint, note,
-           portrait IS NOT NULL AS has_portrait, landscape IS NOT NULL AS has_landscape,
+    SELECT id, wish, verse, title, prompt, wide_prompt, banner_prompt, from_draft, repaint,
+           note, portrait IS NOT NULL AS has_portrait, landscape IS NOT NULL AS has_landscape,
            banner IS NOT NULL AS has_banner,
            letters::text AS letters, wide_letters::text AS wide_letters,
            tries, working_since, chosen_at, created_at
@@ -22,6 +22,7 @@
       <arg column="title" javaType="String"/>
       <arg column="prompt" javaType="String"/>
       <arg column="wide_prompt" javaType="String"/>
+      <arg column="banner_prompt" javaType="String"/>
       <arg column="from_draft" javaType="java.util.UUID"/>
       <arg column="repaint" javaType="_boolean"/>
       <arg column="note" javaType="String"/>
@@ -69,11 +70,12 @@
 
   <insert id="insert">
     INSERT INTO event_design_drafts (
-      id, space_id, event_id, wish, verse, title, prompt, wide_prompt, from_draft, repaint, note,
-      created_by, created_at)
+      id, space_id, event_id, wish, verse, title, prompt, wide_prompt, banner_prompt, from_draft,
+      repaint, note, created_by, created_at)
     VALUES (
       #{draft.id}, #{spaceId}, #{eventId}, #{draft.wish}, #{draft.verse}, #{draft.title},
-      #{draft.prompt}, #{draft.widePrompt}, #{draft.fromDraft}, #{draft.repaint}, #{draft.note},
+      #{draft.prompt}, #{draft.widePrompt}, #{draft.bannerPrompt}, #{draft.fromDraft},
+      #{draft.repaint}, #{draft.note},
       #{actorUserId}, #{draft.createdAt})
   </insert>
 
